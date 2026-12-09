@@ -76,7 +76,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 /** 产品版本（与根 pom.xml <revision> 保持同步；纯静态展示，后端暂无版本接口） */
-const APP_VERSION = '0.1.0'
+const APP_VERSION = '0.3.0'
 
 // Tab 定义与侧栏设置菜单共享（stores/settings.ts 的 SETTINGS_TABS）
 const TABS = SETTINGS_TABS
