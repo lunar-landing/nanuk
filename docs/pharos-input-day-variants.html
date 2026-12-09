@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>输入框 · 日间底色对照板</title>
+<style>
+  :root {
+    --app: #ffffff;          /* 日间聊天区底（真实值） */
+    --ink: #1f2328;
+    --ink-2: #59636e;
+    --ink-3: #8c959f;
+    --green: #0f7b4f;
+    --line: #d0d7de;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #f0f2f5;
+    color: var(--ink);
+    font-family: Inter, "Microsoft YaHei", "PingFang SC", sans-serif;
+    padding: 34px 40px 46px;
+  }
+  .board-head h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
+  .board-head p { font-size: 12px; color: var(--ink-2); margin-top: 6px; line-height: 1.7; }
+  .sec { margin-top: 30px; }
+  .sec > .sec-t { font-size: 12px; color: var(--ink-3); margin-bottom: 12px; letter-spacing: 0.05em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 28px; }
+
+  .vhead { font-size: 12.5px; color: var(--ink-2); margin-bottom: 9px; }
+  .vhead b { color: var(--ink); font-size: 13px; margin-right: 7px; }
+  .vhead code {
+    font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+    color: #0f7b4f; background: rgba(31,35,40,0.05);
+    padding: 1px 6px; border-radius: 4px; margin: 0 2px;
+  }
+  .vtag { color: var(--ink-3); font-size: 11.5px; margin-left: 6px; }
+
+  /* ===== 迷你日间聊天区：白底 + 两行消息痕 + 输入框 ===== */
+  .scene {
+    background: var(--app);
+    border: 1px solid #e2e6ea;
+    border-radius: 10px;
+    padding: 16px 16px 14px;
+  }
+  .scene .ln { height: 7px; border-radius: 2px; background: #edf0f3; margin-bottom: 9px; }
+  .scene .ln.w85 { width: 85%; }
+  .scene .ln.w60 { width: 60%; }
+  .scene .gap { height: 10px; }
+
+  .iw {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(31, 35, 40, 0.08);
+    overflow: hidden;
+    background: var(--fill, #ffffff);
+  }
+  .iw .ta { padding: 13px 16px 6px; font-size: 13.5px; color: var(--ink-3); line-height: 1.6; }
+  .iw .tools {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px 11px;
+    font-size: 12px; color: var(--ink-2);
+  }
+  .iw .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .iw .spring { flex: 1; }
+  .iw .pick { white-space: nowrap; }
+  .iw .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin-right: 4px; vertical-align: 1px; }
+  .iw .send {
+    width: 30px; height: 30px; border-radius: 8px; flex: none;
+    background: #1f2328; color: #ffffff;
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+  .ctx { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+  .ctx .bar { position: relative; width: 74px; height: 5px; border-radius: 2px; background: #e4e9ee; }
+  .ctx .bar i { position: absolute; inset: 0 auto 0 0; width: 14%; background: var(--green); border-radius: 2px; }
+  .ctx .tick { position: absolute; left: 70%; top: -2px; width: 2px; height: 9px; background: var(--ink-2); }
+  .ctx .tok { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+  .foot { margin-top: 30px; font-size: 11.5px; color: var(--ink-3); line-height: 1.8; border-top: 1px solid #d8dee4; padding-top: 14px; }
+  .foot b { color: var(--ink-2); }
+</style>
+</head>
+<body>
+  <div class="board-head">
+    <h1>输入框 · 日间底色对照板</h1>
+    <p>场景 = 日间聊天区（纯白 #ffffff 真实底）+ 输入框真实工具行形态。现状输入框底 = 纯白，与聊天区同色只靠边线区分。
+       候选按同一冷灰家族由浅到深排档；日间只动输入框底色，夜间 3% 白罩与悬停/聚焦三态不动。</p>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">基线（现状，放着比）</div>
+    <div class="grid">
+      <div>
+        <div class="vhead"><b>A</b>现状 <code>#ffffff</code><span class="vtag">与聊天区同色，纯靠边线+微影勾形</span></div>
+        <div class="scene">
+          <div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div>
+          <div class="gap"></div>
+          <div class="iw">
+            <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+            <div class="tools">
+              <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+              <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+              <span class="spring"></span>
+              <span class="pick"><span class="dot"></span>测试 ▾</span>
+              <span class="pick">⚡ 智能体 ▾</span>
+              <span class="send">↑</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">候选（冷灰家族，由浅到深，互斥选一个字母）</div>
+    <div class="grid">
+      <div>
+        <div class="vhead"><b>D1</b><code>#f7f8fa</code><span class="vtag">极浅一档：刚离白，存在感最低</span></div>
+        <div class="scene">
+          <div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div>
+          <div class="gap"></div>
+          <div class="iw" style="--fill:#f7f8fa">
+            <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+            <div class="tools">
+              <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+              <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+              <span class="spring"></span>
+              <span class="pick"><span class="dot"></span>测试 ▾</span>
+              <span class="pick">⚡ 智能体 ▾</span>
+              <span class="send">↑</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>D2</b><code>#f2f4f7</code><span class="vtag">浅灰：明确有色但仍是背景语言</span></div>
+        <div class="scene">
+          <div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div>
+          <div class="gap"></div>
+          <div class="iw" style="--fill:#f2f4f7">
+            <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+            <div class="tools">
+              <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+              <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+              <span class="spring"></span>
+              <span class="pick"><span class="dot"></span>测试 ▾</span>
+              <span class="pick">⚡ 智能体 ▾</span>
+              <span class="send">↑</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>D3</b><code>#eff2f5</code><span class="vtag">侧栏/用户气泡同源灰：与用户气泡同底可成套</span></div>
+        <div class="scene">
+          <div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div>
+          <div class="gap"></div>
+          <div class="iw" style="--fill:#eff2f5">
+            <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+            <div class="tools">
+              <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+              <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+              <span class="spring"></span>
+              <span class="pick"><span class="dot"></span>测试 ▾</span>
+              <span class="pick">⚡ 智能体 ▾</span>
+              <span class="send">↑</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>D4</b><code>#e9edf1</code><span class="vtag">最深档（--bg-hover 同源）：凹陷输入区语言，边界最重</span></div>
+        <div class="scene">
+          <div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div>
+          <div class="gap"></div>
+          <div class="iw" style="--fill:#e9edf1;border-color:#c9d2da">
+            <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+            <div class="tools">
+              <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+              <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+              <span class="spring"></span>
+              <span class="pick"><span class="dot"></span>测试 ▾</span>
+              <span class="pick">⚡ 智能体 ▾</span>
+              <span class="send">↑</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>口径说明：</b>① 只动日间输入框底色（.input-wrapper 日间分支），边线/圆角/阴影/悬停聚焦三态不变（D4 边线随底加深半档）；
+    ② 夜间 3% 白罩不动；③ 共享 token --bg-input（弹窗、设置页输入框）默认不动——若想「全站日间输入框一起换」落的时候说一声；
+    ④ 另外两块夜间对照板（用户气泡 A/B1-B4、设置菜单 A/F1-F4）仍待你报字母。
+  </div>
+</body>
+</html>

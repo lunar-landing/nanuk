@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>夜间输入气泡 · 底色对照板</title>
+<style>
+  :root {
+    --stage: #080a10;            /* app 夜间底（真实值） */
+    --ink: #e6edf3;
+    --ink-2: #8c959f;
+    --ink-3: #4f566b;
+    --mint: #7ee787;
+    --amber: #e3b341;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--stage);
+    color: var(--ink);
+    font-family: Inter, "Microsoft YaHei", "PingFang SC", sans-serif;
+    padding: 34px 40px 46px;
+  }
+  .board-head h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
+  .board-head p { font-size: 12px; color: var(--ink-2); margin-top: 6px; line-height: 1.7; }
+  .sec { margin-top: 30px; }
+  .sec > .sec-t { font-size: 12px; color: var(--ink-3); margin-bottom: 12px; letter-spacing: 0.05em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 26px; }
+
+  /* ===== 变体卡：标注头 + 真实形态输入卡 ===== */
+  .vhead { font-size: 12.5px; color: var(--ink-2); margin-bottom: 9px; }
+  .vhead b { color: var(--ink); font-size: 13px; margin-right: 7px; }
+  .vhead code {
+    font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+    color: var(--mint); background: rgba(255,255,255,0.04);
+    padding: 1px 6px; border-radius: 4px; margin: 0 2px;
+  }
+  .vtag { color: var(--ink-3); font-size: 11.5px; margin-left: 6px; }
+
+  /* 输入卡骨架（对齐现役 .input-wrapper：上输入 / 下工具行双层） */
+  .iw {
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.05);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.30);
+    overflow: hidden;
+  }
+  .iw .ta {
+    padding: 14px 17px 6px;
+    font-size: 13.5px;
+    color: var(--ink-3);
+    line-height: 1.6;
+  }
+  .iw .tools {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px 11px;
+    font-size: 12px; color: var(--ink-2);
+  }
+  .iw .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .iw .spring { flex: 1; }
+  .iw .pick { white-space: nowrap; }
+  .iw .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); margin-right: 4px; vertical-align: 1px; }
+  .iw .send {
+    width: 30px; height: 30px; border-radius: 8px; flex: none;
+    background: rgba(230,237,243,0.10); color: var(--ink);
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+  }
+  /* ctx 横条（现役形态：38% + 74px 条 + 70% 刻度 + tokens） */
+  .ctx { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+  .ctx .bar { position: relative; width: 74px; height: 5px; border-radius: 2px; background: rgba(255,255,255,0.10); }
+  .ctx .bar i { position: absolute; inset: 0 auto 0 0; width: 14%; background: var(--mint); border-radius: 2px; }
+  .ctx .tick { position: absolute; left: 70%; top: -2px; width: 2px; height: 9px; background: var(--ink-2); }
+  .ctx .tok { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+  .foot { margin-top: 30px; font-size: 11.5px; color: var(--ink-3); line-height: 1.8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px; }
+  .foot b { color: var(--ink-2); }
+</style>
+</head>
+<body>
+  <div class="board-head">
+    <h1>夜间输入气泡 · 底色对照板</h1>
+    <p>舞台底 #080a10 = app 夜间真实底。卡内为真实工具行形态（含新 ctx 横条）。全部取自现有色板家族，不引入新色；
+       日间一律白底不动，仅定夜间底色。</p>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">基线对照（不选也放着比）</div>
+    <div class="grid">
+      <div>
+        <div class="vhead"><b>A</b>原型原样 <code>rgba(255,255,255,0.03)</code><span class="vtag">3% 白罩，与你判「不对」之前的原始态一致</span></div>
+        <div class="iw" style="background:rgba(255,255,255,0.03)">
+          <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+          <div class="tools">
+            <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+            <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+            <span class="spring"></span>
+            <span class="pick"><span class="dot"></span>测试 ▾</span>
+            <span class="pick">⚡ 智能体 ▾</span>
+            <span class="send">↑</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>B</b>现状 <code>#12151d</code><span class="vtag">刚落的实底（art-fill 同源），被判「不对」待比</span></div>
+        <div class="iw" style="background:#12151d">
+          <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+          <div class="tools">
+            <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+            <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+            <span class="spring"></span>
+            <span class="pick"><span class="dot"></span>测试 ▾</span>
+            <span class="pick">⚡ 智能体 ▾</span>
+            <span class="send">↑</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">候选（互斥，选一个字母直落）</div>
+    <div class="grid">
+      <div>
+        <div class="vhead"><b>C1</b><code>#14161c</code><span class="vtag">原型 --bg-pop 同源实底，浮层家族，蓝灰冷调</span></div>
+        <div class="iw" style="background:#14161c;border-color:rgba(255,255,255,0.06)">
+          <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+          <div class="tools">
+            <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+            <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+            <span class="spring"></span>
+            <span class="pick"><span class="dot"></span>测试 ▾</span>
+            <span class="pick">⚡ 智能体 ▾</span>
+            <span class="send">↑</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>C2</b><code>rgba(255,255,255,0.05)</code><span class="vtag">--bg-surface 同源白罩，5% 半透明随底联动，边线提一档</span></div>
+        <div class="iw" style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.08)">
+          <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+          <div class="tools">
+            <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+            <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+            <span class="spring"></span>
+            <span class="pick"><span class="dot"></span>测试 ▾</span>
+            <span class="pick">⚡ 智能体 ▾</span>
+            <span class="send">↑</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>C3</b><code>rgba(255,255,255,0.07)</code><span class="vtag">--inline-code 同源最亮白罩档，浮起感最强</span></div>
+        <div class="iw" style="background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.10)">
+          <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+          <div class="tools">
+            <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+            <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+            <span class="spring"></span>
+            <span class="pick"><span class="dot"></span>测试 ▾</span>
+            <span class="pick">⚡ 智能体 ▾</span>
+            <span class="send">↑</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>C4</b><code>#0b0e14</code><span class="vtag">--bg-codeblock 同源微沉，凹槽语言（比舞台底更暗半档）</span></div>
+        <div class="iw" style="background:#0b0e14;border-color:rgba(255,255,255,0.07)">
+          <div class="ta">向 Pharos 提问，或描述你想写的代码…</div>
+          <div class="tools">
+            <span class="chip">🔒 锁定</span><span class="chip">📎</span>
+            <span class="ctx"><span>14%</span><span class="bar"><i></i><span class="tick"></span></span><span class="tok">305 / 128k</span></span>
+            <span class="spring"></span>
+            <span class="pick"><span class="dot"></span>测试 ▾</span>
+            <span class="pick">⚡ 智能体 ▾</span>
+            <span class="send">↑</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>口径说明：</b>① 只比较夜间底色与边线，圆角/阴影/内容三态（hover 提亮、focus 描边）都不变；
+    ② C2/C3 白罩方案在主题底色变化时自动跟随（半透明语言），C1/C4 实底恒定；
+    ③ 选中后只落 .input-wrapper 夜间分支，日间白底与共享 token --bg-input 均不动。
+  </div>
+</body>
+</html>

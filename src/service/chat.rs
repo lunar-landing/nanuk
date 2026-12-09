@@ -1,0 +1,805 @@
+//! 会话服务（对齐 ChatService.java 859 行）：
+//! 单实例 + 会话激活模型（binding.json 唯一权威）+ 单流互斥 + 模型动态切换 + 提示词三段重组。
+//! 全局唯一实例；require(sessionId) 解析根目录 → 与当前实例 root 不同则整体重建（switchWorkspace 语义）。
+
+use anyhow::{anyhow, Result};
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, RwLock};
+use tokio::sync::Mutex as AsyncMutex;
+
+use crate::agent::{Agent, AgentEventBus, AgentStep, CallOptions};
+use crate::config::{self, Config};
+use crate::memory::{JsonMemory, Memory};
+use crate::mcp::{McpClient, McpTransport};
+use crate::model::ChatCompletions;
+use crate::service::data_store;
+use crate::service::product_tools;
+use crate::service::schedule;
+use crate::tools::ToolRegistry;
+use crate::util::{now_millis, truncate_plain};
+
+/// 资料库工具使用指引（逐字对齐 ChatService.MATERIAL_GUIDE）
+pub const MATERIAL_GUIDE: &str = "\n\n## 资料库\n可使用 material_* 工具查阅本机资料库（wiki 式目录 + 整篇文章，不切块）：\nmaterial_list 发现库 → material_tree 浏览目录 → material_search 全文检索（目录被截断、或关键词只在正文中时用）→ material_read 整篇阅读。\n当用户提及「资料 / 文档 / wiki」、询问既有约定，或任务需要背景知识时，优先检索资料库再回答；引用内容时注明来源文章路径；search 片段仅用于定位，引用必须先 read 原文。\n沉淀文档：material_create_kb 建库、material_edit 修改库名称/描述、material_write 写入文章（path 为库内相对路径，支持子目录）；用户要求保存或整理内容进资料库时主动使用。";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionInfo {
+    pub id: String,
+    pub title: String,
+    #[serde(rename = "createdAt")]
+    pub created_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<String>,
+    pub locked: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<Value>,
+}
+
+pub struct ChatService {
+    pub root: PathBuf,
+    config: RwLock<Option<Arc<Config>>>,
+    agent: RwLock<Option<Arc<Agent>>>,
+    model_cache: Mutex<HashMap<String, Arc<ChatCompletions>>>,
+    pub memory: Arc<JsonMemory>,
+    prompt_base: RwLock<String>,
+    mcp_clients: tokio::sync::Mutex<Vec<Arc<McpClient>>>,
+    pub event_bus: Arc<AgentEventBus>,
+}
+
+static SERVICE: AsyncMutex<Option<Arc<ChatService>>> = AsyncMutex::const_new(None);
+
+/// 全局桶记忆单例（所有读写共享一份缓存，避免双实例缓存漂移）
+static BUCKET: std::sync::OnceLock<Arc<JsonMemory>> = std::sync::OnceLock::new();
+
+pub fn bucket() -> Arc<JsonMemory> {
+    let _ = std::fs::create_dir_all(data_store::sessions_dir());
+    BUCKET.get_or_init(|| Arc::new(JsonMemory::new(data_store::sessions_dir()))).clone()
+}
+
+/// 统一入口（对齐 require）：校验 id 格式 → 解析根 → 实例重建或复用
+pub async fn require(session_id: &str) -> Result<Arc<ChatService>> {
+    if session_id.is_empty() || !session_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err(anyhow!("会话标识非法"));
+    }
+    // 项目内旧会话惰性迁移（binding 指向的项目打开即迁）
+    if let Some(ws) = data_store::read_binding(session_id) {
+        data_store::migrate_project_sessions(&ws);
+    }
+    let root = data_store::read_binding(session_id)
+        .unwrap_or_else(|| data_store::resolve_derived_with_migration(session_id));
+    require_for_root(root).await
+}
+
+/// 按显式根目录获取实例（镜像工作区场景）
+pub async fn require_for_root(root: PathBuf) -> Result<Arc<ChatService>> {
+    let mut guard = SERVICE.lock().await;
+    match guard.as_ref() {
+        Some(s) if s.root == root => Ok(s.clone()),
+        _ => {
+            let s = ChatService::create(root.clone())?;
+            crate::service::set_current_workspace(Some(root));
+            *guard = Some(s.clone());
+            Ok(s)
+        }
+    }
+}
+
+/// 镜像：无会话时的启动工作区（serve -w 参数）
+pub async fn set_startup_workspace(ws: Option<PathBuf>) {
+    if let Some(w) = ws {
+        crate::service::set_current_workspace(Some(w));
+    }
+}
+
+impl ChatService {
+    fn create(root: PathBuf) -> Result<Arc<ChatService>> {
+        let _ = std::fs::create_dir_all(data_store::sessions_dir());
+        Ok(Arc::new(ChatService {
+            root,
+            config: RwLock::new(None),
+            agent: RwLock::new(None),
+            model_cache: Mutex::new(HashMap::new()),
+            memory: bucket(),
+            prompt_base: RwLock::new(String::new()),
+            mcp_clients: tokio::sync::Mutex::new(Vec::new()),
+            event_bus: Arc::new(AgentEventBus::new()),
+        }))
+    }
+
+    fn config(&self) -> Result<Arc<Config>> {
+        if let Some(c) = self.config.read().unwrap().clone() {
+            return Ok(c);
+        }
+        let cfg = Arc::new(Config::load()?);
+        *self.config.write().unwrap() = Some(cfg.clone());
+        Ok(cfg)
+    }
+
+    fn model_name_of(cfg: &Config) -> String {
+        cfg.current_model().map(|m| m.name.clone()).unwrap_or_default()
+    }
+
+    /// 惰性初始化（只一次）：配置 → 模型 → Agent 装配 → 工具注册 → 技能 → MCP → 提示词重组
+    async fn ensure_agent(&self) -> Result<Arc<Agent>> {
+        if let Some(a) = self.agent.read().unwrap().clone() {
+            return Ok(a);
+        }
+        let cfg = self.config()?;
+        let model = cfg
+            .create_default_model()?
+            .ok_or_else(|| anyhow!("未配置模型，请先运行 'pharos init' 初始化配置"))?;
+        let model_arc = Arc::new(model);
+
+        let registry = Arc::new(ToolRegistry::new());
+        // 文件工具（root 为边界）
+        registry.add_all(crate::tools::build_file_tools(&self.root));
+        // 网络工具
+        registry.add_all(crate::tools::build_net_tools());
+        // 产品工具（资料库 / 长期记忆）
+        registry.add_all(product_tools::build_material_tools());
+        let ws = Some(self.root.clone());
+        registry.add_all(vec![
+            Arc::new(product_tools::MemorySaveTool { workspace: ws.clone() }),
+            Arc::new(product_tools::MemoryUpdateTool { workspace: ws.clone() }),
+            Arc::new(product_tools::MemoryForgetTool),
+            Arc::new(product_tools::MemoryListTool { workspace: ws }),
+        ]);
+        // 技能（全局目录；项目级技能同名优先，disabledSkills 跳过）
+        let skills = crate::service::skills::load_all();
+        let cfg_ref = cfg.clone();
+        let skills: Vec<_> = skills
+            .into_iter()
+            .filter(|s| !cfg_ref.disabled_skills.contains(&s.name))
+            .collect();
+        registry.set_has_skills(!skills.is_empty());
+        registry.add_all(crate::service::skills::build_skill_tools(&skills));
+        // MCP
+        {
+            let mut clients = self.mcp_clients.lock().await;
+            for server in &cfg.mcp_servers {
+                if !server.enabled {
+                    continue;
+                }
+                let headers: HashMap<String, String> = server.headers.clone();
+                let transport = match server.transport.as_str() {
+                    "stdio" => {
+                        // 当前产品配置不支持 stdio（对齐 ChatService.toMcpParameters）
+                        continue;
+                    }
+                    "http-sse" => McpTransport::HttpSse { url: server.url.clone(), headers },
+                    _ => McpTransport::StreamableHttp { url: server.url.clone(), headers },
+                };
+                if let Ok(client) = McpClient::connect(transport).await {
+                    registry.add_all(client.adapt());
+                    clients.push(client);
+                } else {
+                    eprintln!("[ChatService] MCP 服务器连接失败: {}", server.name);
+                }
+            }
+        }
+        // disabledTools 逐个移除
+        for t in &cfg.disabled_tools {
+            registry.remove(t);
+        }
+
+        // Agent
+        let agent = Agent::new(Arc::new(std::sync::RwLock::new((*model_arc).clone())), self.memory.clone(), registry, self.event_bus.clone());
+        // 系统设置「最大迭代数」（缺省 100；put_config 热重载后随重建生效）
+        if let Ok(cfg) = self.config() {
+            if let Some(mi) = cfg.max_iterations {
+                agent.set_max_iterations(mi as usize);
+            }
+        }
+
+        // 系统提示词基准：项目级 .pharos/AGENT.md（旧项目回退 .qualia/AGENT.md）→ 全局 AGENT.md 覆盖
+        let mut base = std::fs::read_to_string(self.root.join(".pharos").join("AGENT.md"))
+            .or_else(|_| std::fs::read_to_string(self.root.join(".qualia").join("AGENT.md")))
+            .unwrap_or_default();
+        if let Some(global) = config::read_global_agent_md() {
+            base = global;
+        }
+        *self.prompt_base.write().unwrap() = base;
+        self.recompose_system_prompt(&agent);
+        // 压缩预算跟随模型窗口：window/2（16k~120k 钳制），未配置窗口按 128k 估（P1-1）
+        agent.set_max_context_tokens(self.compression_budget_for(cfg.default_model.as_str()));
+        *self.agent.write().unwrap() = Some(agent.clone());
+        Ok(agent)
+    }
+
+    /// 提示词重组：promptBase + 工作区锚点 +（按需）资料库指引 + 长期记忆块
+    fn recompose_system_prompt(&self, agent: &Arc<Agent>) {
+        let base = self.prompt_base.read().unwrap().clone();
+        // 资料库指引按需注入（A1）：无任何资料库时不注入（省 ~250 token/轮）；
+        // material_* 工具保持注册——建库/写入流程不受影响，建库后下一轮自动带上指引
+        let material_guide = if crate::service::material::list_materials().is_empty() {
+            ""
+        } else {
+            MATERIAL_GUIDE
+        };
+        // 工作区锚点：路径 + 顶层条目预览（2026-12-10「空工作区」误判实录：
+        // 模型首轮对工作区零上下文，探查命令又失败 → 凭空断言「工作区是空的」）
+        let composed = format!(
+            "{}{}{}{}",
+            base,
+            workspace_block(&self.root),
+            material_guide,
+            crate::service::longterm::render_block(Some(&self.root))
+        );
+        agent.set_system_prompt(composed);
+    }
+
+    /// 压缩预算：模型窗口的一半（16k~120k 钳制），未配置窗口的模型按 128k 估（P1-1）
+    fn compression_budget_for(&self, model_name: &str) -> i64 {
+        let window = self
+            .config()
+            .ok()
+            .and_then(|cfg| cfg.models.iter().find(|m| m.name == model_name).and_then(|m| m.context_window))
+            .unwrap_or(128_000);
+        (window / 2).clamp(16_000, 120_000)
+    }
+
+    /// 当前生效压缩预算（ctx 条 contextWindow 的数据源；70% 刻度 = 真实触发线）
+    pub fn compression_budget(&self) -> i64 {
+        match self.agent.read().unwrap().as_ref().map(|a| a.max_context_tokens()) {
+            Some(v) => v,
+            None => {
+                let name = self.config().map(|c| c.default_model.clone()).unwrap_or_default();
+                self.compression_budget_for(&name).max(16_000)
+            }
+        }
+    }
+
+    /// 模型动态切换（只换 ChatModel 不重建 Agent；缓存复用）
+    pub fn switch_model(&self, name: &str) -> Result<()> {
+        let cfg = self.config()?;
+        let m = cfg.models.iter().find(|m| m.name == name).ok_or_else(|| anyhow!("未找到模型: {}", name))?;
+        let mut cache = self.model_cache.lock().unwrap();
+        let client = cache
+            .entry(name.to_string())
+            .or_insert_with(|| Arc::new(config::create_model_for(m)))
+            .clone();
+        if let Some(agent) = self.agent.read().unwrap().clone() {
+            *agent.model.write().unwrap() = (*client).clone();
+            // 换模型同步压缩预算（新窗口模型不沿用旧预算）
+            agent.set_max_context_tokens(self.compression_budget_for(name));
+        }
+        Ok(())
+    }
+
+    /// 配置热重载（对齐 reloadConfig：关 MCP、agent/config/缓存全清）
+    pub async fn reload(&self) {
+        self.mcp_clients.lock().await.clear();
+        *self.agent.write().unwrap() = None;
+        *self.config.write().unwrap() = None;
+        self.model_cache.lock().unwrap().clear();
+    }
+
+    /// 发送消息（返回流帧通道；调用方负责全局流互斥记账）
+    pub async fn send_message(
+        &self,
+        session_id: &str,
+        message: &str,
+        model: Option<&str>,
+        attachments: Vec<crate::agent::Attachment>,
+        read_only: bool,
+    ) -> Result<tokio::sync::mpsc::UnboundedReceiver<crate::agent::StreamFrame>> {
+        let agent = self.ensure_agent().await?;
+        if let Some(m) = model {
+            if !m.is_empty() {
+                self.switch_model(m)?;
+            }
+        }
+        self.recompose_system_prompt(&agent);
+        Ok(agent.call_stream(session_id, message, attachments, CallOptions { read_only }))
+    }
+
+    // ───────────────────────── 会话 CRUD ─────────────────────────
+
+    pub fn create_session(title: Option<&str>) -> SessionInfo {        let id = uuid::Uuid::new_v4().to_string();
+        SessionInfo {
+            id,
+            title: title.unwrap_or("新会话").to_string(),
+            created_at: now_millis(),
+            workspace: None,
+            locked: false,
+            messages: Vec::new(),
+        }
+    }
+
+    pub fn get_sessions(&self) -> Vec<SessionInfo> {
+        let mut out = Vec::new();
+        for sid in self.memory.list_session_dirs() {
+            let msgs = self.memory.get_session_history(&sid);
+            let created_at = msgs.first().map(|m| m.created_at).unwrap_or(0);
+            let title = read_custom_title(&sid).unwrap_or_else(|| {
+                msgs.iter()
+                    .find(|m| m.is_user())
+                    .map(|m| truncate_plain(&m.content, 20))
+                    .unwrap_or_else(|| "会话".to_string())
+            });
+            let workspace = data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string());
+            out.push(SessionInfo {
+                id: sid,
+                title,
+                created_at,
+                workspace,
+                locked: !msgs.is_empty(),
+                messages: Vec::new(),
+            });
+        }
+        out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        out
+    }
+
+    pub fn get_session(&self, session_id: &str) -> Result<SessionInfo> {
+        let msgs = self.memory.get_session_history(session_id);
+        if msgs.is_empty() && !data_store::session_dir(session_id).exists() {
+            return Err(anyhow!("会话不存在"));
+        }
+        let title = read_custom_title(session_id).unwrap_or_else(|| {
+            msgs.iter()
+                .find(|m| m.is_user())
+                .map(|m| truncate_plain(&m.content, 20))
+                .unwrap_or_else(|| "会话".to_string())
+        });
+        Ok(SessionInfo {
+            id: session_id.to_string(),
+            title,
+            created_at: msgs.first().map(|m| m.created_at).unwrap_or(0),
+            workspace: data_store::read_binding(session_id).map(|p| p.to_string_lossy().to_string()),
+            locked: !msgs.is_empty(),
+            messages: msgs.iter().map(message_to_value).collect(),
+        })
+    }
+
+    pub fn get_messages(&self, session_id: &str) -> Result<Vec<Value>> {
+        let msgs = self.memory.get_session_history(session_id);
+        if msgs.is_empty() && !data_store::session_dir(session_id).exists() {
+            return Err(anyhow!("会话不存在"));
+        }
+        Ok(msgs.iter().map(message_to_value).collect())
+    }
+
+    pub fn rename_session(&self, session_id: &str, title: &str) -> Result<()> {
+        let t = title.trim();
+        if t.chars().count() > 50 {
+            return Err(anyhow!("标题 ≤50 字符"));
+        }
+        let dir = data_store::session_dir(session_id);
+        std::fs::create_dir_all(&dir)?;
+        if t.is_empty() {
+            let _ = std::fs::remove_file(data_store::title_file(session_id)); // 空 = 恢复自动标题
+        } else {
+            crate::util::atomic_write(&data_store::title_file(session_id), t)?;
+        }
+        Ok(())
+    }
+
+    pub fn delete_session(&self, session_id: &str) -> Result<()> {
+        data_store::delete_session_artifacts(session_id);
+        self.memory.clear_session(session_id);
+        crate::service::attachment::clear_session(session_id);
+        data_store::remove_session_dir_if_empty(session_id);
+        Ok(())
+    }
+
+    /// 绑定工作区（须在首条消息前；空 = 解绑；409 由 server 层映射）
+    pub fn bind_session(&self, session_id: &str, workspace: Option<&str>, create: bool) -> Result<SessionInfo> {
+        let msgs = self.memory.get_session_history(session_id);
+        if !msgs.is_empty() {
+            return Err(anyhow!("LOCKED"));
+        }
+        match workspace {
+            Some(w) if !w.trim().is_empty() => {
+                let path = PathBuf::from(w.trim());
+                if !path.is_dir() {
+                    if create {
+                        std::fs::create_dir_all(&path).map_err(|e| anyhow!("目录创建失败: {}", e))?;
+                    } else {
+                        return Err(anyhow!("目录不存在"));
+                    }
+                }
+                data_store::write_binding(session_id, Some(&path))?;
+            }
+            _ => {
+                data_store::write_binding(session_id, None)?;
+            }
+        }
+        self.get_session(session_id)
+    }
+
+    /// 上下文信息（usedTokens 口径 = 字符×2；对齐 getContextInfo）。
+    /// 附带全会话压缩统计（批次/原始→摘要 token 合计），供输入框信号条提示窗展示压缩率。
+    pub fn context_info(&self, session_id: &str) -> Result<Value> {
+        let history = self.memory.get_session_history(session_id);
+        if history.is_empty() && !data_store::session_dir(session_id).exists() {
+            return Err(anyhow!("会话不存在"));
+        }
+        let uncompressed = self.memory.uncompressed_messages(session_id);
+        let used_tokens: i64 = uncompressed.iter().map(|m| m.content.chars().count() as i64 * 2).sum();
+        let turn_count = history.iter().filter(|m| !m.is_user()).count() as i64;
+        let session_total: i64 = history.iter().filter(|m| !m.is_user()).filter_map(|m| m.total_tokens).sum();
+        let summaries = self.memory.get_all_summaries(session_id);
+        let comp_from: i64 = summaries.iter().map(|s| s.original_tokens).sum();
+        let comp_to: i64 = summaries.iter().map(|s| s.summary_tokens).sum();
+        Ok(serde_json::json!({
+            "usedTokens": used_tokens,
+            "turnCount": turn_count,
+            "sessionTotalTokens": session_total,
+            "compressedBatches": summaries.len(),
+            "compressedFrom": comp_from,
+            "compressedTo": comp_to,
+            "contextWindow": self.compression_budget(),
+        }))
+    }
+
+    /// 每日 token 统计（缺日补 0；对齐 getDailyTokenStats）
+    pub fn daily_token_stats(&self, days: u32) -> Result<Vec<Value>> {
+        use chrono::{Datelike, Duration, Local, TimeZone};
+        let days = days.clamp(1, 90) as i64;
+        let mut by_date: HashMap<String, i64> = HashMap::new();
+        for sid in self.memory.list_session_dirs() {
+            for m in self.memory.get_session_history(&sid) {
+                if m.is_user() {
+                    continue;
+                }
+                if let Some(total) = m.total_tokens {
+                    let ms = m.created_at;
+                    if ms <= 0 {
+                        continue;
+                    }
+                    if let Some(t) = Local.timestamp_millis_opt(ms).single() {
+                        let key = format!("{:04}-{:02}-{:02}", t.year(), t.month(), t.day());
+                        *by_date.entry(key).or_insert(0) += total;
+                    }
+                }
+            }
+        }
+        let mut out = Vec::new();
+        let today = Local::now();
+        for i in (0..days).rev() {
+            let d = today - Duration::days(i);
+            let key = format!("{:04}-{:02}-{:02}", d.year(), d.month(), d.day());
+            out.push(serde_json::json!({"date": key, "tokens": by_date.get(&key).copied().unwrap_or(0)}));
+        }
+        Ok(out)
+    }
+
+    /// 运行时工具名（GET /api/chat/tools）
+    pub async fn runtime_tools(&self) -> Vec<String> {
+        match self.agent.read().unwrap().clone() {
+            Some(a) => a.registry.list().iter().map(|t| t.name().to_string()).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    /// 运行时 Agent 实际注册工具数
+    pub async fn tool_names_for_welcome(&self) -> Vec<String> {
+        // CLI/TUI 欢迎信息用：确保 agent 初始化后取工具
+        match self.ensure_agent().await {
+            Ok(a) => a.registry.list().iter().map(|t| t.name().to_string()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn is_initialized(&self) -> bool {
+        self.agent.read().unwrap().is_some()
+    }
+
+    pub async fn models_list(&self) -> Vec<Value> {
+        let cfg = self.config().unwrap_or_default();
+        cfg.models.iter().map(|m| serde_json::json!({"name": m.name, "provider": m.provider, "model": m.model})).collect()
+    }
+}
+
+fn read_custom_title(session_id: &str) -> Option<String> {
+    std::fs::read_to_string(data_store::title_file(session_id)).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+/// MemoryMessage → 历史回显 JSON（对齐 GET messages 响应：id/createdAt/role/content/attachments/steps）
+fn message_to_value(m: &crate::memory::MemoryMessage) -> Value {
+    let mut v = serde_json::json!({
+        "id": m.id,
+        "createdAt": m.created_at,
+        "role": if m.is_user() { "user" } else { "assistant" },
+        "content": m.content,
+    });
+    if !m.attachments.is_empty() {
+        let atts: Vec<Value> = m
+            .attachments
+            .iter()
+            .map(|a| {
+                serde_json::json!({
+                    "name": a.name,
+                    "type": if a.kind == "IMAGE" { "image" } else { "document" },
+                })
+            })
+            .collect();
+        v["attachments"] = Value::Array(atts);
+    }
+    let steps = m.parse_steps();
+    if !steps.is_empty() {
+        v["steps"] = serde_json::to_value(&steps).unwrap_or(Value::Null);
+    }
+    v
+}
+
+/// 定时任务专用：只读模式跑一轮，返回 (最终回答, userMsgId, assistantMsgId)
+pub async fn run_schedule_turn(session_id: &str, prompt: &str) -> Result<(String, String, String)> {
+    let service = require(session_id).await?;
+    let mut rx = service.send_message(session_id, prompt, None, Vec::new(), true).await?;
+    let mut answer = String::new();
+    while let Some(frame) = rx.recv().await {
+        match frame {
+            crate::agent::StreamFrame::Frame(r) => {
+                if r.response_type == "answer" && r.answer.is_some() {
+                    answer = r.answer.unwrap();
+                }
+            }
+            crate::agent::StreamFrame::Fatal(e) => return Err(anyhow!("{}", e)),
+        }
+    }
+    // 回读末条 user/assistant 消息 id（对齐 fillMessageRefs）
+    let history = service.memory.get_session_history(session_id);
+    let user_id = history.iter().rev().find(|m| m.is_user()).map(|m| m.id.clone()).unwrap_or_default();
+    let assistant_id = history.iter().rev().find(|m| !m.is_user()).map(|m| m.id.clone()).unwrap_or_default();
+    Ok((answer, user_id, assistant_id))
+}
+
+/// 供 CLI/TUI 欢迎信息：工具数与模型数
+pub async fn welcome_stats(port: u16) -> (usize, usize) {
+    let _ = port;
+    (0, 0)
+}
+
+/// AgentStep 导出（供 server 层 SSE 帧序列化复用）
+pub fn steps_value(steps: &[AgentStep]) -> Value {
+    serde_json::to_value(steps).unwrap_or(Value::Null)
+}
+
+// ───────────────────────── 无实例读取（全局桶直读，server 大多数端点用） ─────────────────────────
+
+/// 扫描全部会话（标题/归属/locked）
+pub fn scan_sessions() -> Vec<SessionInfo> {
+    let mem = bucket();
+    let mut out = Vec::new();
+    for sid in mem.list_session_dirs() {
+        let msgs = mem.get_session_history(&sid);
+        let created_at = msgs.first().map(|m| m.created_at).unwrap_or(0);
+        let title = std::fs::read_to_string(data_store::title_file(&sid))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| {
+                msgs.iter()
+                    .find(|m| m.is_user())
+                    .map(|m| truncate_plain(&m.content, 20))
+                    .unwrap_or_else(|| "会话".to_string())
+            });
+        let preview: Vec<serde_json::Value> = msgs
+            .iter()
+            .map(|m| serde_json::json!({"role": if m.is_user() { "user" } else { "assistant" }, "content": m.content}))
+            .collect();
+        out.push(SessionInfo {
+            id: sid.clone(),
+            title,
+            created_at,
+            workspace: data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string()),
+            locked: !msgs.is_empty(),
+            messages: preview,
+        });
+    }
+    out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    out
+}
+
+/// 单会话信息
+pub fn session_info(session_id: &str) -> Result<SessionInfo> {
+    let mem = bucket();
+    let msgs = mem.get_session_history(session_id);
+    if msgs.is_empty() && !data_store::session_dir(session_id).exists() {
+        return Err(anyhow!("会话不存在"));
+    }
+    let title = std::fs::read_to_string(data_store::title_file(session_id))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            msgs.iter()
+                .find(|m| m.is_user())
+                .map(|m| truncate_plain(&m.content, 20))
+                .unwrap_or_else(|| "会话".to_string())
+        });
+    Ok(SessionInfo {
+        id: session_id.to_string(),
+        title,
+        created_at: msgs.first().map(|m| m.created_at).unwrap_or(0),
+        workspace: data_store::read_binding(session_id).map(|p| p.to_string_lossy().to_string()),
+        locked: !msgs.is_empty(),
+        messages: msgs.iter().map(message_to_value).collect(),
+    })
+}
+
+/// 历史消息
+pub fn read_messages(session_id: &str) -> Result<Vec<Value>> {
+    let mem = bucket();
+    let msgs = mem.get_session_history(session_id);
+    if msgs.is_empty() && !data_store::session_dir(session_id).exists() {
+        return Err(anyhow!("会话不存在"));
+    }
+    Ok(msgs.iter().map(message_to_value).collect())
+}
+
+/// 上下文信息（usedTokens = 字符×2）
+pub fn read_context_info(session_id: &str, context_window: i64) -> Result<Value> {
+    let mem = bucket();
+    let history = mem.get_session_history(session_id);
+    if history.is_empty() && !data_store::session_dir(session_id).exists() {
+        return Err(anyhow!("会话不存在"));
+    }
+    let uncompressed = mem.uncompressed_messages(session_id);
+    let used_tokens: i64 = uncompressed.iter().map(|m| m.content.chars().count() as i64 * 2).sum();
+    let turn_count = history.iter().filter(|m| !m.is_user()).count() as i64;
+    let session_total: i64 = history.iter().filter(|m| !m.is_user()).filter_map(|m| m.total_tokens).sum();
+    // 压缩统计与 ChatService.context_info 同口径（提示窗压缩率展示）
+    let summaries = mem.get_all_summaries(session_id);
+    let comp_from: i64 = summaries.iter().map(|s| s.original_tokens).sum();
+    let comp_to: i64 = summaries.iter().map(|s| s.summary_tokens).sum();
+    Ok(serde_json::json!({
+        "usedTokens": used_tokens,
+        "turnCount": turn_count,
+        "sessionTotalTokens": session_total,
+        "compressedBatches": summaries.len(),
+        "compressedFrom": comp_from,
+        "compressedTo": comp_to,
+        "contextWindow": context_window,
+    }))
+}
+
+/// 每日 token 统计（缺日补 0）
+pub fn scan_token_stats(days: u32) -> Result<Vec<Value>> {
+    use chrono::{Datelike, Duration, Local, TimeZone};
+    let mem = bucket();
+    let days = days.clamp(1, 90) as i64;
+    let mut by_date: HashMap<String, i64> = HashMap::new();
+    for sid in mem.list_session_dirs() {
+        for m in mem.get_session_history(&sid) {
+            if m.is_user() {
+                continue;
+            }
+            if let Some(total) = m.total_tokens {
+                if m.created_at <= 0 {
+                    continue;
+                }
+                if let Some(t) = Local.timestamp_millis_opt(m.created_at).single() {
+                    let key = format!("{:04}-{:02}-{:02}", t.year(), t.month(), t.day());
+                    *by_date.entry(key).or_insert(0) += total;
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let today = Local::now();
+    for i in (0..days).rev() {
+        let d = today - Duration::days(i);
+        let key = format!("{:04}-{:02}-{:02}", d.year(), d.month(), d.day());
+        out.push(serde_json::json!({"date": key, "tokens": by_date.get(&key).copied().unwrap_or(0)}));
+    }
+    Ok(out)
+}
+
+/// 绑定（无实例版；LOCKED = 已有对话）
+pub fn bind_free(session_id: &str, workspace: Option<&str>, create: bool) -> Result<SessionInfo> {
+    let mem = bucket();
+    let msgs = mem.get_session_history(session_id);
+    if !msgs.is_empty() {
+        return Err(anyhow!("LOCKED"));
+    }
+    match workspace {
+        Some(w) if !w.trim().is_empty() => {
+            let path = PathBuf::from(w.trim());
+            if !path.is_dir() {
+                if create {
+                    std::fs::create_dir_all(&path).map_err(|e| anyhow!("目录创建失败: {}", e))?;
+                } else {
+                    return Err(anyhow!("目录不存在"));
+                }
+            }
+            data_store::write_binding(session_id, Some(&path))?;
+        }
+        _ => data_store::write_binding(session_id, None)?,
+    }
+    session_info(session_id)
+}
+
+/// 重命名（空 = 恢复自动标题）
+pub fn rename_free(session_id: &str, title: &str) -> Result<()> {
+    let t = title.trim();
+    if t.chars().count() > 50 {
+        return Err(anyhow!("标题 ≤50 字符"));
+    }
+    let dir = data_store::session_dir(session_id);
+    std::fs::create_dir_all(&dir)?;
+    if t.is_empty() {
+        let _ = std::fs::remove_file(data_store::title_file(session_id));
+    } else {
+        crate::util::atomic_write(&data_store::title_file(session_id), t)?;
+    }
+    Ok(())
+}
+
+/// 删除会话全部痕迹
+pub fn delete_free(session_id: &str) -> Result<()> {
+    bucket().clear_session(session_id);
+    crate::service::attachment::clear_session(session_id);
+    data_store::delete_session_artifacts(session_id);
+    Ok(())
+}
+
+/// 当前激活实例（无则 None）
+pub async fn active() -> Option<Arc<ChatService>> {
+    SERVICE.lock().await.clone()
+}
+
+#[allow(dead_code)]
+fn _keep_schedule_import() {
+    let _ = schedule::list();
+}
+
+/// 工作区锚点块：根目录 + 顶层条目预览（目录带 /，目录优先按名排序；超 40 项收敛为计数）
+fn workspace_block(root: &Path) -> String {
+    let mut s = format!("\n\n## 工作区\n当前会话工作区根目录：{}", root.display());
+    let mut dirs: Vec<String> = Vec::new();
+    let mut files: Vec<String> = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(root) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if e.path().is_dir() {
+                dirs.push(format!("{}/", name));
+            } else {
+                files.push(name);
+            }
+        }
+    }
+    dirs.sort();
+    files.sort();
+    dirs.extend(files);
+    if dirs.is_empty() {
+        s.push_str("\n顶层内容：（空目录或暂不可读）");
+        return s;
+    }
+    const CAP: usize = 40;
+    let joined = dirs
+        .iter()
+        .take(CAP)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join("、");
+    s.push_str(&format!("\n顶层内容：{}", joined));
+    if dirs.len() > CAP {
+        s.push_str(&format!("…（共 {} 项）", dirs.len()));
+    }
+    s
+}
+
+#[cfg(test)]
+mod ws_block_tests {
+    use super::*;
+
+    #[test]
+    fn workspace_block_lists_root_and_entries() {
+        let dir = std::env::temp_dir().join(format!("pharos_ws_block_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("README.md"), "x").unwrap();
+        let block = workspace_block(&dir);
+        assert!(block.contains("## 工作区"));
+        assert!(block.contains(&dir.display().to_string()));
+        assert!(block.contains("sub/"));
+        assert!(block.contains("README.md"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

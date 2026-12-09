@@ -1,0 +1,1356 @@
+//! 全部 REST/SSE 处理器（7 Controller 的 1:1 移植；DTO 字段名与 golden 对齐）。
+
+use axum::extract::{Multipart, Path as AxPath, Query, State};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::{Json};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
+use crate::config;
+use crate::service::{self, chat, data_store};
+
+// ───────────────────────── 通用 ─────────────────────────
+
+fn ok_json(v: Value) -> Response {
+    (StatusCode::OK, Json(v)).into_response()
+}
+
+fn err(status: StatusCode, message: &str, code: &str) -> Response {
+    (status, Json(json!({"success": false, "message": message, "code": code}))).into_response()
+}
+
+fn bad(message: &str) -> Response {
+    err(StatusCode::BAD_REQUEST, message, "BAD_REQUEST")
+}
+
+fn not_found(message: &str) -> Response {
+    err(StatusCode::NOT_FOUND, message, "NOT_FOUND")
+}
+
+fn busy(message: &str) -> Response {
+    err(StatusCode::CONFLICT, message, "BUSY")
+}
+
+/// 服务器内部错误统一形态
+fn internal(e: anyhow::Error) -> Response {
+    let msg = format!("{}", e);
+    if msg == "BUSY" {
+        return busy("已有任务在运行");
+    }
+    if msg == "LOCKED" {
+        return busy("会话已有对话，锁定绑定");
+    }
+    if msg.contains("不存在") {
+        return not_found(&msg);
+    }
+    (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"success": false, "message": msg}))).into_response()
+}
+
+/// 无实例时按启动镜像建实例（GET /api/chat/tools 等）
+async fn require_default() -> anyhow::Result<std::sync::Arc<chat::ChatService>> {
+    match chat::active().await {
+        Some(s) => Ok(s),
+        None => {
+            let root = service::current_workspace()
+                .or_else(config::latest_valid)
+                .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+            // 直接走 require 的实例缓存：伪造临时会话不合适，这里复用 create 逻辑
+            // （ChatService.create 私有，这里通过临时 sid 的 require 语义等价物实现）
+            let root2 = root.clone();
+            chat::require_for_root(root2).await
+        }
+    }
+}
+
+// ───────────────────────── chat ─────────────────────────
+
+#[derive(Deserialize)]
+pub struct CreateSessionBody {
+    #[serde(default)]
+    pub title: Option<String>,
+}
+
+pub async fn create_session(Json(body): Json<CreateSessionBody>) -> Response {
+    ok_json(serde_json::to_value(chat::ChatService::create_session(body.title.as_deref())).unwrap_or(json!({})))
+}
+
+pub async fn list_sessions() -> Response {
+    ok_json(serde_json::to_value(chat::scan_sessions()).unwrap_or(json!([])))
+}
+
+pub async fn get_session(AxPath(id): AxPath<String>) -> Response {
+    match chat::session_info(&id) {
+        Ok(s) => ok_json(serde_json::to_value(s).unwrap_or(json!({}))),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn get_messages(AxPath(id): AxPath<String>) -> Response {
+    match chat::read_messages(&id) {
+        Ok(v) => ok_json(Value::Array(v)),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn delete_session(AxPath(id): AxPath<String>) -> Response {
+    match chat::delete_free(&id) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct RenameBody {
+    #[serde(default)]
+    pub title: Option<String>,
+}
+
+pub async fn rename_session(AxPath(id): AxPath<String>, Json(body): Json<RenameBody>) -> Response {
+    match chat::rename_free(&id, body.title.as_deref().unwrap_or("")) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct BindBody {
+    #[serde(default)]
+    pub workspace: Option<String>,
+    #[serde(default)]
+    pub create: bool,
+}
+
+pub async fn bind_session(AxPath(id): AxPath<String>, Json(body): Json<BindBody>) -> Response {
+    if service::is_session_streaming(&id) {
+        return busy("该会话流式进行中，禁止切换绑定");
+    }
+    match chat::bind_free(&id, body.workspace.as_deref(), body.create) {
+        Ok(s) => ok_json(json!({"success": true, "session": serde_json::to_value(s).unwrap_or(json!({}))})),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextQuery {
+    #[serde(default)]
+    pub session_id: Option<String>,
+}
+
+pub async fn chat_context(Query(q): Query<ContextQuery>) -> Response {
+    let Some(sid) = q.session_id else { return bad("缺少 sessionId") };
+    // 压缩预算跟随模型窗口（P1-1）：ctx 条 contextWindow / 70% 刻度的数据源
+    let budget = chat::active()
+        .await
+        .map(|s| s.compression_budget())
+        .unwrap_or(64_000);
+    match chat::read_context_info(&sid, budget) {
+        Ok(v) => ok_json(v),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct StatsQuery {
+    #[serde(default = "default_days")]
+    pub days: u32,
+}
+
+fn default_days() -> u32 {
+    30
+}
+
+pub async fn chat_token_stats(Query(q): Query<StatsQuery>) -> Response {
+    match chat::scan_token_stats(q.days) {
+        Ok(v) => ok_json(Value::Array(v)),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn chat_tools() -> Response {
+    match require_default().await {
+        Ok(s) => {
+            let tools = if s.is_initialized() { s.runtime_tools().await } else { s.tool_names_for_welcome().await };
+            ok_json(json!(tools))
+        }
+        Err(_) => ok_json(json!([])),
+    }
+}
+
+// ───────────────────────── chat stream（SSE 双通道） ─────────────────────────
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamQuery {
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    pub message: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub read_only: Option<String>,
+}
+
+pub async fn stream_get(Query(q): Query<StreamQuery>) -> Response {
+    start_stream(q.session_id, q.message, q.model, None, q.read_only.as_deref() == Some("true")).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamBody {
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    pub message: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub attachment_ids: Option<Vec<String>>,
+    #[serde(default)]
+    pub read_only: bool,
+}
+
+pub async fn stream_post(Json(body): Json<StreamBody>) -> Response {
+    start_stream(body.session_id, body.message, body.model, body.attachment_ids, body.read_only).await
+}
+
+async fn start_stream(
+    session_id: Option<String>,
+    message: Option<String>,
+    model: Option<String>,
+    attachment_ids: Option<Vec<String>>,
+    read_only: bool,
+) -> Response {
+    let Some(sid) = session_id.filter(|s| !s.is_empty()) else { return bad("缺少 sessionId") };
+    let msg = message.unwrap_or_default();
+    let ids = attachment_ids.unwrap_or_default();
+    if msg.trim().is_empty() && ids.is_empty() {
+        return bad("消息与附件不能同时为空");
+    }
+    // 流互斥按会话粒度：同会话拒绝重复流，跨会话并行（P0-2）
+    if service::is_session_streaming(&sid) {
+        return busy("该会话已有对话进行中");
+    }
+    let service = match chat::require(&sid).await {
+        Ok(s) => s,
+        Err(e) => return internal(e),
+    };
+    // 附件回执 → Attachment（≤4）
+    let mut attachments = Vec::new();
+    if !ids.is_empty() {
+        if ids.len() > crate::service::attachment::MAX_ATTACHMENTS_PER_MESSAGE {
+            return bad("单条消息最多 4 个附件");
+        }
+        for aid in &ids {
+            match crate::service::attachment::load(&sid, aid) {
+                Ok(a) => attachments.push(a),
+                Err(e) => return bad(&format!("附件无效: {}", e)),
+            }
+        }
+    }
+
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    service::begin_stream(&sid);
+    tokio::spawn(async move {
+        let result = service
+            .send_message(&sid, &msg, model.as_deref(), attachments, read_only)
+            .await;
+        match result {
+            Ok(mut agent_rx) => {
+                while let Some(frame) = agent_rx.recv().await {
+                    if tx.send(frame).is_err() {
+                        break;
+                    }
+                }
+            }
+            Err(e) => {
+                let _ = tx.send(crate::agent::StreamFrame::Fatal(format!("{}", e)));
+            }
+        }
+        service::end_stream(&sid);
+    });
+
+    super::frames_to_sse(rx).into_response()
+}
+
+// ───────────────────────── config ─────────────────────────
+
+pub async fn get_config() -> Response {
+    let cfg = match config::Config::load() {
+        Ok(c) => c,
+        Err(e) => return internal(e),
+    };
+    let models: Vec<Value> = cfg
+        .models
+        .iter()
+        .map(|m| {
+            json!({
+                "name": m.name, "provider": m.provider, "type": m.r#type,
+                "model": m.model,
+                "baseUrl": m.base_url.clone().unwrap_or_default(),
+                "apiKey": config::mask_key(&m.api_key),
+            })
+        })
+        .collect();
+    let mcp: Vec<Value> = cfg
+        .mcp_servers
+        .iter()
+        .map(|s| json!({"name": s.name, "transport": s.transport, "url": s.url, "headers": s.headers, "enabled": s.enabled}))
+        .collect();
+    ok_json(json!({
+        "workspace": service::current_workspace().map(|p| p.to_string_lossy().to_string()),
+        "defaultModel": cfg.default_model,
+        "models": models,
+        "mcpServers": mcp,
+        "disabledSkills": cfg.disabled_skills,
+        "disabledTools": cfg.disabled_tools,
+        "derivedWorkspaceDir": cfg.derived_workspace_dir.clone(),
+        "defaultDerivedDir": config::default_workspaces_dir().to_string_lossy(),
+        "configFile": config::global_config_file().to_string_lossy(),
+        "maxIterations": cfg.max_iterations.unwrap_or(100),
+    }))
+}
+
+#[derive(Deserialize)]
+pub struct PutConfigBody {
+    #[serde(default)]
+    pub default_model: Option<String>,
+    #[serde(default, rename = "defaultModel")]
+    pub default_model2: Option<String>,
+    #[serde(default)]
+    pub models: Option<Vec<Value>>,
+    #[serde(default, rename = "mcpServers")]
+    pub mcp_servers: Option<Vec<Value>>,
+    #[serde(default, rename = "disabledSkills")]
+    pub disabled_skills: Option<Vec<String>>,
+    #[serde(default, rename = "disabledTools")]
+    pub disabled_tools: Option<Vec<String>>,
+    #[serde(default, rename = "derivedWorkspaceDir")]
+    pub derived_workspace_dir: Option<String>,
+    #[serde(default, rename = "maxIterations")]
+    pub max_iterations: Option<u32>,
+}
+
+pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
+    let mut cfg = match config::Config::load() {
+        Ok(c) => c,
+        Err(e) => return internal(e),
+    };
+    // models 合并：apiKey 为空或含 **** 保留原值（对齐 mergeModelApiKeys）
+    if let Some(models) = &body.models {
+        let mut parsed = Vec::new();
+        for m in models {
+            let name = m["name"].as_str().unwrap_or_default().to_string();
+            let mut api_key = m["apiKey"].as_str().unwrap_or_default().to_string();
+            if api_key.is_empty() || api_key.contains("****") {
+                api_key = cfg
+                    .models
+                    .iter()
+                    .find(|old| old.name == name)
+                    .map(|old| old.api_key.clone())
+                    .unwrap_or_default();
+            }
+            parsed.push(config::ModelConfig {
+                name,
+                provider: m["provider"].as_str().unwrap_or_default().to_string(),
+                r#type: m["type"].as_str().unwrap_or("pay-as-you-go").to_string(),
+                api_key,
+                model: m["model"].as_str().unwrap_or_default().to_string(),
+                base_url: Some(m["baseUrl"].as_str().unwrap_or_default().to_string()).filter(|s| !s.is_empty()),
+                context_window: m["contextWindow"].as_i64(),
+            });
+        }
+        cfg.models = parsed;
+    }
+    if let Some(dm) = body.default_model.clone().or(body.default_model2.clone()) {
+        cfg.default_model = dm;
+    }
+    if let Some(mcps) = &body.mcp_servers {
+        cfg.mcp_servers = mcps
+            .iter()
+            .map(|s| config::McpServerConfig {
+                name: s["name"].as_str().unwrap_or_default().to_string(),
+                transport: s["transport"].as_str().unwrap_or("streamable-http").to_string(),
+                url: s["url"].as_str().unwrap_or_default().to_string(),
+                headers: s["headers"]
+                    .as_object()
+                    .map(|o| o.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string())).collect())
+                    .unwrap_or_default(),
+                enabled: s["enabled"].as_bool().unwrap_or(true),
+            })
+            .collect();
+    }
+    if let Some(ds) = body.disabled_skills.clone() {
+        cfg.disabled_skills = ds;
+    }
+    if let Some(dt) = body.disabled_tools.clone() {
+        cfg.disabled_tools = dt;
+    }
+    let old_derived = cfg.derived_workspace_dir.clone();
+    if let Some(dw) = &body.derived_workspace_dir {
+        cfg.derived_workspace_dir = Some(dw.clone());
+    }
+    // 最大迭代数：1~1000 兜底钳制；None = 不动已有设置
+    if let Some(mi) = body.max_iterations {
+        cfg.max_iterations = Some(mi.clamp(1, 1000));
+    }
+    if let Err(e) = cfg.save() {
+        return internal(e);
+    }
+    // 派生工作区迁移（位置变更时全量搬移）
+    if let Some(new_dir) = &body.derived_workspace_dir {
+        if old_derived.as_deref() != Some(new_dir.as_str()) {
+            migrate_all_derived(&config::default_workspaces_dir(), &PathBuf::from(new_dir), old_derived.as_deref());
+        }
+    }
+    // 热重载
+    if let Some(s) = chat::active().await {
+        s.reload().await;
+    }
+    ok_json(json!({"success": true, "message": "配置已保存"}))
+}
+
+fn migrate_all_derived(default_root: &std::path::Path, new_root: &std::path::Path, old_custom: Option<&str>) {
+    let sources = [default_root.to_path_buf(), old_custom.map(PathBuf::from).unwrap_or_default()];
+    let _ = std::fs::create_dir_all(new_root);
+    for src in sources {
+        if !src.is_dir() || src == new_root {
+            continue;
+        }
+        if let Ok(rd) = std::fs::read_dir(&src) {
+            for e in rd.flatten() {
+                let target = new_root.join(e.file_name());
+                if !target.exists() {
+                    let _ = std::fs::rename(e.path(), target);
+                }
+            }
+        }
+    }
+}
+
+pub async fn get_agent_md() -> Response {
+    let content = config::read_global_agent_md().unwrap_or_default();
+    ok_json(json!({
+        "exists": !content.is_empty(),
+        "defaultPrompt": "你是一个智能助手。",
+        "content": content,
+    }))
+}
+
+#[derive(Deserialize)]
+pub struct AgentMdBody {
+    #[serde(default)]
+    pub content: Option<String>,
+}
+
+pub async fn put_agent_md(Json(body): Json<AgentMdBody>) -> Response {
+    let content = body.content.unwrap_or_default();
+    if content.trim().is_empty() {
+        let _ = std::fs::remove_file(config::global_agent_md());
+    } else {
+        if let Err(e) = crate::util::atomic_write(&config::global_agent_md(), &content) {
+            return internal(e);
+        }
+    }
+    // 热生效：更新 promptBase 并重组
+    if let Some(s) = chat::active().await {
+        s.reload().await;
+    }
+    ok_json(json!({"success": true, "message": "系统提示词已保存"}))
+}
+
+pub async fn get_model() -> Response {
+    let cfg = match config::Config::load() {
+        Ok(c) => c,
+        Err(e) => return internal(e),
+    };
+    match cfg.current_model() {
+        Some(m) if !m.api_key.is_empty() => ok_json(json!({
+            "configured": true,
+            "name": m.name,
+            "provider": m.provider,
+            "model": m.model,
+            "baseUrl": m.base_url.clone().unwrap_or_default(),
+            "apiKey": config::mask_key(&m.api_key),
+        })),
+        _ => ok_json(json!({"configured": false, "message": "未配置模型"})),
+    }
+}
+
+pub async fn get_mcp() -> Response {
+    let cfg = config::Config::load().unwrap_or_default();
+    let mcp: Vec<Value> = cfg
+        .mcp_servers
+        .iter()
+        .map(|s| json!({"name": s.name, "transport": s.transport, "url": s.url, "headers": s.headers, "enabled": s.enabled}))
+        .collect();
+    ok_json(Value::Array(mcp))
+}
+
+/// 内置工具清单（对齐 ConfigController 硬编码 10 个：名称沿用 Java 展示名）
+pub async fn config_tools() -> Response {
+    let tools = vec![
+        ("read", "读取文件内容，支持指定行范围", "file"),
+        ("grep", "搜索文件内容，支持正则表达式匹配", "file"),
+        ("glob", "搜索文件路径，支持glob模式匹配", "file"),
+        ("replace", "基于文本匹配替换文件内容", "file"),
+        ("write", "写入文件内容，支持覆盖、追加和插入", "file"),
+        ("delete_file", "删除工作区内的文件", "file"),
+        ("bash", "执行系统命令，包括git、npm等", "file"),
+        ("web_fetch", "抓取网页内容并转为纯文本", "network"),
+        ("baidu_search", "使用百度进行网络搜索", "network"),
+        ("http", "发送HTTP请求", "network"),
+    ];
+    let items: Vec<Value> = tools
+        .into_iter()
+        .map(|(name, description, category)| json!({"name": name, "description": description, "category": category}))
+        .collect();
+    ok_json(Value::Array(items))
+}
+
+pub async fn config_workspace() -> Response {
+    match service::current_workspace() {
+        Some(p) => {
+            let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            ok_json(json!({"path": p.to_string_lossy(), "name": name}))
+        }
+        None => (StatusCode::OK, Json(json!({"path": null, "name": null}))).into_response(),
+    }
+}
+
+/// 工作区根解析：sessionId 绑定优先，回落镜像
+fn resolve_ws_root(session_id: Option<&str>) -> Option<PathBuf> {
+    if let Some(sid) = session_id {
+        if let Some(p) = data_store::read_binding(sid) {
+            return Some(p);
+        }
+    }
+    service::current_workspace()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PathQuery {
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+}
+
+pub async fn config_files(Query(q): Query<PathQuery>) -> Response {
+    let Some(root) = resolve_ws_root(q.session_id.as_deref()) else {
+        return bad("请先选择工作区");
+    };
+    let target = match &q.path {
+        Some(p) if !p.is_empty() => {
+            let joined = root.join(p);
+            let normalized = normalize_path(&joined);
+            if !normalized.starts_with(&root) {
+                return bad("路径超出工作区范围");
+            }
+            normalized
+        }
+        _ => root.clone(),
+    };
+    if !target.is_dir() {
+        return bad("目录不存在");
+    }
+    let mut rd = match std::fs::read_dir(&target) {
+        Ok(r) => r,
+        Err(e) => return bad(&format!("读取目录失败: {}", e)),
+    };
+    let mut dirs = Vec::new();
+    let mut files = Vec::new();
+    for entry in rd.flatten() {
+        let p = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        let is_dir = p.is_dir();
+        let rel = p
+            .strip_prefix(&root)
+            .unwrap_or(&p)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let size = if is_dir { None } else { p.metadata().ok().map(|m| m.len()) };
+        let item = json!({"name": name, "path": rel, "isDirectory": is_dir, "size": size});
+        if is_dir {
+            dirs.push(item);
+        } else {
+            files.push(item);
+        }
+    }
+    dirs.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    files.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    dirs.extend(files);
+    ok_json(Value::Array(dirs))
+}
+
+fn normalize_path(p: &std::path::Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in p.components() {
+        match c {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            o => out.push(o.as_os_str()),
+        }
+    }
+    out
+}
+
+const IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "svg", "ico", "bmp"];
+const TEXT_MAX_BYTES: usize = 512 * 1024;
+
+pub async fn config_file(Query(q): Query<PathQuery>) -> Response {
+    let Some(root) = resolve_ws_root(q.session_id.as_deref()) else {
+        return bad("请先选择工作区");
+    };
+    let Some(rel) = q.path.filter(|p| !p.is_empty()) else {
+        return bad("缺少 path");
+    };
+    let full = {
+        let joined = root.join(&rel);
+        let n = normalize_path(&joined);
+        if !n.starts_with(&root) {
+            return bad("路径超出工作区范围");
+        }
+        n
+    };
+    if !full.is_file() {
+        return not_found("文件不存在");
+    }
+    let meta = match std::fs::metadata(&full) {
+        Ok(m) => m,
+        Err(e) => return bad(&format!("读取元信息失败: {}", e)),
+    };
+    let name = full.file_name().unwrap_or_default().to_string_lossy().to_string();
+    let ext = full.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    let bytes = match std::fs::read(&full) {
+        Ok(b) => b,
+        Err(e) => return bad(&format!("读取失败: {}", e)),
+    };
+    let r#type = if IMAGE_EXTS.contains(&ext.as_str()) {
+        "image"
+    } else if bytes[..bytes.len().min(8192)].contains(&0u8) {
+        "binary"
+    } else {
+        "text"
+    };
+    let mut v = json!({
+        "name": name,
+        "path": rel,
+        "size": meta.len(),
+        "type": r#type,
+    });
+    if r#type == "text" {
+        let truncated = bytes.len() > TEXT_MAX_BYTES;
+        let slice = &bytes[..bytes.len().min(TEXT_MAX_BYTES)];
+        v["content"] = Value::String(crate::util::decode_text_flexible(slice));
+        if truncated {
+            v["truncated"] = Value::Bool(true);
+        }
+    }
+    ok_json(v)
+}
+
+pub async fn config_file_raw(State(_): State<()>, Query(q): Query<PathQuery>, headers: HeaderMap) -> Response {
+    let Some(root) = resolve_ws_root(q.session_id.as_deref()) else {
+        return bad("请先选择工作区");
+    };
+    let Some(rel) = q.path.filter(|p| !p.is_empty()) else {
+        return bad("缺少 path");
+    };
+    let full = {
+        let joined = root.join(&rel);
+        let n = normalize_path(&joined);
+        if !n.starts_with(&root) {
+            return bad("路径超出工作区范围");
+        }
+        n
+    };
+    if !full.is_file() {
+        return not_found("文件不存在");
+    }
+    let bytes = match std::fs::read(&full) {
+        Ok(b) => b,
+        Err(e) => return bad(&format!("读取失败: {}", e)),
+    };
+    if bytes.len() > 20 * 1024 * 1024 {
+        return bad("超过 20MB 上限");
+    }
+    let total = bytes.len() as u64;
+    let mime = mime_guess::from_path(&full).first_or_octet_stream().to_string();
+    match super::parse_range(&headers, total) {
+        Some((start, end)) => {
+            let slice = &bytes[start as usize..=(end as usize)];
+            (
+                StatusCode::PARTIAL_CONTENT,
+                [
+                    (header::CONTENT_TYPE, mime),
+                    (header::CONTENT_RANGE, format!("bytes {}-{}/{}", start, end, total)),
+                ],
+                slice.to_vec(),
+            )
+                .into_response()
+        }
+        None => ([(header::CONTENT_TYPE, mime)], bytes).into_response(),
+    }
+}
+
+pub async fn config_file_reveal(Query(q): Query<PathQuery>) -> Response {
+    let Some(root) = resolve_ws_root(q.session_id.as_deref()) else {
+        return bad("请先选择工作区");
+    };
+    let Some(rel) = q.path.filter(|p| !p.is_empty()) else {
+        return bad("缺少 path");
+    };
+    let full = normalize_path(&root.join(&rel));
+    reveal_in_file_manager(&full);
+    ok_json(json!({"success": true}))
+}
+
+fn reveal_in_file_manager(p: &std::path::Path) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("explorer").arg("/select,").arg(p).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg("-R").arg(p).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let dir = if p.is_dir() { p.to_path_buf() } else { p.parent().unwrap_or(p).to_path_buf() };
+        let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
+    }
+}
+
+// ───────────────────────── skills ─────────────────────────
+
+fn skills_list() -> Vec<Value> {
+    let cfg = config::Config::load().unwrap_or_default();
+    crate::service::skills::load_all()
+        .into_iter()
+        .map(|s| {
+            json!({
+                "name": s.name,
+                "dir": sanitize_dir(&s.name),
+                "description": s.description,
+                "source": "global",
+                "enabled": !cfg.disabled_skills.contains(&s.name),
+                "scripts": s.scripts.iter().map(|x| x.description.clone()).collect::<Vec<_>>(),
+                "references": s.references.keys().cloned().collect::<Vec<_>>(),
+            })
+        })
+        .collect()
+}
+
+fn sanitize_dir(name: &str) -> String {
+    name.to_string()
+}
+
+pub async fn list_skills() -> Response {
+    ok_json(Value::Array(skills_list()))
+}
+
+pub async fn skill_detail(AxPath(dir): AxPath<String>) -> Response {
+    let skill_dir = config::global_skills_dir().join(&dir);
+    let skill_md = skill_dir.join("skill.md");
+    if !skill_md.is_file() {
+        return not_found("技能不存在");
+    }
+    let raw = std::fs::read_to_string(&skill_md).unwrap_or_default();
+    let (meta_map, content) = crate::service::material::parse_frontmatter_pub(&raw);
+    let name = raw
+        .lines()
+        .find_map(|l| l.strip_prefix("# ").map(|s| s.trim().to_string()))
+        .unwrap_or_else(|| dir.clone());
+    let description = meta_map.get("description").cloned().unwrap_or_default();
+    let mut scripts = Vec::new();
+    let script_dir = skill_dir.join("script");
+    if script_dir.is_dir() {
+        if let Ok(rd) = std::fs::read_dir(&script_dir) {
+            for e in rd.flatten() {
+                let p = e.path();
+                let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
+                if matches!(ext.as_str(), "py" | "js") {
+                    let content_s = std::fs::read_to_string(&p).unwrap_or_default();
+                    scripts.push(json!({
+                        "name": p.file_stem().unwrap_or_default().to_string_lossy(),
+                        "description": content_s.lines().find(|l| l.trim().starts_with("# ")).map(|l| l.trim()[2..].trim().to_string()).unwrap_or_default(),
+                        "file": p.file_name().unwrap_or_default().to_string_lossy(),
+                        "content": content_s,
+                    }));
+                }
+            }
+        }
+    }
+    let mut references = Vec::new();
+    let refs_dir = skill_dir.join("references");
+    if refs_dir.is_dir() {
+        if let Ok(rd) = std::fs::read_dir(&refs_dir) {
+            for e in rd.flatten() {
+                if e.path().is_file() {
+                    references.push(json!({
+                        "name": e.file_name().to_string_lossy(),
+                        "content": std::fs::read_to_string(e.path()).unwrap_or_default(),
+                    }));
+                }
+            }
+        }
+    }
+    ok_json(json!({
+        "name": name,
+        "dir": dir,
+        "description": description,
+        "meta": meta_map,
+        "content": content,
+        "scripts": scripts,
+        "references": references,
+    }))
+}
+
+#[derive(Deserialize)]
+pub struct MarketQuery {
+    #[serde(default)]
+    pub q: Option<String>,
+}
+
+pub async fn skills_market_search(Query(q): Query<MarketQuery>) -> Response {
+    match crate::service::skill_market::search(q.q.as_deref().unwrap_or("")).await {
+        Ok(v) => ok_json(Value::Array(v)),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct InstallBody {
+    #[serde(default)]
+    pub id: Option<String>,
+}
+
+pub async fn skills_market_install(Json(body): Json<InstallBody>) -> Response {
+    let Some(id) = body.id else { return bad("缺少 id") };
+    match crate::service::skill_market::install(&id).await {
+        Ok(name) => {
+            if let Some(s) = chat::active().await {
+                s.reload().await;
+            }
+            ok_json(json!({"success": true, "name": name, "message": "安装成功"}))
+        }
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+pub async fn skill_reveal(AxPath(name): AxPath<String>) -> Response {
+    let dir = config::global_skills_dir().join(&name);
+    if !dir.is_dir() {
+        return not_found("技能不存在");
+    }
+    reveal_in_file_manager(&dir);
+    ok_json(json!({"success": true}))
+}
+
+pub async fn delete_skill(AxPath(name): AxPath<String>) -> Response {
+    match crate::service::skill_market::uninstall(&name) {
+        Ok(_) => ok_json(json!({"success": true, "message": format!("已删除 {}", name)})),
+        Err(e) => internal(e),
+    }
+}
+
+// ───────────────────────── workspace ─────────────────────────
+
+pub async fn workspace_info() -> Response {
+    let current = service::current_workspace().map(|p| {
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        json!({"path": p.to_string_lossy(), "name": name})
+    });
+    let recent: Vec<Value> = config::list_recent()
+        .into_iter()
+        .map(|(path, name, exists, last_opened)| json!({"path": path, "name": name, "exists": exists, "lastOpened": last_opened}))
+        .collect();
+    ok_json(json!({
+        "current": current,
+        "recent": recent,
+        "streaming": service::is_streaming(),
+    }))
+}
+
+#[derive(Deserialize)]
+pub struct BrowseQuery {
+    #[serde(default)]
+    pub path: Option<String>,
+}
+
+pub async fn workspace_browse(Query(q): Query<BrowseQuery>) -> Response {
+    let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
+    match q.path.filter(|p| !p.is_empty()) {
+        None => {
+            // 盘符列表 + home（Windows 探测 A-Z）
+            let mut dirs = Vec::new();
+            if cfg!(windows) {
+                for letter in b'A'..=b'Z' {
+                    let drive = format!("{}:\\", letter as char);
+                    if std::path::Path::new(&drive).exists() {
+                        dirs.push(json!({"name": drive, "path": drive}));
+                    }
+                }
+            } else {
+                dirs.push(json!({"name": "/", "path": "/"}));
+            }
+            ok_json(json!({"path": "", "parent": Value::Null, "dirs": dirs, "home": home}))
+        }
+        Some(p) => {
+            let dir = PathBuf::from(&p);
+            if !dir.is_dir() {
+                return bad("目录不存在");
+            }
+            let parent = dir.parent().map(|x| x.to_string_lossy().to_string());
+            let mut dirs = Vec::new();
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for e in rd.flatten() {
+                    let path = e.path();
+                    if !path.is_dir() {
+                        continue;
+                    }
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.starts_with('.') || name.starts_with('$') {
+                        continue;
+                    }
+                    dirs.push(json!({"name": name, "path": path.to_string_lossy()}));
+                }
+            }
+            dirs.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+            ok_json(json!({"path": p, "parent": parent, "dirs": dirs}))
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct SwitchBody {
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub create: bool,
+}
+
+pub async fn workspace_switch(Json(body): Json<SwitchBody>) -> Response {
+    if service::is_streaming() {
+        return busy("流式进行中，禁止切换工作区");
+    }
+    let Some(p) = body.path.filter(|s| !s.trim().is_empty()) else {
+        return bad("缺少 path");
+    };
+    let dir = PathBuf::from(p.trim());
+    if !dir.is_dir() {
+        if body.create {
+            if std::fs::create_dir_all(&dir).is_err() {
+                return ok_json(json!({"success": false, "code": "NOT_FOUND"}));
+            }
+        } else {
+            return ok_json(json!({"success": false, "code": "NOT_FOUND"}));
+        }
+    }
+    let abs = std::fs::canonicalize(&dir).unwrap_or(dir);
+    config::record_workspace(&abs);
+    service::set_current_workspace(Some(abs.clone()));
+    let name = abs.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    ok_json(json!({
+        "success": true,
+        "changed": true,
+        "workspace": {"path": abs.to_string_lossy(), "name": name},
+    }))
+}
+
+// ───────────────────────── attachments ─────────────────────────
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachQuery {
+    #[serde(default)]
+    pub session_id: Option<String>,
+}
+
+pub async fn upload_attachment(Query(q): Query<AttachQuery>, mut multipart: Multipart) -> Response {
+    let Some(sid) = q.session_id.filter(|s| !s.is_empty()) else {
+        return bad("缺少 sessionId");
+    };
+    let mut name = String::new();
+    let mut bytes: Option<Vec<u8>> = None;
+    while let Ok(Some(field)) = multipart.next_field().await {
+        if field.name() == Some("file") {
+            name = field.file_name().unwrap_or("file").to_string();
+            bytes = field.bytes().await.ok().map(|b| b.to_vec());
+        }
+    }
+    let Some(bytes) = bytes else { return bad("缺少 file 字段") };
+    match crate::service::attachment::store(&sid, &name, &bytes) {
+        Ok(info) => ok_json(serde_json::to_value(info).unwrap_or(json!({}))),
+        Err(e) => ok_json(json!({"id": "", "name": name, "status": "failed", "error": format!("{}", e)})),
+    }
+}
+
+pub async fn attachment_file(AxPath((sid, filename)): AxPath<(String, String)>) -> Response {
+    let safe = crate::util::sanitize_image_name(&filename);
+    match crate::service::attachment::find_image_by_name(&sid, &safe) {
+        Some((bytes, ct)) => (
+            [
+                (header::CONTENT_TYPE, ct),
+                (header::CACHE_CONTROL, "public, max-age=3600".to_string()),
+            ],
+            bytes,
+        )
+            .into_response(),
+        None => not_found("图片不存在"),
+    }
+}
+
+pub async fn attachment_info(AxPath(id): AxPath<String>, Query(q): Query<AttachQuery>) -> Response {
+    let Some(sid) = q.session_id.filter(|s| !s.is_empty()) else {
+        return bad("缺少 sessionId");
+    };
+    match crate::service::attachment::info(&sid, &id) {
+        Ok(info) => ok_json(serde_json::to_value(info).unwrap_or(json!({}))),
+        Err(e) => internal(e),
+    }
+}
+
+// ───────────────────────── materials ─────────────────────────
+
+use crate::service::material;
+
+pub async fn list_materials() -> Response {
+    ok_json(serde_json::to_value(material::list_materials()).unwrap_or(json!([])))
+}
+
+#[derive(Deserialize)]
+pub struct CreateMaterialBody {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
+pub async fn create_material(Json(body): Json<CreateMaterialBody>) -> Response {
+    match material::create_material(body.name.as_deref().unwrap_or(""), body.description.as_deref().unwrap_or("")) {
+        Ok(info) => ok_json(serde_json::to_value(info).unwrap_or(json!({}))),
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+pub async fn patch_material(AxPath(id): AxPath<String>, Json(body): Json<CreateMaterialBody>) -> Response {
+    match material::patch_material(&id, body.name.clone(), body.description.clone()) {
+        Ok(info) => ok_json(serde_json::to_value(info).unwrap_or(json!({}))),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn delete_material(AxPath(id): AxPath<String>) -> Response {
+    match material::delete_material(&id) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn material_tree(AxPath(id): AxPath<String>) -> Response {
+    match material::tree(&id) {
+        Ok(t) => ok_json(serde_json::to_value(t).unwrap_or(json!({}))),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderBody {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default, rename = "parentPath")]
+    pub parent_path: Option<String>,
+}
+
+pub async fn material_create_folder(AxPath(id): AxPath<String>, Json(body): Json<FolderBody>) -> Response {
+    match material::create_folder(&id, body.name.as_deref().unwrap_or(""), body.parent_path.as_deref()) {
+        Ok(path) => ok_json(json!({"path": path})),
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadQuery {
+    #[serde(default, rename = "parentPath")]
+    pub parent_path: Option<String>,
+}
+
+pub async fn material_upload(AxPath(id): AxPath<String>, Query(q): Query<UploadQuery>, mut multipart: Multipart) -> Response {
+    let mut results = Vec::new();
+    // 上传落点：query 优先，FormData 的 parentPath 字段兜底（前端走表单字段，此前被当文件处理且目录丢失）
+    let mut parent = q.parent_path.clone();
+    while let Ok(Some(field)) = multipart.next_field().await {
+        match field.file_name() {
+            Some(fname) => {
+                let name = fname.to_string();
+                let Ok(bytes) = field.bytes().await else { continue };
+                match material::upload_file(&id, &name, &bytes, parent.as_deref()) {
+                    Ok(info) => results.push(serde_json::to_value(info).unwrap_or(json!({"name": name, "ok": false}))),
+                    Err(e) => results.push(json!({"name": name, "ok": false, "error": format!("{}", e)})),
+                }
+            }
+            None => {
+                if field.name() == Some("parentPath") {
+                    if let Ok(text) = field.text().await {
+                        if !text.trim().is_empty() {
+                            parent = Some(text);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    ok_json(json!({"results": results}))
+}
+
+#[derive(Deserialize)]
+pub struct MaterialPathQuery {
+    #[serde(default)]
+    pub path: Option<String>,
+}
+
+pub async fn material_read(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>) -> Response {
+    let Some(path) = q.path else { return bad("缺少 path") };
+    match material::read_article(&id, &path) {
+        Ok(a) => ok_json(serde_json::to_value(a).unwrap_or(json!({}))),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn material_create_article(AxPath(id): AxPath<String>, Json(body): Json<FolderBody>) -> Response {
+    match material::create_article(&id, body.name.as_deref().unwrap_or(""), body.parent_path.as_deref()) {
+        Ok(path) => ok_json(json!({"path": path})),
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct WriteArticleBody {
+    #[serde(default)]
+    pub content: Option<String>,
+}
+
+pub async fn material_write(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>, Json(body): Json<WriteArticleBody>) -> Response {
+    let Some(path) = q.path else { return bad("缺少 path") };
+    let Some(content) = body.content else { return bad("缺少 content") };
+    match material::write_article(&id, &path, &content, "unknown") {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct RenameNodeBody {
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+pub async fn material_rename(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>, Json(body): Json<RenameNodeBody>) -> Response {
+    let Some(path) = q.path else { return bad("缺少 path") };
+    let Some(name) = body.name else { return bad("缺少 name") };
+    match material::rename_node(&id, &path, &name) {
+        Ok(new_path) => ok_json(json!({"success": true, "path": new_path})),
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+pub async fn material_delete_node(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>) -> Response {
+    let Some(path) = q.path else { return bad("缺少 path") };
+    match material::delete_node(&id, &path) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+pub async fn material_original(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>) -> Response {
+    let Some(path) = q.path else { return bad("缺少 path") };
+    match material::original_path(&id, &path) {
+        Ok(p) => {
+            let bytes = match std::fs::read(&p) {
+                Ok(b) => b,
+                Err(e) => return bad(&format!("读取失败: {}", e)),
+            };
+            let mime = mime_guess::from_path(&p).first_or_octet_stream().to_string();
+            let inline = p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("pdf")).unwrap_or(false);
+            let disposition = if inline { "inline" } else { "attachment" };
+            let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
+            (
+                [
+                    (header::CONTENT_TYPE, mime),
+                    (
+                        header::CONTENT_DISPOSITION,
+                        format!("{}; filename=\"{}\"", disposition, name.replace('"', "")),
+                    ),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
+        Err(e) => internal(e),
+    }
+}
+
+// ───────────────────────── memories ─────────────────────────
+
+pub async fn list_memories() -> Response {
+    let memories: Vec<Value> = crate::service::longterm::list()
+        .iter()
+        .map(|m| serde_json::to_value(m).unwrap_or(json!({})))
+        .collect();
+    ok_json(json!({
+        "memories": memories,
+        "projectScopes": crate::service::longterm::project_scopes(),
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateMemoryBody {
+    #[serde(default)]
+    pub content: Option<String>,
+    #[serde(default, rename = "type")]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub scope: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub links: Option<Vec<Value>>,
+}
+
+pub async fn create_memory(Json(body): Json<CreateMemoryBody>) -> Response {
+    let links = body
+        .links
+        .unwrap_or_default()
+        .into_iter()
+        .map(|l| crate::service::longterm::MemoryLink {
+            to: l["to"].as_str().unwrap_or_default().to_string(),
+            rel: l["rel"].as_str().unwrap_or_default().to_string(),
+        })
+        .collect();
+    match crate::service::longterm::save(
+        body.content.as_deref().unwrap_or(""),
+        body.kind.as_deref().unwrap_or("project"),
+        body.scope.as_deref(),
+        body.source.as_deref(),
+        links,
+        service::current_workspace().as_deref(),
+    ) {
+        Ok(m) => ok_json(serde_json::to_value(m).unwrap_or(json!({}))),
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+pub async fn update_memory(AxPath(id): AxPath<String>, Json(body): Json<CreateMemoryBody>) -> Response {
+    let links = body.links.map(|ls| {
+        ls.into_iter()
+            .map(|l| crate::service::longterm::MemoryLink {
+                to: l["to"].as_str().unwrap_or_default().to_string(),
+                rel: l["rel"].as_str().unwrap_or_default().to_string(),
+            })
+            .collect()
+    });
+    match crate::service::longterm::update(&id, body.content, body.kind, body.scope, links) {
+        Ok(m) => ok_json(serde_json::to_value(m).unwrap_or(json!({}))),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct EnabledBody {
+    #[serde(default)]
+    pub enabled: bool,
+}
+
+pub async fn memory_enabled(AxPath(id): AxPath<String>, Json(body): Json<EnabledBody>) -> Response {
+    match crate::service::longterm::set_enabled(&id, body.enabled) {
+        Ok(m) => ok_json(serde_json::to_value(m).unwrap_or(json!({}))),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn delete_memory(AxPath(id): AxPath<String>) -> Response {
+    match crate::service::longterm::delete(&id) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+// ───────────────────────── schedules ─────────────────────────
+
+pub async fn list_schedules() -> Response {
+    ok_json(serde_json::to_value(crate::service::schedule::list()).unwrap_or(json!([])))
+}
+
+#[derive(Deserialize)]
+pub struct CreateScheduleBody {
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub prompt: Option<String>,
+    #[serde(default)]
+    pub cron: Option<String>,
+    #[serde(default, rename = "cronText")]
+    pub cron_text: Option<String>,
+    #[serde(default)]
+    pub enabled: Option<bool>,
+}
+
+pub async fn create_schedule(Json(body): Json<CreateScheduleBody>) -> Response {
+    match crate::service::schedule::create(
+        body.title,
+        body.prompt.unwrap_or_default(),
+        body.cron.unwrap_or_default(),
+        body.cron_text,
+    ) {
+        Ok(def) => ok_json(serde_json::to_value(def).unwrap_or(json!({}))),
+        Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+pub async fn update_schedule(AxPath(id): AxPath<String>, Json(body): Json<CreateScheduleBody>) -> Response {
+    match crate::service::schedule::update(
+        &id,
+        body.enabled,
+        body.cron.clone(),
+        body.cron_text.clone(),
+        body.title.clone(),
+    ) {
+        Ok(def) => ok_json(serde_json::to_value(def).unwrap_or(json!({}))),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn delete_schedule(AxPath(id): AxPath<String>) -> Response {
+    match crate::service::schedule::delete(&id) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn run_schedule(AxPath(id): AxPath<String>) -> Response {
+    match crate::service::schedule::trigger_now(&id) {
+        Ok(_) => (StatusCode::ACCEPTED, Json(json!({"success": true}))).into_response(),
+        Err(e) => {
+            let msg = format!("{}", e);
+            if msg == "BUSY" {
+                busy("对话进行中，稍后再试")
+            } else {
+                bad(&msg)
+            }
+        }
+    }
+}

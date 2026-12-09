@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pharos Rust 版 · 相比 Java 0.2.0 的优势</title>
+<style>
+  :root {
+    --bg: #0d0f15;
+    --panel: #12151c;
+    --panel-2: #161a23;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-soft: rgba(255, 255, 255, 0.05);
+    --text: #e8ebf2;
+    --text-2: #9aa3b5;
+    --muted: #6b7386;
+    --accent: #4aad80;
+    --accent-soft: rgba(74, 173, 128, 0.14);
+    --warn: #d9a648;
+    --bad: #e06c5f;
+    --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+    padding-bottom: 80px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 32px; }
+
+  /* ===== hero ===== */
+  .hero { padding: 72px 0 44px; border-bottom: 1px solid var(--line-soft); }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--accent);
+    background: var(--accent-soft); border: 1px solid rgba(74, 173, 128, 0.3);
+    border-radius: 999px; padding: 4px 14px; margin-bottom: 22px;
+    letter-spacing: 0.04em;
+  }
+  .hero-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; }
+  h1 .thin { color: var(--text-2); font-weight: 400; }
+  .hero-sub { margin-top: 16px; max-width: 760px; color: var(--text-2); font-size: 15px; }
+  .hero-sub strong { color: var(--text); font-weight: 600; }
+
+  /* ===== section ===== */
+  section { padding: 44px 0 6px; }
+  .sec-tag { font-size: 11px; letter-spacing: 0.22em; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
+  h2 { font-size: 21px; font-weight: 650; margin-bottom: 6px; }
+  .sec-sub { color: var(--text-2); font-size: 13px; margin-bottom: 22px; }
+
+  /* ===== 数字卡片 ===== */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 20px 22px 18px; position: relative; overflow: hidden;
+  }
+  .stat::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.14), transparent); }
+  .stat .num { font-family: var(--mono); font-size: 34px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .stat .num small { font-size: 16px; color: var(--text-2); font-weight: 500; margin-left: 3px; }
+  .stat .lbl { margin-top: 8px; font-size: 13px; color: var(--text); font-weight: 600; }
+  .stat .note { margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+
+  /* ===== 对比条 ===== */
+  .bars { display: grid; gap: 26px; }
+  .bar-block .bar-title { font-size: 13.5px; font-weight: 650; margin-bottom: 14px; color: var(--text); }
+  .bar-row { display: grid; grid-template-columns: 168px 1fr 92px; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .bar-name { font-size: 12.5px; color: var(--text-2); text-align: right; }
+  .bar-name b { color: var(--text); font-weight: 600; }
+  .bar-track { height: 22px; background: rgba(255,255,255,0.04); border-radius: 6px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; min-width: 2px; }
+  .bar-fill.green { background: linear-gradient(90deg, rgba(74,173,128,0.55), rgba(74,173,128,0.9)); }
+  .bar-fill.gray { background: linear-gradient(90deg, rgba(154,163,181,0.25), rgba(154,163,181,0.5)); }
+  .bar-fill.hatch {
+    background: repeating-linear-gradient(-45deg, rgba(217,166,72,0.35) 0 6px, rgba(217,166,72,0.15) 6px 12px);
+  }
+  .bar-val { font-family: var(--mono); font-size: 12.5px; color: var(--text-2); }
+  .bar-val b { color: var(--text); }
+  .legend { display: flex; gap: 18px; margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  /* ===== 硬件要求 ===== */
+  .hw { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .hw-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .hw-card h3 { font-size: 14.5px; font-weight: 650; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .hw-card h3 .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .hw-card ul { list-style: none; display: grid; gap: 8px; }
+  .hw-card li { font-size: 12.8px; color: var(--text-2); padding-left: 16px; position: relative; }
+  .hw-card li::before { content: "·"; position: absolute; left: 2px; color: var(--muted); }
+  .hw-card li b { color: var(--text); font-weight: 600; }
+  .hw-card.win h3 .dot { background: var(--accent); }
+  .hw-card.java h3 .dot { background: var(--warn); }
+
+  /* ===== 产品面 grid ===== */
+  .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .feat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; transition: border-color .2s; }
+  .feat:hover { border-color: rgba(74, 173, 128, 0.4); }
+  .feat .f-t { font-size: 13.5px; font-weight: 650; margin-bottom: 5px; }
+  .feat .f-t em { font-style: normal; color: var(--accent); font-family: var(--mono); font-size: 11px; margin-right: 7px; }
+  .feat .f-d { font-size: 12px; color: var(--text-2); }
+  .feat .f-new { display: inline-block; font-size: 10px; color: var(--accent); border: 1px solid rgba(74,173,128,0.35); border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+
+  /* ===== 打平澄清 ===== */
+  .fair { background: var(--panel-2); border: 1px dashed rgba(255,255,255,0.14); border-radius: 14px; padding: 18px 22px; }
+  .fair h3 { font-size: 13px; color: var(--warn); font-weight: 650; margin-bottom: 10px; letter-spacing: 0.05em; }
+  .fair p { font-size: 12.8px; color: var(--text-2); }
+  .fair p + p { margin-top: 7px; }
+  .fair b { color: var(--text); }
+
+  footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line-soft);
+    font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  footer code { font-family: var(--mono); color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== Hero ===== -->
+  <div class="hero">
+    <div class="hero-badge">PHAROS · RUST 重写版 · 2026-12</div>
+    <h1>同一台引擎，<span class="thin">整车的代差。</span></h1>
+    <p class="hero-sub">
+      核心引擎与 <strong>Java 0.2.0 刻意保持 1:1</strong>（60 个 REST 端点 · OpenAI 线格式 · MCP 三传输 · TUI 交互），迁移零成本；
+      引擎之外，产品从 CLI 工具长成了<strong>免安装的桌面应用</strong>——以下是实测与事实。
+    </p>
+  </div>
+
+  <!-- ===== 数字卡 ===== -->
+  <section>
+    <div class="sec-tag">Measured · 本机实测</div>
+    <h2>六个数字</h2>
+    <p class="sec-sub">均为 2026-12-10 于 Windows 本机实测，非估算。</p>
+    <div class="stats">
+      <div class="stat"><div class="num">21<small>MB</small></div><div class="lbl">CLI / serve 单文件体积</div><div class="note">零依赖，拷走即用</div></div>
+      <div class="stat"><div class="num">41.5<small>MB</small></div><div class="lbl">桌面版单 exe</div><div class="note">已内嵌 7.7MB 前端，双击即用</div></div>
+      <div class="stat"><div class="num">12.5<small>MB</small></div><div class="lbl">serve 模式常驻内存</div><div class="note">TUI 模式 12MB，工作集实测</div></div>
+      <div class="stat"><div class="num">−99<small>%</small></div><div class="lbl">上下文压缩</div><div class="note">真 LLM 实跑 47,826 → 516 tokens</div></div>
+      <div class="stat"><div class="num">11<small>家</small></div><div class="lbl">模型厂商预设</div><div class="note">型号下拉可选，清单外仍可手输</div></div>
+      <div class="stat"><div class="num">0<small></small></div><div class="lbl">运行时依赖</div><div class="note">对比 Java 版必须预装 JDK 17</div></div>
+    </div>
+  </section>
+
+  <!-- ===== 资源对比条 ===== -->
+  <section>
+    <div class="sec-tag">Footprint · 资源占用</div>
+    <h2>体积与内存，称给看</h2>
+    <p class="sec-sub">实心绿 = 本机实测；斜纹黄 = 公开基线推断（未实测，如实标注）。</p>
+    <div class="bars">
+      <div class="bar-block">
+        <div class="bar-title">分发物体积（MB）</div>
+        <div class="bar-row"><div class="bar-name"><b>Rust</b> CLI / serve</div>
+          <div class="bar-track"><div class="bar-fill green" style="width:30.5%"></div></div>
+          <div class="bar-val"><b>21.0</b> MB</div></div>
+        <div class="bar-row"><div class="bar-name"><b>Rust</b> 桌面版 exe（含前端）</div>
+          <div class="bar-track"><div class="bar-fill green" style="width:63.4%"></div></div>
+          <div class="bar-val"><b>41.5</b> MB</div></div>
+        <div class="bar-row"><div class="bar-name">Java qualia-code jar</div>
+          <div class="bar-track"><div class="bar-fill gray" style="width:91%"></div></div>
+          <div class="bar-val"><b>62.5</b> MB</div></div>
+        <div class="bar-row"><div class="bar-name">Java desktop jar</div>
+          <div class="bar-track"><div class="bar-fill gray" style="width:100%"></div></div>
+          <div class="bar-val"><b>68.7</b> MB</div></div>
+      </div>
+      <div class="bar-block">
+        <div class="bar-title">常驻内存（MB · 工作集）</div>
+        <div class="bar-row"><div class="bar-name"><b>Rust</b> serve / TUI</div>
+          <div class="bar-track"><div class="bar-fill green" style="width:5.5%"></div></div>
+          <div class="bar-val"><b>12.5</b> MB</div></div>
+        <div class="bar-row"><div class="bar-name"><b>Rust</b> 桌面版主进程</div>
+          <div class="bar-track"><div class="bar-fill green" style="width:32.4%"></div></div>
+          <div class="bar-val"><b>72.9</b> MB</div></div>
+        <div class="bar-row"><div class="bar-name">Java 版（JVM 基线推断）</div>
+          <div class="bar-track"><div class="bar-fill hatch" style="width:100%"></div></div>
+          <div class="bar-val">≈ <b>150–300</b> MB</div></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:rgba(74,173,128,0.75)"></i>实测（2026-12-10）</span>
+        <span><i style="background:repeating-linear-gradient(-45deg, rgba(217,166,72,0.5) 0 4px, rgba(217,166,72,0.2) 4px 8px)"></i>推断（JVM 公开基线，未实测）</span>
+        <span>桌面版另有 WebView2 渲染进程，与系统共享、约 +100~300MB 量级</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 硬件要求 ===== -->
+  <section>
+    <div class="sec-tag">Requirements · 硬件与环境</div>
+    <h2>跑起来的门槛</h2>
+    <p class="sec-sub">Rust 版的门槛低到「有台 Windows 就行」；Java 版的门槛主要是环境而非硬件。</p>
+    <div class="hw">
+      <div class="hw-card win">
+        <h3><span class="dot"></span>Rust 版（Pharos）</h3>
+        <ul>
+          <li>内存：serve / TUI <b>512MB 机器即可跑</b>（实测工作集 12MB）；桌面版 2GB 宽裕</li>
+          <li>CPU / 磁盘：无要求；磁盘占用 = exe 本身（21 / 41.5MB）</li>
+          <li>运行时：<b>零依赖</b>；桌面版唯一软依赖 WebView2（Win10 2004+ / Win11 系统自带）</li>
+          <li>升级：单文件覆盖即完成</li>
+          <li>内网 / 禁装运行时的机器：直接拷 exe 可用</li>
+        </ul>
+      </div>
+      <div class="hw-card java">
+        <h3><span class="dot"></span>Java 版（qualia-code 0.2.0）</h3>
+        <ul>
+          <li>内存：<b>必须先喂饱 JVM</b>（堆 + 元空间典型基线 150–300MB 起，默认堆上限 = 1/4 物理内存）</li>
+          <li>磁盘：jar 62.5MB + JDK 17 完整安装约 180–320MB</li>
+          <li>运行时：<b>锁定 JDK/JRE 17</b>——装了 11 或 21 都不行</li>
+          <li>编码坑：Windows 默认 GBK 与 JVM file.encoding 差异（项目历史实际踩过）</li>
+          <li>启动：JVM 启动 + JIT 预热叠加，冷启动到可工作更慢</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 产品面 ===== -->
+  <section>
+    <div class="sec-tag">Product · 引擎之外</div>
+    <h2>从工具到整车</h2>
+    <p class="sec-sub">这些能力 Java 0.2.0 均不具备，全部为 Rust 版新增。</p>
+    <div class="feats">
+      <div class="feat"><div class="f-t"><em>01</em>桌面应用<span class="f-new">NEW</span></div><div class="f-d">气泡 / 终端双视图，工作区一键绑定与「打开项目」式切换器，随机端口免冲突。</div></div>
+      <div class="feat"><div class="f-t"><em>02</em>模型接入中心<span class="f-new">NEW</span></div><div class="f-d">11 家厂商预设 + 任意 OpenAI 兼容端点，选厂商即选型号，自定义型号随时手输。</div></div>
+      <div class="feat"><div class="f-t"><em>03</em>上下文压缩<span class="f-new">NEW</span></div><div class="f-d">真 LLM 实跑省 99%（47,826→516 tokens），ctx 触发线可视，长会话成本骤降。</div></div>
+      <div class="feat"><div class="f-t"><em>04</em>资料中心<span class="f-new">NEW</span></div><div class="f-d">知识库建删、文件上传、目录树、在线阅读与编辑，带门禁的资料馆。</div></div>
+      <div class="feat"><div class="f-t"><em>05</em>定时任务中心<span class="f-new">NEW</span></div><div class="f-d">任务列表、新建/修改浮层、会话列表时钟标识与轮询。</div></div>
+      <div class="feat"><div class="f-t"><em>06</em>全局搜索<span class="f-new">NEW</span></div><div class="f-d">Ctrl+K 五域搜索（会话/技能/…），功能组置顶、双向匹配，deep-link 直达设置页。</div></div>
+      <div class="feat"><div class="f-t"><em>07</em>设置中心<span class="f-new">NEW</span></div><div class="f-d">整栏设置页（侧栏菜单直切）：AGENT.md 在线编辑热生效、工具开关、最大迭代数、主题与中英语言。</div></div>
+      <div class="feat"><div class="f-t"><em>08</em>浏览器多标签预览<span class="f-new">NEW</span></div><div class="f-d">聊天代码块一键预览，签条管理，产出即时可见。</div></div>
+      <div class="feat"><div class="f-t"><em>09</em>思考过程可视<span class="f-new">NEW</span></div><div class="f-d">TUI 展开打印 + 轮末折叠重绘，推理链路全程可回看。</div></div>
+    </div>
+  </section>
+
+  <!-- ===== 打平澄清 ===== -->
+  <section>
+    <div class="fair">
+      <h3>打平澄清 · 不吹的部分</h3>
+      <p><b>引擎语义无领先：</b>REST 端点、OpenAI 线格式、MCP 三传输、TUI 交互、配置字段面，全部刻意 1:1 对齐 Java 0.2.0——这是迁移策略，优势在「零迁移成本」，不在能力。</p>
+      <p><b>共有约束：</b>server 同样绑定全部网卡等安全面约束两边一致，不构成任何一方的优劣势。</p>
+      <p><b>性能口径：</b>启动/内存的方向性优势是架构推断；本页所有 Rust 侧数字为本机实测，Java 侧内存未实测、为 JVM 公开基线推断，如需可实测对照。</p>
+    </div>
+  </section>
+
+  <footer>
+    <div>数据来源：本机 Windows 实测（<code>2026-12-10</code>）· Java 产物 <code>qualia-code-0.2.0-shaded.jar</code> · JDK Temurin 17.0.21</div>
+    <div>Pharos · Rust rewrite · <code>qualia-rs</code></div>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,54 @@
+[package]
+name = "pharos"
+version = "0.3.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Pharos - AI coding assistant (Rust rewrite, 1:1 of Java 0.2.0)"
+
+[lib]
+name = "pharos"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pharos"
+path = "src/main.rs"
+
+[dependencies]
+# 异步运行时与 HTTP 服务
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["multipart"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+futures = "0.3"
+
+# HTTP 客户端（模型 API / MCP / 搜索 / 技能市场）
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "blocking"] }
+
+# 序列化
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# 通用
+anyhow = "1"
+async-trait = "0.1"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["clock"] }
+regex = "1"
+base64 = "0.22"
+encoding_rs = "0.8"
+mime_guess = "2"
+
+# 文件与检索
+glob = "0.3"
+walkdir = "2"
+
+# 定时任务 / 压缩包 / XML / PDF
+cron = "0.12"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+roxmltree = "0.20"
+pdf-extract = "0.7"
+
+# 命令行与终端
+clap = { version = "4", features = ["derive"] }
+reedline = "0.38"
+crossterm = "0.28"
+unicode-width = "0.1"

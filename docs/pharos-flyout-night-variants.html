@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>设置悬浮菜单 · 夜间底色对照板</title>
+<style>
+  :root {
+    --stage: #080a10;
+    --sidebar: #0d0f15;
+    --ink: #e6edf3;
+    --ink-2: #8c959f;
+    --ink-3: #4f566b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--stage);
+    color: var(--ink);
+    font-family: Inter, "Microsoft YaHei", "PingFang SC", sans-serif;
+    padding: 34px 40px 46px;
+  }
+  .board-head h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
+  .board-head p { font-size: 12px; color: var(--ink-2); margin-top: 6px; line-height: 1.7; }
+  .sec { margin-top: 30px; }
+  .sec > .sec-t { font-size: 12px; color: var(--ink-3); margin-bottom: 12px; letter-spacing: 0.05em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 28px; }
+
+  .vhead { font-size: 12.5px; color: var(--ink-2); margin-bottom: 9px; }
+  .vhead b { color: var(--ink); font-size: 13px; margin-right: 7px; }
+  .vhead code {
+    font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+    color: #7ee787; background: rgba(255,255,255,0.04);
+    padding: 1px 6px; border-radius: 4px; margin: 0 2px;
+  }
+  .vtag { color: var(--ink-3); font-size: 11.5px; margin-left: 6px; }
+
+  /* ===== 场景：右缘聊天切片 + 侧栏条 + 展开的悬浮菜单 ===== */
+  .scene {
+    position: relative;
+    height: 210px;
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+  }
+  .scene .chat-strip {
+    flex: 1;
+    background: var(--stage);
+    padding: 16px 14px;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--ink-3);
+  }
+  .scene .chat-strip .ln { height: 7px; border-radius: 2px; background: rgba(255,255,255,0.05); margin-bottom: 9px; }
+  .scene .chat-strip .ln.w60 { width: 60%; }
+  .scene .chat-strip .ln.w85 { width: 85%; }
+  .scene .side {
+    width: 150px; flex: none;
+    background: var(--sidebar);
+    border-left: 1px solid rgba(255,255,255,0.05);
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 8px;
+  }
+  .scene .setrow {
+    display: flex; align-items: center; gap: 7px;
+    padding: 8px 9px; border-radius: 7px;
+    font-size: 12px; color: var(--ink-2);
+    background: rgba(255,255,255,0.04);
+  }
+  .scene .setrow .ic { margin-left: auto; color: var(--ink-3); font-size: 11px; letter-spacing: 3px; }
+
+  .fly {
+    position: absolute;
+    right: 24px; bottom: 44px;
+    width: 158px;
+    padding: 5px;
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .fly .fi {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 9px; border-radius: 6px;
+  }
+  .fly .fi.hov { background: rgba(255,255,255,0.05); color: var(--ink); }
+  .fly .fi .g { margin-left: auto; }
+  .fly .sw {
+    margin-left: auto; width: 24px; height: 14px; border-radius: 7px;
+    background: rgba(230,237,243,0.10); border: 1px solid rgba(255,255,255,0.08); position: relative;
+  }
+  .fly .sw::after { content: ""; position: absolute; top: 1.5px; left: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--ink-2); }
+
+  .foot { margin-top: 30px; font-size: 11.5px; color: var(--ink-3); line-height: 1.8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px; }
+  .foot b { color: var(--ink-2); }
+</style>
+</head>
+<body>
+  <div class="board-head">
+    <h1>设置悬浮菜单 · 夜间底色对照板</h1>
+    <p>场景 = 侧栏底部设置行 + 菜单向上展开（真实层级：菜单叠在侧栏 #0d0f15 与聊天区 #080a10 之上）。
+       现状 --bg-pop #14161c 与侧栏只亮半档，存在感弱。色值取自现有色板家族；日间纯白浮层不动。</p>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">基线（现状，放着比）</div>
+    <div class="grid">
+      <div>
+        <div class="vhead"><b>A</b>现状 <code>#14161c</code><span class="vtag">--bg-pop 同源，叠侧栏仅亮半档，边界主要靠边线阴影</span></div>
+        <div class="scene">
+          <div class="chat-strip"><div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div><div class="ln w85"></div></div>
+          <div class="side"><div class="setrow">⚙ 设置 <span class="ic">🕐 📖</span></div></div>
+          <div class="fly" style="background:#14161c;border:1px solid rgba(255,255,255,0.05);box-shadow:0 8px 28px rgba(0,0,0,0.45)">
+            <div class="fi">⚙ 系统</div>
+            <div class="fi hov">◐ 外观 <span class="sw"></span></div>
+            <div class="fi">文 语言 <span class="g" style="color:var(--ink-3)">中文</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">候选（互斥，选一个字母直落）</div>
+    <div class="grid">
+      <div>
+        <div class="vhead"><b>F1</b><code>#1a2030</code><span class="vtag">实底亮一档（--art-fill-2 同源，与气泡板 B2 同值可成套）</span></div>
+        <div class="scene">
+          <div class="chat-strip"><div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div><div class="ln w85"></div></div>
+          <div class="side"><div class="setrow">⚙ 设置 <span class="ic">🕐 📖</span></div></div>
+          <div class="fly" style="background:#1a2030;border:1px solid rgba(255,255,255,0.08);box-shadow:0 8px 28px rgba(0,0,0,0.45)">
+            <div class="fi">⚙ 系统</div>
+            <div class="fi hov">◐ 外观 <span class="sw"></span></div>
+            <div class="fi">文 语言 <span class="g" style="color:var(--ink-3)">中文</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>F2</b><code>#21262d</code><span class="vtag">再亮一档（--t-line 家族借作面），浮起感最明确</span></div>
+        <div class="scene">
+          <div class="chat-strip"><div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div><div class="ln w85"></div></div>
+          <div class="side"><div class="setrow">⚙ 设置 <span class="ic">🕐 📖</span></div></div>
+          <div class="fly" style="background:#21262d;border:1px solid rgba(255,255,255,0.09);box-shadow:0 8px 28px rgba(0,0,0,0.45)">
+            <div class="fi">⚙ 系统</div>
+            <div class="fi hov">◐ 外观 <span class="sw"></span></div>
+            <div class="fi">文 语言 <span class="g" style="color:var(--ink-3)">中文</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>F3</b>毛玻璃 <code>rgba(20,22,28,0.88)</code><span class="vtag">半透明 + 背后 blur，透出下层内容轮廓（Raycast 语言）</span></div>
+        <div class="scene">
+          <div class="chat-strip"><div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div><div class="ln w85"></div></div>
+          <div class="side"><div class="setrow">⚙ 设置 <span class="ic">🕐 📖</span></div></div>
+          <div class="fly" style="background:rgba(20,22,28,0.88);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.10);box-shadow:0 8px 28px rgba(0,0,0,0.45)">
+            <div class="fi">⚙ 系统</div>
+            <div class="fi hov">◐ 外观 <span class="sw"></span></div>
+            <div class="fi">文 语言 <span class="g" style="color:var(--ink-3)">中文</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>F4</b><code>#e6edf3</code> 反白浮层<span class="vtag">亮底深字（日间语言反串夜间），与气泡板 B4 同语言可成套</span></div>
+        <div class="scene">
+          <div class="chat-strip"><div class="ln w85"></div><div class="ln"></div><div class="ln w60"></div><div class="ln w85"></div></div>
+          <div class="side"><div class="setrow">⚙ 设置 <span class="ic">🕐 📖</span></div></div>
+          <div class="fly" style="background:#e6edf3;border:1px solid rgba(255,255,255,0.20);box-shadow:0 8px 28px rgba(0,0,0,0.55)">
+            <div class="fi" style="color:#3a4250">⚙ 系统</div>
+            <div class="fi hov" style="background:rgba(16,20,28,0.08);color:#10141c">◐ 外观 <span class="sw" style="background:rgba(16,20,28,0.12);border-color:rgba(16,20,28,0.15)"></span></div>
+            <div class="fi" style="color:#3a4250">文 语言 <span class="g" style="color:#8c959f">中文</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>口径说明：</b>① 只动夜间 .settings-flyout 的底色/边线/阴影（F3 另含 backdrop-blur），条目 hover、开关、字号不变；
+    ② 日间仍走 --bg-pop 纯白，不受影响；③ 注意：模型下拉、技能菜单等浮层与设置菜单共用 --bg-pop，
+    若选 F1/F2 可选「只改设置菜单」或「全部浮层一起换」，落的时候说一声即可。
+  </div>
+</body>
+</html>

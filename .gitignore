@@ -1,0 +1,16 @@
+# Rust 构建产物（GNU /target；MSVC 隔离目录 /target-msvc）
+/target
+/target-msvc
+
+# 桌面（Tauri）构建产物
+desktop/pharos-desktop/src-tauri/target
+
+# 前端依赖与构建产物
+node_modules/
+ui/dist/
+
+# 临时文件
+.tmp-mem.json
+
+# 日志
+*.log

@@ -1,0 +1,30 @@
+{
+	"messages":[
+		{
+			"content":"Hello",
+			"createdAt":1796523796448,
+			"id":"688db524-6278-4bde-bce2-5205cd0a59d9",
+			"role":"USER",
+			"sequence":1,
+			"sessionId":"3d05a627-1f77-4e1c-9a03-e5fd81c6870e"
+		},
+		{
+			"completionTokens":40,
+			"content":"Hello! How can I help you today? I can explore your workspace files, search documentation libraries, run commands, or answer questions—just let me know what you'd like to do.",
+			"createdAt":1796523797941,
+			"durationMs":1493,
+			"id":"b3e916c3-4bb8-4042-806a-b48a57520b46",
+			"promptTokens":3537,
+			"reasoningContent":"",
+			"role":"ASSISTANT",
+			"sequence":2,
+			"sessionId":"3d05a627-1f77-4e1c-9a03-e5fd81c6870e",
+			"steps":[
+				
+			],
+			"stepsJson":"[]",
+			"totalTokens":3577
+		}
+	],
+	"sessionId":"3d05a627-1f77-4e1c-9a03-e5fd81c6870e"
+}

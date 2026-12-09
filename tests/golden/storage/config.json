@@ -1,0 +1,24 @@
+{
+ "models": [
+  {
+   "baseUrl": "",
+   "apiKey": "MASKED",
+   "provider": "zhipu",
+   "name": "测试",
+   "model": "glm-5.3-flash",
+   "type": "token-plan"
+  }
+ ],
+ "defaultModel": "测试",
+ "mcpServers": [
+  {
+   "name": "open-ontology",
+   "transport": "streamable-http",
+   "url": "http://127.0.0.1:8080/api/open/mcp",
+   "enabled": true,
+   "headers": {
+    "Authorization": "MASKED"
+   }
+  }
+ ]
+}

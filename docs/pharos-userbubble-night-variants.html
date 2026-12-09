@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>用户消息气泡 · 夜间底色对照板</title>
+<style>
+  :root {
+    --stage: #080a10;            /* app 夜间底（真实值） */
+    --ink: #e6edf3;
+    --ink-2: #8c959f;
+    --ink-3: #4f566b;
+    --mint: #7ee787;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--stage);
+    color: var(--ink);
+    font-family: Inter, "Microsoft YaHei", "PingFang SC", sans-serif;
+    padding: 34px 40px 46px;
+  }
+  .board-head h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
+  .board-head p { font-size: 12px; color: var(--ink-2); margin-top: 6px; line-height: 1.7; }
+  .sec { margin-top: 30px; }
+  .sec > .sec-t { font-size: 12px; color: var(--ink-3); margin-bottom: 12px; letter-spacing: 0.05em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 26px; }
+
+  .vhead { font-size: 12.5px; color: var(--ink-2); margin-bottom: 9px; }
+  .vhead b { color: var(--ink); font-size: 13px; margin-right: 7px; }
+  .vhead code {
+    font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+    color: var(--mint); background: rgba(255,255,255,0.04);
+    padding: 1px 6px; border-radius: 4px; margin: 0 2px;
+  }
+  .vtag { color: var(--ink-3); font-size: 11.5px; margin-left: 6px; }
+
+  /* ===== 迷你对话：AI 平铺行（去气泡化现状）+ 用户气泡右对齐 ===== */
+  .chat { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px; }
+  .ai { font-size: 13px; line-height: 1.7; color: var(--ink-2); max-width: 85%; }
+  .chat .urow { display: flex; justify-content: flex-end; }
+  .ub {
+    max-width: 78%;
+    padding: 10px 14px;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--ink);
+    word-break: break-word;
+    border-radius: 14px 14px 5px 14px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+
+  .foot { margin-top: 30px; font-size: 11.5px; color: var(--ink-3); line-height: 1.8; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 14px; }
+  .foot b { color: var(--ink-2); }
+</style>
+</head>
+<body>
+  <div class="board-head">
+    <h1>用户消息气泡 · 夜间底色对照板</h1>
+    <p>舞台底 #080a10 = app 夜间真实底；AI 回复行按现状平铺无气泡，只比较右侧用户气泡的夜间底色与边线。
+       色值全部取自现有色板家族（D 例外，走「亮气泡反色」语言）；日间 #eff2f5 一律不动。</p>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">基线（现状 = 原型同值，放着比）</div>
+    <div class="grid">
+      <div>
+        <div class="vhead"><b>A</b>现状 <code>rgba(177,186,196,0.12)</code><span class="vtag">12% 蓝灰罩 + 16% 边线，与原型 --bg-bubble-user 同值</span></div>
+        <div class="chat">
+          <div class="ai">已切换到终端视图，输入行底栏会显示上下文占用。</div>
+          <div class="urow"><div class="ub" style="background:rgba(177,186,196,0.12);border:1px solid rgba(230,237,243,0.16)">把 ctx 换成原型里的横条形态，占用条再粗一点</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">候选（互斥，选一个字母直落）</div>
+    <div class="grid">
+      <div>
+        <div class="vhead"><b>B1</b><code>rgba(177,186,196,0.20)</code><span class="vtag">同色相加浓到 20%，只提存在感不换语言</span></div>
+        <div class="chat">
+          <div class="ai">已切换到终端视图，输入行底栏会显示上下文占用。</div>
+          <div class="urow"><div class="ub" style="background:rgba(177,186,196,0.20);border:1px solid rgba(230,237,243,0.18)">把 ctx 换成原型里的横条形态，占用条再粗一点</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>B2</b><code>#1a2030</code><span class="vtag">实底面板（--art-fill-2 同源），蓝灰亮一档、恒定不随底联动</span></div>
+        <div class="chat">
+          <div class="ai">已切换到终端视图，输入行底栏会显示上下文占用。</div>
+          <div class="urow"><div class="ub" style="background:#1a2030;border:1px solid rgba(230,237,243,0.14)">把 ctx 换成原型里的横条形态，占用条再粗一点</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>B3</b><code>rgba(255,255,255,0.06)</code><span class="vtag">中性白罩（--inline-code 家族），去蓝灰倾向更安静</span></div>
+        <div class="chat">
+          <div class="ai">已切换到终端视图，输入行底栏会显示上下文占用。</div>
+          <div class="urow"><div class="ub" style="background:rgba(255,255,255,0.06);border:1px solid rgba(230,237,243,0.14)">把 ctx 换成原型里的横条形态，占用条再粗一点</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="vhead"><b>B4</b><code>#e6edf3</code> 亮气泡反色<span class="vtag">亮底深字强对比（ChatGPT 夜间同款语言），无边框</span></div>
+        <div class="chat">
+          <div class="ai">已切换到终端视图，输入行底栏会显示上下文占用。</div>
+          <div class="urow"><div class="ub" style="background:#e6edf3;color:#10141c;border:none">把 ctx 换成原型里的横条形态，占用条再粗一点</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>口径说明：</b>① 只动夜间 .msg.user .bubble 的底色与边线，圆角（右下小尾角）/阴影/字号不变；
+    ② 日间仍为 #eff2f5 白灰底，不受影响；③ 上一轮误落在输入框的 #12151d 已还原，输入框维持 3% 白罩原样。
+  </div>
+</body>
+</html>

@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>消息尾部变更清单 · 样式对照板 v1</title>
+<style>
+/* ===== 应用真值 token（qualia-rs ui/src/styles/index.css 平移，双主题） ===== */
+:root{
+  --bg-app:#080a10;
+  --board:#0d1016;
+  --card:#131820;
+  --surface:rgba(255,255,255,0.05);
+  --hover:rgba(255,255,255,0.04);
+  --line:rgba(255,255,255,0.05);
+  --line2:rgba(255,255,255,0.1);
+  --line-act:rgba(230,237,243,0.42);
+  --ink:#e4e9f2;
+  --ink2:#8f97ae;
+  --mut:#4f566b;
+  --ok:#34d399;
+  --warn:#f59e0b;
+  --err:#f87171;
+  --ic-md:#519aba; --ic-html:#d9704a; --ic-code:#3d85c6; --ic-css:#8250b8; --ic-img:#7a8493;
+  --hair:inset 0 1px 0 rgba(255,255,255,0.05);
+  --lift:0 4px 12px rgba(0,0,0,0.45);
+  --seg-track:rgba(255,255,255,0.05);
+  --seg-thumb:rgba(230,237,243,0.14);
+  --mono:'JetBrains Mono','Cascadia Code',Consolas,'Courier New',monospace;
+  --sans:'Inter Variable','Inter','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+}
+body.light-theme{
+  --bg-app:#ffffff;
+  --board:#f3f5f8;
+  --card:#ffffff;
+  --surface:#ffffff;
+  --hover:#e9edf1;
+  --line:#d0d7de;
+  --line2:#b6c0ca;
+  --line-act:rgba(31,35,40,0.3);
+  --ink:#1f2328;
+  --ink2:#57657a;
+  --mut:#8c959f;
+  --ok:#059669;
+  --warn:#b45309;
+  --err:#cf222e;
+  --hair:inset 0 1px 0 rgba(255,255,255,0.85);
+  --lift:0 4px 12px rgba(31,35,40,0.09);
+  --seg-track:#eff1f4;
+  --seg-thumb:#ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--board);color:var(--ink);font-family:var(--sans);font-size:13px;transition:background .2s,color .2s}
+.wrap{max-width:1060px;margin:0 auto;padding:30px 28px 44px}
+
+/* ===== 板头 ===== */
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:10px}
+h1{font-size:17px;font-weight:700;letter-spacing:.2px}
+.sub{color:var(--ink2);font-size:12px;margin-top:5px;line-height:1.7}
+.seg{display:flex;background:var(--seg-track);border-radius:8px;padding:3px;flex:none}
+.seg button{border:none;background:transparent;color:var(--ink2);font-size:11.5px;padding:5px 14px;border-radius:6px;cursor:pointer;font-family:var(--sans);transition:all .15s}
+.seg button.on{background:var(--seg-thumb);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.cmp{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0 8px}
+.cc{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--bg-app)}
+.cc .t{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;border-radius:5px;background:var(--surface);border:1px solid var(--line);color:var(--ink2);font:700 10px var(--mono);margin-right:6px}
+.cc .n{font-size:11.5px;font-weight:600;display:inline}
+.cc .a{color:var(--mut);font-size:10.5px;margin-top:5px;line-height:1.5}
+.cc.base{border-color:var(--line-act)}
+
+/* ===== 变体分区 ===== */
+.vsec{margin-top:30px}
+.vhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.vtag{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;border-radius:6px;background:var(--surface);border:1px solid var(--line);font:700 11px var(--mono);color:var(--ink)}
+.vname{font-size:13px;font-weight:700}
+.vaxis{color:var(--mut);font-size:11px;margin-top:1px}
+.vmetas{margin-left:auto;display:flex;gap:6px}
+.vmetas span{border:1px solid var(--line);border-radius:100px;padding:3px 9px;font:500 10px var(--mono);color:var(--ink2);white-space:nowrap}
+.vnote{color:var(--mut);font-size:11px;line-height:1.7;margin-top:9px;max-width:760px}
+.vnote b{color:var(--ink2);font-weight:600}
+
+/* ===== 消息上下文 mock（应用消息列 ≈690px） ===== */
+.mock{background:var(--bg-app);border:1px solid var(--line);border-radius:12px;padding:18px 22px 20px}
+.mcol{max-width:690px}
+.mlab{font:500 9.5px var(--mono);color:var(--mut);letter-spacing:.4px;margin-bottom:10px;text-transform:uppercase}
+.ans{font-size:13.5px;line-height:1.85;color:var(--ink)}
+.mtime{font:400 10px var(--mono);color:var(--mut);margin-top:7px}
+.mrec{margin-top:8px}
+
+/* ===== 类型色块（fileTypeMeta 同源） ===== */
+.tile{width:16px;height:16px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;background:color-mix(in srgb,currentColor 14%,transparent);font-family:var(--mono);font-size:7.5px;font-weight:700;letter-spacing:-.3px}
+.t-code{color:var(--ic-code)} .t-html{color:var(--ic-html)} .t-md{color:var(--ic-md)} .t-css{color:var(--ic-css)} .t-img{color:var(--ic-img)} .t-txt{color:var(--ink2)}
+.opw{color:var(--ok)} .ope{color:var(--warn)} .opd{color:var(--mut)}
+.pv{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:4px;border:none;background:transparent;padding:0;cursor:pointer;color:var(--ink2);font-size:10.5px;font-family:var(--sans);transition:color .12s}
+.pv:hover{color:var(--ink)}
+.pv svg{width:8.5px;height:8.5px}
+
+/* ===== B 基线：现状 1:1 克隆 ===== */
+.cfd{display:grid;grid-template-columns:repeat(auto-fill,230px);gap:8px;margin-top:2px}
+.cfd-card{height:62px;min-width:0;padding:9px 11px;border-radius:10px;display:flex;flex-direction:column;justify-content:space-between;background:var(--card);border:1px solid var(--line);transition:border-color .12s,box-shadow .12s,transform .12s}
+.cfd-card:hover{border-color:var(--line-act);box-shadow:var(--lift);transform:translateY(-1px)}
+.cfd-r1,.cfd-r2{display:flex;align-items:center;gap:7px;min-width:0}
+.cfd-name{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--ink);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfd-op{flex-shrink:0;font-size:10.5px}
+.cfd-dir{font-family:var(--mono);font-size:10px;color:var(--mut);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfd-card.delete{border-style:dashed}
+.cfd-card.delete .cfd-name{color:var(--mut);text-decoration:line-through}
+.cfd-card.delete:hover{border-color:var(--line);box-shadow:none;transform:none}
+
+/* ===== A 行式清单 ===== */
+.st{margin-top:2px}
+.st-row{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:8px;transition:background .12s}
+.st-row:hover{background:var(--hover)}
+.st-dir{font-family:var(--mono);font-size:10.5px;color:var(--mut);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-name{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--ink);white-space:nowrap}
+.st-op{flex:none;font-size:10.5px;margin-left:2px}
+.st-row.del .st-name{color:var(--mut);text-decoration:line-through}
+.st-row.del{opacity:.78}
+
+/* ===== B' diffstat 行 ===== */
+.df-row{display:flex;align-items:center;gap:9px;height:30px;padding:0 10px;border-radius:8px;transition:background .12s}
+.df-row:hover{background:var(--hover)}
+.df-num{flex:none;font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums;min-width:74px;text-align:right;white-space:nowrap}
+.df-num .p{color:var(--ok)} .df-num .m{color:var(--err)}
+.df-bar{flex:none;width:56px;height:4px;border-radius:2px;background:var(--hover);overflow:hidden;display:flex}
+.df-bar .g{background:var(--ok);height:100%}
+.df-bar .r{background:var(--err);height:100%}
+.df-row.del .st-name{color:var(--mut);text-decoration:line-through}
+.df-row.del .df-bar .g{width:0!important}
+
+/* ===== C 胶囊流 ===== */
+.pls{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pl{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border-radius:100px;background:var(--surface);border:1px solid var(--line);cursor:pointer;transition:border-color .12s,background .12s}
+body.light-theme .pl{background:#fff}
+.pl:hover{border-color:var(--line-act);background:var(--hover)}
+.pl .pl-n{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ink);white-space:nowrap}
+.pl .pl-o{font-size:10px;white-space:nowrap}
+.pl .pl-s{color:var(--mut);font-size:10px}
+.pl.del{border-style:dashed;cursor:default;opacity:.8}
+.pl.del .pl-n{color:var(--mut);text-decoration:line-through}
+.pl .tile{width:14px;height:14px;font-size:6.5px}
+
+/* ===== D 汇总条 + 折叠清单 ===== */
+.sum{display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:8px;background:var(--card);border:1px solid var(--line);cursor:pointer;user-select:none;transition:border-color .12s;margin-top:2px;box-shadow:var(--hair)}
+.sum:hover{border-color:var(--line2)}
+.sum .s-n{font-size:11.5px;font-weight:600;color:var(--ink)}
+.sum .s-c{font-size:10.5px}
+.sum .s-sep{color:var(--mut);font-size:10px}
+.sum .chev{color:var(--mut);font-size:9px;transition:transform .15s}
+.sum.open .chev{transform:rotate(90deg)}
+.fold{display:none;margin-top:4px}
+.fold.show{display:block}
+
+/* ===== 板尾 ===== */
+.tail{margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
+.tail h2{font-size:12.5px;font-weight:700;color:var(--ink2);letter-spacing:.4px;margin-bottom:8px}
+.tail p{font-size:11.5px;color:var(--ink2);line-height:1.85;max-width:860px;margin-bottom:6px}
+.tail p b{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <h1>消息尾部变更清单 · 样式对照板 v1</h1>
+      <div class="sub">现状 ChangedFiles.vue（230×62 定宽卡网格）与四个重设计方向并排，数据为本仓库真实文件；op 色语义（写入绿 / 修改琥珀 / 删除灰删线）与 .icon-* 类型色词汇全部变体保持一致，双主题同源令牌。</div>
+    </div>
+    <div class="seg">
+      <button id="thN" class="on">夜间</button>
+      <button id="thL">日间</button>
+    </div>
+  </div>
+
+  <div class="cmp">
+    <div class="cc base"><span class="t">基线</span><span class="n">现状卡网格</span><div class="a">230×62 卡 · 2~3 列<br>类型块+名+动作 / 面包屑+预览</div></div>
+    <div class="cc"><span class="t">A</span><span class="n">行式清单</span><div class="a">git status 气质<br>一文件一行 30px · 无框</div></div>
+    <div class="cc"><span class="t">B</span><span class="n">diffstat 行</span><div class="a">补「改了多少」维度<br>±数字 + 双色比例条</div></div>
+    <div class="cc"><span class="t">C</span><span class="n">胶囊流</span><div class="a">融进消息流 · 最轻<br>整颗胶囊可点开预览</div></div>
+    <div class="cc"><span class="t">D</span><span class="n">汇总条折叠</span><div class="a">默认一条汇总<br>展开才是清单（可点试）</div></div>
+  </div>
+
+  <!-- ============ 基线 ============ -->
+  <section class="vsec">
+    <div class="vhead">
+      <span class="vtag">基线</span>
+      <div><div class="vname">现状 · 定宽卡网格</div><div class="vaxis">ChangedFiles.vue 1:1 克隆 · 数据为真实文件示意</div></div>
+      <div class="vmetas"><span>62px/文件</span><span>信息：类型+路径+动作</span></div>
+    </div>
+    <div class="mock"><div class="mcol">
+      <div class="mlab">消息上下文（示意）</div>
+      <p class="ans">已把三处改动落完：变更清单列距按台面宽度自适应，面包屑折叠规则对齐地址栏，顺手删掉了废弃的 legacy 样式；每张卡上点「预览」直接看效果。</p>
+      <div class="mtime">14:32</div>
+      <div class="mrec cfd">
+        <div class="cfd-card edit" title="ui/src/components/ChangedFiles.vue">
+          <div class="cfd-r1"><span class="tile t-code">VUE</span><span class="cfd-name">ChangedFiles.vue</span><span class="cfd-op ope">修改</span></div>
+          <div class="cfd-r2"><span class="cfd-dir">ui › src › components</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        </div>
+        <div class="cfd-card edit" title="ui/src/components/MessageItem.vue">
+          <div class="cfd-r1"><span class="tile t-code">VUE</span><span class="cfd-name">MessageItem.vue</span><span class="cfd-op ope">修改</span></div>
+          <div class="cfd-r2"><span class="cfd-dir">ui › src › components</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        </div>
+        <div class="cfd-card write" title="ui/src/utils/steps.ts">
+          <div class="cfd-r1"><span class="tile t-code">TS</span><span class="cfd-name">steps.ts</span><span class="cfd-op opw">写入</span></div>
+          <div class="cfd-r2"><span class="cfd-dir">ui › src › utils</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        </div>
+        <div class="cfd-card write" title="docs/pharos-prototype-v040.html">
+          <div class="cfd-r1"><span class="tile t-html">&lt;/&gt;</span><span class="cfd-name">pharos-prototype-v040.html</span><span class="cfd-op opw">写入</span></div>
+          <div class="cfd-r2"><span class="cfd-dir">docs</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        </div>
+        <div class="cfd-card write" title="docs/preview.md">
+          <div class="cfd-r1"><span class="tile t-md">MD</span><span class="cfd-name">preview.md</span><span class="cfd-op opw">写入</span></div>
+          <div class="cfd-r2"><span class="cfd-dir">docs</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        </div>
+        <div class="cfd-card delete" title="ui/src/styles/legacy.css">
+          <div class="cfd-r1"><span class="tile t-css">CSS</span><span class="cfd-name">legacy.css</span><span class="cfd-op opd">删除</span></div>
+          <div class="cfd-r2"><span class="cfd-dir">ui › src › styles</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="vnote"><b>现状口径：</b>卡宽恒 230px，长文件名在卡内截断（见 pharos-prototype-v040.html）；每文件恒占 62px 高，6 个文件吃掉约两排卡的空间，视觉重量在五种形态里最重。</div>
+  </section>
+
+  <!-- ============ A 行式清单 ============ -->
+  <section class="vsec">
+    <div class="vhead">
+      <span class="vtag">A</span>
+      <div><div class="vname">行式清单</div><div class="vaxis">git status 气质 · 一文件一行 · 无框安静，hover 才起面</div></div>
+      <div class="vmetas"><span>30px/文件</span><span>全路径不截断</span><span>信息同基线</span></div>
+    </div>
+    <div class="mock"><div class="mcol">
+      <div class="mlab">消息上下文（示意）</div>
+      <p class="ans">已把三处改动落完：变更清单列距按台面宽度自适应，面包屑折叠规则对齐地址栏，顺手删掉了废弃的 legacy 样式；每一行右侧点「预览」直接看效果。</p>
+      <div class="mtime">14:32</div>
+      <div class="mrec st">
+        <div class="st-row"><span class="tile t-code">VUE</span><span class="st-dir">ui › src › components ›</span><span class="st-name">ChangedFiles.vue</span><span class="st-op ope">修改</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="st-row"><span class="tile t-code">VUE</span><span class="st-dir">ui › src › components ›</span><span class="st-name">MessageItem.vue</span><span class="st-op ope">修改</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="st-row"><span class="tile t-code">TS</span><span class="st-dir">ui › src › utils ›</span><span class="st-name">steps.ts</span><span class="st-op opw">写入</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="st-row"><span class="tile t-html">&lt;/&gt;</span><span class="st-dir">docs ›</span><span class="st-name">pharos-prototype-v040.html</span><span class="st-op opw">写入</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="st-row"><span class="tile t-md">MD</span><span class="st-dir">docs ›</span><span class="st-name">preview.md</span><span class="st-op opw">写入</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="st-row del"><span class="tile t-css">CSS</span><span class="st-dir">ui › src › styles ›</span><span class="st-name">legacy.css</span><span class="st-op opd">删除</span></div>
+      </div>
+    </div></div>
+    <div class="vnote"><b>口径：</b>高度省一半以上，长文件名不再被卡宽掐断；无框行式与工具 chips 的 mono 语言同族，和消息流融得更平。代价是「每文件一个可点卡片」的实体感变弱，hover 才出现行面。</div>
+  </section>
+
+  <!-- ============ B diffstat 行 ============ -->
+  <section class="vsec">
+    <div class="vhead">
+      <span class="vtag">B</span>
+      <div><div class="vname">diffstat 行</div><div class="vaxis">行式 + ±行数统计 + 双色比例条 · 补「改了多少」信息维度</div></div>
+      <div class="vmetas"><span>30px/文件</span><span>+改动量维度</span></div>
+    </div>
+    <div class="mock"><div class="mcol">
+      <div class="mlab">消息上下文（示意）</div>
+      <p class="ans">已把三处改动落完：变更清单列距按台面宽度自适应，面包屑折叠规则对齐地址栏，顺手删掉了废弃的 legacy 样式；数字是本轮该文件的增删行数。</p>
+      <div class="mtime">14:32</div>
+      <div class="mrec">
+        <div class="df-row"><span class="tile t-code">VUE</span><span class="st-dir">ui › src › components ›</span><span class="st-name">ChangedFiles.vue</span><span class="df-num"><span class="p">+34</span> <span class="m">−12</span></span><span class="df-bar"><span class="g" style="width:74%"></span><span class="r" style="width:26%"></span></span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="df-row"><span class="tile t-code">VUE</span><span class="st-dir">ui › src › components ›</span><span class="st-name">MessageItem.vue</span><span class="df-num"><span class="p">+2</span> <span class="m">−1</span></span><span class="df-bar"><span class="g" style="width:67%"></span><span class="r" style="width:33%"></span></span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="df-row"><span class="tile t-code">TS</span><span class="st-dir">ui › src › utils ›</span><span class="st-name">steps.ts</span><span class="df-num"><span class="p">+18</span></span><span class="df-bar"><span class="g" style="width:100%"></span></span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="df-row"><span class="tile t-html">&lt;/&gt;</span><span class="st-dir">docs ›</span><span class="st-name">pharos-prototype-v040.html</span><span class="df-num"><span class="p">+486</span></span><span class="df-bar"><span class="g" style="width:100%"></span></span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="df-row"><span class="tile t-md">MD</span><span class="st-dir">docs ›</span><span class="st-name">preview.md</span><span class="df-num"><span class="p">+56</span></span><span class="df-bar"><span class="g" style="width:100%"></span></span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+        <div class="df-row del"><span class="tile t-css">CSS</span><span class="st-dir">ui › src › styles ›</span><span class="st-name">legacy.css</span><span class="df-num"><span class="m">−86</span></span><span class="df-bar"><span class="r" style="width:100%"></span></span></div>
+      </div>
+    </div></div>
+    <div class="vnote"><b>口径：</b>一眼能看出「哪个文件动了大刀」（+486 vs +2），工程感最强，是五种形态里唯一带信息增量的。<b>落地边界：</b>行数纯前端可派生——edit 取 args 里 old_text/new_text 行数差、write 取 content 行数；同一文件多步修改要累加，删除文件无增行只有 −N。</div>
+  </section>
+
+  <!-- ============ C 胶囊流 ============ -->
+  <section class="vsec">
+    <div class="vhead">
+      <span class="vtag">C</span>
+      <div><div class="vname">胶囊流</div><div class="vaxis">融进消息流的一排小胶囊 · 整颗可点开预览 · 自动换行</div></div>
+      <div class="vmetas"><span>24px/行</span><span>最轻量</span><span>动作=点胶囊</span></div>
+    </div>
+    <div class="mock"><div class="mcol">
+      <div class="mlab">消息上下文（示意）</div>
+      <p class="ans">已把三处改动落完：变更清单列距按台面宽度自适应，面包屑折叠规则对齐地址栏，顺手删掉了废弃的 legacy 样式。点下面的文件胶囊直接打开预览。</p>
+      <div class="mtime">14:32</div>
+      <div class="mrec pls">
+        <span class="pl" title="ui/src/components/ChangedFiles.vue"><span class="tile t-code">VUE</span><span class="pl-n">ChangedFiles.vue</span><span class="pl-o ope">修改</span></span>
+        <span class="pl" title="ui/src/components/MessageItem.vue"><span class="tile t-code">VUE</span><span class="pl-n">MessageItem.vue</span><span class="pl-o ope">修改</span></span>
+        <span class="pl" title="ui/src/utils/steps.ts"><span class="tile t-code">TS</span><span class="pl-n">steps.ts</span><span class="pl-o opw">写入</span></span>
+        <span class="pl" title="docs/pharos-prototype-v040.html"><span class="tile t-html">&lt;/&gt;</span><span class="pl-n">pharos-prototype-v040.html</span><span class="pl-o opw">写入</span></span>
+        <span class="pl" title="docs/preview.md"><span class="tile t-md">MD</span><span class="pl-n">preview.md</span><span class="pl-o opw">写入</span></span>
+        <span class="pl del" title="ui/src/styles/legacy.css"><span class="tile t-css">CSS</span><span class="pl-n">legacy.css</span><span class="pl-o opd">删除</span></span>
+      </div>
+    </div></div>
+    <div class="vnote"><b>口径：</b>占地最小、和回答正文衔接最顺，多文件时自动换行流式排布。代价：目录信息退到悬停 title，胶囊小、误触率略高，删除态的「虚线+删除线」在小面积里可读性打折。</div>
+  </section>
+
+  <!-- ============ D 汇总条折叠 ============ -->
+  <section class="vsec">
+    <div class="vhead">
+      <span class="vtag">D</span>
+      <div><div class="vname">汇总条 + 折叠清单</div><div class="vaxis">默认一条汇总压住 · 点开才是行式清单（这块可以真点）</div></div>
+      <div class="vmetas"><span>26px 默认</span><span>消息区最安静</span></div>
+    </div>
+    <div class="mock"><div class="mcol">
+      <div class="mlab">消息上下文（示意）</div>
+      <p class="ans">已把三处改动落完：变更清单列距按台面宽度自适应，面包屑折叠规则对齐地址栏，顺手删掉了废弃的 legacy 样式。下面的汇总条点开看每个文件。</p>
+      <div class="mtime">14:32</div>
+      <div class="mrec">
+        <div class="sum" id="fold">
+          <span class="chev">▶</span>
+          <span class="s-n">6 个文件变更</span>
+          <span class="s-sep">·</span>
+          <span class="s-c opw">写入 3</span>
+          <span class="s-sep">·</span>
+          <span class="s-c ope">修改 2</span>
+          <span class="s-sep">·</span>
+          <span class="s-c opd">删除 1</span>
+        </div>
+        <div class="fold" id="foldBody">
+          <div class="st">
+            <div class="st-row"><span class="tile t-code">VUE</span><span class="st-dir">ui › src › components ›</span><span class="st-name">ChangedFiles.vue</span><span class="st-op ope">修改</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+            <div class="st-row"><span class="tile t-code">VUE</span><span class="st-dir">ui › src › components ›</span><span class="st-name">MessageItem.vue</span><span class="st-op ope">修改</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+            <div class="st-row"><span class="tile t-code">TS</span><span class="st-dir">ui › src › utils ›</span><span class="st-name">steps.ts</span><span class="st-op opw">写入</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+            <div class="st-row"><span class="tile t-html">&lt;/&gt;</span><span class="st-dir">docs ›</span><span class="st-name">pharos-prototype-v040.html</span><span class="st-op opw">写入</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+            <div class="st-row"><span class="tile t-md">MD</span><span class="st-dir">docs ›</span><span class="st-name">preview.md</span><span class="st-op opw">写入</span><button class="pv">预览 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
+            <div class="st-row del"><span class="tile t-css">CSS</span><span class="st-dir">ui › src › styles ›</span><span class="st-name">legacy.css</span><span class="st-op opd">删除</span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="vnote"><b>口径：</b>消息流最安静，多文件轮次不再被卡片墙糊住；「写入 3 · 修改 2 · 删除 1」保留一眼总览。代价：从「一眼看到改了哪些文件」变成「多一步展开」，快验收场景多一次点击。</div>
+  </section>
+
+  <!-- ============ 板尾 ============ -->
+  <div class="tail">
+    <h2>落地边界与连带决策点</h2>
+    <p><b>数据真伪：</b>六个示意文件全部取自本仓库；diffstat 数字（B 变体）为示意值，落地时纯前端派生——edit 从 args 的 old_text/new_text 数行差、write 从 content 数行、删除无增行只有 −N，同文件多步修改需按路径累加。</p>
+    <p><b>保留不变的词汇：</b>op 三色语义（写入绿 / 修改琥珀 / 删除灰+删线）、.icon-* 类型色块（VUE/TS/&lt;/&gt;/MD/CSS…）、「预览」动作与预览路由（html/md 走浏览器 Tab、其余走分屏预览）在五个形态里全部保留，只是挂点不同（卡内链 / 行尾链 / 整颗胶囊 / 展开行内）。</p>
+    <p><b>连带决策点：</b>B 变体要接受「示意数字」变真数字的实现量（前端派生即可，无需后端）；D 变体改变验收习惯——「改了哪些」从一眼可见变成一击可达；A/C 的无框/胶囊语言比现役卡片轻一档，若拍板建议连带审视工具 chips 与此的密度关系。选好报字母（如「用 B」）即落实现；要杂交（如 D 汇总 + B 数字行）也行，说一声组合方式。</p>
+  </div>
+
+</div>
+<script>
+  document.getElementById('thN').addEventListener('click',function(){document.body.classList.remove('light-theme');this.classList.add('on');document.getElementById('thL').classList.remove('on')});
+  document.getElementById('thL').addEventListener('click',function(){document.body.classList.add('light-theme');this.classList.add('on');document.getElementById('thN').classList.remove('on')});
+  var fold=document.getElementById('fold'),fb=document.getElementById('foldBody');
+  fold.addEventListener('click',function(){this.classList.toggle('open');fb.classList.toggle('show')});
+</script>
+</body>
+</html>

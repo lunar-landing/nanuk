@@ -1,0 +1,49 @@
+{
+  "sessionId": "13c92f12-4dd0-4d38-a435-bf88e4e29dfe",
+  "messages": [
+    {
+      "content": "用 memory_save 工具记一条：CC 风格渲染验证",
+      "createdAt": 1796144632028,
+      "id": "67bcde23-619f-48ab-a93c-e18e778ee987",
+      "role": "USER",
+      "sequence": 1,
+      "sessionId": "13c92f12-4dd0-4d38-a435-bf88e4e29dfe"
+    },
+    {
+      "completionTokens": 91,
+      "content": "已保存 ✅ 记忆 ID：`mem_2a98e2`（类型：project，存于当前项目 qualia-code），内容为「CC 风格渲染验证」。如需修改或删除，随…[TRUNCATED]",
+      "createdAt": 1796144635407,
+      "durationMs": 3379,
+      "id": "3d258a4e-40a4-4ca8-8233-ddc4e56e67ea",
+      "promptTokens": 6904,
+      "reasoningContent": "",
+      "role": "ASSISTANT",
+      "sequence": 2,
+      "sessionId": "13c92f12-4dd0-4d38-a435-bf88e4e29dfe",
+      "steps": [
+        {
+          "content": "我来将这条内容保存为一条记忆。",
+          "stepType": "THOUGHT",
+          "timestamp": 0
+        },
+        {
+          "content": "调用工具: memory_save",
+          "stepType": "ACTION",
+          "timestamp": 0,
+          "toolArgs": {
+            "type": "<placeholder>",
+            "content": "<placeholder>"
+          },
+          "toolName": "memory_save"
+        },
+        {
+          "content": "已保存记忆 mem_2a98e2（project · 项目 D:\\Projects\\qualia\\qualia-code）：CC 风格渲染验证",
+          "stepType": "OBSERVATION",
+          "timestamp": 0
+        }
+      ],
+      "stepsJson": "[{\"content\":\"我来将这条内容保存为一条记忆。\",\"stepType\":\"THOUGHT\",\"timestamp\":0},{\"content\":\"调用工具: memory_save\",\"stepType\":\"ACTION\",\"timestamp\":0,\"toolArgs\":{\"type\":\"project\",\"content\":\"CC 风格渲染验证\"},\"toolName\":\"memory_save\"},{\"content\":\"已保存记忆 mem_2a98e2（project · 项目 D:\\\\Projects\\\\qualia\\\\qualia-code）：CC 风格渲染验证\",\"stepType\":\"OBSERVATION\",\"timestamp\":0}]",
+      "totalTokens": 6995
+    }
+  ]
+}

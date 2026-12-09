@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pharos — 本地优先的 AI 编程助手</title>
+<meta name="description" content="Pharos 是一个本地优先的 AI 编程助手：桌面、终端、网页三种形态共享一个 Rust 内核，会话、技能、记忆、工具全部留在本机，长会话上下文自动压缩。">
+<link rel="icon" type="image/png" href="../ui/public/brand-64.png">
+<style>
+  :root[data-theme="dark"] {
+    --bg: #0a0c12;
+    --panel: #12151c;
+    --panel-2: #0e1118;
+    --text: #e8ecf3;
+    --muted: #98a2b3;
+    --hair: rgba(255, 255, 255, .08);
+    --acc: #4ade80;
+    --acc-ink: #08130b;
+    --acc-soft: rgba(74, 222, 128, .12);
+    --glass: rgba(18, 21, 28, .72);
+    --win-shadow: 0 24px 70px rgba(0, 0, 0, .45), 0 2px 10px rgba(0, 0, 0, .30);
+    --glow-1: rgba(74, 222, 128, .07);
+    --glow-2: rgba(74, 222, 128, .05);
+    --user-bubble: rgba(255, 255, 255, .06);
+    --code-bg: rgba(255, 255, 255, .05);
+  }
+  :root[data-theme="light"] {
+    --bg: #f3f5f8;
+    --panel: #ffffff;
+    --panel-2: #f7f8fa;
+    --text: #12151d;
+    --muted: #5b6472;
+    --hair: rgba(18, 21, 29, .10);
+    --acc: #16a34a;
+    --acc-ink: #ffffff;
+    --acc-soft: rgba(22, 163, 74, .10);
+    --glass: rgba(255, 255, 255, .72);
+    --win-shadow: 0 24px 70px rgba(18, 21, 29, .14), 0 2px 10px rgba(18, 21, 29, .08);
+    --glow-1: rgba(74, 222, 128, .10);
+    --glow-2: rgba(74, 222, 128, .06);
+    --user-bubble: rgba(18, 21, 29, .05);
+    --code-bg: rgba(18, 21, 29, .05);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.75 -apple-system, "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  ::selection { background: var(--acc-soft); }
+
+  a { color: inherit; text-decoration: none; }
+  img { display: block; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  /* ── 导航 ─────────────────────────────── */
+  .nav {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--glass);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    border-bottom: 1px solid var(--hair);
+  }
+  .nav-inner {
+    max-width: 1120px; margin: 0 auto; padding: 0 24px;
+    height: 60px; display: flex; align-items: center; gap: 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: .01em; }
+  .brand img { width: 28px; height: 28px; border-radius: 7px; }
+  .links { display: flex; gap: 22px; margin-left: 8px; font-size: 13.5px; color: var(--muted); }
+  .links a { transition: color .15s; }
+  .links a:hover { color: var(--text); }
+  .nav-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .ghost-btn {
+    width: 34px; height: 34px; border-radius: 8px;
+    display: grid; place-items: center; color: var(--muted);
+    border: 1px solid var(--hair); transition: color .15s, background .15s;
+  }
+  .ghost-btn:hover { color: var(--text); background: var(--acc-soft); }
+  .ghost-btn svg { width: 16px; height: 16px; }
+  :root[data-theme="dark"] .icon-sun { display: block; }
+  :root[data-theme="dark"] .icon-moon { display: none; }
+  :root[data-theme="light"] .icon-sun { display: none; }
+  :root[data-theme="light"] .icon-moon { display: block; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 34px; padding: 0 16px; border-radius: 8px;
+    font-size: 13.5px; font-weight: 600; white-space: nowrap;
+    transition: filter .15s, background .15s, border-color .15s;
+  }
+  .btn-primary { background: var(--acc); color: var(--acc-ink); }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ghost { border: 1px solid var(--hair); color: var(--text); }
+  .btn-ghost:hover { background: var(--acc-soft); border-color: transparent; }
+  .btn-lg { height: 42px; padding: 0 22px; font-size: 14.5px; border-radius: 10px; }
+
+  /* ── 通用版式 ─────────────────────────── */
+  section { max-width: 1120px; margin: 0 auto; padding: 96px 24px 0; }
+  .kicker {
+    font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    letter-spacing: .18em; color: var(--acc); text-transform: uppercase;
+  }
+  h2 { font-size: clamp(24px, 3.4vw, 34px); letter-spacing: -.01em; margin: 14px 0 10px; }
+  .section-sub { color: var(--muted); max-width: 640px; }
+
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.on { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    html { scroll-behavior: auto; }
+  }
+
+  /* ── Hero ─────────────────────────────── */
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    gap: 56px; align-items: center; padding-top: 72px;
+  }
+  .hero-bg {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(560px 320px at 18% 0%, var(--glow-1), transparent 70%),
+      radial-gradient(720px 420px at 92% 12%, var(--glow-2), transparent 70%);
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    font: 600 12px/1 ui-monospace, Consolas, monospace; color: var(--muted);
+    border: 1px solid var(--hair); border-radius: 999px;
+    padding: 7px 14px; margin-bottom: 22px;
+  }
+  .badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+  h1 {
+    font-size: clamp(34px, 5vw, 56px); line-height: 1.18;
+    letter-spacing: -.02em; font-weight: 750;
+  }
+  h1 em { font-style: normal; color: var(--acc); }
+  .hero .sub { margin: 18px 0 30px; color: var(--muted); font-size: 16px; max-width: 560px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .hero-stats {
+    margin-top: 44px; display: flex; gap: 36px; flex-wrap: wrap;
+  }
+  .hero-stats div { display: grid; gap: 2px; }
+  .hero-stats b { font-size: 24px; letter-spacing: -.01em; font-weight: 750; color: var(--text); }
+  .hero-stats span { font-size: 12.5px; color: var(--muted); }
+
+  /* ── Hero 产品窗口 mock ────────────────── */
+  .win {
+    background: var(--panel); border: 1px solid var(--hair);
+    border-radius: 14px; box-shadow: var(--win-shadow);
+    overflow: hidden; font-size: 13px;
+  }
+  .win-bar {
+    height: 38px; display: flex; align-items: center; gap: 8px;
+    padding: 0 14px; border-bottom: 1px solid var(--hair); background: var(--panel-2);
+  }
+  .win-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--hair); }
+  .win-bar i:first-child { background: var(--acc); opacity: .8; }
+  .win-title { margin-left: 6px; color: var(--muted); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+  .win-body { padding: 18px 16px 0; display: grid; gap: 14px; min-height: 268px; align-content: start; }
+  .msg-user {
+    justify-self: end; max-width: 82%;
+    background: var(--user-bubble); border: 1px solid var(--hair);
+    border-radius: 14px 14px 4px 14px; padding: 8px 14px;
+  }
+  .msg-ai { max-width: 92%; color: var(--text); }
+  .msg-ai p { margin: 0; }
+  .tool-row {
+    display: inline-flex; align-items: center; gap: 8px;
+    color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+  }
+  .tool-row b { color: var(--text); font-weight: 700; }
+  .tool-chip {
+    border: 1px solid var(--hair); border-radius: 6px;
+    padding: 2px 8px; color: var(--muted); background: var(--panel-2);
+  }
+  .cfd {
+    margin: 0 -16px; padding: 8px 16px;
+    background: var(--panel-2); border-top: 1px solid var(--hair);
+    display: flex; align-items: center; gap: 14px;
+    font-size: 12px; color: var(--muted);
+  }
+  .cfd b { color: var(--text); font-weight: 600; }
+  .cfd .op-add { color: var(--acc); }
+  .win-input {
+    border-top: 1px solid var(--hair); background: var(--panel-2);
+    padding: 10px 16px 12px; display: grid; gap: 8px;
+  }
+  .win-input .fake-input {
+    color: var(--muted); font-size: 12.5px; padding: 7px 12px;
+    border: 1px solid var(--hair); border-radius: 9px; background: var(--panel);
+  }
+  .ctx { display: flex; align-items: center; gap: 10px; font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+  .ctx-track { position: relative; flex: 1; height: 5px; border-radius: 3px; background: var(--code-bg); }
+  .ctx-fill { position: absolute; inset: 0 auto 0 0; width: 38%; border-radius: 3px; background: var(--acc); opacity: .85; }
+  .ctx-tick { position: absolute; left: 70%; top: -4px; bottom: -4px; width: 2px; background: var(--muted); opacity: .6; }
+  .ctx-label { font-size: 10px; color: var(--muted); opacity: .8; }
+
+  /* ── 特性网格 ─────────────────────────── */
+  .grid { margin-top: 44px; display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--hair); border-radius: 12px;
+    padding: 22px 22px 20px; transition: border-color .15s, transform .15s;
+  }
+  .card:hover { border-color: var(--acc); transform: translateY(-2px); }
+  .card .glyph {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: grid; place-items: center; margin-bottom: 16px;
+    background: var(--acc-soft); color: var(--acc);
+  }
+  .card .glyph svg { width: 19px; height: 19px; }
+  .card h3 { font-size: 15.5px; margin-bottom: 8px; letter-spacing: .01em; }
+  .card p { font-size: 13.5px; color: var(--muted); }
+
+  /* ── 三形态 ───────────────────────────── */
+  .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin-top: 44px; }
+  .form-card {
+    background: var(--panel); border: 1px solid var(--hair); border-radius: 12px;
+    overflow: hidden; transition: border-color .15s, transform .15s;
+  }
+  .form-card:hover { border-color: var(--acc); transform: translateY(-2px); }
+  .form-head {
+    padding: 18px 22px 0; display: flex; align-items: center; gap: 12px;
+  }
+  .form-head .glyph {
+    width: 38px; height: 38px; border-radius: 10px; flex: none;
+    display: grid; place-items: center; background: var(--acc-soft); color: var(--acc);
+  }
+  .form-head .glyph svg { width: 19px; height: 19px; }
+  .form-head h3 { font-size: 15.5px; }
+  .form-head small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .form-card p { padding: 12px 22px 20px; font-size: 13.5px; color: var(--muted); }
+  .mini-term {
+    margin: 0 22px 20px; border: 1px solid var(--hair); border-radius: 9px;
+    background: var(--panel-2); padding: 10px 12px;
+    font: 12px/1.9 ui-monospace, Consolas, monospace; color: var(--muted);
+  }
+  .mini-term .p { color: var(--acc); }
+  .mini-term .ok { color: var(--text); }
+
+  /* ── 压缩 ─────────────────────────────── */
+  .compress {
+    margin-top: 96px; border: 1px solid var(--hair); border-radius: 16px;
+    background:
+      radial-gradient(480px 240px at 88% 0%, var(--glow-1), transparent 70%),
+      var(--panel);
+    padding: 48px 44px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 48px; align-items: center;
+  }
+  .compress h2 { margin-top: 12px; }
+  .compress .section-sub { margin-top: 4px; }
+  .compress-visual { display: grid; gap: 18px; }
+  .big-ctx .ctx-track { height: 9px; border-radius: 5px; }
+  .big-ctx .ctx-tick { top: -6px; bottom: -6px; }
+  .compress-nums { display: flex; align-items: baseline; gap: 14px; font-family: ui-monospace, Consolas, monospace; }
+  .compress-nums .from { color: var(--muted); font-size: 15px; }
+  .compress-nums .to { color: var(--acc); font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+  .compress-nums .delta { font-size: 13px; color: var(--text); border: 1px solid var(--hair); border-radius: 999px; padding: 4px 12px; }
+
+  /* ── 本地优先 ─────────────────────────── */
+  .pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin-top: 44px; }
+  .pillar { border-top: 2px solid var(--acc); background: var(--panel); border-radius: 0 0 12px 12px; padding: 18px 22px 20px; border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); border-left: 1px solid var(--hair); }
+  .pillar h3 { font-size: 15.5px; margin-bottom: 8px; }
+  .pillar p { font-size: 13.5px; color: var(--muted); }
+  .pillar code { font: 12.5px ui-monospace, Consolas, monospace; background: var(--code-bg); border-radius: 5px; padding: 1px 6px; }
+
+  /* ── 尾部 CTA / 页脚 ──────────────────── */
+  .final { text-align: center; padding-bottom: 8px; }
+  .final h2 { font-size: clamp(26px, 3.6vw, 38px); }
+  .final p { color: var(--muted); margin: 8px auto 28px; max-width: 520px; }
+  .final .cta-row { justify-content: center; }
+  footer { margin-top: 110px; border-top: 1px solid var(--hair); background: var(--panel-2); }
+  .footer-inner {
+    max-width: 1120px; margin: 0 auto; padding: 34px 24px 42px;
+    display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap;
+  }
+  .footer-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .footer-brand img { width: 30px; height: 30px; border-radius: 8px; }
+  .footer-note { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .footer-links { margin-left: auto; display: flex; gap: 20px; font-size: 13.5px; color: var(--muted); flex-wrap: wrap; }
+  .footer-links a:hover { color: var(--text); }
+  .footer-meta { width: 100%; color: var(--muted); font-size: 12.5px; opacity: .85; }
+
+  /* ── 响应式 ───────────────────────────── */
+  @media (max-width: 960px) {
+    .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 56px; }
+    .compress { grid-template-columns: 1fr; gap: 32px; padding: 36px 28px; }
+    .links { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="hero-bg" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <img src="../ui/public/brand-512.png" alt="Pharos 北极熊品牌 logo">
+      <span>Pharos</span>
+    </a>
+    <nav class="links">
+      <a href="#features">特性</a>
+      <a href="#forms">三形态</a>
+      <a href="#compress">上下文压缩</a>
+      <a href="#local">本地优先</a>
+      <a href="architecture.html">架构</a>
+    </nav>
+    <div class="nav-actions">
+      <button id="themeToggle" class="ghost-btn" aria-label="切换夜昼主题" title="切换夜昼主题">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.3 4.3l1.6 1.6M18.1 18.1l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.3 19.7l1.6-1.6M18.1 5.9l1.6-1.6"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.6 8.6 0 0 1 9.5 3.5a8.6 8.6 0 1 0 11 11Z"/></svg>
+      </button>
+      <a class="btn btn-primary" href="usage-guide.html">下载桌面版</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <!-- ── Hero ── -->
+  <section class="hero">
+    <div class="hero-copy reveal">
+      <div class="badge"><i></i>v0.3.0 · Apache-2.0 开源 · Rust 单内核</div>
+      <h1>把 AI 编程助手<br><em>装回你自己的机器</em></h1>
+      <p class="sub">Pharos 是一个本地优先的 AI 编程助手：桌面、终端、网页三种形态共享一个 Rust 内核。会话、技能、记忆、工具全部留在本机，长会话上下文自动压缩——你的代码与密钥，不出你的电脑。</p>
+      <div class="cta-row">
+        <a class="btn btn-primary btn-lg" href="usage-guide.html">下载桌面版</a>
+        <a class="btn btn-ghost btn-lg" href="architecture.html">查看架构文档 →</a>
+      </div>
+      <div class="hero-stats">
+        <div><b>3</b><span>形态 · 一个内核</span></div>
+        <div><b>99%</b><span>长会话压缩实测</span></div>
+        <div><b>1–1000</b><span>迭代上限可调</span></div>
+        <div><b>0</b><span>数据上传</span></div>
+      </div>
+    </div>
+
+    <div class="hero-visual reveal">
+      <div class="win" aria-hidden="true">
+        <div class="win-bar"><i></i><i></i><i></i><span class="win-title">Pharos — D:\Projects\qualia-rs</span></div>
+        <div class="win-body">
+          <div class="msg-user">为这个产品编写一个落地页</div>
+          <div class="msg-ai"><p>好，先看一下工作区里有什么再动笔。</p></div>
+          <div class="tool-row"><b>bash</b><span>ls docs/</span><span class="tool-chip">列出 17 个文件</span></div>
+          <div class="msg-ai"><p>完成，落地页已生成到 <span style="font-family:ui-monospace,monospace">docs/landing.html</span>，夜昼双主题。</p></div>
+        </div>
+        <div class="cfd"><b>变更</b><span class="op-add">写入 1</span><span>· 修改 0 · 删除 0</span><span style="margin-left:auto;font-family:ui-monospace,monospace">docs/landing.html</span></div>
+        <div class="win-input">
+          <div class="fake-input">输入消息，或 ⌘K 全局搜索…</div>
+          <div class="ctx big-ctx">
+            <span>38%</span>
+            <div class="ctx-track"><div class="ctx-fill"></div><div class="ctx-tick"></div></div>
+            <span class="ctx-label">压缩线 70%</span>
+            <span>128k</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 特性 ── -->
+  <section id="features">
+    <div class="reveal">
+      <div class="kicker">Features</div>
+      <h2>一个内核，全套工程能力</h2>
+      <p class="section-sub">七件文件工具、网络检索、技能、长期记忆、MCP 全部注册在同一个工具注册表里，工作区即边界。</p>
+    </div>
+    <div class="grid">
+      <div class="card reveal">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg></div>
+        <h3>ReAct 智能体循环</h3>
+        <p>计划、调用工具、观察结果、再迭代，直到任务完成。最大迭代数 1–1000 可调，默认 100，系统设置里一处修改即时生效。</p>
+      </div>
+      <div class="card reveal">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9l-6-6Z"/><path d="M13 3v6h6M9 13h6M9 17h6"/></svg></div>
+        <h3>七件文件工具</h3>
+        <p>读取、写入、编辑、删除、glob、grep 与命令执行，全部约束在工作区边界内；命令的 stdout 与 stderr 一并回给模型，失败原因不再隐形。</p>
+      </div>
+      <div class="card reveal">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></div>
+        <h3>技能系统</h3>
+        <p>把常用工作流沉淀为技能，随会话自动加载、按名调用；技能市场一键安装社区技能，项目级技能同名优先。</p>
+      </div>
+      <div class="card reveal">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 1 7 7c0 2.5-1.3 4.3-2.8 5.7-.8.8-1.2 1.8-1.2 2.8V20h-6v-1.5c0-1-.4-2-1.2-2.8C6.3 14.3 5 12.5 5 10a7 7 0 0 1 7-7Z"/><path d="M9.5 23h5"/></svg></div>
+        <h3>记忆与 AGENT.md</h3>
+        <p>项目级 .pharos/AGENT.md 与全局基准提示词分层生效，长期记忆跨会话延续——助手越用越懂你的项目与习惯。</p>
+      </div>
+      <div class="card reveal">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <h3>MCP 接入</h3>
+        <p>标准 Model Context Protocol，SSE 与 Streamable HTTP 双传输，外部工具服务器即插即用，配置里所见即所得。</p>
+      </div>
+      <div class="card reveal">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 21h8"/><path d="m10 13-1.5 1.5L10 16"/></svg></div>
+        <h3>浏览器预览 + ⌘K</h3>
+        <p>聊天里生成的页面一键多标签实时预览；全局搜索覆盖会话、技能、记忆等五个域，双向匹配一步直达。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 三形态 ── -->
+  <section id="forms">
+    <div class="reveal">
+      <div class="kicker">Three Forms</div>
+      <h2>桌面、终端、网页，同一个内核</h2>
+      <p class="section-sub">按场景选拢入形态：会话、记忆与配置在三种形态间完全共享。</p>
+    </div>
+    <div class="forms">
+      <div class="form-card reveal">
+        <div class="form-head">
+          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+          <h3>桌面版<small>推荐入口</small></h3>
+        </div>
+        <div class="mini-term"><span class="p">pharos-desktop.exe</span><br><span class="ok">深空玻璃夜 · 纸面精工日</span></div>
+        <p>Tauri 壳完全离线运行，夜昼双主题随系统切换；会话列表按工作空间分组，浏览器预览直接内嵌。</p>
+      </div>
+      <div class="form-card reveal">
+        <div class="form-head">
+          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></div>
+          <h3>终端 TUI<small>pharos 命令</small></h3>
+        </div>
+        <div class="mini-term"><span class="p">$</span> pharos<br><span class="ok">markdown 渲染 · 打字机流式</span></div>
+        <p>与 Java 版 1:1 对齐的终端体验：块间空行排版、工具行加粗、轮末统计随 /usage 查询，SSH 场景同样顺手。</p>
+      </div>
+      <div class="form-card reveal">
+        <div class="form-head">
+          <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+          <h3>serve 模式<small>默认 :9090</small></h3>
+        </div>
+        <div class="mini-term"><span class="p">$</span> pharos serve -w D:\Projects\qualia-rs<br><span class="ok">Pharos 已启动：http://localhost:9090</span></div>
+        <p>一条命令起本地网页服务，局域网内随处访问；轻部署给小组共用，数据依然只在你这台机器上。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 上下文压缩 ── -->
+  <section id="compress">
+    <div class="compress reveal">
+      <div>
+        <div class="kicker">Context Compression</div>
+        <h2>长会话，不再爆上下文</h2>
+        <p class="section-sub">上下文越过模型窗口一半的预算时，Pharos 自动把历史压缩成结构化摘要。会话底部的 ctx 横条实时显示余量，70% 刻度就是真实的压缩触发线——什么时候省、省多少，看得见。</p>
+      </div>
+      <div class="compress-visual">
+        <div class="compress-nums">
+          <span class="from">47,826</span>
+          <span style="color:var(--muted)">→</span>
+          <span class="to">516</span>
+          <span class="delta">−99%</span>
+        </div>
+        <div class="ctx big-ctx">
+          <span>12%</span>
+          <div class="ctx-track"><div class="ctx-fill" style="width:12%"></div><div class="ctx-tick"></div></div>
+          <span class="ctx-label">压缩线 70%</span>
+          <span>128k</span>
+        </div>
+        <p style="font-size:12.5px;color:var(--muted)">实测：一段 47,826 token 的长会话压缩后仅 516 token，要点全保留。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 本地优先 ── -->
+  <section id="local">
+    <div class="reveal">
+      <div class="kicker">Local-first</div>
+      <h2>你的代码与密钥，不出你的电脑</h2>
+      <p class="section-sub">没有云同步、没有账号体系、没有隐形上传——本地优先不是口号，是存储与网络两条路径上都成立的架构事实。</p>
+    </div>
+    <div class="pillars">
+      <div class="pillar reveal">
+        <h3>数据自持</h3>
+        <p>会话、长期记忆、技能、定时任务都在本机 <code>~/.pharos</code> 目录里，明文可读、备份随意，删除即消失。</p>
+      </div>
+      <div class="pillar reveal">
+        <h3>密钥自管</h3>
+        <p>自带模型 API Key 直连厂商，不经任何中间网关；换模型、换厂商都是配置文件里的一行。</p>
+      </div>
+      <div class="pillar reveal">
+        <h3>开源可审</h3>
+        <p>Apache-2.0 协议，Rust 单内核，从工具注册到提示词组装全部代码可审计，想自建就 fork。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 尾部 CTA ── -->
+  <section class="final">
+    <div class="reveal">
+      <h2>现在就把 Pharos 拉起来</h2>
+      <p>桌面版开箱即用；终端党一条 <span style="font-family:ui-monospace,monospace">pharos</span> 进会话；要给小组共用就跑 serve 模式。</p>
+      <div class="cta-row">
+        <a class="btn btn-primary btn-lg" href="usage-guide.html">下载桌面版</a>
+        <a class="btn btn-ghost btn-lg" href="usage-guide.html">阅读使用指南</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div>
+      <div class="footer-brand">
+        <img src="../ui/public/brand-512.png" alt="Pharos 北极熊品牌 logo">
+        <span>Pharos</span>
+      </div>
+      <div class="footer-note">本地优先的 AI 编程助手</div>
+    </div>
+    <nav class="footer-links">
+      <a href="architecture.html">架构文档</a>
+      <a href="usage-guide.html">使用指南</a>
+      <a href="pharos-prototype-v040.html">产品原型稿</a>
+    </nav>
+    <div class="footer-meta">© 2026 Pharos Contributors · Apache-2.0 · 由 Rust 与一只北极熊驱动</div>
+  </div>
+</footer>
+
+<script>
+  // 夜昼主题切换（记忆在 localStorage，默认深空夜）
+  var root = document.documentElement;
+  var saved = localStorage.getItem('pharos-landing-theme');
+  if (saved === 'light' || saved === 'dark') root.dataset.theme = saved;
+  document.getElementById('themeToggle').addEventListener('click', function () {
+    var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    localStorage.setItem('pharos-landing-theme', next);
+  });
+
+  // 进场显现（ambient only；尊重系统减弱动效设置）
+  var items = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); }
+      });
+    }, { threshold: .12 });
+    items.forEach(function (el) { io.observe(el); });
+  } else {
+    items.forEach(function (el) { el.classList.add('on'); });
+  }
+</script>
+</body>
+</html>

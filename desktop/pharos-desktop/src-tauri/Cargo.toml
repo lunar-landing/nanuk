@@ -1,0 +1,22 @@
+[package]
+name = "pharos-desktop"
+version = "0.3.0"
+edition = "2021"
+description = "Pharos desktop shell (Tauri): window + WebView over embedded server"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+pharos = { path = "../../.." }
+
+[lib]
+name = "pharos_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+raw-window-handle = "0.6"

@@ -1,0 +1,30 @@
+{
+  "_note": "源码派生样本：本机尚无 schedules.json（首次创建定时任务时才落盘）。字段结构与 ScheduleService 序列化对齐，字段名以 Java 源码为准，M3 落地时用真实数据复核。",
+  "_shape": "数组，元素字段如下",
+  "sample": [
+    {
+      "id": "sched_ab12cd34",
+      "title": "每日站会摘要",
+      "prompt": "总结昨天的工作进展",
+      "cron": "0 30 9 * * *",
+      "cronText": "每天 09:30",
+      "enabled": true,
+      "createdAt": 1796523796448,
+      "lastRunAt": 1796524000000,
+      "lastStatus": "ok",
+      "nextRunAt": 1796610600000,
+      "runs": [
+        {
+          "runAt": 1796524000000,
+          "status": "ok",
+          "durationMs": 5210,
+          "summary": "昨天完成…（首行截 80）",
+          "sessionId": "uuid-of-run-session",
+          "userMsgId": "uuid",
+          "assistantMsgId": "uuid",
+          "error": null
+        }
+      ]
+    }
+  ]
+}

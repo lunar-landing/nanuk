@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pharos 核心架构与逻辑 · qualia-rs</title>
+<style>
+  :root{
+    --bg-page:#f6f7f8; --bg:#ffffff; --ink:#1b1e22; --sub:#5f6873; --line:#e5e7ea;
+    --mint:#0e9f6e; --mint-deep:#0b7d57; --mint-soft:#e8f7f1; --mint-chip:#d7f3e7;
+    --amber:#96690f; --amber-soft:#fbf3e2; --blue:#2f5fd0; --blue-soft:#eaf1fd;
+    --code-bg:#f4f5f6; --mono:ui-monospace,"Cascadia Code",Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg-page);color:var(--ink);line-height:1.65;font-size:14.5px}
+  .wrap{display:flex;max-width:1160px;margin:0 auto;gap:28px;padding:32px 20px 80px}
+  nav{width:198px;flex:none;position:sticky;top:32px;align-self:flex-start;max-height:calc(100vh - 64px);overflow:auto;padding-right:6px}
+  nav .toc-title{font-size:12px;color:var(--sub);letter-spacing:.12em;margin-bottom:10px}
+  nav a{display:block;color:var(--sub);text-decoration:none;font-size:13px;padding:4.5px 10px;border-radius:6px;border-left:2px solid transparent}
+  nav a:hover{background:var(--mint-soft);color:var(--mint-deep)}
+  main{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:36px 40px}
+  header.hero{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:26px}
+  .hero h1{font-size:25px;font-weight:700;letter-spacing:.01em}
+  .hero .sub{color:var(--sub);margin-top:6px;font-size:13.5px}
+  .hero .sub code{font-family:var(--mono);background:var(--code-bg);padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .statrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .stat{background:var(--mint-soft);color:var(--mint-deep);font-size:12.5px;padding:3px 12px;border-radius:999px;font-weight:600}
+  .stat b{font-weight:700}
+  section{padding:26px 0 8px;border-top:1px solid var(--line)}
+  section:first-of-type{border-top:none}
+  h2{font-size:18px;font-weight:700;padding-left:12px;border-left:4px solid var(--mint);margin-bottom:14px;letter-spacing:.01em}
+  h3{font-size:15px;font-weight:700;margin:20px 0 8px}
+  p{margin:8px 0;color:var(--ink)}
+  p.muted, li.muted{color:var(--sub)}
+  code{font-family:var(--mono);font-size:.92em;background:var(--code-bg);padding:1px 6px;border-radius:4px}
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow:auto;font-size:12.8px;line-height:1.6;margin:10px 0}
+  pre code{background:none;padding:0}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.2px}
+  th,td{border:1px solid var(--line);padding:7px 11px;text-align:left;vertical-align:top}
+  th{background:#fafbfc;font-weight:600;color:var(--sub);white-space:nowrap}
+  td code{white-space:nowrap}
+  .note{border-radius:8px;padding:10px 14px;margin:12px 0;font-size:13.2px}
+  .note.mint{background:var(--mint-soft);border:1px solid var(--mint-chip)}
+  .note.amber{background:var(--amber-soft);border:1px solid #f0e2c4}
+  .note.blue{background:var(--blue-soft);border:1px solid #d4e2f7}
+  .note b{font-weight:700}
+  /* 分层架构图 */
+  .arch{margin:14px 0}
+  .layer{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0;background:#fcfcfd}
+  .layer .lhead{font-size:12px;color:var(--sub);letter-spacing:.08em;margin-bottom:9px;display:flex;justify-content:space-between;align-items:baseline}
+  .layer .lhead span{font-weight:600;color:var(--ink);font-size:13.5px;letter-spacing:0}
+  .boxes{display:flex;flex-wrap:wrap;gap:8px}
+  .box{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font-size:12.6px}
+  .box b{display:block;font-size:13px;font-weight:650}
+  .box span{color:var(--sub);font-size:11.8px}
+  .box.hl{border-color:var(--mint-chip);background:var(--mint-soft)}
+  .box.hl b{color:var(--mint-deep)}
+  .conn{display:flex;align-items:center;gap:10px;margin:10px 0;padding:0 6px}
+  .conn .arrow{flex:1;border-top:2px dashed #c8ced5;position:relative}
+  .conn .arrow::after{content:"";position:absolute;right:-1px;top:-4.5px;border:4px solid transparent;border-left-color:#9aa3ad}
+  .conn .label{font-size:12px;color:var(--mint-deep);background:var(--mint-soft);border:1px solid var(--mint-chip);border-radius:999px;padding:2px 14px;font-weight:600;white-space:nowrap}
+  .layer.core{background:var(--mint-soft);border-color:var(--mint-chip)}
+  /* 旅程走查 */
+  .flow{margin:12px 0}
+  .fstep{display:flex;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .fstep:last-child{border-bottom:none}
+  .fno{flex:none;width:26px;height:26px;border-radius:8px;background:var(--mint);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+  .fbody{flex:1;min-width:0}
+  .factors{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:3px}
+  .actor{font-family:var(--mono);font-size:11.5px;padding:1px 9px;border-radius:999px;background:#eef0f2;color:#3d444c;border:1px solid var(--line);font-weight:600}
+  .actor.m{background:var(--mint-chip);color:var(--mint-deep);border-color:var(--mint-chip)}
+  .actor.k{background:var(--blue-soft);color:var(--blue);border-color:#d4e2f7}
+  .fbody p{margin:2px 0;font-size:13.4px}
+  .fbody p .tag{font-family:var(--mono);font-size:11.5px;color:var(--mint-deep);background:var(--mint-soft);border-radius:4px;padding:0 6px;margin-right:4px}
+  footer{margin-top:30px;border-top:1px solid var(--line);padding-top:14px;color:var(--sub);font-size:12.5px}
+  .treemono{font-family:var(--mono);font-size:12.6px}
+  .treemono .cmt{color:var(--sub)}
+  ul.tight{margin:6px 0 6px 20px}
+  ul.tight li{margin:3.5px 0}
+  .kbd{font-family:var(--mono);font-size:12px;background:#eef0f2;border:1px solid var(--line);border-radius:5px;padding:0 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <div class="toc-title">目录</div>
+  <a href="#s1">1 · 项目速览</a>
+  <a href="#s2">2 · 全景分层</a>
+  <a href="#s3">3 · 四种启动形态</a>
+  <a href="#s4">4 · 一次提问的旅程</a>
+  <a href="#s5">5 · ReAct 核心循环</a>
+  <a href="#s6">6 · 消息排布与缓存</a>
+  <a href="#s7">7 · 上下文压缩</a>
+  <a href="#s8">8 · 模型层</a>
+  <a href="#s9">9 · 工具体系</a>
+  <a href="#s10">10 · 记忆与落盘</a>
+  <a href="#s11">11 · 提示词组装</a>
+  <a href="#s12">12 · HTTP 与 SSE 契约</a>
+  <a href="#s13">13 · 模块索引</a>
+  <a href="#s14">14 · 设计决策</a>
+</nav>
+<main>
+
+<header class="hero">
+  <h1>Pharos 核心架构与逻辑</h1>
+  <div class="sub">仓库 <code>qualia-rs</code> · 包名 <code>pharos</code> 0.3.0 · Rust 单 crate · 对齐 Java qualia-code 0.2.0 行为面（1:1）</div>
+  <div class="statrow">
+    <span class="stat"><b>10,637</b> 行 Rust</span>
+    <span class="stat"><b>28</b> 个源文件</span>
+    <span class="stat"><b>48</b> 条路由 / <b>61</b> 个端点</span>
+    <span class="stat"><b>7</b> 家模型厂商</span>
+    <span class="stat"><b>4</b> 种形态</span>
+    <span class="stat"><b>1</b> 份核心引擎</span>
+  </div>
+</header>
+
+<!-- ═══════════════ 1 速览 ═══════════════ -->
+<section id="s1">
+  <h2>1 · 项目速览</h2>
+  <p><b>Pharos 是一个本地运行的 AI 编码助手。</b>一份 axum 常驻服务承载 REST + SSE 与网页端；引擎内核是 ReAct 循环——模型边思考边调用工具（读写文件、执行命令、搜网、查资料库）迭代完成任务。网页、TUI、CLI、桌面四种形态<b>全部是瘦客户端，只走 HTTP</b>，核心引擎只有一份。</p>
+  <table>
+    <tr><th>层</th><th>技术</th><th>说明</th></tr>
+    <tr><td>服务端</td><td><code>Rust 2021 · tokio · axum · reqwest · serde</code></td><td>单 crate（<code>src/</code>），框架层 + 产品层 + 终端形态层（lib.rs 注释称"方案 C"）</td></tr>
+    <tr><td>网页端</td><td><code>Vue 3.5 · Vite · TypeScript · Pinia · vue-i18n</code></td><td>构建产物 <code>ui/dist</code> 由后端静态服务兜底；无 router，fetch 封装 + EventSource/fetch 双通道收流</td></tr>
+    <tr><td>终端形态</td><td><code>reedline</code>（TUI 行编辑）· <code>clap</code>（参数）</td><td>TUI 手写 ANSI 渲染；CLI 是 REPL</td></tr>
+    <tr><td>桌面壳</td><td><code>Tauri 2</code></td><td>编译期嵌入 <code>ui/dist</code>，进程内起 serve，WebView 加载本机端口</td></tr>
+  </table>
+  <div class="note mint"><b>怎么验证本文档：</b>编译后运行 <code>pharos</code>（默认 serve 模式）→ 打开 <code>http://localhost:9090</code>。本文档本身是纯静态 HTML，直接双击即可阅读，不依赖服务。</div>
+</section>
+
+<!-- ═══════════════ 2 全景分层 ═══════════════ -->
+<section id="s2">
+  <h2>2 · 全景分层</h2>
+  <div class="arch">
+    <div class="layer">
+      <div class="lhead"><span>形态层 · 四个入口</span>瘦客户端，都不 import 核心 crate</div>
+      <div class="boxes">
+        <div class="box"><b>Web 网页端</b><span>ui/dist · Vue3 · 主形态</span></div>
+        <div class="box"><b>Desktop</b><span>Tauri 壳，进程内嵌 serve</span></div>
+        <div class="box"><b>TUI</b><span>reedline + ANSI，13 条斜杠命令</span></div>
+        <div class="box"><b>CLI</b><span>REPL：/new /img /ws…</span></div>
+      </div>
+    </div>
+    <div class="conn"><div class="arrow"></div><div class="label">HTTP / SSE · localhost:9090 · 唯一通道</div><div class="arrow"></div></div>
+    <div class="layer">
+      <div class="lhead"><span>服务层 · server + service</span>src/server/ · src/service/</div>
+      <div class="boxes">
+        <div class="box hl"><b>chat.rs</b><span>单例 ChatService · 装配与编排</span></div>
+        <div class="box"><b>api.rs</b><span>61 个端点处理器</span></div>
+        <div class="box"><b>mod.rs</b><span>路由 · 静态服务 · SSE 转换</span></div>
+        <div class="box"><b>material.rs</b><span>资料库（IDF 检索）</span></div>
+        <div class="box"><b>longterm.rs</b><span>长期记忆</span></div>
+        <div class="box"><b>schedule.rs</b><span>定时任务（20s tick）</span></div>
+        <div class="box"><b>attachment.rs</b><span>附件上传与回显</span></div>
+        <div class="box"><b>skills / skill_market</b><span>技能加载 / 市场安装</span></div>
+        <div class="box"><b>data_store.rs</b><span>落盘路径唯一权威</span></div>
+        <div class="box"><b>product_tools.rs</b><span>资料/记忆工具装配</span></div>
+      </div>
+    </div>
+    <div class="conn"><div class="arrow"></div><div class="label">函数调用（同进程）</div><div class="arrow"></div></div>
+    <div class="layer core">
+      <div class="lhead"><span>框架层 · 核心引擎</span>对齐 Java core/*</div>
+      <div class="boxes">
+        <div class="box hl"><b>agent.rs</b><span>ReAct 循环 · 帧协议 · 事件总线</span></div>
+        <div class="box hl"><b>context.rs</b><span>滞回摘要压缩 · 滑窗兜底</span></div>
+        <div class="box"><b>model.rs</b><span>7 家 Provider 表驱动 · 唯一协议实现</span></div>
+        <div class="box"><b>memory.rs</b><span>JsonMemory 会话持久化</span></div>
+        <div class="box"><b>mcp.rs</b><span>手写 JSON-RPC · 三 transport</span></div>
+        <div class="box"><b>tools/</b><span>FunctionTool 注册表 · 内置 25 工具</span></div>
+        <div class="box"><b>parser.rs</b><span>PDF / docx 抽文本</span></div>
+        <div class="box"><b>config.rs</b><span>config.json · ${ENV} 展开 · 迁移</span></div>
+      </div>
+    </div>
+    <div class="conn"><div class="arrow"></div><div class="label">落盘 · ~/.pharos/</div><div class="arrow"></div></div>
+    <div class="layer">
+      <div class="boxes">
+        <div class="box"><b>config.json</b><span>模型 / MCP / 禁用清单</span></div>
+        <div class="box"><b>sessions/{sid}/</b><span>session.json · memory.json · binding.json</span></div>
+        <div class="box"><b>materials/{kbId}/</b><span>资料库纯文件</span></div>
+        <div class="box"><b>memories.json</b><span>长期记忆</span></div>
+        <div class="box"><b>schedules.json</b><span>定时任务</span></div>
+        <div class="box"><b>skills/*/</b><span>skill.md</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="muted">依赖方向自上而下单向：形态 → server → service → 框架层 → 磁盘。框架层不认识 server/service；磁盘是唯一共享状态。</p>
+</section>
+
+<!-- ═══════════════ 3 形态 ═══════════════ -->
+<section id="s3">
+  <h2>3 · 四种启动形态</h2>
+  <table>
+    <tr><th>形态</th><th>启动方式</th><th>机制</th></tr>
+    <tr>
+      <td><b>serve</b>（默认）</td>
+      <td><code>pharos</code> 或 <code>pharos serve -w &lt;目录&gt; -p 9090</code></td>
+      <td>axum 监听 <code>0.0.0.0:9090</code>；静态服务从 exe/cwd 逐级向上找 <code>ui/dist</code>（防 <code>..</code> 穿越，404 回退 index 支持 SPA）；启动时挂定时调度 20s tick；工作区默认复用最近一次有效打开的目录</td>
+    </tr>
+    <tr>
+      <td><b>TUI</b></td>
+      <td><code>pharos --tui</code></td>
+      <td>先 <code>ServeManager::ensure_serve</code>：探活 <code>GET /api/config/model</code> → 服务活着就复用；否则 spawn 自身 exe 为分离进程跑 <code>serve</code>（日志追加 <code>~/.pharos/serve.log</code>，Windows DETACHED_PROCESS）→ 500ms 轮询至多 60s。之后用 <code>ServeClient</code>（reqwest blocking）逐行解析 SSE。reedline 行编辑 + 手写 ANSI 渲染（❯ 提示符 / ✻ 思考中 / ⎿ 完成 / 打字机）</td>
+    </tr>
+    <tr>
+      <td><b>CLI</b></td>
+      <td><code>pharos --cli</code></td>
+      <td>同样的 ensure_serve 瘦客户端链路；REPL 命令：<code>/workspaces(/ws)</code>、<code>/new [-w 序号|路径] [标题]</code>、<code>/img &lt;路径&gt;</code>（4 张×8MB 槽）、<code>/sessions</code>、<code>exit/quit</code></td>
+    </tr>
+    <tr>
+      <td><b>Desktop</b></td>
+      <td><code>pharos-desktop</code> 安装包（Tauri 2）</td>
+      <td>单实例文件锁 <code>~/.pharos/desktop.lock</code> → 随机空闲端口 → 独立线程内嵌起 <code>server::start</code> → WebView 加载 <code>127.0.0.1:port</code>（ui/dist 编译期嵌入，由后端静态服务兜底）→ 30s 探活失败降级系统浏览器；前端切主题经 <code>set_shell_theme</code> 回推 DWM 标题栏染色</td>
+    </tr>
+    <tr>
+      <td><b>init</b>（子命令）</td>
+      <td><code>pharos init</code></td>
+      <td>交互向导：5 预设厂商（dashscope/openai/deepseek/zhipu/claude）+ 自定义 → 写 <code>config.json</code></td>
+    </tr>
+  </table>
+  <div class="note mint"><b>为什么全部走 HTTP：</b>状态单源——会话、流互斥（<code>ACTIVE_STREAMS</code> 原子计数）、工作区焦点都收敛在服务进程里；网页和 TUI 可以同时连同一个服务看到同一份会话；核心升级不动客户端。</div>
+</section>
+
+<!-- ═══════════════ 4 旅程 ═══════════════ -->
+<section id="s4">
+  <h2>4 · 一次提问的旅程（核心逻辑走查）</h2>
+  <p>场景：工作区 <code>D:\Projects\qualia-rs</code>，在网页端输入「<b>读一下 src/main.rs，说说入口做了什么</b>」。</p>
+  <div class="flow">
+    <div class="fstep"><div class="fno">1</div><div class="fbody">
+      <div class="factors"><span class="actor k">ui/stream.ts</span></div>
+      <p>纯文本消息且 ≤4000 字节 → 走 <code>GET /api/chat/stream?sessionId=…&amp;message=…</code>（EventSource）；带附件或超长消息则改走 POST + fetch ReadableStream。两条通道解析同一套帧。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">2</div><div class="fbody">
+      <div class="factors"><span class="actor">server/api.rs</span><span class="actor">server/mod.rs</span></div>
+      <p>处理器拿到 Agent 的 <code>StreamFrame</span> 通道，<code>frames_to_sse</code> 逐帧转成 <code>data: {json}\n\n</code> 写回；流级错误转纯文本「发生错误: …」，结尾追加 <code>data: [DONE]</code>。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">3</div><div class="fbody">
+      <div class="factors"><span class="actor m">ChatService</span><span class="actor m">service/chat.rs</span></div>
+      <p><code>require(sid)</code> 读 <code>sessions/{sid}/binding.json</code> 定工作区根（根变了整体重建）。首次调用触发 <code>ensure_agent()</code> 惰性装配：模型客户端 → 工具注册表（文件 7 + 网络 7 + 资料 7 + 记忆 4 + 技能 4 + MCP 动态，去掉 disabledTools）→ Agent → 提示词三段重组。流式期间 <code>ACTIVE_STREAMS</code> 计数使 bind/switch workspace 返回 409。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">4</div><div class="fbody">
+      <div class="factors"><span class="actor m">Agent</span><span class="actor m">agent.rs</span></div>
+      <p><code>call_stream</code> 起 tokio 任务跑 <code>run_session</code>，mpsc 无界通道回帧。先落一条 USER 消息进记忆——附件只存占位符（<code>[图片: x.png]</code>），base64 与正文不入记忆。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">5</div><div class="fbody">
+      <div class="factors"><span class="actor m">ContextManager</span><span class="actor m">context.rs</span></div>
+      <p><code>initialize_messages</code> 两件事：① <b>压缩检查</b>——未压缩历史粗估 &gt;42,000 token 才触发分批 LLM 摘要（否则跳过，本例通常直接过）；② <b>排布</b>——<code>[system, 历史摘要…, 未压缩历史…, 当轮 user + 易变尾注]</code>，详见 §6。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">6</div><div class="fbody">
+      <div class="factors"><span class="actor m">ReAct 第 1 轮</span><span class="actor k">model.rs</span></div>
+      <p>BeforeModelCall 事件 → <code>chat_stream</code> POST <code>/chat/completions</code>（stream:true）。流内聚合：模型先流出说明文字「我先读取 main.rs 的入口代码」——此时<b>还没见到 tool_calls</b>，按约定实时透传为 answer 增量；随后 <code>tool_calls</code> 分片到达，按 <code>index</code> 拼接 arguments。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">7</div><div class="fbody">
+      <div class="factors"><span class="actor m">撤回机制</span></div>
+      <p>流结束发现真有工具调用 → 补发一个<b>空 answer 帧</b>撤回刚才误透传的文本，再发 <span class="tag">THOUGHT</span> 帧（意图说明落步骤）。前端把那句话从正文挪回思考行。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">8</div><div class="fbody">
+      <div class="factors"><span class="actor m">工具执行</span><span class="actor m">tools/file.rs</span></div>
+      <p><span class="tag">ACTION</span> 帧 <code>read {path:"src/main.rs"}</code> → 工作区路径守卫（拒绝越出根目录）→ 执行（panic 隔离，不杀流）→ <span class="tag">OBSERVATION</span> 帧（原样入流落盘；喂给模型的是展平文本）→ <code>messages</code> 追加 <code>assistant(tool_calls)</code> + <code>tool(result)</code>。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">9</div><div class="fbody">
+      <div class="factors"><span class="actor m">ReAct 第 2 轮</span></div>
+      <p>带着观察再调模型；这次无 tool_calls → <code>finish_answer</code>：累加各轮 usage（含缓存命中率日志）、从 OBSERVATION 提取知识来源 sources（≤8 条）、ASSISTANT 消息（含 steps 双字段）落盘、发最终 answer 帧（success:true）。</p>
+    </div></div>
+    <div class="fstep"><div class="fno">10</div><div class="fbody">
+      <div class="factors"><span class="actor k">前端渲染</span></div>
+      <p><code>data: {…answer…}</code> 打字机上屏 → <code>data: [DONE]</code> 收尾；上下文计量条、token 热力图刷新。</p>
+    </div></div>
+  </div>
+  <h3>每一帧前端渲染什么</h3>
+  <table>
+    <tr><th>帧</th><th>内容特征</th><th>前端行为</th></tr>
+    <tr><td><code>step · THOUGHT</code></td><td>意图说明文字</td><td>灰色说明行</td></tr>
+    <tr><td><code>step · ACTION</code></td><td>toolName + toolArgs</td><td>工具胶囊 ToolChip（可展开参数/详情）</td></tr>
+    <tr><td><code>step · OBSERVATION</code></td><td>工具原始结果</td><td>折叠详情面板（ChipDetail）</td></tr>
+    <tr><td><code>answer</code>（增量）</td><td>非空文本</td><td>正文流式追加</td></tr>
+    <tr><td><code>answer</code>（空串）</td><td>撤回信号</td><td>清空正文，已透传文本转为 THOUGHT</td></tr>
+    <tr><td><code>step · COMPRESS</code></td><td>压缩进度 JSON</td><td><b>不进聊天区</b>——驱动输入框就地显示「压缩中 第 n 批」</td></tr>
+    <tr><td>纯文本「发生错误: …」</td><td>流级错误</td><td>错误气泡，随后 [DONE]</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ 5 ReAct ═══════════════ -->
+<section id="s5">
+  <h2>5 · ReAct 核心循环</h2>
+  <pre><code>loop（上限 max_iterations = 20）:
+  specs = registry.to_tool_specs(read_only)   // 只读模式滤除非只读工具；无技能摘 skill_loader 族
+  fire BeforeModelCall(messages, tools)       // 事件总线：监听器可整体替换 messages/tools
+  stream = model.chat_stream(messages, specs) // 流式调用，失败 = Fatal 帧
+  流内聚合:
+    content   → 未见 tool_calls 时实时透传为 answer 增量
+    reasoning → reasoning_buffer（回答时随帧带出）
+    tool_calls→ 按 index 分片拼接（id/name 首个非空者为准）
+  fire AfterModelCall(usage, duration…)       // 纯观测
+  if 无 tool_calls → finish_answer（落盘 + 最终 answer 帧）; return
+  if 曾透传文本 → 发空 answer 帧撤回
+  发 THOUGHT 帧（意图说明，可为空）
+  messages += assistant(tool_calls)
+  for call in tool_calls:
+    五级前置校验（缺名 → 坏 JSON → 工具不存在 → 只读越权 → veto）
+      任一未过 → 错误文本当作观察喂回模型自纠（不中断）
+    发 ACTION 帧 → BeforeToolCall（可改写 args / veto 拦截）
+    → 执行（spawn panic 隔离）→ AfterToolCall（可改写观察结果）
+    → 发 OBSERVATION 帧 → messages += tool(id, 展平结果)</code></pre>
+  <h3>不变式（源码头注释逐条）</h3>
+  <table>
+    <tr><th>不变式</th><th>内容</th></tr>
+    <tr><td>单循环制</td><td>一条流里聚合全部 tool_calls；无 tool_calls 的 content 即最终回答实时透传</td></tr>
+    <tr><td>撤回机制</td><td>见到 tool_calls 后发<b>空 answer 帧</b>撤回已透传文本——模型意图说明先于工具流出时先当回答，意图改走 THOUGHT</td></tr>
+    <tr><td>错误分级</td><td>工具级错误 = 观察文本喂回模型自纠；流级错误（模型请求失败）= Fatal 帧，SSE 层转「发生错误: 」终止</td></tr>
+    <tr><td>前缀缓存三定律</td><td>静态 msg[0]、历史只追加、易变信息挂当轮尾部（见 §6）</td></tr>
+    <tr><td>panic 不传染</td><td>事件监听器 <code>catch_unwind</code>；工具执行 spawn 隔离，挂了转错误观察</td></tr>
+    <tr><td>read_only 是调用参数</td><td>不放实例字段——单实例多会话并发（对齐 Java 注释）；只读模式在系统提示词追加只读声明 + 注册表滤工具 + 校验第 4 级兜底</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ 6 消息排布 ═══════════════ -->
+<section id="s6">
+  <h2>6 · 消息排布与前缀缓存</h2>
+  <p>每轮请求的 messages 三层，顺序固定，是为命中厂商的前缀缓存：</p>
+  <table>
+    <tr><th>层</th><th>内容</th><th>缓存属性</th></tr>
+    <tr><td><b>msg[0] system</b></td><td>提示词基准（三段重组，见 §11）+ <code>REACT_PROMPT_NO_SKILLS</code> +（只读模式追加只读声明）</td><td>整轮字节级不变 → 稳定命中</td></tr>
+    <tr><td><b>历史</b></td><td>最近 ≤3 条 <code>[历史摘要]</code> 打头的 assistant 消息 + 全量未压缩消息；assistant 历史渲染为 回答 + <code>[思考]</code>/<code>[行动]</code>/<code>[观察]</code> 行</td><td>只追加，永不改写（压缩是唯一例外，见 §7）</td></tr>
+    <tr><td><b>当轮 user</b></td><td>input + 附件块 + 易变尾注「（系统提示：当前时间 2026-12-08 21:30 星期二；请全程使用中文思考和回答）」</td><td>易变信息全部挂尾部，不污染前缀</td></tr>
+  </table>
+  <p><b>附件双通道：</b>图片走 <code>ContentPart::image_url</code>（base64 data URI，视觉通道，≤5MB/张、单消息 ≤4 张）；文档（pdf/docx/文本）经 parser 抽文本拼接进 user 文本块（≤50,000 字符截断）。</p>
+  <p class="muted">语言指令来自本地 CJK/拉丁字符计数检测（零 LLM 成本），随时间戳一起进尾注。</p>
+</section>
+
+<!-- ═══════════════ 7 压缩 ═══════════════ -->
+<section id="s7">
+  <h2>7 · 上下文压缩（滞回摘要）</h2>
+  <table>
+    <tr><th>参数</th><th>值</th><th>说明</th></tr>
+    <tr><td>token 粗估</td><td>字符数 × 2</td><td>无 tokenizer（中文 1 字 ≈ 2 token，对齐 Java estimateTokens）</td></tr>
+    <tr><td>预算 max_context_tokens</td><td>60,000</td><td>当前硬编码在 ContextManager 构造</td></tr>
+    <tr><td>高水位触发</td><td>70% = 42,000</td><td>未压缩历史粗估超过才启动</td></tr>
+    <tr><td>低水位停止</td><td>40% = 24,000</td><td>压到以下停批</td></tr>
+    <tr><td>批大小</td><td>2 轮 × 2 条 = 4 条消息</td><td>compress_batch_size=2</td></tr>
+    <tr><td>摘要保留上限</td><td>最近 3 条</td><td>max_summaries=3，作 <code>[历史摘要]</code> 前缀</td></tr>
+    <tr><td>兜底滑窗</td><td>最近 20 轮（40 条）</td><td>摘要失败/超预算时截尾保命——牺牲缓存保上下文不爆</td></tr>
+    <tr><td>失败策略</td><td>即停</td><td>摘要失败中止本批，滑窗兜底，收尾帧复位前端压缩态</td></tr>
+  </table>
+  <svg viewBox="0 0 660 210" style="width:100%;max-width:660px;border:1px solid var(--line);border-radius:8px;background:#fcfcfd;margin:10px 0">
+    <line x1="60" y1="180" x2="630" y2="180" stroke="#c8ced5" stroke-width="1.5"/>
+    <line x1="60" y1="20" x2="630" y2="42" stroke="#d9a514" stroke-width="1.2" stroke-dasharray="6 4"/>
+    <line x1="60" y1="118" x2="630" y2="118" stroke="#4d9f6e" stroke-width="1.2" stroke-dasharray="6 4"/>
+    <text x="8" y="46" font-size="11" fill="#96690f">42,000 高水位</text>
+    <text x="8" y="122" font-size="11" fill="#0b7d57">24,000 低水位</text>
+    <polyline points="60,30 100,120 130,112 170,150 205,144 245,168" fill="none" stroke="#0e9f6e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="60" cy="30" r="4" fill="#0e9f6e"/><circle cx="245" cy="168" r="4" fill="#0e9f6e"/>
+    <text x="52" y="18" font-size="11" fill="#1b1e22">47,826（实测演示会话起点）</text>
+    <text x="212" y="188" font-size="11" fill="#5f6873">第 1 批</text><text x="152" y="188" font-size="11" fill="#5f6873">第 2 批</text><text x="248" y="188" font-size="11" fill="#5f6873">压到低水位停</text>
+    <text x="8" y="205" font-size="11" fill="#5f6873">纵轴：未压缩历史 token 粗估（字符×2）</text>
+  </svg>
+  <p class="muted">示意：每批 = LLM 把 4 条消息压成 ≤500 token 摘要 → 未压缩历史骤降；下一批先小幅回升（历史里多了上一条摘要的消耗）再降，锯齿下行至低水位。</p>
+  <div class="note amber"><b>两条关键约定：</b>① <b>压缩是唯一的历史重写点</b>——其余时刻历史只追加，保前缀缓存；② COMPRESS 进度帧<b>只入流不入历史</b>，聊天区不渲染，只驱动输入框压缩状态（实测演示会话 47,826 → 516 tokens）。</div>
+</section>
+
+<!-- ═══════════════ 8 模型层 ═══════════════ -->
+<section id="s8">
+  <h2>8 · 模型层（7 家 Provider 表驱动）</h2>
+  <p>所有厂商共用 <b>OpenAI Chat Completions 线格式</b>，只有一个协议实现 <code>ChatCompletions</code>。Java 版的 7 个适配器子类在 Rust 里收敛成一张 <code>ProviderConf</code> 表——差异只有三处：</p>
+  <table>
+    <tr><th>provider id</th><th>默认模型</th><th>thinking 参数形状</th><th>cached_tokens 字段</th></tr>
+    <tr><td><code>openai</code></td><td>gpt-4o</td><td rowspan="2"><code>enable_thinking: bool</code></td><td rowspan="2"><code>prompt_tokens_details.cached_tokens</code></td></tr>
+    <tr><td><code>dashscope</code></td><td>qwen3.7-plus</td></tr>
+    <tr><td><code>deepseek</code></td><td>deepseek-chat</td><td><code>enable_thinking: bool</code></td><td><code>prompt_cache_hit_tokens</code></td></tr>
+    <tr><td><code>mimo</code> / <code>mimo-token-plan</code></td><td>MiMo</td><td rowspan="2"><code>thinking: {type: enabled|disabled}</code></td><td rowspan="2"><code>prompt_tokens_details.cached_tokens</code></td></tr>
+    <tr><td><code>zhipu</code> / <code>zhipu-coding-plan</code></td><td>glm-4.6</td></tr>
+  </table>
+  <ul class="tight">
+    <li>provider 字符串模糊匹配分派（含 qwen/tongyi → dashscope、glm/bigmodel → zhipu、model_type 分流 token-plan / coding-plan 端点）；自定义 baseUrl 沿用该厂商协议形态，仅替换端点（统一补 <code>/chat/completions</code>）。</li>
+    <li>请求体：model / temperature(<b>0.1</b>) / thinking / messages / stream / response_format / max_tokens / top_p / tools + tool_choice:auto。</li>
+    <li>流式为手写 SSE 逐行解析：<code>data: </code> 行 → JSON，<code>[DONE]</code> 跳过，空帧过滤；usage 的 cached 字段按表取值并双字段名兜底探测。解析失败静默跳过（对齐 Java 返回 null）。</li>
+    <li><code>switch_model</code> 只换模型客户端不重建 Agent，客户端按名缓存复用——会话历史与工具注册表原样保留。</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ 9 工具体系 ═══════════════ -->
+<section id="s9">
+  <h2>9 · 工具体系</h2>
+  <p>统一抽象 <code>FunctionTool</code> trait：<code>name / description / parameters / is_read_only / requires_approval / execute</code>。注册表 <code>ToolRegistry</code>（RwLock 包 Vec）产出模型签名 <code>to_tool_specs(read_only)</code>：只读模式滤除非只读工具、无技能时摘除 skill_loader 族、再逐个移除 disabledTools。</p>
+  <h3>内置工具 25 个（装配顺序即 chat.rs 注册顺序）</h3>
+  <table>
+    <tr><th>组</th><th>工具</th><th>要点</th></tr>
+    <tr><td>文件 ×7</td><td><code>read</code> <code>write</code> <code>edit</code> <code>delete</code> <code>glob</code> <code>grep</code> <code>bash</code></td><td>绑定会话工作区根，<b>路径守卫拒绝 <code>../</code> 越界</b>；read 支持行范围，write 支持覆盖/追加/插入，edit 文本匹配替换，grep 正则</td></tr>
+    <tr><td>网络 ×7</td><td><code>web_fetch</code> <code>http_request</code> <code>baidu_search</code> <code>bing_search</code> <code>google_search</code> <code>duckduckgo_search</code> <code>tavily_search</code></td><td>抓网页转纯文本；搜索宏 scrape_generic 抓 HTML 解析；tavily 需 <code>TAVILY_API_KEY</code></td></tr>
+    <tr><td>资料 ×7</td><td><code>material_search / list / tree / read / write / create…</code></td><td>走资料库 service；检索为 IDF 现场扫描（标题×3 / 路径×1.5 / TF），无索引</td></tr>
+    <tr><td>长期记忆 ×4</td><td><code>memory_save / update / forget / list</code></td><td>读写 <code>memories.json</code>（见 §10）</td></tr>
+    <tr><td>技能 ×4</td><td><code>skill_selector → skill_loader → skill_reference_reader / skill_script_runner</code></td><td>渐进披露：模型先选技能再加载全文，用到才读 references / 跑 scripts；无技能时只注册 selector</td></tr>
+    <tr><td>MCP（动态）</td><td>服务器 tools/list 来的任意工具</td><td><code>McpToolAdapter</code> 适配成 FunctionTool；连接失败仅日志不阻断启动</td></tr>
+  </table>
+  <h3>MCP 客户端（手写 JSON-RPC）</h3>
+  <ul class="tight">
+    <li>协议面只实现三个方法：<code>initialize / tools/list / tools/call</code>，协议版本 2024-11-05，30s 超时——刻意规避 rmcp 依赖风险。</li>
+    <li>三 transport：<b>streamable-http</b>（POST，Accept 同时要 JSON 与 SSE，两种响应都解析，<code>Mcp-Session-Id</code> 会话头透传）；<b>http-sse</b>（GET /sse 建通道拿 message 端点 → POST 发送 → SSE 收响应）；<b>stdio</b>（子进程 stdin/stdout 逐行）——产品配置当前不开放 stdio（对齐 Java toMcpParameters）。</li>
+    <li>结果抽取：TextContent 拼接为字符串返回模型。</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ 10 记忆与落盘 ═══════════════ -->
+<section id="s10">
+  <h2>10 · 记忆与落盘</h2>
+  <p>项目里有<b>两层"记忆"，别混</b>：</p>
+  <table>
+    <tr><th></th><th>会话记忆（memory.rs）</th><th>长期记忆（service/longterm.rs）</th></tr>
+    <tr><td>作用</td><td>喂给模型的对话上下文</td><td>跨会话的用户偏好/项目事实，注入 system prompt</td></tr>
+    <tr><td>存储</td><td><code>~/.pharos/sessions/{sid}/</code>：<code>session.json</code>（全量消息+steps）+ <code>memory.json</code>（摘要）</td><td>全局单文件 <code>~/.pharos/memories.json</code>（损坏自动 .bak 备份）</td></tr>
+    <tr><td>接口</td><td><code>Memory</code> trait + <code>JsonMemory</code> 实现（进程内缓存）</td><td>render_block 注入（≤200 条 / 8KB 上限）</td></tr>
+    <tr><td>模型读写</td><td>自动（每轮进出）</td><td>经 memory_save/update/forget/list 四个工具</td></tr>
+    <tr><td>条目约束</td><td>—</td><td>type: preference｜project；scope: global｜项目路径；单条 ≤500 字；links ≤5；enabled 开关</td></tr>
+  </table>
+  <h3>session.json 磁盘契约（对齐 Java 怪癖）</h3>
+  <ul class="tight">
+    <li>tab 缩进、字段字母序；role 大写枚举（USER/ASSISTANT）；timestamp 落盘恒 0（Java 怪癖，保持）。</li>
+    <li>assistant 消息双字段：<code>steps</code>（数组）+ <code>stepsJson</code>（字符串）——fastjson 时代落盘产物，读取时 steps 优先、stepsJson 兜底。</li>
+    <li>三代旧布局幂等迁移（memory/{sid}.json → 扁平 {sid}.json → 目录布局），新位置天然 no-op。</li>
+  </ul>
+  <h3>~/.pharos 全局桶</h3>
+  <pre class="treemono"><code>~/.pharos/
+├─ config.json           <span class="cmt">模型/MCP/disabledSkills/disabledTools；apiKey 支持 ${ENV_VAR} 展开</span>
+├─ workspaces.json       <span class="cmt">最近工作区 ≤10（Windows 路径不分大小写去重）</span>
+├─ AGENT.md              <span class="cmt">全局系统提示词（覆盖项目级）</span>
+├─ sessions/{sid}/       <span class="cmt">session.json · memory.json · title.txt · binding.json · files/{id}/(meta+payload)</span>
+├─ materials/{kbId}/     <span class="cmt">kb.json + articles/**.md + originals/**（资料库纯文件，上传 ≤50MB）</span>
+├─ memories.json         <span class="cmt">长期记忆</span>
+├─ schedules.json        <span class="cmt">定时任务；每任务留 20 条运行记录</span>
+├─ skills/*/skill.md     <span class="cmt">技能（目录名必须小写；市场安装经 skills.sh → github zipball，防 zip-slip）</span>
+├─ serve.log             <span class="cmt">TUI/CLI 拉起的分离 serve 进程日志</span>
+└─ tui-history.txt       <span class="cmt">TUI 输入历史</span></code></pre>
+  <p class="muted">迁移链：旧 <code>~/.qualia/code</code> → <code>~/.pharos</code> 逐项 <b>copy 不 move</b>（目标已存在则跳过，旧目录保留作备份）；项目内 <code>.qualia/sessions</code> 旧会话惰性迁全局桶。派生沙箱 <code>~/.pharos/workspaces/{sid}</code> 可经 derivedWorkspaceDir 重定位。</p>
+</section>
+
+<!-- ═══════════════ 11 提示词 ═══════════════ -->
+<section id="s11">
+  <h2>11 · 提示词组装（三段）</h2>
+  <pre><code>system_prompt 基准 =  promptBase                      // 项目 .pharos/AGENT.md（旧项目回退 .qualia/AGENT.md）
+                     //   若存在全局 ~/.pharos/AGENT.md → 整体覆盖项目级
+                     + MATERIAL_GUIDE                  // 资料库使用说明（模型知道何时调 material_*）
+                     + longterm::render_block(root)    // 长期记忆块（enabled 条目，≤200 条/8KB）
+每轮发送前 recompose —— 无状态派生，改记忆/改 AGENT.md 热生效
+
+Agent.build_system_prompt(read_only) =
+    基准 + "\n\n" + REACT_PROMPT_NO_SKILLS           // ReAct 工作流与调用约定（逐字对齐 Constant.java）
+        + (只读模式 ? 只读声明 : "")                 // msg[0] 字节级稳定，命中前缀缓存</code></pre>
+</section>
+
+<!-- ═══════════════ 12 HTTP ═══════════════ -->
+<section id="s12">
+  <h2>12 · HTTP 面与 SSE 契约</h2>
+  <p>48 条路由 / 61 个方法端点（grep server/mod.rs 核实），按域分组：</p>
+  <table>
+    <tr><th>域</th><th>端点数</th><th>代表端点</th></tr>
+    <tr><td>chat</td><td>12</td><td><code>POST/GET /api/chat/sessions</code> · <code>GET /api/chat/sessions/{id}/messages</code> · <code>POST bind</code> · <code>PUT title</code> · <code>GET context</code> · <code>GET stats/tokens</code> · <code>GET/POST /api/chat/stream</code></td></tr>
+    <tr><td>config</td><td>17</td><td><code>GET/PUT /api/config</code>（apiKey 含 **** 保留原值）· <code>agent-md</code> · <code>model</code> · <code>mcp</code> · <code>files/file/file/raw/reveal</code> · <code>skills</code> 全套（含市场 search/install）</td></tr>
+    <tr><td>workspace</td><td>3</td><td><code>GET /api/workspace</code> · <code>browse</code>（Win 探 A-Z 盘符）· <code>POST switch</code>（流式中 409）</td></tr>
+    <tr><td>attachments</td><td>3</td><td><code>POST /api/attachments</code>（multipart）· 历史图片回显 · 回执信息</td></tr>
+    <tr><td>materials</td><td>13</td><td>库 CRUD · tree · folders · files 批量上传 · article 读/建/写 · node 改名/删 · original 原件下载（pdf inline）</td></tr>
+    <tr><td>memories</td><td>5</td><td>列表+projectScopes · 建/改/删 · <code>PATCH enabled</code></td></tr>
+    <tr><td>schedules</td><td>5</td><td>CRUD（改 cron 重算 nextRunAt）· <code>POST run</code> 手动执行（202；忙 409）</td></tr>
+    <tr><td>静态</td><td>3</td><td><code>/</code> index · <code>/ping</code> 探活 · <code>/{*path}</code> 静态（SPA 回退）</td></tr>
+  </table>
+  <p class="muted">统一错误体 <code>{success, message, code}</code>：流式中 bind/switch = 409 BUSY/LOCKED；会话不存在 = 404；Body 上限 26MB。服务<b>无鉴权</b>（本机工具的取舍，也是已知审查项）。</p>
+  <h3>SSE 帧契约（全部 data: 帧，无 event: 名）</h3>
+  <pre><code>data: {"responseType":"step","steps":[{"stepType":"THOUGHT","content":"我先读取 main.rs 的入口代码"}]}
+
+data: {"responseType":"answer","answer":"我先读取 main"}          ← 增量正文
+data: {"responseType":"answer","answer":".rs，说说入口…"}
+
+data: {"responseType":"answer","answer":""}                      ← 空帧 = 撤回误透传文本
+data: {"responseType":"step","steps":[{"stepType":"ACTION","toolName":"read","toolArgs":{"path":"src/main.rs"}}]}
+data: {"responseType":"step","steps":[{"stepType":"OBSERVATION","content":"…文件内容…"}]}
+
+data: {"responseType":"step","steps":[{"stepType":"COMPRESS","toolArgs":{"phase":"batch","batch":1,"tokens":47826}}]}
+
+data: {"responseType":"answer","answer":"…最终全文…","usage":{…},"durationMs":8210,"sources":[…],"success":true}
+data: [DONE]
+
+data: 发生错误: 模型请求失败 HTTP 401 : …                        ← 流级错误（failFast，后随 [DONE]）</code></pre>
+</section>
+
+<!-- ═══════════════ 13 模块索引 ═══════════════ -->
+<section id="s13">
+  <h2>13 · 模块索引（src/ 28 文件 · 10,637 行）</h2>
+  <table>
+    <tr><th>文件</th><th>行数</th><th>职责一句话</th></tr>
+    <tr><td><code>server/api.rs</code></td><td>1,343</td><td>61 个端点处理器，统一错误体</td></tr>
+    <tr><td><code>agent.rs</code></td><td>935</td><td>ReAct 循环 + 帧 spec + 事件总线（对齐 ReActAgent.java 1078 行）</td></tr>
+    <tr><td><code>service/material.rs</code></td><td>863</td><td>资料库：纯文件 wiki + IDF 现场检索 + frontmatter</td></tr>
+    <tr><td><code>service/chat.rs</code></td><td>702</td><td>单例 ChatService：装配、提示词重组、会话扫描、模型热切换</td></tr>
+    <tr><td><code>tui.rs</code></td><td>599</td><td>TUI：reedline + 手写 ANSI（对齐 TuiApp.java）</td></tr>
+    <tr><td><code>tools/file.rs</code></td><td>585</td><td>文件 7 工具 + 工作区路径守卫</td></tr>
+    <tr><td><code>model.rs</code></td><td>557</td><td>消息模型 + 7 Provider 表 + ChatCompletions 协议</td></tr>
+    <tr><td><code>service/product_tools.rs</code></td><td>463</td><td>material×7 + memory×4 工具装配</td></tr>
+    <tr><td><code>tools/net.rs</code></td><td>426</td><td>网络 7 工具（抓取/HTTP/五路搜索）</td></tr>
+    <tr><td><code>config.rs</code></td><td>370</td><td>config.json、${ENV} 展开、迁移链、最近工作区</td></tr>
+    <tr><td><code>memory.rs</code></td><td>364</td><td>Memory trait + JsonMemory（磁盘契约 + 迁移）</td></tr>
+    <tr><td><code>service/skills.rs</code></td><td>353</td><td>技能扫描 + 4 个渐进披露工具</td></tr>
+    <tr><td><code>service/schedule.rs</code></td><td>342</td><td>20s tick 调度；到点新建独立会话只读跑一轮（30min 超时）</td></tr>
+    <tr><td><code>mcp.rs</code></td><td>341</td><td>手写 JSON-RPC 客户端，三 transport</td></tr>
+    <tr><td><code>cli.rs</code></td><td>251</td><td>REPL 形态</td></tr>
+    <tr><td><code>serve_client.rs</code></td><td>244</td><td>ensure_serve 拉起/复用 + SSE 瘦客户端</td></tr>
+    <tr><td><code>context.rs</code></td><td>239</td><td>滞回摘要压缩 + 滑窗兜底</td></tr>
+    <tr><td><code>service/longterm.rs</code></td><td>231</td><td>长期记忆存储与注入块</td></tr>
+    <tr><td><code>server/mod.rs</code></td><td>214</td><td>路由、静态服务、SSE 转换</td></tr>
+    <tr><td><code>tools/mod.rs</code></td><td>206</td><td>FunctionTool trait + ToolRegistry</td></tr>
+    <tr><td><code>service/data_store.rs</code></td><td>190</td><td>落盘路径唯一权威（binding 权威、派生沙箱、删除全痕迹）</td></tr>
+    <tr><td><code>service/attachment.rs</code></td><td>184</td><td>附件上传/回执/回显（图≤5MB、文档≤20MB）</td></tr>
+    <tr><td><code>util.rs</code></td><td>178</td><td>原子写、JSON 序列化、GBK 回退解码等</td></tr>
+    <tr><td><code>main.rs</code></td><td>169</td><td>clap 入口：默认 serve / --tui / --cli / serve·init·desktop</td></tr>
+    <tr><td><code>service/skill_market.rs</code></td><td>155</td><td>skills.sh 市场 → github zipball 安装（防 zip-slip）</td></tr>
+    <tr><td><code>parser.rs</code></td><td>72</td><td>PDF（pdf-extract）与 docx（zip+roxmltree 抽 w:t）抽文本</td></tr>
+    <tr><td><code>service/mod.rs</code></td><td>40</td><td>ACTIVE_STREAMS 原子计数 + 工作区焦点镜像</td></tr>
+    <tr><td><code>lib.rs</code></td><td>21</td><td>模块声明 + VERSION（分层定调"方案 C"）</td></tr>
+  </table>
+  <p class="muted">另有 tests/（golden 契约测试、MCP 探针、技能探针、网络冒烟）与 desktop/pharos-desktop/src-tauri（Tauri 壳）。</p>
+</section>
+
+<!-- ═══════════════ 14 设计决策 ═══════════════ -->
+<section id="s14">
+  <h2>14 · 设计决策与 Java 对齐</h2>
+  <table>
+    <tr><th>决策</th><th>理由 / 代价</th></tr>
+    <tr><td><b>1:1 对齐 Java qualia-code 0.2.0</b></td><td>行为面（协议字段、落盘契约、TUI 视觉）逐条对齐，连 fastjson 怪癖（timestamp=0、steps+stepsJson 双字段、空 JSON 参数=null 触发纠错）都保留——会话数据两边互通</td></tr>
+    <tr><td><b>单 crate 分层（方案 C）</b></td><td>框架层（agent/model/memory/tools/…）与产品层（service/server）同 crate 不同目录；10k 行规模下不拆 workspace，靠目录纪律隔离</td></tr>
+    <tr><td><b>四形态一个引擎，全走 HTTP</b></td><td>状态单源、多端并存；代价是 TUI/CLI 要自带 SSE 解析与进程拉起逻辑（serve_client.rs）</td></tr>
+    <tr><td><b>手写 JSON-RPC / SSE 解析</b></td><td>协议面窄（3 个方法、data: 行解析），规避 rmcp/SDK 依赖风险</td></tr>
+    <tr><td><b>压缩是唯一历史重写点</b></td><td>前缀缓存三定律的代价兜底；工具结果裁剪默认关（与只追加冲突）</td></tr>
+    <tr><td><b>迁移 copy 不 move</b></td><td>旧版 ~/.qualia 原样保留作备份；逐项 + 缺失守卫天然幂等，不怕并发进程</td></tr>
+    <tr><td><b>事件总线 + panic 隔离</b></td><td>before/after model、before/after tool 四个挂点（监听器可改写/替换/否决）；监听器与工具 panic 均不传染主循环</td></tr>
+    <tr><td class="muted">已知取舍：服务无鉴权监听 0.0.0.0</td><td class="muted">本机工具定位的取舍；属已知审查项，暴露前需加回环绑定或鉴权</td></tr>
+  </table>
+  <footer>基于 2026-12-08 master 工作树全量源码盘点生成 · 路由数、工具清单、压缩参数、SSE 帧契约均经读码/grep 核实 · 与 <code>docs/usage-guide.html</code> 同目录</footer>
+</section>
+
+</main>
+</div>
+</body>
+</html>

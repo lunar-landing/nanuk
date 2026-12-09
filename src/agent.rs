@@ -1,0 +1,1002 @@
+//! ReAct Agent：spec（帧协议）+ 事件总线 + 核心循环（对齐 ReActAgent.java 1078 行）。
+//!
+//! 不变式：
+//! - 单循环制：流内聚合 tool_calls（按 index 分片拼接）；无 tool_calls 的 content 即最终回答实时透传
+//! - 见到 tool_calls 后发**空 answer 帧“撤回”**已透传文本，意图改走 THOUGHT 步骤
+//! - 五级前置校验（缺名/坏JSON/工具不存在/只读越权/veto）全部以错误观察文本喂回模型自纠
+//! - 工具级错误=观察文本；流级错误（模型请求失败）=Fatal 帧（SSE 层转「发生错误: 」）
+//! - 前缀缓存三定律：静态 msg[0]、历史只追加、易变信息挂当轮尾部
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use tokio::sync::mpsc;
+
+use crate::context::ContextManager;
+use crate::memory::{AttachmentRef, Memory};
+use crate::model::{ChatCompletions, ChatMessage, ChatUsage, ContentPart, Role, ToolCallPayload, ToolSpec};
+use crate::tools::ToolRegistry;
+
+// ───────────────────────── spec ─────────────────────────
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum StepType {
+    #[default]
+    Thought,
+    Action,
+    Observation,
+    Answer,
+    Error,
+    Compress,
+}
+
+/// 单个 ReAct 步骤（对齐 AgentStep；timestamp 落盘恒 0 是 Java 怪癖，保持）
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentStep {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+    pub step_type: StepType,
+    #[serde(default)]
+    pub timestamp: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_args: Option<Map<String, Value>>,
+}
+
+impl AgentStep {
+    fn thought(text: impl Into<String>) -> Self {
+        AgentStep { content: Some(text.into()), step_type: StepType::Thought, timestamp: 0, tool_name: None, tool_args: None }
+    }
+    fn action(tool_name: impl Into<String>, args: Map<String, Value>) -> Self {
+        let name = tool_name.into();
+        AgentStep {
+            content: Some(format!("调用工具: {}", name)),
+            step_type: StepType::Action,
+            timestamp: 0,
+            tool_name: Some(name),
+            tool_args: Some(args),
+        }
+    }
+    fn observation(text: impl Into<String>) -> Self {
+        AgentStep { content: Some(text.into()), step_type: StepType::Observation, timestamp: 0, tool_name: None, tool_args: None }
+    }
+    fn error(text: impl Into<String>) -> Self {
+        AgentStep { content: Some(text.into()), step_type: StepType::Error, timestamp: 0, tool_name: None, tool_args: None }
+    }
+    /// 压缩进度步骤（只入流不入历史：聊天区不渲染，前端驱动输入框压缩状态）
+    pub(crate) fn compress(text: impl Into<String>, progress: Value) -> Self {
+        AgentStep {
+            content: Some(text.into()),
+            step_type: StepType::Compress,
+            timestamp: 0,
+            tool_name: None,
+            tool_args: Some(progress.as_object().cloned().unwrap_or_default()),
+        }
+    }
+}
+
+/// 答案知识来源溯源（对齐 KnowledgeSource 五字段）
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeSource {
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub file_name: String,
+    #[serde(default)]
+    pub chapter: String,
+    #[serde(default)]
+    pub excerpt: String,
+    #[serde(default)]
+    pub score: f64,
+}
+
+/// 流式帧 + 最终聚合体两用（对齐 AgentResponse；fastjson 风格：None 省略）
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentResponse {
+    #[serde(rename = "responseType")]
+    pub response_type: String, // "step" | "answer" | "__fatal__"（服务层转「发生错误: 」）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<String>,
+    #[serde(default)]
+    pub steps: Vec<AgentStep>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<ChatUsage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sources: Option<Vec<KnowledgeSource>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub success: Option<bool>,
+}
+
+/// 统一附件模型（对齐 core Attachment record：图片走视觉通道 / 文档走文字注入）
+#[derive(Debug, Clone)]
+pub struct Attachment {
+    pub name: String,
+    pub kind: AttachmentKind,
+    pub data_url: Option<String>,
+    pub parsed_content: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttachmentKind {
+    Image,
+    Document,
+}
+
+/// 请求级选项（对齐 CallOptions）
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CallOptions {
+    pub read_only: bool,
+}
+
+// ───────────────────────── 提示词常量（逐字对齐 Constant.java） ─────────────────────────
+
+pub const REACT_PROMPT_NO_SKILLS: &str = r#"
+你能够使用工具来回答用户的问题。你通过迭代的思考-行动-观察过程来解决问题。
+
+## 工作流程
+
+1. 先分析用户问题;
+2. 需要外部信息或操作时，调用可用工具处理（支持一次调用多个工具）;
+3. 工具结果返回后继续推理，或直接生成最终回答;
+
+## 调用约定
+
+- 决定调用工具时，先用一两句话向用户说明接下来要做什么，再发起工具调用;
+- 说明文字使用与用户提问一致的语言（中文需细分简体中文和繁体中文），长度控制在 100 个字符以内;
+- 严格按工具定义的参数名与类型传参，必填参数不可省略;
+- 工具结果未满足需求时，可调整参数重试或改用其他工具;
+- 已有足够信息时直接回答用户，不要为回答而调用无关工具;
+
+"#;
+
+const MAX_ATTACHMENT_CONTENT_LENGTH: usize = 50_000;
+
+// ───────────────────────── 事件总线（对齐 ext/AgentEventBus：精确类型/顺序链/异常隔离） ─────────────────────────
+
+pub struct BeforeModelCallEvent {
+    pub iteration: usize,
+    /// 可整体替换（改写走整体替换，不做就地编辑）
+    pub messages: Vec<ChatMessage>,
+    pub tools: Vec<ToolSpec>,
+}
+
+pub struct AfterModelCallEvent {
+    pub iteration: usize,
+    pub prompt_tokens: i64,
+    pub completion_tokens: i64,
+    pub cached_tokens: Option<i64>,
+    pub tool_calls_requested: bool,
+    pub duration_ms: i64,
+}
+
+pub struct BeforeToolCallEvent {
+    pub tool_name: String,
+    pub args: Map<String, Value>,
+    pub veto_reason: Option<String>,
+}
+
+pub struct AfterToolCallEvent {
+    pub tool_name: String,
+    pub args: Map<String, Value>,
+    /// 改写后才是模型所见
+    pub result: String,
+    pub duration_ms: i64,
+    pub error: Option<String>,
+}
+
+type FnModel = Box<dyn Fn(&mut BeforeModelCallEvent) + Send + Sync>;
+type FnAfterModel = Box<dyn Fn(&AfterModelCallEvent) + Send + Sync>;
+type FnBeforeTool = Box<dyn Fn(&mut BeforeToolCallEvent) + Send + Sync>;
+type FnAfterTool = Box<dyn Fn(&mut AfterToolCallEvent) + Send + Sync>;
+
+/// 事件总线：同步责任链 + 精确类型分发 + 异常隔离（监听器 panic 不传染主循环）
+#[derive(Default)]
+pub struct AgentEventBus {
+    before_model: Mutex<Vec<FnModel>>,
+    after_model: Mutex<Vec<FnAfterModel>>,
+    before_tool: Mutex<Vec<FnBeforeTool>>,
+    after_tool: Mutex<Vec<FnAfterTool>>,
+}
+
+impl AgentEventBus {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn on_before_model(&self, f: FnModel) {
+        self.before_model.lock().unwrap().push(f);
+    }
+    pub fn on_after_model(&self, f: FnAfterModel) {
+        self.after_model.lock().unwrap().push(f);
+    }
+    pub fn on_before_tool(&self, f: FnBeforeTool) {
+        self.before_tool.lock().unwrap().push(f);
+    }
+    pub fn on_after_tool(&self, f: FnAfterTool) {
+        self.after_tool.lock().unwrap().push(f);
+    }
+}
+
+// ───────────────────────── Agent ─────────────────────────
+
+pub struct Agent {
+    /// 模型客户端（switchModel 时整体替换；Arc<RwLock> 支持并发换模型）
+    pub model: Arc<RwLock<ChatCompletions>>,
+    pub memory: Arc<dyn Memory>,
+    pub registry: Arc<ToolRegistry>,
+    /// 系统提示词基准（ChatService 每次 send 前 recompose 后写入）
+    pub system_prompt: RwLock<String>,
+    pub context: ContextManager,
+    pub event_bus: Arc<AgentEventBus>,
+    /// ReAct 循环最大轮数（系统设置可调，默认 100）
+    pub max_iterations: AtomicUsize,
+}
+
+/// 流帧：普通帧 = AgentResponse；Fatal = 流级错误（服务层转「发生错误: 」+ 结束）
+pub enum StreamFrame {
+    Frame(AgentResponse),
+    Fatal(String),
+}
+
+impl Agent {
+    pub fn new(
+        model: Arc<RwLock<ChatCompletions>>,
+        memory: Arc<dyn Memory>,
+        registry: Arc<ToolRegistry>,
+        event_bus: Arc<AgentEventBus>,
+    ) -> Arc<Self> {
+        let context = ContextManager::new(model.clone(), memory.clone());
+        Arc::new(Agent {
+            model,
+            memory,
+            registry,
+            system_prompt: RwLock::new(String::new()),
+            context,
+            event_bus,
+            max_iterations: AtomicUsize::new(100),
+        })
+    }
+
+    /// 系统设置「最大迭代数」写入（默认 100；put_config 热重载后随重建 Agent 应用）
+    pub fn set_max_iterations(&self, n: usize) {
+        self.max_iterations.store(n.max(1), Ordering::SeqCst);
+    }
+
+    pub fn max_iterations_value(&self) -> usize {
+        self.max_iterations.load(Ordering::SeqCst)
+    }
+
+    pub fn set_system_prompt(&self, prompt: impl Into<String>) {
+        *self.system_prompt.write().unwrap() = prompt.into();
+    }
+
+    /// 压缩预算读写（P1-1：跟随模型上下文窗口，见 ChatService.compression_budget）
+    pub fn set_max_context_tokens(&self, v: i64) {
+        self.context
+            .max_context_tokens
+            .store(v, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn max_context_tokens(&self) -> i64 {
+        self.context.max_context_tokens.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// 流式入口（对齐 callStream(sessionId, input, attachments, options)）
+    pub fn call_stream(
+        self: &Arc<Self>,
+        session_id: impl Into<String>,
+        input: impl Into<String>,
+        attachments: Vec<Attachment>,
+        options: CallOptions,
+    ) -> mpsc::UnboundedReceiver<StreamFrame> {
+        let (tx, rx) = mpsc::unbounded_channel::<StreamFrame>();
+        let me = self.clone();
+        let sid = session_id.into();
+        let input = input.into();
+        tokio::spawn(async move {
+            me.run_session(&tx, &sid, &input, attachments, options).await;
+        });
+        rx
+    }
+
+    async fn run_session(
+        self: &Arc<Self>,
+        tx: &mpsc::UnboundedSender<StreamFrame>,
+        session_id: &str,
+        input: &str,
+        attachments: Vec<Attachment>,
+        options: CallOptions,
+    ) {
+        let start = std::time::Instant::now();
+        let read_only = options.read_only; // 单实例多会话并发不能放实例字段（对齐 Java 注释）
+
+        // 1. 记忆只存占位符（base64 与正文不入记忆）
+        let memory_text = build_memory_text(input, &attachments);
+        let refs: Vec<AttachmentRef> = attachments
+            .iter()
+            .map(|a| match a.kind {
+                AttachmentKind::Image => AttachmentRef::image(a.name.clone()),
+                AttachmentKind::Document => AttachmentRef::document(a.name.clone()),
+            })
+            .collect();
+        self.memory.add_user_message(session_id, &memory_text, refs);
+
+        // 2. 本地语言检测（零 LLM 成本）
+        let reply_language = detect_language(input);
+
+        // 3. 消息排布（前缀缓存三层）；压缩进度帧透传 tx（聊天区不渲染，输入框就地反映）
+        let mut messages = self
+            .initialize_messages(
+                session_id,
+                input,
+                &attachments,
+                reply_language.as_deref(),
+                read_only,
+                Some(tx),
+            )
+            .await;
+
+        let mut iteration: usize = 0;
+        let mut all_steps: Vec<AgentStep> = Vec::new();
+        let mut acc = UsageAccumulator::default();
+
+        loop {
+            // 最大迭代封顶
+            if iteration >= self.max_iterations.load(Ordering::SeqCst) {
+                let final_response = "达到最大迭代次数，未能得到最终答案";
+                let error_step = AgentStep::error(final_response);
+                all_steps.push(error_step.clone());
+                self.memory.add_assistant_message(session_id, final_response, all_steps, None, None, start.elapsed().as_millis() as i64);
+                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                    response_type: "step".into(),
+                    steps: vec![error_step],
+                    error_message: Some(final_response.into()),
+                    duration_ms: Some(start.elapsed().as_millis() as i64),
+                    answer: Some(final_response.into()),
+                    success: Some(false),
+                    ..Default::default()
+                }));
+                return;
+            }
+
+            // 组装本轮工具签名（readOnly 只留只读工具；无技能时摘除技能加载类工具）
+            let tool_specs = self.registry.to_tool_specs(read_only);
+
+            // BeforeModelCallEvent（监听器可整体替换 messages/tools）
+            let mut call_messages = messages.clone();
+            let mut call_tools = tool_specs.clone();
+            {
+                let mut ev = BeforeModelCallEvent { iteration, messages: messages.clone(), tools: tool_specs.clone() };
+                for f in self.event_bus.before_model.lock().unwrap().iter() {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut ev)));
+                }
+                call_messages = ev.messages;
+                call_tools = ev.tools;
+            }
+
+            // Act：流式调用 + 流内聚合；连接失败幂等重试（本迭代尚未发出任何内容，重试不产生重复，P2-1）
+            let t0 = std::time::Instant::now();
+            let client = self.model.read().unwrap().clone();
+            let mut rx_model = None;
+            let (mut delay_s, mut attempt) = (1u64, 0u32);
+            while rx_model.is_none() {
+                match client.chat_stream(call_messages.clone(), call_tools.clone()).await {
+                    Ok(r) => rx_model = Some(r),
+                    Err(e) => {
+                        attempt += 1;
+                        if attempt > 2 {
+                            let _ = tx.send(StreamFrame::Fatal(format!("模型连接失败（已重试 {} 次）：{}", attempt - 1, e)));
+                            return;
+                        }
+                        // 重试提示走 step 帧但不入 all_steps（瞬时信息，收尾即消失）
+                        let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                            response_type: "step".into(),
+                            steps: vec![AgentStep::thought(format!("模型连接失败：{}（{}s 后第 {} 次重试）", e, delay_s, attempt))],
+                            ..Default::default()
+                        }));
+                        tokio::time::sleep(std::time::Duration::from_secs(delay_s)).await;
+                        delay_s *= 3;
+                    }
+                }
+            }
+            let mut rx_model = rx_model.unwrap();
+
+            let mut saw_tool_calls = false;
+            let mut content_buffer = String::new();
+            let mut reasoning_buffer = String::new();
+            let mut answer_buffer = String::new();
+            let mut call_aggregator: std::collections::BTreeMap<u32, ToolCallPayload> = std::collections::BTreeMap::new();
+            let mut stream_usage: Option<ChatUsage> = None;
+
+            while let Some(item) = rx_model.recv().await {
+                let Ok(chunk) = item else {
+                    let e = item.unwrap_err();
+                    let _ = tx.send(StreamFrame::Fatal(format!("{}", e)));
+                    return;
+                };
+                if let Some(u) = &chunk.usage {
+                    stream_usage = Some(u.clone());
+                }
+                if let Some(rc) = &chunk.reasoning_content {
+                    reasoning_buffer.push_str(rc);
+                }
+                if !chunk.tool_calls.is_empty() {
+                    saw_tool_calls = true;
+                    for tc in chunk.tool_calls {
+                        let slot = call_aggregator.entry(tc.index.unwrap_or(0)).or_default();
+                        if slot.id.is_none() {
+                            slot.id = tc.id.clone();
+                        }
+                        if slot.name.is_none() {
+                            slot.name = tc.name.clone();
+                        }
+                        slot.append_arguments(&tc.arguments);
+                    }
+                }
+                if !chunk.content.is_empty() {
+                    content_buffer.push_str(&chunk.content);
+                    // 尚未见过 tool_calls 时实时透传为回答增量（意图说明先于 tool_calls 流出，先当回答）。
+                    // 增量 delta 帧（P1-2：全量快照 O(n²) 带宽已废）；客户端追加语义，收尾/撤回仍走全量 answer 帧
+                    if !saw_tool_calls {
+                        answer_buffer.push_str(&chunk.content);
+                        let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                            response_type: "answer_delta".into(),
+                            answer: Some(chunk.content.clone()),
+                            ..Default::default()
+                        }));
+                    }
+                }
+            }
+
+            // 累加用量
+            acc.add(stream_usage.as_ref());
+            // AfterModelCallEvent（纯观测）
+            {
+                let ev = AfterModelCallEvent {
+                    iteration,
+                    prompt_tokens: stream_usage.as_ref().map(|u| u.prompt_tokens).unwrap_or(0),
+                    completion_tokens: stream_usage.as_ref().map(|u| u.completion_tokens).unwrap_or(0),
+                    cached_tokens: stream_usage.as_ref().and_then(|u| u.cached_tokens),
+                    tool_calls_requested: !call_aggregator.is_empty(),
+                    duration_ms: t0.elapsed().as_millis() as i64,
+                };
+                for f in self.event_bus.after_model.lock().unwrap().iter() {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&ev)));
+                }
+            }
+
+            // 无工具调用 → 最终回答收尾
+            if call_aggregator.is_empty() {
+                self.finish_answer(tx, session_id, &answer_buffer, &reasoning_buffer, &all_steps, &acc, start);
+                return;
+            }
+
+            // 个别端点分片缺失 id 时合成
+            let mut tool_calls: Vec<ToolCallPayload> = call_aggregator.into_values().collect();
+            for (i, call) in tool_calls.iter_mut().enumerate() {
+                if call.id.as_deref().map(|s| s.is_empty()).unwrap_or(true) {
+                    call.id = Some(format!("call_{}", i));
+                }
+            }
+
+            // 工具轮：撤回误透传的回答（空 answer 增量帧）
+            if !answer_buffer.is_empty() {
+                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                    response_type: "answer".into(),
+                    answer: Some(String::new()),
+                    ..Default::default()
+                }));
+            }
+            // THOUGHT 步骤（意图说明，可能为空）
+            if !content_buffer.is_empty() {
+                let thought = AgentStep::thought(content_buffer.clone());
+                all_steps.push(thought.clone());
+                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                    response_type: "step".into(),
+                    steps: vec![thought],
+                    ..Default::default()
+                }));
+            }
+
+            // 协议要求 assistant(tool_calls) 后紧跟每个调用对应的 tool 消息
+            messages.push(ChatMessage::assistant_with_tool_calls(tool_calls.clone()));
+
+            // ── 前置校验分类：缺名/坏JSON/不存在/只读越权 → 直接错误观察；可执行项进执行计划（P1-4）──
+            struct ExecPlan {
+                id: String,
+                tool_name: String,
+                tool: std::sync::Arc<dyn crate::tools::FunctionTool>,
+                exec_args: serde_json::Map<String, serde_json::Value>,
+            }
+            // (call_id, 模型侧结果, 观察文本) 与 tool_calls 同序
+            let mut outcomes: Vec<(String, String, String)> = Vec::with_capacity(tool_calls.len());
+            let mut plans: Vec<ExecPlan> = Vec::new();
+
+            for call in &tool_calls {
+                let id = call.id.clone().unwrap_or_default();
+                let tool_name = call.name.clone().unwrap_or_default();
+                let parsed_args = parse_tool_arguments(&call.arguments);
+                let tool = if tool_name.is_empty() { None } else { self.registry.find(&tool_name) };
+                let err = if tool_name.is_empty() {
+                    Some("错误：工具调用缺少名称，请重新调用。".to_string())
+                } else if parsed_args.is_none() {
+                    Some(format!("错误：工具 '{}' 的参数不是有效 JSON，请检查参数格式后重新调用。", tool_name))
+                } else if tool.is_none() {
+                    Some(format!(
+                        "错误：工具 '{}' 不存在或已被移除。可用工具：{}",
+                        tool_name,
+                        self.registry.available_tool_names(read_only)
+                    ))
+                } else if read_only && !tool.as_ref().unwrap().is_read_only() {
+                    Some(format!(
+                        "错误：当前处于只读问答模式，工具 '{}' 不可用。请仅使用查询类工具完成任务；如需修改文件或执行命令，请提示用户切换回智能体模式。",
+                        tool_name
+                    ))
+                } else {
+                    None
+                };
+                match err {
+                    Some(msg) => outcomes.push((id, msg.clone(), msg)),
+                    None => {
+                        let args = parsed_args.unwrap();
+                        let action = AgentStep::action(tool_name.clone(), args.clone());
+                        all_steps.push(action.clone());
+                        let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                            response_type: "step".into(),
+                            steps: vec![action],
+                            ..Default::default()
+                        }));
+
+                        // BeforeToolCallEvent（可改写 args / veto）
+                        let mut ev = BeforeToolCallEvent { tool_name: tool_name.clone(), args, veto_reason: None };
+                        for f in self.event_bus.before_tool.lock().unwrap().iter() {
+                            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut ev)));
+                        }
+                        if ev.veto_reason.as_deref().map(|s| !s.is_empty()).unwrap_or(false) {
+                            let msg = format!("错误：扩展拦截了工具调用：{}", ev.veto_reason.unwrap_or_default());
+                            outcomes.push((id, msg.clone(), msg));
+                        } else {
+                            plans.push(ExecPlan { id, tool_name, tool: tool.unwrap(), exec_args: ev.args });
+                        }
+                    }
+                }
+            }
+
+            // ── 执行：全只读且 ≥2 → 并发（join_all）；含写类或单条 → 串行保语义 ──
+            let parallel = plans.len() > 1 && plans.iter().all(|p| p.tool.is_read_only());
+            let mut raws: Vec<(String, i64)> = Vec::with_capacity(plans.len());
+            if parallel {
+                let futs = plans.iter().map(|p| {
+                    let tool = p.tool.clone();
+                    let args = p.exec_args.clone();
+                    async move {
+                        let s = std::time::Instant::now();
+                        let raw = execute_tool_safe(&tool, &args).await;
+                        (raw, s.elapsed().as_millis() as i64)
+                    }
+                });
+                raws.extend(futures::future::join_all(futs).await);
+            } else {
+                for p in &plans {
+                    let s = std::time::Instant::now();
+                    let raw = execute_tool_safe(&p.tool, &p.exec_args).await;
+                    raws.push((raw, s.elapsed().as_millis() as i64));
+                }
+            }
+
+            // ── 观察回收：AfterToolCallEvent → OBSERVATION 帧 → tool 消息，全部保持原序 ──
+            for (p, (raw, tool_ms)) in plans.iter().zip(raws) {
+                let mut after = AfterToolCallEvent {
+                    tool_name: p.tool_name.clone(),
+                    args: p.exec_args.clone(),
+                    result: raw,
+                    duration_ms: tool_ms,
+                    error: None,
+                };
+                for f in self.event_bus.after_tool.lock().unwrap().iter() {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut after)));
+                }
+                let observation = after.result.clone();
+                let result_for_model = flatten_ragflow_json(&after.result);
+
+                // OBSERVATION 步骤（保留原始结果；模型侧用展平文本）
+                let obs = AgentStep::observation(observation);
+                all_steps.push(obs.clone());
+                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                    response_type: "step".into(),
+                    steps: vec![obs],
+                    ..Default::default()
+                }));
+
+                messages.push(ChatMessage::tool(p.id.clone(), result_for_model));
+            }
+
+            iteration += 1;
+        }
+    }
+
+    /// 消息排布：静态 msg[0] → 历史（摘要+只追加）→ 当轮 user（易变挂尾部）
+    /// tx 非空时上下文压缩的 COMPRESS 进度帧透传到流（输入框压缩状态的数据源）
+    async fn initialize_messages(
+        &self,
+        session_id: &str,
+        input: &str,
+        attachments: &[Attachment],
+        reply_language: Option<&str>,
+        read_only: bool,
+        progress: Option<&mpsc::UnboundedSender<StreamFrame>>,
+    ) -> Vec<ChatMessage> {
+        let mut out = vec![ChatMessage::system(self.build_system_prompt(read_only))];
+
+        for msg in self.context.get_context_messages(session_id, progress).await {
+            if msg.is_user() {
+                out.push(ChatMessage::user(msg.content));
+            } else {
+                out.push(ChatMessage::assistant(render_assistant_history(&msg)));
+            }
+        }
+
+        let volatile_hint = build_volatile_hint(reply_language);
+        let has_docs = attachments.iter().any(|a| a.kind == AttachmentKind::Document);
+        let has_images = attachments.iter().any(|a| a.kind == AttachmentKind::Image);
+        if !attachments.is_empty() {
+            let doc_block = if has_docs { build_document_block(attachments) } else { String::new() };
+            if has_images {
+                let mut parts: Vec<ContentPart> = Vec::new();
+                if !input.is_empty() {
+                    parts.push(ContentPart::text(input));
+                }
+                for a in attachments.iter().filter(|a| a.kind == AttachmentKind::Image) {
+                    if let Some(url) = &a.data_url {
+                        parts.push(ContentPart::image_url(url.clone()));
+                    }
+                }
+                if !doc_block.is_empty() {
+                    parts.push(ContentPart::text(doc_block));
+                }
+                parts.push(ContentPart::text(volatile_hint));
+                out.push(ChatMessage::user_with_parts(input, parts));
+            } else {
+                out.push(ChatMessage::user(format!("{}{}{}", input, doc_block, volatile_hint)));
+            }
+        } else {
+            out.push(ChatMessage::user(if input.is_empty() { volatile_hint } else { format!("{}{}", input, volatile_hint) }));
+        }
+        out
+    }
+
+    /// 系统提示词 = 基准（recomposed）+ "\n\n" + ReAct 指引 +（可选）只读声明；字节级不变以命中前缀缓存
+    fn build_system_prompt(&self, read_only: bool) -> String {
+        let base = self.system_prompt.read().unwrap().clone();
+        let mut p = String::new();
+        p.push_str(&base);
+        p.push_str("\n\n");
+        p.push_str(REACT_PROMPT_NO_SKILLS);
+        if read_only {
+            p.push_str("\n\n## 只读问答模式\n\n当前处于只读问答模式：仅检索与回答，不修改任何文件、不执行命令。如任务需要改动，给出具体建议改法，并提示用户切换回智能体模式执行。\n");
+        }
+        p
+    }
+
+    fn finish_answer(
+        &self,
+        tx: &mpsc::UnboundedSender<StreamFrame>,
+        session_id: &str,
+        answer: &str,
+        reasoning: &str,
+        all_steps: &[AgentStep],
+        acc: &UsageAccumulator,
+        start: std::time::Instant,
+    ) {
+        let usage = acc.to_usage();
+        if usage.prompt_tokens > 0 {
+            let rate = usage
+                .cached_tokens
+                .map(|c| format!("，缓存命中率 = {:.1}%", c as f64 * 100.0 / usage.prompt_tokens as f64))
+                .unwrap_or_default();
+            log_info(&format!(
+                "[ReActAgent] 本轮用量 prompt={} completion={} total={}{}",
+                usage.prompt_tokens, usage.completion_tokens, usage.total_tokens, rate
+            ));
+        }
+        let duration = start.elapsed().as_millis() as i64;
+        let sources = sources_from_steps(all_steps);
+        let reasoning_opt = if reasoning.is_empty() { None } else { Some(reasoning.to_string()) };
+        self.memory.add_assistant_message(session_id, answer, all_steps.to_vec(), reasoning_opt.clone(), Some(usage.clone()), duration);
+        let _ = tx.send(StreamFrame::Frame(AgentResponse {
+            response_type: "answer".into(),
+            answer: Some(answer.to_string()),
+            reasoning_content: reasoning_opt,
+            duration_ms: Some(duration),
+            usage: Some(usage),
+            sources: if sources.is_empty() { None } else { Some(sources) },
+            success: Some(true),
+            ..Default::default()
+        }));
+    }
+}
+
+/// 工具执行 panic 隔离（对齐 Java：内置工具内部 catch 返回错误文本；此处兜 panic 不杀流）
+async fn execute_tool_safe(
+    tool: &Arc<dyn crate::tools::FunctionTool>,
+    args: &Map<String, Value>,
+) -> String {
+    let t = tool.clone();
+    let args = args.clone();
+    let res = tokio::task::spawn(async move { t.execute(&args).await }).await;
+    match res {
+        Ok(s) => s,
+        Err(join_err) => format!("工具执行失败: {}", join_err),
+    }
+}
+
+#[derive(Default)]
+struct UsageAccumulator {
+    prompt: i64,
+    completion: i64,
+    total: i64,
+    cached: Option<i64>,
+}
+
+impl UsageAccumulator {
+    fn add(&mut self, u: Option<&ChatUsage>) {
+        if let Some(u) = u {
+            self.prompt += u.prompt_tokens;
+            self.completion += u.completion_tokens;
+            self.total += u.total_tokens;
+            if let Some(c) = u.cached_tokens {
+                self.cached = Some(self.cached.unwrap_or(0) + c);
+            }
+        }
+    }
+    fn to_usage(&self) -> ChatUsage {
+        ChatUsage {
+            prompt_tokens: self.prompt,
+            completion_tokens: self.completion,
+            total_tokens: self.total,
+            cached_tokens: self.cached,
+        }
+    }
+}
+
+/// 记忆占位文本（base64 与正文不入记忆）
+fn build_memory_text(input: &str, attachments: &[Attachment]) -> String {
+    let mut text = input.to_string();
+    for a in attachments {
+        let label = match a.kind {
+            AttachmentKind::Image => format!("[图片: {}]", a.name),
+            AttachmentKind::Document => format!("[附件: {}]", a.name),
+        };
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        text.push_str(&label);
+    }
+    text
+}
+
+/// 本地语言检测（CJK vs 拉丁计数，零 LLM 成本；对齐 detectLanguage）
+pub fn detect_language(text: &str) -> Option<String> {
+    if text.is_empty() {
+        return None;
+    }
+    let mut cjk = 0usize;
+    let mut latin = 0usize;
+    for c in text.chars() {
+        if is_han(c) {
+            cjk += 1;
+        } else if c.is_ascii_alphabetic() {
+            latin += 1;
+        }
+    }
+    if cjk == 0 && latin == 0 {
+        return None;
+    }
+    Some(if cjk >= latin { "请全程使用中文思考和回答".into() } else { "Think and respond in English throughout".into() })
+}
+
+fn is_han(c: char) -> bool {
+    let ranges = [
+        (0x4E00, 0x9FFF),
+        (0x3400, 0x4DBF),
+        (0x20000, 0x2A6DF),
+        (0x2A700, 0x2B73F),
+        (0x2B740, 0x2B81F),
+        (0xF900, 0xFAFF),
+    ];
+    let v = c as u32;
+    ranges.iter().any(|&(a, b)| v >= a && v <= b)
+}
+
+/// 易变小字挂当轮尾部（时间 + 语言指令）
+fn build_volatile_hint(reply_language: Option<&str>) -> String {
+    use chrono::{Datelike, Local};
+    let now = Local::now();
+    let formatted = now.format("%Y-%m-%d %H:%M");
+    let dow = match now.weekday() {
+        chrono::Weekday::Mon => "星期一",
+        chrono::Weekday::Tue => "星期二",
+        chrono::Weekday::Wed => "星期三",
+        chrono::Weekday::Thu => "星期四",
+        chrono::Weekday::Fri => "星期五",
+        chrono::Weekday::Sat => "星期六",
+        chrono::Weekday::Sun => "星期日",
+    };
+    let mut hint = format!("\n\n（系统提示：当前时间 {} {}", formatted, dow);
+    if let Some(lang) = reply_language {
+        hint.push_str("；");
+        hint.push_str(lang);
+    }
+    hint.push('）');
+    hint
+}
+
+/// 附件文档边界块（≤50000 字符截断）
+fn build_document_block(attachments: &[Attachment]) -> String {
+    let mut block = String::new();
+    for a in attachments.iter().filter(|a| a.kind == AttachmentKind::Document) {
+        let label = if a.name.is_empty() { "未命名".to_string() } else { a.name.clone() };
+        let mut content = a.parsed_content.clone().unwrap_or_default();
+        if content.chars().count() > MAX_ATTACHMENT_CONTENT_LENGTH {
+            content = format!("{}\n[附件内容过长，已截断]", crate::util::truncate_plain(&content, MAX_ATTACHMENT_CONTENT_LENGTH));
+        }
+        block.push_str(&format!("\n\n--- 附件: {} ---\n{}\n--- 附件结束 ---", label, content));
+    }
+    block
+}
+
+/// 历史助手渲染：最终回答 + [思考]/[行动]/[观察]（观察走展平）
+pub fn render_assistant_history(msg: &crate::memory::MemoryMessage) -> String {
+    let mut sb = String::new();
+    sb.push_str(&msg.content);
+    for step in msg.parse_steps() {
+        let prefix = match step.step_type {
+            StepType::Thought => Some("[思考] "),
+            StepType::Action => Some("[行动] "),
+            StepType::Observation => Some("[观察] "),
+            _ => None,
+        };
+        if let Some(prefix) = prefix {
+            let content = step.content.unwrap_or_default();
+            let rendered = if step.step_type == StepType::Observation {
+                flatten_ragflow_json(&content)
+            } else {
+                content
+            };
+            sb.push('\n');
+            sb.push_str(prefix);
+            sb.push_str(&rendered);
+        }
+    }
+    sb
+}
+
+/// ragflow 结构化 JSON 展平（非该格式原样返回；逐字对齐）
+pub fn flatten_ragflow_json(content: &str) -> String {
+    if content.is_empty() {
+        return content.to_string();
+    }
+    let Ok(v) = serde_json::from_str::<Value>(content) else { return content.to_string() };
+    if v["source"].as_str() != Some("ragflow") {
+        return content.to_string();
+    }
+    let Some(items) = v["items"].as_array() else { return content.to_string() };
+    if items.is_empty() {
+        return content.to_string();
+    }
+    let mut sb = format!("检索到 {} 条相关内容：\n\n", items.len());
+    for item in items {
+        if let Some(title) = item["title"].as_str() {
+            if !title.is_empty() {
+                sb.push_str(&format!("【{}】\n", title));
+            }
+        }
+        sb.push_str(item["content"].as_str().unwrap_or_default());
+        sb.push_str("\n\n");
+    }
+    sb.trim().to_string()
+}
+
+/// 模型输出参数解析（失败 = None → 纠错观察；对齐 parseToolArguments）
+fn parse_tool_arguments(arguments: &str) -> Option<Map<String, Value>> {
+    if arguments.trim().is_empty() {
+        // Java fastjson parseObject("") 返回 null → 触发纠错分支
+        return None;
+    }
+    serde_json::from_str::<Map<String, Value>>(arguments).ok()
+}
+
+/// 从 OBSERVATION 步骤提取知识来源（对齐 KnowledgeSourceUtil.fromSteps，章节解析取简化子集）
+pub fn sources_from_steps(steps: &[AgentStep]) -> Vec<KnowledgeSource> {
+    const MAX_SOURCES: usize = 8;
+    let mut sources: Vec<(String, KnowledgeSource)> = Vec::new();
+    for step in steps {
+        if step.step_type != StepType::Observation {
+            continue;
+        }
+        let Some(content) = &step.content else { continue };
+        if content.trim().is_empty() {
+            continue;
+        }
+        let Ok(v) = serde_json::from_str::<Value>(content) else { continue };
+        let source_type = v["source"].as_str().unwrap_or_default().to_lowercase();
+        if !matches!(source_type.as_str(), "ragflow" | "knowbase" | "ragflow-api" | "ragflow-es") {
+            continue;
+        }
+        let default_source = v["knowledgeBase"]
+            .as_str()
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| if source_type == "knowbase" { "Knowledge Base".into() } else { "RAGFlow".into() });
+        let Some(items) = v["items"].as_array() else { continue };
+        for item in items {
+            let file_name = ["fileName", "documentName", "title"]
+                .iter()
+                .find_map(|k| item[*k].as_str().filter(|s| !s.trim().is_empty()).map(|s| s.to_string()))
+                .unwrap_or_default();
+            let excerpt = ["content", "content_slice"]
+                .iter()
+                .find_map(|k| item[*k].as_str().filter(|s| !s.trim().is_empty()).map(|s| s.to_string()))
+                .unwrap_or_default();
+            let chapter = item["chapter"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| heading_from_content(&excerpt).unwrap_or_default());
+            let source_name = item["knowledgeBase"].as_str().unwrap_or(&default_source).to_string();
+            let score = item["score"].as_f64().unwrap_or(0.0);
+            let key = format!("{} {} {}", source_name, file_name, chapter);
+            if let Some((_, existing)) = sources.iter_mut().find(|(k, _)| *k == key) {
+                existing.score = existing.score.max(score);
+                if existing.excerpt.trim().is_empty() && !excerpt.is_empty() {
+                    existing.excerpt = excerpt;
+                }
+            } else {
+                sources.push((
+                    key,
+                    KnowledgeSource { source: source_name, file_name, chapter, excerpt, score },
+                ));
+            }
+        }
+    }
+    sources.sort_by(|a, b| b.1.score.partial_cmp(&a.1.score).unwrap_or(std::cmp::Ordering::Equal));
+    sources.into_iter().take(MAX_SOURCES).map(|(_, v)| v).collect()
+}
+
+fn heading_from_content(content: &str) -> Option<String> {
+    let re_md = regex::Regex::new(r"^\s*#{1,6}\s+(.+)$").ok()?;
+    let re_num = regex::Regex::new(r"^(?:第.{1,24}[章節节條条款]|(?:\d+(?:\.\d+){0,4}|[一二三四五六七八九十百]+)[、.．]\s*).+").ok()?;
+    for line in content.lines().take(12) {
+        let normalized = line.trim();
+        if normalized.is_empty() {
+            continue;
+        }
+        if let Some(c) = re_md.captures(normalized) {
+            return Some(clean_heading(&c[1]));
+        }
+        if re_num.is_match(normalized) {
+            return Some(clean_heading(normalized));
+        }
+    }
+    None
+}
+
+fn clean_heading(v: &str) -> String {
+    let re = regex::Regex::new(r"^\s*#{1,6}\s*").unwrap();
+    re.replace(v, "").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn log_info(msg: &str) {
+    // 服务期日志经 tracing 输出；此处用 eprintln 兜底（M0 阶段无 tracing 初始化也可观察）
+    eprintln!("[INFO] {}", msg);
+}

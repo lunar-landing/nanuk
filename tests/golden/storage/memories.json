@@ -1,0 +1,16 @@
+{
+  "memories": [
+    {
+      "content": "<placeholder>",
+      "createdAt": 1796144633283,
+      "enabled": true,
+      "id": "mem_2a98e2",
+      "links": [],
+      "modifiedAt": 1796144633283,
+      "scope": "D:\\Projects\\qualia\\qualia-code",
+      "source": "用户指令 · 会话",
+      "type": "project"
+    }
+  ],
+  "version": 1
+}

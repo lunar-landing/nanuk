@@ -1,0 +1,374 @@
+//! 配置层：config.json 读写 / ${ENV_VAR} 展开 / 旧版迁移 / 模型客户端构造 / workspaces.json 历史。
+//! 对齐 CodeAgentConfig / CodeAgentModelConfig / CodeAgentMcpServerConfig / WorkspaceHistory。
+
+use anyhow::{Context as _, Result};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::RwLock;
+
+use crate::model::ChatCompletions;
+use crate::util::now_millis;
+
+/// Pharos 主目录：~/.pharos（全局桶根）
+pub fn pharos_home() -> PathBuf {
+    dirs_home().join(".pharos")
+}
+
+/// 旧版主目录（~/.qualia）：仅作迁移来源，只读不改
+pub fn legacy_home() -> PathBuf {
+    dirs_home().join(".qualia")
+}
+
+fn dirs_home() -> PathBuf {
+    std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."))
+}
+
+pub fn global_config_dir() -> PathBuf {
+    pharos_home()
+}
+
+pub fn global_config_file() -> PathBuf {
+    global_config_dir().join("config.json")
+}
+
+pub fn global_skills_dir() -> PathBuf {
+    global_config_dir().join("skills")
+}
+
+pub fn global_agent_md() -> PathBuf {
+    global_config_dir().join("AGENT.md")
+}
+
+pub fn global_sessions_dir() -> PathBuf {
+    global_config_dir().join("sessions")
+}
+
+pub fn default_workspaces_dir() -> PathBuf {
+    global_config_dir().join("workspaces")
+}
+
+/// 模型配置（对齐 CodeAgentModelConfig）
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelConfig {
+    pub name: String,
+    #[serde(default)]
+    pub provider: String,
+    /// pay-as-you-go / token-plan / coding-plan / free / enterprise
+    #[serde(default)]
+    pub r#type: String,
+    #[serde(default)]
+    pub api_key: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_window: Option<i64>,
+}
+
+/// MCP 服务器配置（对齐 CodeAgentMcpServerConfig）
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct McpServerConfig {
+    pub name: String,
+    #[serde(default)]
+    pub transport: String, // streamable-http | http-sse | stdio
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub headers: HashMap<String, String>,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// 主配置（对齐 CodeAgentConfig 字段面）
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Config {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_path: Option<String>,
+    #[serde(default)]
+    pub default_model: String,
+    #[serde(default)]
+    pub models: Vec<ModelConfig>,
+    #[serde(default)]
+    pub mcp_servers: Vec<McpServerConfig>,
+    #[serde(default)]
+    pub disabled_skills: Vec<String>,
+    #[serde(default)]
+    pub disabled_tools: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived_workspace_dir: Option<String>,
+    /// ReAct 循环最大迭代数（缺省 = 100；camelCase 序列化为 maxIterations）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_iterations: Option<u32>,
+}
+
+impl Config {
+    /// 读配置（含旧版 ~/.qualia/qualia-code.json 迁移；文件缺失返回空配置不报错）
+    pub fn load() -> Result<Self> {
+        migrate_legacy_config();
+        let path = global_config_file();
+        if !path.exists() {
+            return Ok(Config::default());
+        }
+        let text = std::fs::read_to_string(&path).with_context(|| format!("读取配置失败: {}", path.display()))?;
+        let mut cfg: Config = serde_json::from_str(&text).unwrap_or_default();
+        cfg.resolve_env_vars();
+        Ok(cfg)
+    }
+
+    /// ${ENV_VAR} 替换：模型 apiKey、MCP url 与 headers（未命中占位保留原样）
+    pub fn resolve_env_vars(&mut self) {
+        let re = regex::Regex::new(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}").unwrap();
+        let resolve = |s: &str| -> String {
+            re.replace_all(s, |c: &regex::Captures| {
+                std::env::var(&c[1]).unwrap_or_else(|_| c[0].to_string())
+            })
+            .to_string()
+        };
+        for m in &mut self.models {
+            m.api_key = resolve(&m.api_key);
+        }
+        for s in &mut self.mcp_servers {
+            s.url = resolve(&s.url);
+            for v in s.headers.values_mut() {
+                *v = resolve(v);
+            }
+        }
+    }
+
+    pub fn current_model(&self) -> Option<&ModelConfig> {
+        self.models
+            .iter()
+            .find(|m| m.name == self.default_model)
+            .or_else(|| self.models.first())
+    }
+
+    pub fn save(&self) -> Result<()> {
+        let text = crate::util::to_json_tab(&serde_json::to_value(self)?);
+        crate::util::atomic_write(&global_config_file(), &text)
+    }
+
+    /// 构造默认模型客户端（apiKey 空时返回 None）
+    pub fn create_default_model(&self) -> Result<Option<ChatCompletions>> {
+        match self.current_model() {
+            Some(m) if !m.api_key.is_empty() => Ok(Some(create_model_for(m))),
+            _ => Ok(None),
+        }
+    }
+}
+
+/// 按模型配置构造客户端（对齐 ChatService.createChatModelByConfig：provider 分派 + baseUrl 补 /chat/completions）
+pub fn create_model_for(m: &ModelConfig) -> ChatCompletions {
+    ChatCompletions::new(
+        m.api_key.clone(),
+        if m.model.is_empty() { String::new() } else { m.model.clone() },
+        &m.provider,
+        &m.r#type,
+        m.base_url.as_deref().unwrap_or(""),
+    )
+}
+
+fn migrate_legacy_config() {
+    // Pharos 一次性迁移：旧 ~/.qualia/code → ~/.pharos（逐项合并：仅当目标项缺失时 copy；
+    // copy 而非 move——旧目录原样保留作备份；逐项+缺失守卫天然幂等，不怕并发进程先建新目录）
+    let old_dir = legacy_home().join("code");
+    let new_dir = pharos_home();
+    if old_dir.is_dir() {
+        let _ = std::fs::create_dir_all(&new_dir);
+        if let Ok(rd) = std::fs::read_dir(&old_dir) {
+            for entry in rd.flatten() {
+                let to = new_dir.join(entry.file_name());
+                if to.exists() {
+                    continue; // 新目录已有同项（如 tui-history.txt），以新为准
+                }
+                let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+                if is_dir {
+                    let _ = copy_dir_recursive(&entry.path(), &to);
+                } else {
+                    let _ = std::fs::copy(entry.path(), &to);
+                }
+            }
+        }
+        return; // 逐项迁移已覆盖整体与散文件两种旧布局
+    }
+    // 更早布局迁移链（~/.qualia 散文件时代，无 code 子目录）
+    let legacy = legacy_home().join("qualia-code.json");
+    let target = global_config_file();
+    if legacy.exists() && !target.exists() {
+        let _ = std::fs::create_dir_all(global_config_dir());
+        let _ = std::fs::copy(&legacy, &target);
+        // 原文件保留（对齐 migrateLegacyConfigIfNeeded）
+    }
+    let legacy_ws = legacy_home().join("workspaces.json");
+    let target_ws = global_config_dir().join("workspaces.json");
+    if legacy_ws.exists() && !target_ws.exists() {
+        let _ = std::fs::create_dir_all(global_config_dir());
+        let _ = std::fs::copy(&legacy_ws, &target_ws);
+    }
+    let legacy_skills = legacy_home().join("skills");
+    let target_skills = global_skills_dir();
+    if legacy_skills.is_dir() && !target_skills.exists() {
+        let _ = std::fs::create_dir_all(global_config_dir());
+        let _ = copy_dir_recursive(&legacy_skills, &target_skills);
+    }
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        let to = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_recursive(&entry.path(), &to)?;
+        } else {
+            std::fs::copy(entry.path(), &to)?;
+        }
+    }
+    Ok(())
+}
+
+// ───────────────────────── 工作区历史（对齐 WorkspaceHistory） ─────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorkspaceRef {
+    pub path: String,
+    #[serde(rename = "lastOpened")]
+    pub last_opened: String, // ISO-8601
+}
+
+const MAX_RECENT: usize = 10;
+
+pub fn workspaces_file() -> PathBuf {
+    global_config_dir().join("workspaces.json")
+}
+
+/// 记录最近打开（头部插入、路径去重 Windows 不分大小写、上限 10）
+pub fn record_workspace(path: &Path) {
+    let mut list = list_recent_raw();
+    let norm = normalize_ws(path);
+    list.retain(|r| !r.path.eq_ignore_ascii_case(&norm));
+    list.insert(
+        0,
+        WorkspaceRef {
+            path: norm,
+            last_opened: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true),
+        },
+    );
+    if list.len() > MAX_RECENT {
+        list.truncate(MAX_RECENT);
+    }
+    save_recent(&list);
+}
+
+fn normalize_ws(p: &Path) -> String {
+    let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let mut s = abs.to_string_lossy().to_string();
+    if let Some(rest) = s.strip_prefix(r"\\?\") {
+        s = rest.to_string();
+    }
+    if cfg!(windows) {
+        s.to_lowercase()
+    } else {
+        s
+    }
+}
+
+fn list_recent_raw() -> Vec<WorkspaceRef> {
+    let Ok(text) = std::fs::read_to_string(workspaces_file()) else { return Vec::new() };
+    serde_json::from_str::<RecentList>(&text).map(|r| r.recent).unwrap_or_default()
+}
+
+#[derive(Serialize, Deserialize)]
+struct RecentList {
+    #[serde(default)]
+    recent: Vec<WorkspaceRef>,
+}
+
+fn save_recent(list: &[WorkspaceRef]) {
+    let v = serde_json::json!({ "recent": list });
+    let _ = crate::util::atomic_write(&workspaces_file(), &crate::util::to_json_tab(&v));
+}
+
+/// 最近列表（附带 name/exists/lastOpened；对齐 WorkspaceHistory.list）
+pub fn list_recent() -> Vec<(String, String, bool, String)> {
+    list_recent_raw()
+        .into_iter()
+        .map(|r| {
+            let name = Path::new(&r.path)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| r.path.clone());
+            let exists = Path::new(&r.path).is_dir();
+            (r.path, name, exists, r.last_opened)
+        })
+        .collect()
+}
+
+/// 最近仍存在的工作区（serve/TUI/桌面静默复用）
+pub fn latest_valid() -> Option<PathBuf> {
+    list_recent_raw()
+        .into_iter()
+        .map(|r| PathBuf::from(&r.path))
+        .find(|p| p.is_dir())
+}
+
+// ───────────────────────── 全局 AGENT.md ─────────────────────────
+
+pub fn read_global_agent_md() -> Option<String> {
+    std::fs::read_to_string(global_agent_md()).ok().filter(|s| !s.trim().is_empty())
+}
+
+/// init 向导产物（对齐 InitCommand.buildConfig）
+pub fn build_init_config(provider: &str, api_key: &str, model: &str, base_url: &str, display_name: &str) -> Config {
+    let mut models = Vec::new();
+    if !display_name.is_empty() {
+        models.push(ModelConfig {
+            name: display_name.to_string(),
+            provider: provider.to_string(),
+            r#type: "pay-as-you-go".into(),
+            api_key: api_key.to_string(),
+            model: model.to_string(),
+            base_url: if base_url.is_empty() { None } else { Some(base_url.to_string()) },
+            context_window: None,
+        });
+    }
+    Config {
+        default_model: display_name.to_string(),
+        models,
+        mcp_servers: Vec::new(),
+        disabled_skills: Vec::new(),
+        disabled_tools: Vec::new(),
+        derived_workspace_dir: None,
+        workspace_path: None,
+        max_iterations: None,
+    }
+}
+
+/// 掩码回显（对齐 GET /api/config 的 apiKey 掩码：首4 + **** + 尾4）
+pub fn mask_key(key: &str) -> String {
+    if key.is_empty() {
+        return String::new();
+    }
+    let chars: Vec<char> = key.chars().collect();
+    if chars.len() <= 8 {
+        return "*".repeat(chars.len());
+    }
+    format!("{}****{}", chars[..4].iter().collect::<String>(), chars[chars.len() - 4..].iter().collect::<String>())
+}
+
+/// 时间戳（毫秒）导出
+pub fn ts() -> i64 {
+    now_millis()
+}

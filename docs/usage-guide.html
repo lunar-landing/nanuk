@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pharos (Rust) 使用手册 · v0.3.0</title>
+<style>
+  :root{
+    --bg:#f7f8f9; --panel:#ffffff; --ink:#1a1f28; --sub:#5b6472; --faint:#8a93a0;
+    --line:#e6e8ec; --soft:#f1f3f5;
+    --accent:#16a34a; --accent-soft:#e8f6ee;
+    --mint:#4ade80; --term-bg:#10141a; --term-ink:#c9d1d9; --term-dim:#6a7683;
+    --code-bg:#f3f5f7;
+    --mono:"Cascadia Code",Consolas,"JetBrains Mono","Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    font-size:15px;line-height:1.75;
+  }
+  /* ───── 顶栏 ───── */
+  .topbar{
+    background:var(--panel);border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:50;
+  }
+  .topbar-in{max-width:1280px;margin:0 auto;padding:14px 28px;display:flex;align-items:center;gap:12px}
+  .logo{
+    width:30px;height:30px;border-radius:8px;background:var(--term-bg);
+    display:flex;align-items:center;justify-content:center;flex:none;
+  }
+  .logo span{color:var(--mint);font-family:var(--mono);font-size:14px;font-weight:700}
+  .brand{font-size:16px;font-weight:600}
+  .brand small{color:var(--faint);font-weight:400;margin-left:8px;font-size:12.5px}
+  .ver{
+    margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--accent);
+    background:var(--accent-soft);border-radius:6px;padding:2px 10px;
+  }
+  /* ───── 布局 ───── */
+  .wrap{max-width:1280px;margin:0 auto;display:flex;align-items:flex-start;gap:0}
+  nav.toc{
+    width:236px;flex:none;position:sticky;top:59px;
+    padding:24px 0 40px 28px;max-height:calc(100vh - 59px);overflow:auto;
+  }
+  nav.toc .grp{font-size:11px;color:var(--faint);letter-spacing:.12em;margin:18px 0 6px;font-weight:600}
+  nav.toc .grp:first-child{margin-top:0}
+  nav.toc a{
+    display:block;color:var(--sub);text-decoration:none;font-size:13px;
+    padding:3px 10px;border-radius:6px;line-height:1.6;
+  }
+  nav.toc a:hover{color:var(--ink);background:var(--soft)}
+  nav.toc a.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
+  main{flex:1;min-width:0;padding:32px 32px 100px 36px;max-width:1000px}
+  section{margin-bottom:52px;scroll-margin-top:76px}
+  /* ───── 标题 ───── */
+  h2{
+    font-size:21px;font-weight:700;padding-top:20px;
+    display:flex;align-items:center;gap:10px;
+  }
+  h2 .no{
+    font-family:var(--mono);font-size:12px;color:var(--accent);background:var(--accent-soft);
+    border-radius:6px;padding:2px 8px;flex:none;
+  }
+  h3{font-size:16px;font-weight:600;margin:26px 0 10px}
+  p{margin:10px 0}
+  p.sub, .lead{color:var(--sub)}
+  hr{border:none;border-top:1px solid var(--line);margin:26px 0}
+  ul.plain{margin:8px 0 8px 20px}
+  ul.plain li{margin:5px 0}
+  /* ───── 代码 ───── */
+  code{
+    font-family:var(--mono);font-size:.875em;background:var(--code-bg);
+    border-radius:5px;padding:1px 6px;color:#0f766e;
+  }
+  .codewrap{position:relative;margin:14px 0}
+  pre{
+    background:var(--term-bg);color:var(--term-ink);
+    font-family:var(--mono);font-size:13px;line-height:1.7;
+    border-radius:10px;padding:16px 18px;overflow-x:auto;
+  }
+  pre.light{background:var(--code-bg);color:var(--ink)}
+  pre .c{color:#5f6b7a}          /* 注释 */
+  pre .m{color:var(--mint)}      /* 主题色（提示符/成功行） */
+  pre .d{color:var(--term-dim)}  /* 弱化 */
+  pre .k{color:#7dd3fc}          /* 键名 */
+  pre .s{color:#fbbf24}          /* 字符串值 */
+  .copy{
+    position:absolute;top:8px;right:8px;border:none;cursor:pointer;
+    background:#1d2430;color:#9aa7b4;font-size:11.5px;font-family:inherit;
+    border-radius:6px;padding:4px 10px;
+  }
+  .copy:hover{color:#e2e8f0;background:#28313f}
+  /* ───── 终端走查块 ───── */
+  .term{
+    background:var(--term-bg);border-radius:10px;overflow:hidden;margin:14px 0;
+  }
+  .term .bar{
+    display:flex;align-items:center;gap:6px;padding:9px 14px;
+    background:#161b22;border-bottom:1px solid #232a33;
+  }
+  .term .bar i{width:10px;height:10px;border-radius:50%;background:#2c3540;display:inline-block}
+  .term .bar em{font-style:normal;color:var(--term-dim);font-size:11.5px;margin-left:8px;font-family:var(--mono)}
+  .term pre{border-radius:0;margin:0}
+  /* ───── 表格 ───── */
+  .tbl{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;background:var(--panel)}
+  .tbl th{
+    text-align:left;background:var(--soft);color:var(--sub);font-weight:600;
+    padding:8px 12px;border:1px solid var(--line);white-space:nowrap;
+  }
+  .tbl td{padding:8px 12px;border:1px solid var(--line);vertical-align:top}
+  .tbl td code{white-space:nowrap}
+  .tbl .num{font-family:var(--mono);font-size:12.5px}
+  /* HTTP 方法胶囊 */
+  .tag{
+    display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;
+    border-radius:5px;padding:1px 7px;margin-right:6px;white-space:nowrap;
+  }
+  .t-get{background:#e8f1fd;color:#1d6fd4}
+  .t-post{background:#e8f6ee;color:#15803d}
+  .t-put{background:#fdf3e2;color:#b45309}
+  .t-patch{background:#f3ecfd;color:#7c3aed}
+  .t-del{background:#fdecec;color:#b91c1c}
+  /* ───── 提示框 ───── */
+  .note{
+    background:var(--accent-soft);border-radius:10px;
+    padding:12px 16px;margin:14px 0;font-size:13.5px;color:#14532d;
+  }
+  .note.warn{background:#fdf3e2;color:#92400e}
+  .note b{font-weight:600}
+  /* ───── 卡片 ───── */
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:16px 0}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;
+  }
+  .card h4{font-size:14px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .card h4 code{background:none;padding:0;color:var(--accent);font-weight:700}
+  .card p{font-size:12.5px;color:var(--sub);margin:0;line-height:1.6}
+  /* 目录树 */
+  .tree{font-family:var(--mono);font-size:13px;line-height:1.85;white-space:pre;overflow-x:auto;padding:4px 2px}
+  .tree .d{color:var(--accent);font-weight:600}
+  .tree .f{color:var(--ink)}
+  .tree .cm{color:var(--faint)}
+  /* 快速步骤 */
+  .steps{counter-reset:st;margin:16px 0}
+  .step{
+    display:flex;gap:14px;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;padding:14px 16px;margin-bottom:10px;
+  }
+  .step::before{
+    counter-increment:st;content:counter(st);
+    flex:none;width:26px;height:26px;border-radius:8px;background:var(--term-bg);
+    color:var(--mint);font-family:var(--mono);font-size:13px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;margin-top:3px;
+  }
+  .step .bd{min-width:0}
+  .step h4{font-size:14px;font-weight:600;margin-bottom:4px}
+  .step p{font-size:13px;color:var(--sub);margin:2px 0}
+  details.faq{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:0;margin:10px 0;
+  }
+  details.faq summary{
+    cursor:pointer;padding:12px 16px;font-weight:600;font-size:14px;list-style:none;
+    display:flex;align-items:center;gap:10px;
+  }
+  details.faq summary::before{content:"+";color:var(--accent);font-family:var(--mono);font-weight:700;width:14px}
+  details.faq[open] summary::before{content:"−"}
+  details.faq .ans{padding:0 16px 14px 40px;font-size:13.5px;color:var(--sub)}
+  /* 回顶 */
+  #backtop{
+    position:fixed;right:26px;bottom:26px;width:38px;height:38px;border:none;border-radius:10px;
+    background:var(--term-bg);color:var(--mint);font-size:16px;cursor:pointer;
+    display:none;z-index:60;font-family:var(--mono);
+  }
+  #backtop.show{display:block}
+  @media (max-width:960px){
+    .wrap{flex-direction:column}
+    nav.toc{position:static;width:auto;max-height:none;padding:16px 28px;border-bottom:1px solid var(--line);column-count:2}
+    main{padding:24px 20px 80px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-in">
+    <div class="logo"><span>&gt;_</span></div>
+    <div class="brand">Pharos <small>Rust 版 · 本地 AI 编码助手</small></div>
+    <div class="ver">v0.3.0</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<nav class="toc" id="toc">
+  <div class="grp">上手</div>
+  <a href="#s1">1 · 项目概览</a>
+  <a href="#s2">2 · 快速开始</a>
+  <a href="#s3">3 · 四种启动形态</a>
+  <div class="grp">配置</div>
+  <a href="#s4">4 · 配置文件详解</a>
+  <a href="#s5">5 · AGENT.md 提示词</a>
+  <div class="grp">使用</div>
+  <a href="#s6">6 · 网页端使用</a>
+  <a href="#s7">7 · TUI 终端形态</a>
+  <a href="#s8">8 · CLI REPL 形态</a>
+  <a href="#s9">9 · 会话与工作区</a>
+  <a href="#s10">10 · 附件与图片</a>
+  <div class="grp">能力</div>
+  <a href="#s11">11 · 内置工具清单</a>
+  <a href="#s12">12 · MCP 服务器接入</a>
+  <a href="#s13">13 · 技能（Skills）</a>
+  <a href="#s14">14 · 长期记忆</a>
+  <a href="#s15">15 · 定时任务</a>
+  <a href="#s16">16 · 上下文压缩</a>
+  <div class="grp">参考</div>
+  <a href="#s17">17 · REST API 速查</a>
+  <a href="#s18">18 · 数据目录总览</a>
+  <a href="#s19">19 · 开发与测试</a>
+  <a href="#s20">20 · 常见问题</a>
+</nav>
+
+<main>
+
+<!-- ══════════════ 1 概览 ══════════════ -->
+<section id="s1">
+  <h2><span class="no">01</span>项目概览</h2>
+  <p class="lead">Pharos（Rust 版，仓库目录 <code>pharos</code>，crate 名 <code>pharos</code>）是本地 AI 编码助手，Java 0.2.0 的 1:1 复刻。编译产物是<b>单个二进制</b> <code>pharos</code>（约几十 MB），自带网页界面——serve 模式直接托管 <code>ui/dist</code>，日常使用不需要单独起前端。</p>
+
+  <h3>四种启动形态</h3>
+  <table class="tbl">
+    <tr><th>形态</th><th>启动方式</th><th>说明</th></tr>
+    <tr><td><b>serve</b>（默认）</td><td><code>pharos</code> 或 <code>pharos serve</code></td><td>常驻服务：REST/SSE API + 网页 + 定时任务调度，浏览器打开即用</td></tr>
+    <tr><td><b>TUI</b></td><td><code>pharos --tui</code></td><td>终端交互界面（reedline 行编辑 + ANSI 渲染），自动拉起/复用常驻服务</td></tr>
+    <tr><td><b>CLI REPL</b></td><td><code>pharos --cli</code></td><td>简易 <code>&gt;</code> 提示符对话，同样自动拉起常驻服务</td></tr>
+    <tr><td><b>桌面</b></td><td>独立安装包 <code>pharos-desktop</code></td><td>Tauri 壳内嵌本程序 serve；命令行里 <code>pharos desktop</code> 只打印指引，不真启动桌面</td></tr>
+  </table>
+
+  <h3>工程构成</h3>
+  <div class="cards">
+    <div class="card"><h4><code>src/</code> Rust 本体</h4><p>agent（ReAct 循环）/ model（模型客户端）/ tools（文件+网络工具）/ mcp / memory（会话存储）/ server（axum，60 端点）/ service（会话·技能·记忆·定时）/ tui / cli</p></div>
+    <div class="card"><h4><code>ui/</code> 网页前端</h4><p>Vue 3 + Vite + TypeScript + Pinia 单页应用；<code>npm run build</code> 产出 <code>ui/dist</code> 由 serve 内嵌托管</p></div>
+    <div class="card"><h4><code>desktop/</code> 桌面壳</h4><p>Tauri 2 工程（productName "Pharos"），打包 msi / nsis 安装包，WebView 直接加载 ui/dist</p></div>
+    <div class="card"><h4><code>tests/</code> 测试</h4><p>golden 契约测试 / MCP 客户端测试（自带探针服务器 mcp_probe_server.js）/ 网络冒烟 / 技能探针</p></div>
+  </div>
+</section>
+
+<!-- ══════════════ 2 快速开始 ══════════════ -->
+<section id="s2">
+  <h2><span class="no">02</span>快速开始</h2>
+  <p class="lead">前置：安装 Rust 工具链（rustup，含 cargo）。只有改前端时才需要 Node.js。以下均为 Windows 示例，Linux/macOS 同理。</p>
+
+  <div class="steps">
+    <div class="step"><div class="bd">
+      <h4>编译</h4>
+      <div class="codewrap"><pre class="light">cargo build --release
+<span class="c"># 产物：target/release/pharos(.exe)，已编译过可跳过本步</span></pre></div>
+    </div></div>
+    <div class="step"><div class="bd">
+      <h4>初始化模型配置</h4>
+      <div class="codewrap"><pre>pharos init</pre></div>
+      <p>交互向导，依次回答三件事（回车确认方括号里的默认值）：</p>
+      <div class="term"><div class="bar"><i></i><i></i><i></i><em>init 向导</em></div><pre><span class="d">Pharos 初始化配置向导</span>
+
+<span class="d">选择模型厂商：</span>
+  1. dashscope（通义千问）
+  2. openai
+  3. deepseek
+  4. zhipu（智谱）
+  5. claude
+  6. 自定义
+<span class="m">请输入序号 [1-6]:</span> 1
+<span class="m">请输入 API Key:</span> sk-********
+<span class="m">请输入模型名 [qwen-plus]:</span>
+
+<span class="d">配置已写入 C:\Users\&lt;你&gt;\.pharos\config.json</span>
+<span class="d">运行 pharos（默认 serve 模式）开始使用。</span></pre></div>
+      <p>各厂商默认模型与端点：</p>
+      <table class="tbl">
+        <tr><th>序号</th><th>厂商</th><th>默认模型</th><th>baseUrl</th></tr>
+        <tr><td class="num">1</td><td>dashscope（通义千问）</td><td><code>qwen-plus</code></td><td>内置（免填）</td></tr>
+        <tr><td class="num">2</td><td>openai</td><td><code>gpt-4o</code></td><td><code>https://api.openai.com/v1</code></td></tr>
+        <tr><td class="num">3</td><td>deepseek</td><td><code>deepseek-chat</code></td><td><code>https://api.deepseek.com/v1</code></td></tr>
+        <tr><td class="num">4</td><td>zhipu（智谱）</td><td><code>glm-4.6</code></td><td><code>https://open.bigmodel.cn/api/paas/v4</code></td></tr>
+        <tr><td class="num">5</td><td>claude</td><td><code>claude-sonnet-4</code></td><td>内置（免填）</td></tr>
+        <tr><td class="num">6</td><td>自定义</td><td>自填</td><td>自填（OpenAI 兼容端点）</td></tr>
+      </table>
+    </div></div>
+    <div class="step"><div class="bd">
+      <h4>启动（默认 serve 模式）</h4>
+      <div class="codewrap"><pre>pharos</pre></div>
+      <p>你会在终端看到：</p>
+      <div class="term"><div class="bar"><i></i><i></i><i></i><em>serve 启动横幅</em></div><pre><span class="d">正在启动 serve 服务...</span>
+<span class="d">Workspace: D:\Projects\pharos</span>
+<span class="d">端口: 9090</span>
+
+<span class="m">Pharos 已启动：http://localhost:9090</span></pre></div>
+      <p>浏览器打开 <code>http://localhost:9090</code> 即进入网页界面开聊。服务绑定 <b>0.0.0.0</b>（全部网卡），局域网其他机器可用 <code>http://&lt;你的内网IP&gt;:9090</code> 访问。</p>
+    </div></div>
+  </div>
+
+  <div class="note">首次没有最近工作区记录时，serve 会以「未指定」启动，进入网页后在<b>工作区选择器</b>里选一个目录即可开始。</div>
+</section>
+
+<!-- ══════════════ 3 四种启动形态 ══════════════ -->
+<section id="s3">
+  <h2><span class="no">03</span>四种启动形态</h2>
+
+  <h3>命令行参数与子命令</h3>
+  <table class="tbl">
+    <tr><th>参数 / 子命令</th><th>说明</th></tr>
+    <tr><td><code>-w, --workspace &lt;路径&gt;</code></td><td>工作区路径。CLI/TUI 默认当前目录；serve 默认复用最近打开的工作区（<code>workspaces.json</code> 里第一个仍存在的）</td></tr>
+    <tr><td><code>-p, --port &lt;端口&gt;</code></td><td>服务端口，默认 <b>9090</b>（TUI/CLI 经端口连接常驻服务，需与 serve 一致）</td></tr>
+    <tr><td><code>--tui</code> / <code>--cli</code></td><td>切到终端形态 / REPL 形态（不带则为 serve）</td></tr>
+    <tr><td><code>serve</code></td><td>子命令形式启动常驻服务，同默认</td></tr>
+    <tr><td><code>init</code></td><td>配置向导（见上一节）</td></tr>
+    <tr><td><code>desktop</code></td><td>打印桌面形态说明（桌面本体在 <code>desktop/pharos-desktop</code> 独立打包）</td></tr>
+  </table>
+
+  <h3>serve（默认形态）</h3>
+  <p>常驻服务本体，承载全部能力：60 个 REST 端点、SSE 流式通道、网页静态资源、定时任务调度（20s 一跳的常驻线程）。改配置后无需重启——网页设置保存即热重载（MCP 重连、Agent 重建）。</p>
+
+  <h3>TUI（<code>--tui</code>）</h3>
+  <p>TUI 和 CLI 自己不跑模型逻辑，是 serve 的瘦客户端。启动时先<b>探活</b>（<code>GET /api/config/model</code> 返回 200 即视为已有常驻服务）：</p>
+  <ul class="plain">
+    <li>已有服务 → 直接连上去用（多终端可共享同一个常驻服务）；</li>
+    <li>没有 → 以<b>分离进程</b>拉起自身 <code>serve -w &lt;工作区&gt; -p &lt;端口&gt;</code>，输出重定向到 <code>~/.pharos/serve.log</code>，每 500ms 轮询一次，60 秒未就绪报错退出。</li>
+  </ul>
+  <p>启动后你会看到：</p>
+  <div class="term"><div class="bar"><i></i><i></i><i></i><em>TUI 欢迎框</em></div><pre><span class="d">██████╗  ██╗  ██╗  █████╗  ██████╗   ██████╗  ███████╗</span>
+<span class="d">██╔══██╗ ██║  ██║ ██╔══██╗ ██╔══██╗ ██╔═══██╗ ██╔════╝</span>
+<span class="d">██████╔╝ ███████║ ███████║ ██████╔╝ ██║   ██║ ███████╗</span>
+<span class="d">██╔═══╝  ██╔══██║ ██╔══██║ ██╔══██╗ ██║   ██║ ╚════██║</span>
+<span class="d">██║      ██║  ██║ ██║  ██║ ██║  ██║ ╚██████╔╝ ███████║</span>
+<span class="d">╚═╝      ╚═╝  ╚═╝ ╚═╝  ╚═╝ ╚═╝  ╚═╝  ╚═════╝  ╚══════╝</span>
+
+<span class="m"> PHAROS · TUI</span><span class="d"> ── 22 tools · 测试</span>
+
+<span class="d"> workspace: D:\Projects\pharos</span>
+
+<span class="m">❯</span> 帮我看看 src/main.rs 的入口逻辑
+<span class="d">✻ 思考中…</span>
+<b>read</b>
+<span class="d">  ⎿ 完成（1024 字）</span>
+入口逻辑分三段：参数解析、形态分发、运行时启动……（打字机逐字输出）</pre></div>
+  <p>行编辑由 reedline 支持：上下箭头翻历史（最近 500 条持久化在 <code>~/.pharos/tui-history.txt</code>）、Ctrl+C / Ctrl+D 退出。主题色为暗薄荷绿 <code>#4AAD80</code>。</p>
+
+  <h3>CLI REPL（<code>--cli</code>)</h3>
+  <p>标准库 readline 的极简对话循环，<code>&gt;</code> 提示符，回答按长度差增量打印，行为与 TUI 同源（同走 HTTP/SSE）。适合脚本管道或极简环境。</p>
+
+  <h3>桌面（独立安装包）</h3>
+  <p><code>desktop/pharos-desktop</code> 是 Tauri 2 工程，WebView 加载 <code>ui/dist</code>，打包为 msi / nsis 安装包。桌面壳内嵌本程序 serve，安装后双击即用，命令行无需参与。<code>pharos desktop</code> 在命令行里只输出说明文字。</p>
+</section>
+
+<!-- ══════════════ 4 配置文件 ══════════════ -->
+<section id="s4">
+  <h2><span class="no">04</span>配置文件详解</h2>
+  <p class="lead">全局配置只有一个文件：<code>%USERPROFILE%\.pharos\config.json</code>（camelCase 字段）。修改渠道有三条：<code>init</code> 向导、网页设置弹窗（保存即热重载）、手编文件。</p>
+
+  <h3>完整示例（含环境变量展开）</h3>
+  <div class="codewrap"><pre><span class="k">"defaultModel"</span>: <span class="s">"dashscope-qwen-plus"</span>,
+<span class="k">"models"</span>: [
+  {
+    <span class="k">"name"</span>: <span class="s">"dashscope-qwen-plus"</span>,      <span class="c">// 显示名，会话内 /model 按它切换</span>
+    <span class="k">"provider"</span>: <span class="s">"dashscope"</span>,            <span class="c">// 协议分派：dashscope/openai/deepseek/zhipu/claude…</span>
+    <span class="k">"type"</span>: <span class="s">"pay-as-you-go"</span>,            <span class="c">// 计费类型：pay-as-you-go | token-plan | coding-plan | free | enterprise</span>
+    <span class="k">"apiKey"</span>: <span class="s">"${DASHSCOPE_API_KEY}"</span>,   <span class="c">// 支持 ${ENV_VAR} 展开，未命中保留占位</span>
+    <span class="k">"model"</span>: <span class="s">"qwen-plus"</span>,
+    <span class="k">"baseUrl"</span>: <span class="s">""</span>,                       <span class="c">// 可选，OpenAI 兼容自定义端点</span>
+    <span class="k">"contextWindow"</span>: <span class="s">131072</span>              <span class="c">// 可选</span>
+  }
+],
+<span class="k">"mcpServers"</span>: [],
+<span class="k">"disabledSkills"</span>: [],                    <span class="c">// 按技能名禁用</span>
+<span class="k">"disabledTools"</span>: [],                     <span class="c">// 按工具名禁用（如 "bash"）</span>
+<span class="k">"derivedWorkspaceDir"</span>: <span class="s">""</span>                <span class="c">// 可选，未绑定会话沙箱根目录重定位</span></pre></div>
+
+  <h3>字段行为要点</h3>
+  <table class="tbl">
+    <tr><th>字段</th><th>行为</th></tr>
+    <tr><td><code>defaultModel</code></td><td>当前模型 = models 里 <code>name</code> 精确匹配它的那一条；匹配不到则取第一条；<code>apiKey</code> 为空视为「未配置模型」</td></tr>
+    <tr><td><code>models[]</code></td><td>可配多个模型，TUI <code>/model 名称</code> 或网页模型选择器热切换（只换客户端不重建 Agent，带缓存）</td></tr>
+    <tr><td><code>mcpServers[]</code></td><td>启动时逐个连接，失败只打日志不阻断（见第 12 节）</td></tr>
+    <tr><td><code>disabledTools[]</code></td><td>Agent 装配时逐个从注册表移除，比如封掉 <code>"bash"</code></td></tr>
+    <tr><td><code>disabledSkills[]</code></td><td>按技能名跳过加载</td></tr>
+    <tr><td><code>derivedWorkspaceDir</code></td><td>未绑定会话的派生沙箱根目录，默认 <code>~/.pharos/workspaces</code></td></tr>
+  </table>
+
+  <h3>环境变量展开</h3>
+  <p>读配置时对三类值做 <code>${ENV_VAR}</code> 替换：<b>模型 apiKey</b>、<b>MCP url</b>、<b>MCP headers 值</b>。环境变量未命中时保留占位原样（便于排错）。Key 不落明文，推荐这一种写法。</p>
+
+  <h3>旧版自动迁移</h3>
+  <p>首次读取时自动迁移旧数据：<b><code>~/.qualia/code/</code> 整体 copy → <code>~/.pharos/</code></b>（新目录不存在时执行一次；copy 而非 move，<b>旧目录原样保留作备份</b>）。更早的散文件布局（<code>~/.qualia/qualia-code.json</code>、<code>~/.qualia/workspaces.json</code>、<code>~/.qualia/skills/</code>）迁移链保留。</p>
+</section>
+
+<!-- ══════════════ 5 AGENT.md ══════════════ -->
+<section id="s5">
+  <h2><span class="no">05</span>AGENT.md 提示词</h2>
+  <p>系统提示词的基准来自两处（取其一，<b>全局存在时覆盖项目级</b>）：</p>
+  <table class="tbl">
+    <tr><th>层级</th><th>路径</th><th>生效范围</th></tr>
+    <tr><td>项目级</td><td><code>&lt;工作区&gt;/.pharos/AGENT.md</code>（旧项目回退读 .qualia/AGENT.md）</td><td>只在该工作区的会话生效</td></tr>
+    <tr><td>全局</td><td><code>~/.pharos/AGENT.md</code></td><td>存在即覆盖项目级，全工作区生效</td></tr>
+  </table>
+  <p>最终系统提示词 = AGENT.md 基准 + 资料库使用指引（内置）+ 长期记忆块（第 14 节），每轮对话现拼，改完文件下一轮立即生效。网页端「设置」里也可直接编辑这份文件（<code>GET/PUT /api/config/agent-md</code>）。</p>
+  <div class="note">项目级与全局<b>不合并</b>：放全局的应是「换项目仍成立」的规范；项目专属约定放项目级，且此时不要放全局，否则会被覆盖。</div>
+</section>
+
+<!-- ══════════════ 6 网页端 ══════════════ -->
+<section id="s6">
+  <h2><span class="no">06</span>网页端使用</h2>
+  <p class="lead">浏览器打开 <code>http://localhost:9090</code>。单页应用，全部功能围绕左侧会话列表 + 中间聊天终端展开。</p>
+
+  <h3>界面导览</h3>
+  <table class="tbl">
+    <tr><th>区域 / 页面</th><th>功能</th></tr>
+    <tr><td>会话列表（左栏）</td><td>历史会话切换、新建、删除、重命名；标题默认取首条用户消息前 20 字</td></tr>
+    <tr><td>聊天终端（中区）</td><td>流式回答渲染；工具调用以 <b>ToolChip</b> 呈现，点开看该次调用的入参与结果（read/edit/bash/web 各有专属详情视图）</td></tr>
+    <tr><td>上下文表 / Token 热力图</td><td>当前会话上下文占用；逐轮 token 消耗热力图</td></tr>
+    <tr><td>改动面板 / 文件预览</td><td>本轮会话改过的文件清单；工作区文件树 + 文件内容预览</td></tr>
+    <tr><td>工作区选择器</td><td>切换/选择工作区（最近 10 条记录）；新会话可绑定到指定目录</td></tr>
+    <tr><td>模式选择器</td><td><b>智能体</b>（可写可执行）/ <b>只读问答</b>（只放行只读工具）两种模式切换</td></tr>
+    <tr><td>模型选择器</td><td>多模型热切换（config.json <code>models[]</code>）</td></tr>
+    <tr><td>设置弹窗</td><td>模型增删改（apiKey 掩码回显：首 4 位****尾 4 位）、MCP 管理、工具/技能禁用、AGENT.md 编辑；保存即热重载</td></tr>
+    <tr><td>资料库页</td><td>知识库管理：建库、建文件夹、传文件、写文章、查看原文（见第 11 节 material_* 工具）</td></tr>
+    <tr><td>记忆中心页</td><td>长期记忆增删改查、启用/停用、项目维度查看（见第 14 节）</td></tr>
+    <tr><td>定时任务页</td><td>cron 任务增删改、手动触发、执行记录（见第 15 节）</td></tr>
+    <tr><td>技能页</td><td>本地技能列表与详情、技能市场搜索与一键安装（见第 13 节）</td></tr>
+  </table>
+
+  <h3>改前端时的开发流程</h3>
+  <div class="codewrap"><pre class="light"><span class="c"># 先把后端跑起来</span>
+pharos
+
+<span class="c"># 另开终端，前端热更新开发（dev server 端口 5273）</span>
+cd ui
+npm install
+npm run dev          <span class="c"># /api 自动代理到 http://localhost:9090，可用 QUALIA_BACKEND 环境变量改指向</span>
+
+<span class="c"># 构建正式产物</span>
+npm run build        <span class="c"># 输出 ui/dist，serve 自动托管；构建前自动跑 vue-tsc 类型检查</span></pre></div>
+  <p>serve 查找静态目录的顺序：从 <b>exe 所在目录</b>和<b>当前目录</b>逐级向上找 <code>ui/dist</code>，所以从仓库子目录里启动也能命中。找不到时页面会显示「前端未构建：请先在 ui/ 下执行 npm run build」。</p>
+</section>
+
+<!-- ══════════════ 7 TUI ══════════════ -->
+<section id="s7">
+  <h2><span class="no">07</span>TUI 终端形态</h2>
+  <p class="lead"><code>pharos --tui [-w 路径] [-p 端口]</code>。13 个斜杠命令，<code>/help</code> 或 <code>?</code> 随时查看。</p>
+
+  <table class="tbl">
+    <tr><th>命令</th><th>说明</th></tr>
+    <tr><td><code>/help</code>（<code>?</code>）</td><td>显示命令帮助</td></tr>
+    <tr><td><code>/new [-w 序号|路径] [标题]</code></td><td>新建会话；<code>-w</code> 可指定工作区（序号为 <code>/workspaces</code> 列表序号，或直接给路径）</td></tr>
+    <tr><td><code>/img &lt;图片路径&gt;</code></td><td>挂载图片附件（最多 4 张、单张 ≤8MB、png/jpg/jpeg/webp/gif），随下一条消息发送；不带参数查看已挂清单</td></tr>
+    <tr><td><code>/workspaces</code>（<code>/ws</code>）</td><td>查看工作区列表（启动目录 + 最近记录）</td></tr>
+    <tr><td><code>/sessions</code></td><td>列出全部会话</td></tr>
+    <tr><td><code>/switch &lt;序号&gt;</code></td><td>切换到 <code>/sessions</code> 列表中的指定会话</td></tr>
+    <tr><td><code>/model [名称]</code></td><td>不带参数看当前模型；带名称切换，<b>下一轮生效</b></td></tr>
+    <tr><td><code>/models</code></td><td>列出全部已配置模型（名称 + 厂商）</td></tr>
+    <tr><td><code>/mode</code></td><td>智能体 / 只读问答模式切换（只读只放行只读工具）</td></tr>
+    <tr><td><code>/usage</code></td><td>本次运行累计 token 用量（prompt / cached / completion）</td></tr>
+    <tr><td><code>/tools</code></td><td>列出运行时工具（当前注册表实际生效的）</td></tr>
+    <tr><td><code>/clear</code></td><td>清屏</td></tr>
+    <tr><td><code>/quit</code>（<code>/exit</code>、<code>/q</code>）</td><td>退出 TUI（拉起的常驻服务继续在后台跑）</td></tr>
+  </table>
+
+  <h3>渲染规则</h3>
+  <ul class="plain">
+    <li>轮次开始先出一行 <code>✻ 思考中…</code>，首个事件到达即清行；</li>
+    <li>工具调用行：纯加粗工具名（如 <code>read</code>，无前缀符号），连续工具同行追加（<code>read → grep</code>）；组结束换行，<b>仅单工具组</b>补 <code>⎿ 完成（N 字）</code> 观察行；</li>
+    <li>回答 markdown 渲染：标题加粗着色、代码块整行主题色缩进、行内 <code>`code`</code> 与 <code>**粗体**</code> 生效、打字机逐字输出、块间空行；</li>
+    <li>异常输出红色（工具错误、未知命令等）。</li>
+  </ul>
+</section>
+
+<!-- ══════════════ 8 CLI ══════════════ -->
+<section id="s8">
+  <h2><span class="no">08</span>CLI REPL 形态</h2>
+  <p class="lead"><code>pharos --cli [-w 路径] [-p 端口]</code>。极简 REPL，命令是 TUI 的子集：</p>
+  <table class="tbl">
+    <tr><th>命令</th><th>说明</th></tr>
+    <tr><td><code>/workspaces</code>（<code>/ws</code>）</td><td>查看工作区列表</td></tr>
+    <tr><td><code>/new [-w 序号|路径] [标题]</code></td><td>新建会话（可指定工作区，绑定失败回退默认沙箱）</td></tr>
+    <tr><td><code>/img &lt;图片路径&gt;</code></td><td>挂载图片附件（同 TUI：4 张 × 8MB）</td></tr>
+    <tr><td><code>/sessions</code></td><td>列出全部会话</td></tr>
+    <tr><td><code>exit</code> / <code>quit</code></td><td>退出</td></tr>
+  </table>
+  <p>没有 <code>/switch</code>、<code>/model</code>、<code>/usage</code>、<code>/tools</code>（这些走 TUI 或网页）。思考与工具调用以 <code>[思考]</code> / <code>[行动] 调用工具: xxx</code> 行打印，回答正文增量输出。</p>
+</section>
+
+<!-- ══════════════ 9 会话与工作区 ══════════════ -->
+<section id="s9">
+  <h2><span class="no">09</span>会话与工作区</h2>
+  <p class="lead">核心模型：<b>会话数据全部收在全局桶</b> <code>~/.pharos/sessions/{会话id}/</code>，项目目录零写入。每个会话要么<b>绑定</b>一个工作区（Agent 在该目录内干活），要么没有绑定——此时落进<b>派生沙箱</b>。</p>
+
+  <table class="tbl">
+    <tr><th>概念</th><th>规则</th></tr>
+    <tr><td>绑定（binding.json）</td><td>记录该会话 Agent 的工作根目录；TUI/CLI 新会话自动绑定启动目录；网页新建会话可选绑定</td></tr>
+    <tr><td>派生沙箱</td><td>未绑定会话的默认工作根：<code>~/.pharos/workspaces/{会话id}</code>，可用 <code>derivedWorkspaceDir</code> 重定位</td></tr>
+    <tr><td>最近工作区</td><td><code>workspaces.json</code> 记录最近 10 条（Windows 路径大小写不敏感去重），serve 启动静默复用第一条仍存在的</td></tr>
+    <tr><td>删除会话</td><td>连带货架清理：binding、派生沙箱目录、消息/摘要/附件/标题全部删除，不可恢复</td></tr>
+    <tr><td>项目旧数据收编</td><td>打开工作区时自动把旧版 <code>{ws}/.qualia/sessions/</code> 惰性搬进全局桶，搬空后清理空目录</td></tr>
+  </table>
+
+  <p>会话目录内部：</p>
+  <div class="codewrap"><div class="tree"><span class="d">~/.pharos/sessions/{sid}/</span>
+├─ <span class="f">session.json</span>   <span class="cm">完整消息历史（含工具步骤、token 计量）</span>
+├─ <span class="f">memory.json</span>    <span class="cm">上下文压缩摘要（见第 16 节）</span>
+├─ <span class="f">binding.json</span>   <span class="cm">绑定的项目路径（没有 = 派生沙箱）</span>
+├─ <span class="f">title.txt</span>      <span class="cm">自定义标题</span>
+└─ <span class="d">files/</span>          <span class="cm">附件仓（旧名 attachments 自动迁移）</span></div></div>
+</section>
+
+<!-- ══════════════ 10 附件 ══════════════ -->
+<section id="s10">
+  <h2><span class="no">10</span>附件与图片</h2>
+  <table class="tbl">
+    <tr><th>限制</th><th>值</th></tr>
+    <tr><td>每条消息</td><td>最多 <b>4</b> 个附件</td></tr>
+    <tr><td>单文件大小</td><td>≤ <b>8MB</b></td></tr>
+    <tr><td>格式（TUI 校验）</td><td>png / jpg / jpeg / webp / gif</td></tr>
+    <tr><td>存放位置</td><td><code>sessions/{sid}/files/</code></td></tr>
+  </table>
+  <p>TUI/CLI 用 <code>/img &lt;路径&gt;</code> 先挂到附件槽（可 <code>/img</code> 查看清单），发下一条消息时一起送出。网页端在输入区直接上传。REST 方式先 <code>POST /api/attachments?sessionId=…</code>（multipart，字段名 <code>file</code>）拿 <code>id</code>，再在流式请求里带 <code>attachmentIds</code>。</p>
+</section>
+
+<!-- ══════════════ 11 工具清单 ══════════════ -->
+<section id="s11">
+  <h2><span class="no">11</span>内置工具清单</h2>
+  <p class="lead">Agent 是 ReAct 循环（思考 → 调工具 → 观察 → 回答）。工具注册表在 Agent 装配时构建，TUI <code>/tools</code> 或 <code>GET /api/chat/tools</code> 可看当前实际生效清单。</p>
+
+  <h3>文件工具（7 个，以绑定工作区为边界）</h3>
+  <table class="tbl">
+    <tr><th>工具名</th><th>用途</th><th>只读</th></tr>
+    <tr><td><code>read</code></td><td>读文件</td><td>✓</td></tr>
+    <tr><td><code>glob</code></td><td>按模式找文件名</td><td>✓</td></tr>
+    <tr><td><code>grep</code></td><td>按内容搜文件</td><td>✓</td></tr>
+    <tr><td><code>write</code></td><td>写/新建文件</td><td>—</td></tr>
+    <tr><td><code>edit</code></td><td>精确替换编辑</td><td>—</td></tr>
+    <tr><td><code>delete</code></td><td>删文件</td><td>—</td></tr>
+    <tr><td><code>bash</code></td><td>执行命令（在工作区内）</td><td>—</td></tr>
+  </table>
+
+  <h3>网络工具（7 个，全部只读）</h3>
+  <table class="tbl">
+    <tr><th>工具名</th><th>用途</th><th>前置条件</th></tr>
+    <tr><td><code>web_fetch</code></td><td>抓取网页转文本</td><td>—</td></tr>
+    <tr><td><code>http_request</code></td><td>通用 HTTP 请求</td><td>—</td></tr>
+    <tr><td><code>baidu_search</code> / <code>bing_search</code></td><td>搜索（免费爬取，标题+链接+摘要）</td><td>国内直连可用</td></tr>
+    <tr><td><code>google_search</code> / <code>duckduckgo_search</code></td><td>搜索（免费爬取）</td><td>需代理环境</td></tr>
+    <tr><td><code>tavily_search</code></td><td>Tavily 搜索 API</td><td>环境变量 <code>TAVILY_API_KEY</code></td></tr>
+  </table>
+
+  <h3>产品工具（11 个：资料库 + 长期记忆）</h3>
+  <table class="tbl">
+    <tr><th>工具名</th><th>用途</th></tr>
+    <tr><td><code>material_list</code> / <code>material_tree</code></td><td>列出资料库 / 查看库内目录树</td></tr>
+    <tr><td><code>material_search</code> / <code>material_read</code></td><td>库内全文检索 / 读取文章与文件</td></tr>
+    <tr><td><code>material_create_kb</code> / <code>material_edit</code> / <code>material_write</code></td><td>新建库 / 建·改节点 / 写文章内容</td></tr>
+    <tr><td><code>memory_save</code> / <code>memory_update</code> / <code>memory_forget</code> / <code>memory_list</code></td><td>长期记忆四件套（见第 14 节）</td></tr>
+  </table>
+  <p>资料库存于 <code>~/.pharos/materials/{库id}/</code>（<code>kb.json</code> 元数据 + <code>articles/</code> 文章 + <code>originals/</code> 上传原件），网页「资料库」页与 Agent 工具操作同一份数据。</p>
+
+  <h3>技能工具（4 个，渐进披露）</h3>
+  <ul class="plain">
+    <li><code>skill_selector</code>：常驻，返回可用技能清单（名称+描述）；</li>
+    <li><code>skill_loader</code> / <code>skill_reference_reader</code> / <code>skill_script_runner</code>：只有装了技能才进入模型签名（无技能时摘除，不占上下文）。</li>
+  </ul>
+
+  <div class="note"><b>只读模式</b>：网页切到「只读问答」或定时任务触发的一轮，注册表只放行只读工具（上表标 ✓ 的）。<b>禁用工具</b>：<code>disabledTools</code> 里的名字在装配时直接移除。</div>
+</section>
+
+<!-- ══════════════ 12 MCP ══════════════ -->
+<section id="s12">
+  <h2><span class="no">12</span>MCP 服务器接入</h2>
+  <p class="lead">在 <code>config.json</code> 的 <code>mcpServers[]</code> 里配置，Agent 启动时逐个连接，把远端工具并入注册表。手写 JSON-RPC 客户端（协议版本 2024-11-05），超时 30 秒。</p>
+
+  <div class="codewrap"><pre><span class="k">"mcpServers"</span>: [
+  {
+    <span class="k">"name"</span>: <span class="s">"context7"</span>,
+    <span class="k">"transport"</span>: <span class="s">"streamable-http"</span>,          <span class="c">// 默认类型，可省略</span>
+    <span class="k">"url"</span>: <span class="s">"https://mcp.example.com/mcp"</span>,
+    <span class="k">"headers"</span>: { <span class="k">"Authorization"</span>: <span class="s">"Bearer ${MCP_TOKEN}"</span> },
+    <span class="k">"enabled"</span>: true
+  },
+  {
+    <span class="k">"name"</span>: <span class="s">"local-tools"</span>,
+    <span class="k">"transport"</span>: <span class="s">"http-sse"</span>,                  <span class="c">// SSE 通道型</span>
+    <span class="k">"url"</span>: <span class="s">"http://127.0.0.1:3001/sse"</span>,
+    <span class="k">"headers"</span>: {},
+    <span class="k">"enabled"</span>: true
+  }
+]</pre></div>
+
+  <table class="tbl">
+    <tr><th>transport</th><th>行为</th></tr>
+    <tr><td><code>streamable-http</code>（默认）</td><td>POST JSON-RPC（响应 JSON 或 SSE 均解析，支持会话 id）</td></tr>
+    <tr><td><code>http-sse</code></td><td>GET <code>/sse</code> 建立事件流拿 message 端点 → POST 发送 → SSE 收响应</td></tr>
+    <tr><td><code>stdio</code></td><td>协议栈支持，但<b>产品配置当前不接入</b>——配了会在装配时被跳过</td></tr>
+  </table>
+
+  <ul class="plain">
+    <li><code>url</code> 与 <code>headers</code> 值支持 <code>${ENV_VAR}</code> 展开；</li>
+    <li>某个服务器连接失败只打一行日志（<code>MCP 服务器连接失败: 名称</code>），不影响其余服务器与正常对话；</li>
+    <li>网页设置里增删改 MCP，保存即断开重连；<code>GET /api/config/mcp</code> 可查当前配置。</li>
+  </ul>
+</section>
+
+<!-- ══════════════ 13 技能 ══════════════ -->
+<section id="s13">
+  <h2><span class="no">13</span>技能（Skills）</h2>
+  <p class="lead">技能 = 一组按需注入的领域指令 + 参考资料 + 可执行脚本，装在全局技能目录 <code>~/.pharos/skills/</code> 下，一个子目录一个技能。</p>
+
+  <div class="codewrap"><div class="tree"><span class="d">~/.pharos/skills/weekly-report/</span>
+├─ <span class="f">skill.md</span>        <span class="cm">技能主文件（必须小写 skill.md！）</span>
+├─ <span class="d">references/</span>     <span class="cm">参考资料，全文预读进技能包</span>
+│   └─ <span class="f">template.md</span>
+└─ <span class="d">script/</span>         <span class="cm">脚本，.py / .js 暴露为 script_runner 工具</span>
+    └─ <span class="f">build.py</span></div></div>
+
+  <h3>skill.md 模板</h3>
+  <div class="codewrap"><pre class="light">---
+description: 按固定口径汇总 Git 提交生成本周周报
+---
+# 周报助手
+
+1. 用 bash 拉取本周 git log；
+2. 按 references/template.md 的口径归类；
+3. 需要计算行数统计时调用 script/build.py。</pre></div>
+
+  <ul class="plain">
+    <li>技能名取正文第一个 <code># 一级标题</code>；描述取 frontmatter 的 <code>description:</code>，没有则取首个非标题非空行（截 100 字）；</li>
+    <li><b>文件名必须小写 <code>skill.md</code></b>——<code>SKILL.md</code> 大写会被直接跳过，这是刻意的契约；</li>
+    <li><code>disabledSkills</code> 按技能名禁用；网页技能页可查看详情、打开目录、删除，也可从技能市场搜索并一键安装；</li>
+    <li>技能工具按「渐进披露」进入签名：selector 常驻，loader / reference-reader / script-runner 仅在有技能时暴露。</li>
+  </ul>
+</section>
+
+<!-- ══════════════ 14 长期记忆 ══════════════ -->
+<section id="s14">
+  <h2><span class="no">14</span>长期记忆</h2>
+  <p class="lead">跨会话沉淀，单文件 <code>~/.pharos/memories.json</code>。生效方式：每轮对话把可见记忆渲染成「长期记忆」块拼进系统提示词尾部。</p>
+
+  <table class="tbl">
+    <tr><th>维度</th><th>取值</th><th>含义</th></tr>
+    <tr><td>type</td><td><code>preference</code></td><td>用户偏好/习惯/禁令——换个项目仍成立</td></tr>
+    <tr><td></td><td><code>project</code></td><td>当前项目的决策与约定（含「去哪找什么」类信息位置）</td></tr>
+    <tr><td>scope</td><td><code>global</code> / 项目路径</td><td>全局可见，或只在对应项目的会话注入</td></tr>
+    <tr><td>enabled</td><td>true / false</td><td>停用可逆；删除不可恢复</td></tr>
+  </table>
+
+  <h3>Agent 自动沉淀的纪律（memory_save 内置规则）</h3>
+  <ul class="plain">
+    <li>只在用户明确说「记住… / 以后都… / 下次…」或纠正行为时才写入，不主动沉淀；</li>
+    <li>代码可推导、搜索可查到的不存；与 AGENT.md 静态规范重复的不存；</li>
+    <li>写入前先 <code>memory_list</code> 查重，同主题走 <code>memory_update</code>；一条只说一件事（≤500 字符）。</li>
+  </ul>
+
+  <p>日常管理在网页「记忆中心」：新增、编辑、停用/恢复、删除、按项目维度查看。文件损坏时自动备份并以空库启动，不会卡死服务。</p>
+</section>
+
+<!-- ══════════════ 15 定时任务 ══════════════ -->
+<section id="s15">
+  <h2><span class="no">15</span>定时任务</h2>
+  <p class="lead">cron 驱动的自动任务，存 <code>~/.pharos/schedules.json</code>。到点后<b>新建一个独立会话</b>，以只读模式把 <code>prompt</code> 跑一轮，结果落在该会话里。调度线程 20 秒一跳。</p>
+
+  <h3>cron 表达式：Spring 六段方言</h3>
+  <table class="tbl">
+    <tr><th>段</th><th>秒</th><th>分</th><th>时</th><th>日</th><th>月</th><th>周</th></tr>
+    <tr><td>示例</td><td class="num">0</td><td class="num">0</td><td class="num">9</td><td class="num">*</td><td class="num">*</td><td class="num">*</td></tr>
+  </table>
+  <table class="tbl">
+    <tr><th>表达式</th><th>含义</th></tr>
+    <tr><td><code>0 0 9 * * *</code></td><td>每天 9:00</td></tr>
+    <tr><td><code>0 */30 * * * *</code></td><td>每 30 分钟</td></tr>
+    <tr><td><code>0 0 10 * * Mon-Fri</code></td><td>工作日 10:00</td></tr>
+  </table>
+  <p class="lead">注意第一段是<b>秒</b>（与 Unix 五段 crontab 不同，直接搬五段表达式会校验失败）。</p>
+
+  <h3>行为规则</h3>
+  <ul class="plain">
+    <li>执行轮与用户对话<b>互斥</b>：到点时若正忙，本轮顺延到下个周期，<b>不补跑</b>；网页手动「立即执行」在忙时返回 409；</li>
+    <li>单轮 30 分钟超时；每任务保留最近 20 条执行记录（时间/状态/耗时/摘要/会话 id）；</li>
+    <li>重启后过期的 <code>nextRunAt</code> 重算，错过的时点不补跑。</li>
+  </ul>
+  <p>网页「定时任务」页增删改、启停、看执行记录、手动触发；REST 对应 <code>/api/schedules</code> 组（第 17 节）。</p>
+</section>
+
+<!-- ══════════════ 16 上下文压缩 ══════════════ -->
+<section id="s16">
+  <h2><span class="no">16</span>上下文压缩</h2>
+  <p class="lead">长会话自动管理上下文预算（默认 60000 token，粗估 = 字符数 × 2），无需手动干预。</p>
+  <table class="tbl">
+    <tr><th>机制</th><th>参数与行为</th></tr>
+    <tr><td>滞回摘要压缩</td><td>未压缩历史 &gt; 70%（42000）触发；用当前模型把最旧批次（2 轮 × 2 条）压成摘要，压到 &lt; 40%（24000）停；摘要保留用户意图、关键结论、重要工具结果，上限 3 条，以 <code>[历史摘要]</code> 前缀拼在上下文头部</td></tr>
+    <tr><td>滑窗兜底</td><td>压缩也兜不住时（超 60000），直接截断只保留最近 20 轮（×2 条）</td></tr>
+    <tr><td>存储</td><td>摘要存 <code>memory.json</code>；压缩是唯一的历史重写点，其余写入只追加</td></tr>
+  </table>
+  <p class="lead">网页会话顶部的上下文表实时反映占用；token 消耗明细见 <code>GET /api/chat/stats/tokens</code> 与 Token 热力图。</p>
+</section>
+
+<!-- ══════════════ 17 REST API ══════════════ -->
+<section id="s17">
+  <h2><span class="no">17</span>REST API 速查</h2>
+  <p class="lead">全部端点挂在 serve 端口下（默认 9090），请求/响应 JSON，统一错误体 <code>{"success":false,"message":"…","code":"…"}</code>。请求体上限 26MB。</p>
+
+  <h3>会话与对话</h3>
+  <table class="tbl">
+    <tr><th>端点</th><th>说明</th></tr>
+    <tr><td><span class="tag t-post">POST</span><span class="tag t-get">GET</span><code>/api/chat/sessions</code></td><td>建会话（body <code>{"title"}</code>）/ 列会话</td></tr>
+    <tr><td><span class="tag t-get">GET</span><span class="tag t-del">DELETE</span><code>/api/chat/sessions/{id}</code></td><td>会话详情 / 删除（连带清理全部磁盘痕迹）</td></tr>
+    <tr><td><span class="tag t-get">GET</span><code>/api/chat/sessions/{id}/messages</code></td><td>消息历史</td></tr>
+    <tr><td><span class="tag t-post">POST</span><code>/api/chat/sessions/{id}/bind</code></td><td>绑定工作区 <code>{"workspace":"路径"}</code></td></tr>
+    <tr><td><span class="tag t-put">PUT</span><code>/api/chat/sessions/{id}/title</code></td><td>重命名</td></tr>
+    <tr><td><span class="tag t-get">GET</span><code>/api/chat/context</code> · <code>/api/chat/stats/tokens</code> · <code>/api/chat/tools</code></td><td>上下文占用 / token 统计 / 运行时工具名列表</td></tr>
+    <tr><td><span class="tag t-get">GET</span><span class="tag t-post">POST</span><code>/api/chat/stream</code></td><td><b>流式对话（SSE）</b>，见下</td></tr>
+  </table>
+
+  <h3>SSE 对话契约</h3>
+  <div class="codewrap"><pre class="light"><span class="c"># 发起流式对话（-N 关闭缓冲）</span>
+curl -N -X POST http://localhost:9090/api/chat/stream \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"sessionId":"&lt;id&gt;","message":"列出当前目录的 Rust 文件","readOnly":false}'</span>
+
+<span class="c"># 事件流：</span>
+data:{"responseType":"step","steps":[{"stepType":"Action","toolName":"glob",...}}
+data:{"responseType":"step","steps":[{"stepType":"Observation",...}]}
+data:{"responseType":"answer","answer":"找到 18 个文件..."}
+data:[DONE]
+
+<span class="c"># 致命错误：data:发生错误: &lt;信息&gt; 后跟 data:[DONE]</span></pre></div>
+  <ul class="plain">
+    <li>帧类型：<code>responseType</code> = <code>step</code>（Thought / Action / Observation / Error）或 <code>answer</code>（累积全文，客户端按长度差取增量）；</li>
+    <li><b>全局流互斥</b>：同一时刻整个服务只允许一个对话流，并发请求返回 409 <code>BUSY 已有对话进行中</code>（定时任务同样占用该闸门）；</li>
+    <li>附件随流发送：先传附件拿 id，请求体带 <code>attachmentIds</code>。</li>
+  </ul>
+
+  <h3>配置</h3>
+  <table class="tbl">
+    <tr><th>端点</th><th>说明</th></tr>
+    <tr><td><span class="tag t-get">GET</span><span class="tag t-put">PUT</span><code>/api/config</code></td><td>读（apiKey 掩码回显）/ 写（保存即热重载）</td></tr>
+    <tr><td><span class="tag t-get">GET</span><span class="tag t-put">PUT</span><code>/api/config/agent-md</code></td><td>读 / 改 AGENT.md</td></tr>
+    <tr><td><span class="tag t-get">GET</span><code>/api/config/model</code> · <code>/mcp</code> · <code>/tools</code> · <code>/workspace</code></td><td>当前模型（同时是探活端点）/ MCP / 工具配置 / 工作区配置</td></tr>
+    <tr><td><span class="tag t-get">GET</span><code>/api/config/files</code> · <code>/file</code> · <code>/file/raw</code> · <span class="tag t-post">POST</span><code>/file/reveal</code></td><td>配置文件浏览（网页设置里的文件树/预览/在资源管理器中显示）</td></tr>
+    <tr><td><span class="tag t-get">GET</span><code>/api/config/skills…</code></td><td>技能列表 / 详情 / 市场搜索 / 安装 / 删除</td></tr>
+  </table>
+
+  <h3>工作区 / 附件 / 资料 / 记忆 / 定时</h3>
+  <table class="tbl">
+    <tr><th>组</th><th>端点</th></tr>
+    <tr><td>工作区</td><td><span class="tag t-get">GET</span><code>/api/workspace</code>（当前+最近）；<span class="tag t-get">GET</span><code>/api/workspace/browse</code>（目录浏览）；<span class="tag t-post">POST</span><code>/api/workspace/switch</code></td></tr>
+    <tr><td>附件</td><td><span class="tag t-post">POST</span><code>/api/attachments?sessionId=…</code>（multipart，字段 <code>file</code>，返回 <code>{"status":"ready","id":…}</code>）；<span class="tag t-get">GET</span><code>/api/attachments/{id}</code></td></tr>
+    <tr><td>资料库</td><td><code>/api/materials</code> 增删改查 + <code>/{id}/tree</code>、<code>/{id}/folders</code>、<code>/{id}/files</code>、<code>/{id}/article</code>、<code>/{id}/node</code>、<code>/{id}/original</code></td></tr>
+    <tr><td>长期记忆</td><td><span class="tag t-get">GET</span><span class="tag t-post">POST</span><code>/api/memories</code>；<span class="tag t-put">PUT</span><span class="tag t-del">DELETE</span><code>/api/memories/{id}</code>；<span class="tag t-patch">PATCH</span><code>/api/memories/{id}/enabled</code></td></tr>
+    <tr><td>定时任务</td><td><span class="tag t-get">GET</span><span class="tag t-post">POST</span><code>/api/schedules</code>；<span class="tag t-put">PUT</span><span class="tag t-del">DELETE</span><code>/api/schedules/{id}</code>；<span class="tag t-post">POST</span><code>/api/schedules/{id}/run</code>（手动触发，忙时 409）</td></tr>
+    <tr><td>探活 / 静态</td><td><span class="tag t-get">GET</span><code>/ping</code> → <code>{"ok":true}</code>；<span class="tag t-get">GET</span><code>/</code> 网页入口（SPA 回退路由）</td></tr>
+  </table>
+</section>
+
+<!-- ══════════════ 18 数据目录 ══════════════ -->
+<section id="s18">
+  <h2><span class="no">18</span>数据目录总览</h2>
+  <p class="lead">全部数据集中在一个家目录（Windows 为 <code>%USERPROFILE%\.pharos\</code>），备份/迁移=拷走这个目录。</p>
+  <div class="codewrap"><div class="tree"><span class="d">~/.pharos/</span>
+├─ <span class="f">config.json</span>        <span class="cm">主配置（模型 / MCP / 禁用清单 / 沙箱根）</span>
+├─ <span class="f">workspaces.json</span>    <span class="cm">最近工作区（≤10 条）</span>
+├─ <span class="f">AGENT.md</span>           <span class="cm">全局提示词（存在即覆盖项目级）</span>
+├─ <span class="f">serve.log</span>          <span class="cm">TUI/CLI 拉起的常驻服务日志</span>
+├─ <span class="f">tui-history.txt</span>    <span class="cm">TUI 输入历史（500 条）</span>
+├─ <span class="f">memories.json</span>      <span class="cm">长期记忆</span>
+├─ <span class="f">schedules.json</span>     <span class="cm">定时任务与执行记录</span>
+├─ <span class="d">sessions/{sid}/</span>    <span class="cm">会话：session.json / memory.json / binding.json / title.txt / files/</span>
+├─ <span class="d">workspaces/{sid}/</span>  <span class="cm">未绑定会话的派生沙箱</span>
+├─ <span class="d">skills/</span>            <span class="cm">技能（&lt;name&gt;/skill.md + references/ + script/）</span>
+└─ <span class="d">materials/</span>         <span class="cm">资料库（&lt;id&gt;/kb.json + articles/ + originals/）</span></div></div>
+</section>
+
+<!-- ══════════════ 19 开发与测试 ══════════════ -->
+<section id="s19">
+  <h2><span class="no">19</span>开发与测试</h2>
+  <table class="tbl">
+    <tr><th>事项</th><th>命令</th></tr>
+    <tr><td>编译 / 运行</td><td><code>cargo build --release</code> · <code>cargo run -- serve</code> · <code>cargo run -- --tui</code></td></tr>
+    <tr><td>跑测试</td><td><code>cargo test</code>（golden 契约解析 / MCP 客户端（自带 mcp_probe_server.js 探针）/ 网络冒烟 / 技能探针）</td></tr>
+    <tr><td>前端开发</td><td><code>cd ui && npm install && npm run dev</code>（5273，/api 代理 9090）；发布 <code>npm run build</code></td></tr>
+    <tr><td>桌面壳</td><td><code>desktop/pharos-desktop</code> 下按 Tauri 2 流程构建（msi / nsis）</td></tr>
+    <tr><td>看后台服务日志</td><td><code>~/.pharos/serve.log</code>（TUI/CLI 拉起的 serve 输出都追加在这）</td></tr>
+  </table>
+  <div class="note">多终端共享：TUI 和 CLI 都是瘦客户端——先开着 serve（或先跑过一次 TUI），再开 <code>--cli</code> 连的是<b>同一个常驻服务</b>，会话互通。注意全局一次只允许一个对话流。</div>
+</section>
+
+<!-- ══════════════ 20 FAQ ══════════════ -->
+<section id="s20">
+  <h2><span class="no">20</span>常见问题</h2>
+
+  <details class="faq"><summary>网页显示「前端未构建」</summary><div class="ans">serve 没找到 <code>ui/dist</code>。进 <code>ui/</code> 执行 <code>npm install && npm run build</code>，刷新即可。从仓库子目录启动也能命中（查找逻辑会逐级向上）。</div></details>
+
+  <details class="faq"><summary>报「未配置模型，请先运行 pharos init」</summary><div class="ans"><code>config.json</code> 缺失或当前模型 <code>apiKey</code> 为空。跑 <code>pharos init</code>，或手编配置后网页设置里保存触发重载。</div></details>
+
+  <details class="faq"><summary>报「已有对话进行中」（409 BUSY）</summary><div class="ans">整个服务同一时刻只跑一个对话流（含定时任务触发的轮）。等当前轮结束再发；周期任务撞上忙时会自动顺延到下个周期。</div></details>
+
+  <details class="faq"><summary>端口被占用 / 想换端口</summary><div class="ans"><code>-p 9091</code> 换端口启动。TUI/CLI 连接端口要与 serve 一致（都默认 9090）。探活方式：<code>curl http://localhost:9090/ping</code>。</div></details>
+
+  <details class="faq"><summary>TUI/CLI 启动报「serve 启动超时（60s）」</summary><div class="ans">自动拉起的常驻服务没在 60 秒内就绪。看 <code>~/.pharos/serve.log</code> 排查（常见：端口占用、配置 JSON 损坏）。日志本身在 <code>~/.pharos/serve.log</code> 持续追加。</div></details>
+
+  <details class="faq"><summary>MCP 服务器连接失败</summary><div class="ans">启动装配时逐个连接，失败只打日志不阻断。检查 <code>url</code> 可达性、<code>headers</code> 鉴权值、<code>${ENV}</code> 是否已设置；<code>stdio</code> 型当前产品配置不接入，会被跳过。</div></details>
+
+  <details class="faq"><summary>技能装了不生效</summary><div class="ans">检查三点：文件名必须小写 <code>skill.md</code>（<code>SKILL.md</code> 会跳过）；目录在 <code>~/.pharos/skills/</code> 下；名字没进 <code>disabledSkills</code>。网页技能页可核对。</div></details>
+
+  <details class="faq"><summary>定时任务 cron 校验失败</summary><div class="ans">这里用 Spring 六段方言（秒 分 时 日 月 周），Unix 五段表达式会校验失败。每天 9 点写 <code>0 0 9 * * *</code>。</div></details>
+
+  <details class="faq"><summary>会话绑定工作区失败</summary><div class="ans">TUI/CLI 会提示「回退默认沙箱」，该会话继续在派生沙箱 <code>~/.pharos/workspaces/{sid}</code> 里工作；确认路径存在后可 <code>/new -w 路径</code> 重建。</div></details>
+
+  <details class="faq"><summary>Windows 中文乱码</summary><div class="ans">程序已强制 UTF-8 输出；若终端仍乱码，用 Windows Terminal 或先 <code>chcp 65001</code>。程序内部读写文件按 UTF-8 处理并自动探测编码。</div></details>
+</section>
+
+<p style="color:var(--faint);font-size:12px;margin-top:40px">Pharos (Rust) v0.3.0 · 手册内容对照源码核实（src/main.rs · cli.rs · tui.rs · config.rs · server/ · service/ · tools/）· 生成于 2026-12</p>
+
+</main>
+</div>
+
+<button id="backtop" title="回到顶部">↑</button>
+
+<script>
+  // ── 代码块复制按钮 ──
+  document.querySelectorAll('.codewrap').forEach(function(w){
+    var pre = w.querySelector('pre');
+    if(!pre) return;
+    var btn = document.createElement('button');
+    btn.className = 'copy'; btn.textContent = '复制';
+    btn.onclick = function(){
+      navigator.clipboard.writeText(pre.innerText).then(function(){
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent = '复制'; }, 1200);
+      });
+    };
+    w.appendChild(btn);
+  });
+
+  // ── 目录高亮（scrollspy）──
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function spy(){
+    var cur = -1;
+    var y = window.scrollY + 90;
+    for(var i=0;i<secs.length;i++){ if(secs[i] && secs[i].offsetTop <= y) cur = i; }
+    links.forEach(function(a,i){ a.classList.toggle('on', i===cur); });
+    var bt = document.getElementById('backtop');
+    bt.classList.toggle('show', window.scrollY > 600);
+  }
+  window.addEventListener('scroll', spy, {passive:true});
+  spy();
+  document.getElementById('backtop').onclick = function(){
+    window.scrollTo({top:0, behavior:'smooth'});
+  };
+</script>
+</body>
+</html>
