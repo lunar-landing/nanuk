@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>点缀配色方向板 v1</title>
+<style>
+  :root {
+    --bg: #080a10; --panel: #12151c; --panel2: #0d0f15;
+    --ink: #e6ebf2; --ink2: #b7c1cd; --mut: #8b94a3; --faint: #5b6572;
+    --line: #2b3039; --accent: #8fb3d9;
+    --brand: #4ade80; --brand-deep: #4aad80;
+    /* 日间纸面 */
+    --day-bg: #f3f5f8; --day-panel: #ffffff; --day-ink: #1f2328; --day-mut: #6b7480; --day-line: #e4e9ee; --day-faint: #9aa3ad;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #101318; color: var(--ink); font-family: 'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif; padding: 28px 20px 60px; }
+  .head { max-width: 1180px; margin: 0 auto 8px; }
+  .head h1 { font-size: 18px; margin-bottom: 6px; }
+  .head p { font-size: 12.5px; color: var(--mut); line-height: 1.7; }
+  .sec-title { max-width: 1180px; margin: 30px auto 10px; font-size: 14px; font-weight: 600; color: var(--accent); }
+  .sec-note { max-width: 1180px; margin: 0 auto 14px; font-size: 12px; color: var(--faint); line-height: 1.6; }
+  .row { max-width: 1180px; margin: 0 auto 26px; display: flex; gap: 18px; align-items: stretch; }
+  .v { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; flex: 1; }
+  .v.wide { flex: 2.2; }
+  .v-tag { display: flex; align-items: baseline; gap: 9px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+  .v-tag .letter { font-size: 13px; font-weight: 700; color: var(--brand); }
+  .v-tag .name { font-size: 12.5px; font-weight: 600; }
+  .v-tag .desc { font-size: 11px; color: var(--mut); }
+  /* 迷你壳（夜） */
+  .shell { display: flex; height: 236px; background: var(--bg); font-size: 11px; }
+  .sb { width: 148px; background: #12151c; border-right: 1px solid var(--line); padding: 9px 8px; display: flex; flex-direction: column; gap: 3px; }
+  .sb .logo { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .sb .mark { width: 16px; height: 16px; border-radius: 5px; background: #2a2f3a; display: flex; align-items: center; justify-content: center; font-size: 9px; color: var(--ink2); }
+  .sb .logo span { font-size: 11px; font-weight: 600; color: var(--ink); }
+  .sb .mi { padding: 4px 8px; border-radius: 6px; color: var(--mut); display: flex; align-items: center; gap: 6px; }
+  .sb .mi.active { background: rgba(255,255,255,0.06); color: var(--ink); }
+  .sb .sess { margin-top: 8px; padding: 5px 8px; border-radius: 6px; color: var(--ink2); }
+  .sb .sess.on { background: rgba(255,255,255,0.05); }
+  .sb .sess .t { color: var(--ink); }
+  .main { flex: 1; padding: 10px 12px; overflow: hidden; }
+  .u-b { margin-left: auto; width: fit-content; max-width: 82%; background: #1a1e26; border-radius: 12px; padding: 6px 10px; font-size: 11px; color: var(--ink); }
+  .think { display: flex; align-items: center; gap: 6px; margin: 10px 0 6px; font-size: 10.5px; color: var(--mut); }
+  .think .sp { color: var(--faint); }
+  .tool { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--ink2); padding: 2px 0; font-family: ui-monospace, monospace; }
+  .tool .st { color: var(--faint); }
+  .ans { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink); line-height: 1.6; }
+  .ans .dim { color: var(--mut); }
+  .send { margin-top: 10px; border: 1px solid var(--line); border-radius: 9px; padding: 6px 9px; font-size: 10.5px; color: var(--faint); display: flex; justify-content: space-between; }
+  .send .btn { color: var(--faint); }
+  /* 点缀件（按变体启用） */
+  .g { color: var(--brand-deep); }
+  .gb { color: var(--brand); }
+  .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--brand); vertical-align: 1px; }
+  .mi.active.g-nav { box-shadow: inset 2px 0 0 var(--brand); }
+  .mark.g-mark { background: rgba(74,222,128,0.14); color: var(--brand); }
+  .send .btn.g-btn { color: #10131a; background: var(--brand); border-radius: 6px; padding: 2px 10px; font-weight: 600; }
+  .u-b.g-line { border: 1px solid rgba(74,222,128,0.35); }
+  .ctx { margin-top: 8px; height: 3px; border-radius: 2px; background: var(--line); position: relative; }
+  .ctx i { position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: 2px; background: var(--faint); }
+  .ctx.g-ctx i { background: var(--brand-deep); }
+  .num { font-family: ui-monospace, monospace; }
+  .ans .num.g-num { color: var(--brand-deep); font-weight: 600; }
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 10px; color: var(--faint); }
+  .toolbar .tab { padding: 2px 8px; border-radius: 5px; }
+  .toolbar .tab.on { background: rgba(255,255,255,0.06); color: var(--ink); }
+  .toolbar .tab.g-tab.on { box-shadow: inset 0 -2px 0 var(--brand); border-radius: 5px 5px 0 0; }
+  /* 日间壳 */
+  .shell.day { background: var(--day-bg); }
+  .shell.day .sb { background: var(--day-panel); border-right-color: var(--day-line); }
+  .shell.day .sb .logo span, .shell.day .sb .sess .t, .shell.day .sb .mi.active { color: var(--day-ink); }
+  .shell.day .sb .mi { color: var(--day-mut); }
+  .shell.day .sb .mi.active { background: #eef1f5; }
+  .shell.day .sb .sess.on { background: #eef1f5; }
+  .shell.day .sb .sess { color: var(--day-mut); }
+  .shell.day .u-b { background: #ffffff; border: 1px solid var(--day-line); color: var(--day-ink); }
+  .shell.day .think, .shell.day .sb .logo span { color: var(--day-mut); }
+  .shell.day .tool { color: #3c4551; }
+  .shell.day .ans { color: var(--day-ink); border-top-color: var(--day-line); }
+  .shell.day .ans .dim { color: var(--day-mut); }
+  .shell.day .send { border-color: var(--day-line); color: var(--day-faint); }
+  .foot { max-width: 1180px; margin: 26px auto 0; border: 1px solid var(--line); border-radius: 10px; padding: 15px 18px; font-size: 12px; color: var(--ink2); line-height: 1.8; background: var(--panel); }
+  .foot b { color: var(--ink); }
+  .foot .k { color: var(--brand); }
+</style>
+</head>
+<body>
+
+<div class="head">
+  <h1>点缀配色方向板 v1</h1>
+  <p>点缀色只取现有品牌绿家族（#4ade80 / #4aad80，TUI 已拍板的产品主色调），零新增色板。基线 = 现状纯单色（夜深空 / 日纸面）。点缀范围由小到大 A → D。</p>
+</div>
+
+<div class="sec-title">〇、基线：现状（回答「会不会太白/太黑」）</div>
+<div class="sec-note">现状是刻意选择的无彩设计：夜=深空单色玻璃，日=纸白+发丝线。好看，但全界面没有一个彩色记忆点，且这几轮加的功能绿（思考转轮/成功标记）是散点，没有体系。</div>
+<div class="row">
+  <div class="v">
+    <div class="v-tag"><span class="letter">基线·夜</span><span class="name">深空单色</span></div>
+    <div class="shell">
+      <div class="sb">
+        <div class="logo"><div class="mark">熊</div><span>Pharos</span></div>
+        <div class="mi active">会话</div><div class="mi">技能</div><div class="mi">设置</div>
+        <div class="sess on"><div class="t">思考演示</div>产品手册…</div>
+        <div class="sess">编写 word 手册</div>
+      </div>
+      <div class="main">
+        <div class="u-b">编写一个关于 layui-vue 的 word 产品手册</div>
+        <div class="think"><span class="sp">▸</span> 思考过程 · 3</div>
+        <div class="tool"><span class="st">$</span> node gen-docx.js <span class="st">[ok]</span></div>
+        <div class="tool"><span class="st">📝</span> write 产品手册.docx <span class="st">[ok]</span></div>
+        <div class="ans">已生成文档，共 <span class="num">1,842</span> 字…<br><span class="dim">包含产品概述、核心特性等章节。</span></div>
+        <div class="ctx"><i></i></div>
+        <div class="send"><span>输入消息…</span><span class="btn">发送</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="v">
+    <div class="v-tag"><span class="letter">基线·日</span><span class="name">纸白单色</span></div>
+    <div class="shell day">
+      <div class="sb">
+        <div class="logo"><div class="mark" style="background:#eef1f5;color:var(--day-ink)">熊</div><span>Pharos</span></div>
+        <div class="mi active">会话</div><div class="mi">技能</div><div class="mi">设置</div>
+        <div class="sess on"><div class="t">思考演示</div>产品手册…</div>
+        <div class="sess">编写 word 手册</div>
+      </div>
+      <div class="main">
+        <div class="u-b">编写一个关于 layui-vue 的 word 产品手册</div>
+        <div class="think"><span class="sp">▸</span> 思考过程 · 3</div>
+        <div class="tool"><span class="st">$</span> node gen-docx.js <span class="st">[ok]</span></div>
+        <div class="tool"><span class="st">📝</span> write 产品手册.docx <span class="st">[ok]</span></div>
+        <div class="ans">已生成文档，共 <span class="num">1,842</span> 字…<br><span class="dim">包含产品概述、核心特性等章节。</span></div>
+        <div class="ctx"><i></i></div>
+        <div class="send"><span>输入消息…</span><span class="btn">发送</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sec-title">一、点缀幅度四档（夜色主视图）</div>
+<div class="sec-note">四档是包含关系：A ⊂ B ⊂ C。绿色只落在「活性与关键锚点」，不做装饰性铺色。</div>
+
+<div class="row">
+  <div class="v wide">
+    <div class="v-tag"><span class="letter">A</span><span class="name">活性点缀</span><span class="desc">绿色只标记「正在发生」：思考转轮、工具执行状态点、live 计数。改动最小，现状已有一半</span></div>
+    <div class="shell">
+      <div class="sb">
+        <div class="logo"><div class="mark">熊</div><span>Pharos</span></div>
+        <div class="mi active">会话</div><div class="mi">技能</div><div class="mi">设置</div>
+        <div class="sess on"><div class="t">思考演示</div>产品手册…</div>
+      </div>
+      <div class="main">
+        <div class="u-b">编写一个关于 layui-vue 的 word 产品手册</div>
+        <div class="think"><span class="gb">▸</span> 思考中… <span class="dot"></span></div>
+        <div class="tool"><span class="st">$</span> node gen-docx.js <span class="g">● 执行中</span></div>
+        <div class="tool"><span class="st">📝</span> write 产品手册.docx <span class="ok g">✓ 完成</span></div>
+        <div class="ans">已生成文档，共 <span class="num">1,842</span> 字…</div>
+        <div class="send"><span>输入消息…</span><span class="btn">发送</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="v">
+    <div class="v-tag"><span class="letter">A+</span><span class="name">live 细节</span><span class="desc">转轮/执行点/完成标的特写</span></div>
+    <div class="stage" style="padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 11px; color: var(--ink2);">
+      <div class="think"><span class="gb">▸</span> 思考中… <span class="dot"></span></div>
+      <div class="tool"><span class="st">$</span> node gen-docx.js <span class="g">● 执行中</span></div>
+      <div class="tool"><span class="st">$</span> npm install docx <span class="ok g">✓ 完成 · 1.2s</span></div>
+      <div style="color: var(--faint);">上下文 <span class="g num">38%</span> · 本轮 <span class="g num">1,842</span> tokens</div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="v wide">
+    <div class="v-tag"><span class="letter">B</span><span class="name">A + 导航锚点（推荐）</span><span class="desc">A 的全部 + 三个记忆点：logo 块绿色化、选中项左缘绿点线、发送钮实色。让品牌绿成为界面的「唯一彩色签名」</span></div>
+    <div class="shell">
+      <div class="sb">
+        <div class="logo"><div class="mark g-mark">熊</div><span>Pharos</span></div>
+        <div class="mi active g-nav"><span class="dot"></span>&nbsp;会话</div><div class="mi">技能</div><div class="mi">设置</div>
+        <div class="sess on"><div class="t">思考演示</div>产品手册…</div>
+        <div class="sess">编写 word 手册</div>
+      </div>
+      <div class="main">
+        <div class="toolbar"><span class="tab g-tab on">会话</span><span class="tab">终端</span><span style="margin-left:auto;">上下文 <span class="g num">38%</span></span></div>
+        <div class="u-b">编写一个关于 layui-vue 的 word 产品手册</div>
+        <div class="think"><span class="gb">▸</span> 思考过程 · 3</div>
+        <div class="tool"><span class="st">$</span> node gen-docx.js <span class="ok g">✓</span></div>
+        <div class="ans">已生成文档，共 <span class="g num">1,842</span> 字…</div>
+        <div class="send"><span>输入消息…</span><span class="btn g-btn">发送</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="v">
+    <div class="v-tag"><span class="letter">B·日</span><span class="name">纸白 + 同规则点缀</span><span class="desc">日间不做额外加色，同一套绿落在白纸上（绿在白底用深档 #4aad80 保对比）</span></div>
+    <div class="shell day">
+      <div class="sb">
+        <div class="logo"><div class="mark g-mark" style="background:rgba(74,173,128,0.12);color:var(--brand-deep)">熊</div><span>Pharos</span></div>
+        <div class="mi active g-nav" style="box-shadow: inset 2px 0 0 var(--brand-deep);"><span class="dot" style="background:var(--brand-deep)"></span>&nbsp;会话</div><div class="mi">技能</div><div class="mi">设置</div>
+        <div class="sess on"><div class="t">思考演示</div>产品手册…</div>
+      </div>
+      <div class="main">
+        <div class="u-b">编写一个关于 layui-vue 的 word 产品手册</div>
+        <div class="think"><span class="g">▸</span> 思考过程 · 3</div>
+        <div class="tool"><span class="st">$</span> node gen-docx.js <span class="ok" style="color:var(--brand-deep)">✓</span></div>
+        <div class="ans" style="color:var(--day-ink)">已生成文档，共 <span class="num" style="color:var(--brand-deep)">1,842</span> 字…</div>
+        <div class="send" style="border-color:var(--day-line)"><span>输入消息…</span><span class="btn" style="background:var(--brand-deep);color:#fff;border-radius:6px;padding:2px 10px;font-weight:600">发送</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="v wide">
+    <div class="v-tag"><span class="letter">C</span><span class="name">B + 数据强调</span><span class="desc">再加：ctx 条绿色化、回答内关键数值绿色、token 统计绿色、设置页开关绿色化。数据面全面上色，信息密度高的页面更活泼</span></div>
+    <div class="shell" style="height: 236px;">
+      <div class="sb">
+        <div class="logo"><div class="mark g-mark">熊</div><span>Pharos</span></div>
+        <div class="mi active g-nav"><span class="dot"></span>&nbsp;会话</div><div class="mi">技能</div><div class="mi">设置</div>
+        <div class="sess on"><div class="t">思考演示</div>产品手册…</div>
+      </div>
+      <div class="main">
+        <div class="u-b">编写一个关于 layui-vue 的 word 产品手册</div>
+        <div class="think"><span class="gb">▸</span> 思考过程 · 3</div>
+        <div class="tool"><span class="st">$</span> node gen-docx.js <span class="ok g">✓ · 1.2s</span></div>
+        <div class="ans">已生成文档，共 <span class="g num">1,842</span> 字、<span class="g num">6</span> 个章节；上下文占用 <span class="g num">38%</span>，本轮 <span class="g num">4,231</span> tokens。<br><span class="dim">含产品概述、核心特性、安装指引等。</span></div>
+        <div class="ctx g-ctx"><i></i></div>
+        <div class="send"><span>输入消息…</span><span class="btn g-btn">发送</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="v">
+    <div class="v-tag"><span class="letter">D</span><span class="name">大面积点缀（不推荐，仅示意）</span><span class="desc">用户气泡/头像带绿、渐变点缀。信息面立刻变花，且撞 11-23「材质俗气」前科——画出来是为了说明为什么不推</span></div>
+    <div class="shell">
+      <div class="sb">
+        <div class="logo"><div class="mark" style="background:linear-gradient(135deg,var(--brand),#2f9e6a);color:#0a0e14">熊</div><span style="color:var(--brand)">Pharos</span></div>
+        <div class="mi active" style="background:rgba(74,222,128,0.10);color:var(--brand)">会话</div><div class="mi">技能</div><div class="mi">设置</div>
+        <div class="sess on" style="border:1px solid rgba(74,222,128,0.3)"><div class="t" style="color:var(--brand)">思考演示</div>产品手册…</div>
+      </div>
+      <div class="main">
+        <div class="u-b g-line" style="border: 1px solid rgba(74,222,128,0.4)">编写一个关于 layui-vue 的 word 产品手册</div>
+        <div class="think"><span class="gb">▸</span> <span style="color:var(--brand)">思考过程 · 3</span></div>
+        <div class="tool" style="color:var(--brand)"><span class="st">$</span> node gen-docx.js <span class="gb">✓</span></div>
+        <div class="ans">已生成文档，共 <span class="gb num">1,842</span> 字…</div>
+        <div class="send" style="border-color:rgba(74,222,128,0.4)"><span>输入消息…</span><span class="btn" style="background:linear-gradient(135deg,var(--brand),#2f9e6a);color:#0a0e14;border-radius:6px;padding:2px 10px;font-weight:600">发送</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  <b>口径说明</b><br>
+  <span class="k">色源</span>：零新增色板，全部取自已拍板的产品绿家族——亮档 #4ade80（夜/深底）、深档 #4aad80（日/白底保对比）。<br>
+  <span class="k">边界</span>：点缀只落在「活性状态 + 关键锚点 + 关键数值」三类语义位，不做装饰性渐变/大面积铺色（11-23 材质俗气前科）。错误/警示仍用现有红系，不混绿。<br>
+  <span class="k">日间</span>：纸白底色不动（那是日间的身份），点缀同规则落在白纸上，绿色自动切深档保对比。<br>
+  <span class="k">连带</span>：改的是 token 层（新增 --brand/--brand-deep 两个变量）+ 若干组件消费点；TUI 已是绿色主色调，GUI 跟进后两端品牌一致。
+</div>
+
+</body>
+</html>

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>文件访问控制设计 v1（沙盒边界 × 访问权限） — Pharos</title>
+<style>
+  :root {
+    --bg: #080a10; --panel: #12151c; --panel2: #0d0f15;
+    --ink: #e6ebf2; --ink2: #b7c1cd; --mut: #8b94a3; --faint: #5b6572;
+    --line: #2b3039; --accent: #8fb3d9;
+    --brand: #4ade80; --brand-deep: #4aad80;
+    --warn: #c99088; --deny: #d4574c;
+    --day-bg: #f3f5f8; --day-panel: #ffffff; --day-ink: #1f2328; --day-mut: #6b7480; --day-line: #e4e9ee;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: 'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif; padding: 30px 20px 70px; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  .head { margin-bottom: 10px; }
+  .head h1 { font-size: 20px; margin-bottom: 8px; }
+  .head .meta { font-size: 12px; color: var(--faint); }
+  .head .meta .st { color: var(--warn); }
+  .head p { font-size: 13px; color: var(--mut); line-height: 1.8; margin-top: 8px; }
+  .sec { margin-top: 34px; }
+  .sec > h2 { font-size: 15px; color: var(--accent); margin-bottom: 4px; }
+  .sec > .sub { font-size: 12px; color: var(--faint); margin-bottom: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  p.body { font-size: 13px; color: var(--ink2); line-height: 1.8; }
+  /* 模式表 */
+  table.mode { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.mode th, table.mode td { border: 1px solid var(--line); padding: 8px 12px; text-align: center; }
+  table.mode th { background: var(--panel2); color: var(--mut); font-weight: 600; }
+  table.mode td:first-child { text-align: left; color: var(--ink); font-weight: 500; }
+  .ok { color: var(--brand-deep); font-weight: 600; }
+  .no { color: var(--deny); font-weight: 600; }
+  .ask { color: var(--warn); font-weight: 600; }
+  /* 流程图 */
+  .flow { display: flex; flex-direction: column; gap: 0; }
+  .fstep { display: flex; align-items: flex-start; gap: 14px; position: relative; padding: 8px 0 8px 0; }
+  .fstep .n { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--accent); font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: 600; margin-top: 2px; }
+  .fstep .n.g { border-color: var(--brand-deep); color: var(--brand); }
+  .fstep .n.r { border-color: var(--deny); color: var(--warn); }
+  .fstep::before { content: ''; position: absolute; left: 13px; top: 36px; bottom: -8px; width: 1px; background: var(--line); }
+  .fstep:last-child::before { display: none; }
+  .fstep .tx { font-size: 12.5px; color: var(--ink2); line-height: 1.7; }
+  .fstep .tx b { color: var(--ink); }
+  .fstep .tx .dim { color: var(--mut); }
+  .branch { margin-left: 40px; display: flex; gap: 12px; margin-top: 6px; }
+  .br { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 11.5px; color: var(--ink2); line-height: 1.7; background: var(--panel2); }
+  .br .t { font-weight: 600; margin-bottom: 4px; }
+  .br.allow .t { color: var(--brand-deep); }
+  .br.deny .t { color: var(--warn); }
+  /* 审批卡 mockup（嵌在聊天语境里） */
+  .chat { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .u-b { margin-left: auto; width: fit-content; max-width: 80%; background: #1a1e26; border-radius: 12px; padding: 7px 12px; font-size: 12.5px; color: var(--ink); }
+  .perm-card { max-width: 420px; margin: 14px 0; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 10px; padding: 13px 15px; }
+  .perm-card .pc-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--warn); }
+  .perm-card .pc-path { margin: 9px 0 3px; font-size: 12.5px; color: var(--ink); font-family: ui-monospace, monospace; background: var(--panel2); border-radius: 6px; padding: 6px 10px; word-break: break-all; }
+  .perm-card .pc-meta { font-size: 11px; color: var(--mut); margin-bottom: 12px; }
+  .perm-card .pc-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pc-btn { border-radius: 7px; padding: 6px 12px; font-size: 11.5px; cursor: default; border: 1px solid var(--line); background: transparent; color: var(--ink2); }
+  .pc-btn.once { border-color: var(--brand-deep); color: var(--brand-deep); }
+  .pc-btn.session { border-color: var(--brand-deep); background: rgba(74,173,128,0.10); color: var(--brand); font-weight: 600; }
+  .pc-btn.perm { border-color: var(--line); color: var(--ink2); }
+  .pc-btn.deny { color: var(--deny); border-color: rgba(212,87,76,0.4); }
+  .decided { max-width: 420px; margin: 10px 0; font-size: 11.5px; color: var(--mut); display: flex; align-items: center; gap: 7px; }
+  .decided .ok { color: var(--brand-deep); }
+  .ans { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink); line-height: 1.7; }
+  /* 设置面 mockup（日间） */
+  .settings { background: var(--day-bg); border: 1px solid var(--day-line); border-radius: 10px; padding: 18px; color: var(--day-ink); }
+  .settings h3 { font-size: 13px; margin-bottom: 12px; }
+  .set-row { background: var(--day-panel); border: 1px solid var(--day-line); border-radius: 9px; padding: 12px 14px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .set-row .l { font-size: 12.5px; font-weight: 600; }
+  .set-row .d { font-size: 11px; color: var(--day-mut); margin-top: 2px; }
+  .seg { display: flex; background: #eef1f5; border-radius: 7px; padding: 2px; }
+  .seg span { padding: 4px 12px; border-radius: 6px; font-size: 11.5px; color: var(--day-mut); }
+  .seg span.on { background: #fff; color: var(--day-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+  .dirlist { margin-top: 10px; }
+  .dir { display: flex; align-items: center; gap: 8px; font-size: 12px; font-family: ui-monospace, monospace; color: var(--day-ink); padding: 6px 0; border-bottom: 1px solid var(--day-line); }
+  .dir .rm { margin-left: auto; color: var(--deny); font-size: 11px; }
+  .dir .add { color: var(--brand-deep); font-weight: 600; font-family: inherit; }
+  /* 落点三列 */
+  .cols { display: flex; gap: 12px; }
+  .col { flex: 1; border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; background: var(--panel2); }
+  .col h4 { font-size: 12px; color: var(--accent); margin-bottom: 8px; }
+  .col ul { list-style: none; }
+  .col li { font-size: 11.5px; color: var(--ink2); line-height: 1.7; padding-left: 14px; position: relative; }
+  .col li::before { content: '·'; position: absolute; left: 2px; color: var(--faint); }
+  /* 边界 */
+  .bounds li { margin-bottom: 8px; }
+  .bounds b { color: var(--warn); }
+  /* 验收 */
+  .accept { counter-reset: a; }
+  .accept li { counter-increment: a; font-size: 12.5px; color: var(--ink2); line-height: 1.8; list-style: none; padding-left: 30px; position: relative; }
+  .accept li::before { content: counter(a); position: absolute; left: 0; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--accent); font-size: 11px; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>文件访问控制设计 v1</h1>
+    <div class="meta">Pharos · 设计稿 <span class="st">待拍板</span> · 参照系：Claude Code（权限规则 × additionalDirectories × OS 沙箱）/ Codex（sandbox_mode × approval_policy）· 设计文档：docs/design-sandbox-permission-v1.md
+    <br>命名澄清：沙盒（边界层，什么算越界）与访问权限（决策层，越界了怎么办）是两个东西，本设计按两层拆分</div>
+    <p>让 agent 在受控前提下获得工作区之外的本地文件访问能力：边界可配置（信任目录）、越界可决策（审批卡）、决定可沉淀（记忆规则回写信任列表）。</p>
+  </div>
+
+  <div class="sec">
+    <h2>① 目标与非目标</h2>
+    <div class="panel">
+      <p class="body"><b style="color:var(--ink)">目标</b>：工作区之外的本地文件读写，按「越界 → 审批卡 → 用户决定 → 记忆规则沉淀」闭环开放；信任目录沉淀为全局白名单，越界随使用逐步收敛为放行。</p>
+      <p class="body" style="margin-top:8px"><b style="color:var(--warn)">非目标（本版不做）</b>：OS 级沙箱（挂起，先靠审批层兜底）；bash 命令的精确路径审计（自由文本无法可靠解析，沙盒模式维持放行 + fsdiff 回合审计兜底）；TUI 审批卡（v1 TUI 越界直接拒绝并提示到桌面端批准）；会话级模式覆写（v1 只有全局策略 + 只读会话开关）。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>② 访问权限层：决策矩阵</h2>
+    <div class="sub">只读会话覆写（连界内写都拒）→ 沙盒边界判定（§③）→ 越界走策略决策。越界读写都走审批（读取外盘文件同样敏感，v1 从严，实现同一条路径）。全局策略存 config，会话级「智能体 / 只读问答」ModeSelector 语义不变。</div>
+    <div class="panel">
+      <table class="mode">
+        <tr><th>模式</th><th>界内读</th><th>越界读</th><th>界内写</th><th>越界写</th><th>bash</th></tr>
+        <tr><td>只读问答（现状沿用）</td><td class="ok">✓</td><td class="ask">审批卡</td><td class="no">✗ 拒</td><td class="no">✗ 拒</td><td class="no">✗（工具集已排除）</td></tr>
+        <tr><td>沙盒（默认）</td><td class="ok">✓</td><td class="ask">审批卡</td><td class="ok">✓</td><td class="ask">审批卡</td><td class="ok">✓ 放行（fsdiff 审计兜底）</td></tr>
+        <tr><td>全自动</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>③ 沙盒边界层：根集合与归属判定</h2>
+    <div class="sub">文件工具路径解析从单根改为多根判定；相对路径以工作区根为基准，信任目录走绝对路径。提示词注入当前可访问范围清单，让模型知道自己能碰哪里。</div>
+    <div class="panel">
+      <div class="flow">
+        <div class="fstep"><div class="n">1</div><div class="tx"><b>根集合</b> = 工作区根（会话绑定）+ 全局信任目录列表（config.trusted_dirs，设置页管理）</div></div>
+        <div class="fstep"><div class="n">2</div><div class="tx"><b>文件工具执行前</b>：解析目标路径 → 逐根判定归属（词法归一化 + starts_with，堵 ../ 逃逸）</div></div>
+        <div class="fstep"><div class="n">3</div><div class="tx">命中任一根 = <b style="color:var(--brand-deep)">界内</b> → 按模式直接放行；全部未命中 = <b style="color:var(--warn)">越界</b> → 按策略分流（④）</div></div>
+        <div class="fstep"><div class="n g">4</div><div class="tx"><b>提示词注入</b>：系统提示追加当前可访问根清单，模型主动把越界需求转成绝对路径访问（信任目录用绝对路径，工作区内用相对路径）</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>④ 访问权限层：越界审批卡（交互挂起机制）</h2>
+    <div class="sub">策略 = 每次询问时：循环执行文件工具前判定越界 → 发 interaction_request 帧 → <b>挂起等待</b>（应答通道注册进按会话隔离的注册表，SSE 保持打开）→ 用户在审批卡点选 → POST /api/chat/interact → 循环恢复。挂起基建一次建成，后续 ask_user 表单反问工具直接复用。</div>
+
+    <div class="chat">
+      <div class="u-b">帮我把这份配置同步到 D:\其他项目 目录下</div>
+      <div class="perm-card">
+        <div class="pc-head">⚠ AI 请求访问工作区之外的文件</div>
+        <div class="pc-path">D:\其他项目\config.json</div>
+        <div class="pc-meta">写入 · 工具：write · 工作区之外</div>
+        <div class="pc-btns">
+          <span class="pc-btn once">允许一次</span>
+          <span class="pc-btn session">本会话总是允许此目录</span>
+          <span class="pc-btn perm">永久信任此目录</span>
+          <span class="pc-btn deny">拒绝</span>
+        </div>
+      </div>
+      <div class="decided"><span class="ok">✓ 已允许（永久信任此目录）</span> — D:\其他项目 已加入信任列表，可在设置中移除</div>
+      <div class="ans">好的，配置已同步到 <b>D:\其他项目\config.json</b>，并保持了与当前工作区版本一致的格式。</div>
+    </div>
+
+    <div class="panel" style="margin-top: 14px;">
+      <div class="flow">
+        <div class="fstep"><div class="n">1</div><div class="tx"><b>四动作语义</b>：<b>允许一次</b> = 本次放行；<b>本会话总是允许此目录</b> = 内存记目录前缀规则，本会话后续同前缀不再问（重启失效）；<b>永久信任此目录</b> = 写入 config.trusted_dirs，设置页可移除；<b>拒绝</b> = 观察文本告知模型被拒，模型自行调整</div></div>
+        <div class="fstep"><div class="n">2</div><div class="tx"><b>挂起期间的交互面</b>：停止按钮 = 取消应答（按拒绝处理）；服务重启 = 挂起丢失按错误收尾（与现状一致）；SSE 断开 = 同取消</div></div>
+        <div class="fstep"><div class="n">3</div><div class="tx"><b>历史固化</b>：审批问答对以 StepType::Approval 随消息持久化，历史回放可见每次越界决定</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>⑤ 设置面（日间 mockup）</h2>
+    <div class="sub">设置 → 应用页新增「沙盒权限」区：越界策略三选 + 信任目录列表管理。会话级只读开关沿用输入区 ModeSelector，不动。</div>
+    <div class="settings">
+      <h3>沙盒权限</h3>
+      <div class="set-row">
+        <div><div class="l">越界文件操作</div><div class="d">AI 访问工作区与信任目录之外的文件时</div></div>
+        <div class="seg"><span class="on">每次询问</span><span>直接放行</span><span>直接拒绝</span></div>
+      </div>
+      <div class="set-row" style="display:block">
+        <div class="l">信任目录</div>
+        <div class="d">列表内的目录（含子目录）读写自动放行，不弹审批</div>
+        <div class="dirlist">
+          <div class="dir"><span>D:\Projects</span><span class="rm">移除</span></div>
+          <div class="dir"><span>D:\其他项目</span><span class="rm">移除</span></div>
+          <div class="dir"><span style="color:var(--brand-deep)">+ 添加目录…</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>⑥ 落点清单</h2>
+    <div class="cols">
+      <div class="col">
+        <h4>后端</h4>
+        <ul>
+          <li>service/permission.rs（新）：信任目录存取、策略存取、路径归属判定、审批规则表（会话内存）</li>
+          <li>agent.rs：文件工具执行前根归属判定 + 挂起/恢复；StepType::Approval 固化</li>
+          <li>api.rs：POST /api/chat/interact（应答）；GET/PUT /api/config/sandbox（策略+信任目录）</li>
+          <li>tools/file.rs：resolve_roots 多根判定</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h4>前端</h4>
+        <ul>
+          <li>审批卡组件（消息流内，四按钮 + 塌缩）</li>
+          <li>useChatStream 新帧 interaction_request + 应答 API</li>
+          <li>设置 → 应用：策略三选 + 信任目录管理</li>
+          <li>历史渲染：Approval 决定记录行</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h4>TUI</h4>
+        <ul>
+          <li>v1 不接审批卡：越界直接拒绝 + 提示去桌面/网页端批准</li>
+          <li>--sandbox-policy allow CLI 参数临时放行</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>⑦ 验收清单</h2>
+    <div class="panel">
+      <ul class="accept">
+        <li>沙盒模式（默认）：工作区内读写不弹卡；越界读写弹卡，允许后工具正常执行且结果正确</li>
+        <li>本会话总是允许：同目录第二次越界不再弹卡；重启后失效</li>
+        <li>永久信任：写入 config.trusted_dirs，重启后仍放行；设置页可移除并恢复审批</li>
+        <li>拒绝：模型收到拒绝观察文本并能继续对话</li>
+        <li>只读问答：越界读弹卡、写与 bash 直接拒（现状语义不变）</li>
+        <li>全自动策略：一切不弹卡</li>
+        <li>TUI：越界拒绝带提示文案</li>
+        <li>历史回放：审批问答对随消息持久化可见</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>⑧ 已知边界（如实标注）</h2>
+    <div class="panel">
+      <ul class="accept bounds">
+        <li><b>bash 不在审批覆盖内</b>：沙盒模式下 bash 仍是自由 shell，越界写入依赖 fsdiff 回合审计做事后可见，无法事前拦截（Claude Code 用 OS 沙箱解决，本项目挂起该项）</li>
+        <li><b>挂起的审批不跨重启持久</b>：服务重启时未决审批丢失，该轮按错误收尾</li>
+        <li><b>多根嵌套歧义</b>：信任目录互为嵌套时按首个命中根处理</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

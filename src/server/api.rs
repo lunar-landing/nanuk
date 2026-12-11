@@ -192,10 +192,12 @@ pub struct StreamQuery {
     pub model: Option<String>,
     #[serde(default)]
     pub read_only: Option<String>,
+    #[serde(default)]
+    pub perm: Option<String>,
 }
 
 pub async fn stream_get(Query(q): Query<StreamQuery>) -> Response {
-    start_stream(q.session_id, q.message, q.model, None, q.read_only.as_deref() == Some("true"), false).await
+    start_stream(q.session_id, q.message, q.model, None, q.read_only.as_deref() == Some("true"), false, q.perm.clone()).await
 }
 
 #[derive(Deserialize)]
@@ -214,10 +216,13 @@ pub struct StreamBody {
     /// 重生成：不新增用户消息，从历史尾（失败轮的用户消息）直接续跑（无附件通道）
     #[serde(default)]
     pub regenerate: bool,
+    /// 读写权限两档：ask_every（缺省，每次询问）/ full 完全访问（仅操作模式生效；旧值 sandbox 兼容映射 ask_every）
+    #[serde(default)]
+    pub perm: Option<String>,
 }
 
 pub async fn stream_post(Json(body): Json<StreamBody>) -> Response {
-    start_stream(body.session_id, body.message, body.model, body.attachment_ids, body.read_only, body.regenerate).await
+    start_stream(body.session_id, body.message, body.model, body.attachment_ids, body.read_only, body.regenerate, body.perm.clone()).await
 }
 
 #[derive(Deserialize)]
@@ -229,6 +234,7 @@ pub struct StopBody {
 
 /// 停止指定会话的生成：触发取消令牌（中断模型流/工具等待，落盘部分回答后发 stopped 终帧）
 pub async fn chat_stop(Json(body): Json<StopBody>) -> Response {
+    eprintln!("[sandbox] chat_stop endpoint hit");
     let Some(sid) = body.session_id.filter(|s| !s.is_empty()) else { return bad("缺少 sessionId") };
     let stopped = service::cancel_stream(&sid);
     ok_json(json!({ "stopped": stopped }))
@@ -260,7 +266,6 @@ pub struct ExistsBody {
     #[serde(default)]
     pub paths: Vec<String>,
 }
-
 /// 批量存在性探测（变更清单「已删除」过时标记的数据源）：逐路径返回是否为工作区内现存文件
 pub async fn files_exist(Json(body): Json<ExistsBody>) -> Response {
     let Some(root) = resolve_ws_root(body.session_id.as_deref()) else {
@@ -281,6 +286,29 @@ pub async fn files_exist(Json(body): Json<ExistsBody>) -> Response {
     ok_json(Value::Object(out))
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InteractBody {
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    pub request_id: Option<String>,
+    /// allow | allow_session | trust | deny
+    #[serde(default)]
+    pub action: Option<String>,
+}
+
+/// 审批卡/反问卡应答：恢复挂起的 ReAct 循环（应答值作为工具结果回注）
+pub async fn chat_interact(Json(body): Json<InteractBody>) -> Response {
+    let Some(sid) = body.session_id.filter(|s| !s.is_empty()) else { return bad("缺少 sessionId") };
+    let Some(rid) = body.request_id.filter(|s| !s.is_empty()) else { return bad("缺少 requestId") };
+    let action = body.action.unwrap_or_else(|| "deny".into());
+    let resolved = service::permission::resolve(&sid, &rid, action);
+    ok_json(json!({ "resolved": resolved }))
+}
+
+
+
 async fn start_stream(
     session_id: Option<String>,
     message: Option<String>,
@@ -288,6 +316,7 @@ async fn start_stream(
     attachment_ids: Option<Vec<String>>,
     read_only: bool,
     regenerate: bool,
+    perm_mode: Option<String>,
 ) -> Response {
     let Some(sid) = session_id.filter(|s| !s.is_empty()) else { return bad("缺少 sessionId") };
     let msg = message.unwrap_or_default();
@@ -337,7 +366,7 @@ async fn start_stream(
     let cancel_rx = service::begin_stream(&sid);
     tokio::spawn(async move {
         let result = service
-            .send_message(&sid, &msg, model.as_deref(), attachments, read_only, cancel_rx, regenerate)
+            .send_message(&sid, &msg, model.as_deref(), attachments, read_only, cancel_rx, regenerate, perm_mode.as_deref().unwrap_or("sandbox"))
             .await;
         match result {
             Ok(mut agent_rx) => {

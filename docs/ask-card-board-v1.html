@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>反问卡样式对照板 v1 · Pharos</title>
+<style>
+/* ===== 真实 token 直搬（夜=默认 / 日=.light）===== */
+:root {
+    --bg-app: #080a10;
+    --bg-pop: rgba(18, 21, 28, 0.90);
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --bg-input: rgba(255, 255, 255, 0.03);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --border-color: rgba(255, 255, 255, 0.05);
+    --border-line-2: rgba(255, 255, 255, 0.1);
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
+    --green: #7ee787;
+    --green-deep: #4aad80;
+    --panel-line: rgba(255,255,255,0.06);
+}
+body.light {
+    --bg-app: #ffffff;
+    --bg-pop: #ffffff;
+    --bg-hover: rgba(31, 35, 40, 0.04);
+    --bg-input: #f7f8fa;
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #8c959f;
+    --border-color: #d0d7de;
+    --border-line-2: #b6c0ca;
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
+    --green: #0f7b4f;
+    --green-deep: #0f7b4f;
+    --panel-line: rgba(31,35,40,0.08);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: var(--bg-app);
+    color: var(--text-primary);
+    font-family: 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    transition: background .25s, color .25s;
+    padding: 40px 48px 80px;
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.meta { font-size: 12.5px; color: var(--text-secondary); }
+.theme-toggle {
+    margin-left: auto; display: flex; gap: 0;
+    border: 1px solid var(--border-color); border-radius: 999px; overflow: hidden;
+}
+.theme-toggle button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--bg-hover); color: var(--text-primary); }
+.note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 34px; max-width: 760px; }
+
+/* ===== 方案分区 ===== */
+.case { margin-bottom: 46px; max-width: 560px; }
+.case-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.case-head .tag {
+    font-size: 15px; font-weight: 700; letter-spacing: .3px;
+}
+.reco {
+    font-size: 11px; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid var(--green-deep); color: var(--green);
+    letter-spacing: 1px;
+}
+.case-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 14px; }
+.stage {
+    border: 1px dashed var(--border-line-2); border-radius: 12px;
+    padding: 26px 28px; display: flex; flex-direction: column; gap: 10px;
+}
+
+/* ===== 卡片公共 ===== */
+.q-icon { width: 15px; height: 15px; flex: none; }
+.card-base {
+    max-width: 460px; border: 1px solid var(--border-color);
+    border-radius: 10px; padding: 13px 15px; background: var(--bg-pop);
+}
+
+/* ── A 玻璃中性卡（现状版）── */
+.a-card { box-shadow: var(--shadow-pop), var(--hair-top); backdrop-filter: blur(16px) saturate(1.2); }
+.a-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+.a-q { margin: 8px 0 12px; font-size: 13.5px; line-height: 1.55; color: var(--text-primary); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+    border-radius: 999px; padding: 5px 14px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border-color); background: transparent; color: var(--text-secondary);
+    transition: background .12s, color .12s; font-family: inherit;
+}
+.chip:hover { background: var(--bg-hover); color: var(--text-primary); }
+.chip.picked { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-line-2); }
+.a-free { display: flex; gap: 8px; margin-top: 10px; }
+.a-free input {
+    flex: 1; min-width: 0; border-radius: 999px; padding: 6px 13px; font-size: 12.5px;
+    border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-primary); outline: none;
+    font-family: inherit;
+}
+.a-free input::placeholder { color: var(--text-muted); }
+.a-free .send {
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border-color); background: transparent; color: var(--text-secondary); font-family: inherit;
+}
+.a-free .send:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+/* ── B 思考过程内嵌版 ── */
+.b-wrap { border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-pop); box-shadow: var(--shadow-pop), var(--hair-top); overflow: hidden; }
+.b-bar { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 12px; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); cursor: pointer; user-select: none; }
+.b-bar .tri { font-size: 10px; transition: transform .15s; }
+.b-bar.closed .tri { transform: rotate(-90deg); }
+.b-bar .dim { color: var(--text-muted); }
+.b-body { padding: 4px 14px 13px; }
+.b-step { display: flex; gap: 8px; padding: 6px 0; font-size: 12px; color: var(--text-muted); align-items: baseline; }
+.b-step .k { flex: none; color: var(--text-muted); letter-spacing: .5px; }
+.b-step .v { color: var(--text-secondary); }
+.b-ask-q { padding: 8px 0 10px; font-size: 13.5px; line-height: 1.55; color: var(--text-primary); }
+
+/* ── C 对话行式 ── */
+.c-card { max-width: 420px; box-shadow: var(--shadow-pop), var(--hair-top); backdrop-filter: blur(16px) saturate(1.2); }
+.c-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); padding-bottom: 4px; }
+.c-q { margin: 8px 0 6px; font-size: 13.5px; line-height: 1.55; color: var(--text-primary); }
+.opt-row {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 8px 10px; margin: 0 -6px; border-radius: 8px; border: none; background: transparent;
+    color: var(--text-secondary); font-size: 12.5px; cursor: pointer; text-align: left; font-family: inherit;
+    transition: background .12s, color .12s;
+}
+.opt-row:hover { background: var(--bg-hover); color: var(--text-primary); }
+.opt-row .dot {
+    width: 14px; height: 14px; flex: none; border-radius: 50%;
+    border: 1.5px solid var(--border-line-2); position: relative; transition: border-color .12s;
+}
+.opt-row:hover .dot { border-color: var(--text-muted); }
+.opt-row.picked { color: var(--text-primary); }
+.opt-row.picked .dot { border-color: var(--green-deep); }
+.opt-row.picked .dot::after {
+    content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--green-deep);
+}
+.c-free { display: flex; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border-color); }
+.c-free input {
+    flex: 1; min-width: 0; border-radius: 8px; padding: 6px 11px; font-size: 12.5px;
+    border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-primary); outline: none; font-family: inherit;
+}
+.c-free input::placeholder { color: var(--text-muted); }
+.c-free .send {
+    border-radius: 8px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border-color); background: transparent; color: var(--text-secondary); font-family: inherit;
+}
+.c-free .send:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+/* ── D 点缀强调版 ── */
+.d-card { box-shadow: var(--shadow-pop), var(--hair-top); backdrop-filter: blur(16px) saturate(1.2); }
+.d-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--green); }
+.d-q { margin: 8px 0 12px; font-size: 13.5px; line-height: 1.55; color: var(--text-primary); }
+.d-card .chip { border-color: var(--border-line-2); color: var(--text-secondary); }
+.d-card .chip:hover { background: color-mix(in srgb, var(--green) 10%, transparent); border-color: var(--green-deep); color: var(--text-primary); }
+.d-card .chip.picked { background: color-mix(in srgb, var(--green) 14%, transparent); border-color: var(--green-deep); color: var(--text-primary); }
+.d-card .a-free input:focus { border-color: var(--green-deep); }
+.d-card .a-free .send { border-color: var(--green-deep); color: var(--green); }
+.d-card .a-free .send:hover { background: color-mix(in srgb, var(--green) 10%, transparent); }
+
+/* ── E 紧凑横条 ── */
+.e-card {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    max-width: 560px; padding: 9px 13px;
+    border: 1px solid var(--border-color); border-radius: 999px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop), var(--hair-top);
+    backdrop-filter: blur(16px) saturate(1.2);
+}
+.e-card .q-icon { width: 14px; height: 14px; color: var(--text-secondary); }
+.e-q-line { font-size: 12.5px; color: var(--text-primary); font-weight: 600; white-space: nowrap; }
+.e-card .chip { padding: 4px 12px; font-size: 11.5px; }
+.e-more {
+    border: none; background: transparent; color: var(--text-muted); font-size: 11.5px;
+    cursor: pointer; padding: 4px 8px; border-radius: 999px; font-family: inherit;
+}
+.e-more:hover { background: var(--bg-hover); color: var(--text-primary); }
+.e-free-line { display: none; flex-basis: 100%; padding: 2px 4px 0; }
+.e-card.expanded .e-free-line { display: flex; }
+.e-free-line input {
+    flex: 1; min-width: 0; border-radius: 999px; padding: 5px 12px; font-size: 12px;
+    border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-primary); outline: none; font-family: inherit;
+}
+.e-free-line input::placeholder { color: var(--text-muted); }
+.e-free-line .send {
+    border-radius: 999px; padding: 4px 11px; font-size: 11.5px; cursor: pointer;
+    border: 1px solid var(--border-color); background: transparent; color: var(--text-secondary); font-family: inherit;
+}
+.e-free-line .send:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+/* ── F 底部停靠 ── */
+.f-demo { position: relative; padding-bottom: 58px; }
+.f-input-mock {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    border: 1px solid var(--border-color); border-radius: 12px;
+    padding: 11px 14px; font-size: 12.5px; color: var(--text-muted);
+    background: var(--bg-input);
+}
+.f-dock {
+    position: absolute; left: 0; right: 0; bottom: 62px;
+    border: 1px solid var(--border-color); border-radius: 12px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop), var(--hair-top);
+    backdrop-filter: blur(16px) saturate(1.2);
+    padding: 11px 13px 12px;
+}
+.f-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+.f-head .q-icon { width: 13px; height: 13px; }
+.f-q { font-size: 12.5px; color: var(--text-primary); margin-bottom: 9px; }
+
+/* ── G 终端风 ── */
+.g-card {
+    border: 1px solid var(--border-color); border-left: 2px solid var(--green-deep);
+    border-radius: 8px; background: var(--bg-pop); box-shadow: var(--shadow-pop);
+    padding: 11px 14px; max-width: 460px;
+    font-family: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+}
+.g-tag { font-size: 10.5px; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 7px; }
+.g-q { font-size: 12.5px; line-height: 1.6; color: var(--text-primary); margin-bottom: 9px; }
+.kopt {
+    display: flex; gap: 8px; align-items: baseline; width: 100%;
+    border: none; background: transparent; text-align: left; cursor: pointer;
+    padding: 3px 4px; border-radius: 5px; margin-left: -4px;
+    font-family: inherit; font-size: 12px; color: var(--text-secondary);
+    transition: background .12s, color .12s;
+}
+.kopt:hover { background: var(--bg-hover); color: var(--text-primary); }
+.kopt .key { color: var(--green); font-weight: 600; }
+.kopt.picked { color: var(--text-primary); }
+.g-hint { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--border-color); font-size: 10.5px; color: var(--text-muted); }
+.g-hint b { color: var(--text-secondary); font-weight: 600; }
+
+/* ── H 对话头像式 ── */
+.h-row { display: flex; gap: 10px; max-width: 480px; }
+.h-avatar {
+    width: 30px; height: 30px; flex: none; border-radius: 50%;
+    background: linear-gradient(145deg, #f0f6fc, #8b949e);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #0d1117;
+    box-shadow: var(--hair-top);
+}
+.h-card {
+    flex: 1; border: 1px solid var(--border-color); border-radius: 12px;
+    border-top-left-radius: 4px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop), var(--hair-top);
+    backdrop-filter: blur(16px) saturate(1.2);
+    padding: 12px 15px;
+}
+.h-q { font-size: 13.5px; line-height: 1.55; color: var(--text-primary); margin-bottom: 11px; }
+.h-note { font-size: 11px; color: var(--text-muted); margin-top: 8px; }
+
+.foot { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="head">
+    <h1>反问卡样式对照板 v1</h1>
+    <div class="meta">Pharos · ask_user 表单反问 · 真实 token 直搬（夜间深空玻璃 / 日间纸面精工）· 设计文档：docs/design-sandbox-permission-v1.md</div>
+    <div class="theme-toggle">
+        <button class="on" id="tNight">夜间</button>
+        <button id="tLight">日间</button>
+    </div>
+</div>
+<p class="note">四案差异：A=玻璃中性卡（当前已落地的现状版）；B=不再独立成卡、嵌进思考过程折叠区（执行流语言）；C=对话行式（radio 清单，整行可点）；D=玻璃卡+绿色点缀强调（呼应点缀方向板 B）。选项可点击预览选中态，hover 有真实反馈。</p>
+
+<!-- A -->
+<div class="case">
+    <div class="case-head"><span class="tag">A · 玻璃中性卡</span><span class="reco">现状版</span></div>
+    <div class="case-desc">--bg-pop 玻璃面 + hair-top 顶缘发丝线，标题中性灰，问题 13.5px 正文语气，选项胶囊 chip hover 染面。与模式菜单/浮层同族材质。</div>
+    <div class="stage">
+        <div class="card-base a-card">
+            <div class="a-head">
+                <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+                AI 需要你的回答
+            </div>
+            <div class="a-q">这个项目的部署方式你想用哪种？</div>
+            <div class="chip-row">
+                <button class="chip">Docker 容器</button>
+                <button class="chip">裸机直跑</button>
+                <button class="chip">K8s 集群</button>
+            </div>
+            <div class="a-free">
+                <input placeholder="或输入自定义答复…">
+                <button class="send">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- B -->
+<div class="case">
+    <div class="case-head"><span class="tag">B · 思考过程内嵌</span></div>
+    <div class="case-desc">反问不独立成卡，长在思考过程折叠区内部：REASONING/工具 chip 之后的「反问」步骤，问题与选项都在执行流里。视觉最安静，与执行过程一体的叙事。</div>
+    <div class="stage">
+        <div class="b-wrap">
+            <div class="b-bar" onclick="this.classList.toggle('closed'); document.getElementById('bbody').style.display = this.classList.contains('closed') ? 'none' : 'block'">
+                <span class="tri">▾</span> 思考过程 <span class="dim">· 4</span>
+            </div>
+            <div class="b-body" id="bbody">
+                <div class="b-step"><span class="k">REASONING</span><span class="v">用户想部署但没说环境约束，先确认部署形态再给方案。</span></div>
+                <div class="b-step"><span class="k">ASK</span><span class="v" style="color:var(--text-primary)">这个项目的部署方式你想用哪种？</span></div>
+                <div class="chip-row" style="padding: 2px 0 6px 46px">
+                    <button class="chip">Docker 容器</button>
+                    <button class="chip">裸机直跑</button>
+                    <button class="chip">K8s 集群</button>
+                </div>
+                <div class="a-free" style="padding-left: 46px">
+                    <input placeholder="或输入自定义答复…">
+                    <button class="send">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- C -->
+<div class="case">
+    <div class="case-head"><span class="tag">C · 对话行式（radio 清单）</span></div>
+    <div class="case-desc">选项为全宽行：左侧 radio 圆点、hover 整行染面、单击即答——清单语言，长选项文案更从容；底部细线分隔自由输入。卡片更窄，贴近气泡宽度。</div>
+    <div class="stage">
+        <div class="card-base c-card">
+            <div class="c-head">
+                <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+                AI 需要你的回答
+            </div>
+            <div class="c-q">这个项目的部署方式你想用哪种？</div>
+            <button class="opt-row"><span class="dot"></span>Docker 容器——构建镜像，一键部署到任意主机</button>
+            <button class="opt-row"><span class="dot"></span>裸机直跑——单二进制 + systemd，最简依赖</button>
+            <button class="opt-row"><span class="dot"></span>K8s 集群——多副本编排，带探针与滚动升级</button>
+            <div class="c-free">
+                <input placeholder="或输入自定义答复…">
+                <button class="send">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- D -->
+<div class="case">
+    <div class="case-head"><span class="tag">D · 点缀强调版</span><span class="reco">推荐</span></div>
+    <div class="case-desc">A 的容器，问号图标与标题用绿点缀（夜 #7ee787 / 日 #0f7b4f），选项 hover/选中绿染面——界面唯一的功能强调色，反问卡因此从消息流里"被看见"：用户不在场时回来一眼锁定待答卡。</div>
+    <div class="stage">
+        <div class="card-base a-card d-card">
+            <div class="d-head">
+                <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+                AI 需要你的回答
+            </div>
+            <div class="d-q">这个项目的部署方式你想用哪种？</div>
+            <div class="chip-row">
+                <button class="chip">Docker 容器</button>
+                <button class="chip">裸机直跑</button>
+                <button class="chip">K8s 集群</button>
+            </div>
+            <div class="a-free">
+                <input placeholder="或输入自定义答复…">
+                <button class="send">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="foot">拍板后落 ui/src/styles/index.css（ask-card 段）。hover / 点击选中态均为真实交互。</div>
+
+<!-- E -->
+<div class="case">
+    <div class="case-head"><span class="tag">E · 紧凑横条</span></div>
+    <div class="case-desc">整卡压成一条胶囊横幅：问号+问题一行，选项小号胶囊同行排开，「自定义…」点开才出输入行。存在但不打扰——回答成本最低，适合短选项快问快答。</div>
+    <div class="stage">
+        <div class="e-card">
+            <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+            <span class="e-q-line">部署方式？</span>
+            <button class="chip">Docker</button>
+            <button class="chip">裸机</button>
+            <button class="chip">K8s</button>
+            <button class="e-more" onclick="this.closest('.e-card').classList.toggle('expanded')">自定义…</button>
+            <div class="e-free-line">
+                <input placeholder="输入自定义答复…">
+                <button class="send">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- F -->
+<div class="case">
+    <div class="case-head"><span class="tag">F · 底部停靠（输入框上方）</span></div>
+    <div class="case-desc">反问卡不挂消息流，停靠在输入框正上方（同斜杠菜单/附件预览动线）：点选项即应答，视线不用离开输入区，回答完直接继续打字。图下方灰框即输入框示意位。</div>
+    <div class="stage f-demo">
+        <div class="f-dock">
+            <div class="f-head">
+                <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+                AI 需要你的回答
+            </div>
+            <div class="f-q">这个项目的部署方式你想用哪种？</div>
+            <div class="chip-row">
+                <button class="chip">Docker 容器</button>
+                <button class="chip">裸机直跑</button>
+                <button class="chip">K8s 集群</button>
+            </div>
+        </div>
+        <div class="f-input-mock">输入消息，或按 / 调用技能…</div>
+    </div>
+</div>
+
+<!-- G -->
+<div class="case">
+    <div class="case-head"><span class="tag">G · 终端风（键盘可选）</span></div>
+    <div class="case-desc">对齐终端视图审美：等宽字体、左缘绿竖线、选项前缀 [1][2][3]（示意键盘数字直选）、底部键位提示行。键盘党友好，与 ChatTerminal 语言统一。</div>
+    <div class="stage">
+        <div class="g-card">
+            <div class="g-tag">ASK_USER</div>
+            <div class="g-q">这个项目的部署方式你想用哪种？</div>
+            <button class="kopt"><span class="key">[1]</span>Docker 容器</button>
+            <button class="kopt"><span class="key">[2]</span>裸机直跑</button>
+            <button class="kopt"><span class="key">[3]</span>K8s 集群</button>
+            <div class="g-hint"><b>1/2/3</b> 选择 · <b>或直接输入</b> 自定义答复 · <b>Esc</b> 稍后再答</div>
+        </div>
+    </div>
+</div>
+
+<!-- H -->
+<div class="case">
+    <div class="case-head"><span class="tag">H · 对话头像式</span></div>
+    <div class="case-desc">反问卡长成一条 AI 消息：头像（产品标圆）+ 左上切角的气泡体，表单内嵌气泡内。对话感最强，像聊天产品原生的交互组件；问题即消息正文，不再是"面板"。</div>
+    <div class="stage">
+        <div class="h-row">
+            <div class="h-avatar">P</div>
+            <div class="h-card">
+                <div class="h-q">这个项目的部署方式你想用哪种？</div>
+                <div class="chip-row">
+                    <button class="chip">Docker 容器</button>
+                    <button class="chip">裸机直跑</button>
+                    <button class="chip">K8s 集群</button>
+                </div>
+                <div class="a-free">
+                    <input placeholder="或输入自定义答复…">
+                    <button class="send">发送</button>
+                </div>
+                <div class="h-note">头像位 = 产品北极熊标（与关于页/登录同源图）</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="foot">拍板后落 ui/src/styles/index.css（ask-card 段）。hover / 点击选中态均为真实交互。</div>
+
+<script>
+document.getElementById('tNight').onclick = () => { document.body.classList.remove('light'); setT('tNight') };
+document.getElementById('tLight').onclick = () => { document.body.classList.add('light'); setT('tLight') };
+function setT(id) {
+    document.getElementById('tNight').classList.toggle('on', id === 'tNight');
+    document.getElementById('tLight').classList.toggle('on', id === 'tLight');
+}
+// 选项点击选中态预览（同一卡内互斥，覆盖全部方案的选项类）
+document.querySelectorAll('.chip-row, .c-card, .g-card').forEach(group => {
+    group.addEventListener('click', e => {
+        const b = e.target.closest('.chip, .opt-row, .kopt');
+        if (!b) return;
+        b.parentElement.querySelectorAll('.chip, .opt-row, .kopt').forEach(x => x.classList.remove('picked'));
+        b.classList.add('picked');
+    });
+});
+</script>
+</body>
+</html>

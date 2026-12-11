@@ -82,7 +82,8 @@ export function useChatStream() {
         message: text,
         model: config.selectedModel || undefined,
         attachmentIds: pending.length ? pending.map((a) => a.id) : undefined,
-        readOnly: config.readOnly || undefined,
+        readOnly: config.mode === 'readonly' || undefined,
+        perm: config.mode === 'readonly' ? undefined : config.perm,
       },
       (frame) => handleFrame(sid, frame),
     )
@@ -234,6 +235,9 @@ function handleEvent(sid: string, evt: StreamEvent) {
   } else if (evt.responseType === 'reasoning_delta') {
     // 深度思考流式增量（推理模型 reasoning 流）：思考折叠区实时渲染，REASONING 步骤落位后交接
     st.reasoningLive += evt.answer ?? ''
+  } else if (evt.responseType === 'interaction_request') {
+    // 交互挂起（审批卡/反问卡）：循环暂停等待应答，卡片在消息流内渲染，应答后清空
+    if (evt.interaction) st.interaction = evt.interaction
   } else if (evt.responseType === 'step' && evt.steps?.length) {
     const step = evt.steps[0]
     if (!step) return
@@ -269,6 +273,8 @@ function finish(sid: string) {
   const fsChanges = st ? [...st.fsChanges] : []
   chat.endStream(sid)
   if (st && fsChanges.length) chat.patchMessage(sid, st.msgId, { fsChanges })
+  // 回合动过文件 → 工作区文件树同步刷新（此前只在挂载/切会话时加载，AI 写的新文件完成後不出现）
+  if (fsChanges.length) useWorkspaceStore().loadFileTree(useSessionStore().currentSessionId).catch(() => undefined)
   markUnreadIfBackground(sid, hasContent)
   // 窗口不可见（最小化进托盘）时回复完成 → 系统通知，点击查看跳回该会话（停止轮不算完成）
   if (hasContent && st && !stopped) notifyChatReply(sid, sessionTitleOf(sid), st.fullAnswer, false)
@@ -307,6 +313,8 @@ function fail(sid: string, message: string) {
     chat.appendErrorMessage(sid, message || '连接失败，请重试')
   }
   chat.endStream(sid, message)
+  // 错误收尾前工具可能已写入（多工具批执行到一半断流）→ 同样同步文件树
+  if (st && st.fsChanges.length) useWorkspaceStore().loadFileTree(useSessionStore().currentSessionId).catch(() => undefined)
   // 错误总视为有产出（错误气泡需要用户回来查看）
   markUnreadIfBackground(sid, true)
   // 窗口不可见时回复失败同样提醒（错误消息作为摘要）

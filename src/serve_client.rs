@@ -187,6 +187,9 @@ impl ServeClient {
             "model": model.unwrap_or(""),
             "readOnly": read_only,
             "attachmentIds": attachment_ids.unwrap_or_default(),
+            // 本地终端形态（TUI/CLI）无审批卡 UI 与应答通道，「每次询问」档会挂起死等 600s；
+            // 终端=强信任场景直接走完全访问，审批职责归桌面端
+            "perm": "full",
         });
         let resp = self.http.post(format!("{}/api/chat/stream", self.base)).json(&body).send()?;
         if !resp.status().is_success() {

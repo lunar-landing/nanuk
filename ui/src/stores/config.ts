@@ -11,8 +11,25 @@ export const useConfigStore = defineStore('config', {
     currentModel: null as CurrentModel | null,
     /** 前端选中的模型名（发消息随请求携带，不落后端配置；空=后端默认） */
     selectedModel: '',
-    /** 会话模式偏好：agent=智能体（默认，可本地操作）| ask=只读问答（仅查询类工具）；localStorage 持久化，不入后端配置 */
-    readOnly: localStorage.getItem('qualia.chatMode') === 'ask',
+    /** 权限模式两档：operation=操作模式（读写权限另由 perm 管）| readonly=只读问答；localStorage 持久化 */
+    mode: ((): string => {
+      const v = localStorage.getItem('qualia.chatMode')
+      // 旧值迁移：agent/ask（旧二档命名）→ operation / readonly；四档中间值归一到 operation
+      if (v === 'readonly' || v === 'ask') return 'readonly'
+      return 'operation'
+    })(),
+    /** 读写权限两档（仅操作模式生效）：ask_every 每次询问（默认）| full 完全访问 */
+    perm: ((): string => {
+      const mode = localStorage.getItem('qualia.chatMode')
+      const perm = localStorage.getItem('qualia.filePerm')
+      // 旧值迁移：sandbox（三档时代）→ ask_every
+      if (perm === 'ask_every' || perm === 'full') return perm
+      if (perm === 'sandbox') return 'ask_every'
+      // 旧四档 chatMode 迁移：每次询问/完全访问曾是 chatMode 的取值
+      if (mode === 'ask_every') return 'ask_every'
+      if (mode === 'full') return 'full'
+      return 'ask_every'
+    })(),
     loading: false,
     saving: false,
   }),
@@ -72,10 +89,16 @@ export const useConfigStore = defineStore('config', {
       this.selectedModel = name
     },
 
-    /** 切换会话模式并持久化（模式不入会话存储，全局偏好跟随下一次发送） */
-    setMode(mode: 'agent' | 'ask') {
-      this.readOnly = mode === 'ask'
+    /** 切换模式并持久化（操作/只读两档；读写权限由 setPerm 单独管） */
+    setMode(mode: 'operation' | 'readonly') {
+      this.mode = mode
       localStorage.setItem('qualia.chatMode', mode)
+    },
+
+    /** 切换读写权限并持久化（每次询问/完全访问两档，仅操作模式生效） */
+    setPerm(perm: 'ask_every' | 'full') {
+      this.perm = perm
+      localStorage.setItem('qualia.filePerm', perm)
     },
   },
 })

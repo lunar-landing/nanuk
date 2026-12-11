@@ -21,6 +21,17 @@ pub fn resolve_in(root: &Path, rel: &str) -> Result<PathBuf, String> {
     }
 }
 
+/// 路径解析（无边界设计）：绝对路径直接用，相对路径以工作区为基准。
+/// 文件操作的审批门控在权限层（审批卡），路径本身不再受工作区限制。
+pub fn resolve_tool_path(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let p = Path::new(rel);
+    if p.is_absolute() {
+        Ok(normalize_lexical(p))
+    } else {
+        Ok(normalize_lexical(&root.join(p)))
+    }
+}
+
 fn normalize_lexical(p: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for c in p.components() {
@@ -71,7 +82,7 @@ impl FunctionTool for ReadTool {
         let Some(file_path) = arg_str(args, "path") else {
             return "错误：path 参数不能为空".into();
         };
-        let path = match resolve_in(&self.root, &file_path) {
+        let path = match resolve_tool_path(&self.root, &file_path) {
             Ok(p) => p,
             Err(e) => return e,
         };
@@ -146,7 +157,7 @@ impl FunctionTool for WriteTool {
         if mode != "insert" && line.is_some() {
             return "错误：line 参数仅在 mode=insert 时有效".into();
         }
-        let path = match resolve_in(&self.root, &file_path) {
+        let path = match resolve_tool_path(&self.root, &file_path) {
             Ok(p) => p,
             Err(e) => return e,
         };
@@ -234,7 +245,7 @@ impl FunctionTool for EditTool {
             return "错误：new_text 参数不能为空".into();
         };
         let replace_all = arg_bool(args, "replace_all").unwrap_or(false);
-        let path = match resolve_in(&self.root, &file_path) {
+        let path = match resolve_tool_path(&self.root, &file_path) {
             Ok(p) => p,
             Err(e) => return e,
         };
@@ -289,7 +300,7 @@ impl FunctionTool for DeleteTool {
         let Some(root) = &self.root else {
             return "错误：当前环境未配置工作区，无法删除文件".into();
         };
-        let path = match resolve_in(root, &file_path) {
+        let path = match resolve_tool_path(root, &file_path) {
             Ok(p) => p,
             Err(e) => return e,
         };
@@ -334,7 +345,7 @@ impl FunctionTool for GlobTool {
             return "错误：pattern 参数不能为空".into();
         };
         let base = match arg_str(args, "path") {
-            Some(p) => match resolve_in(&self.root, &p) {
+            Some(p) => match resolve_tool_path(&self.root, &p) {
                 Ok(b) => b,
                 Err(e) => return e,
             },
@@ -390,7 +401,7 @@ impl FunctionTool for GrepTool {
             return "错误：pattern 参数不能为空".into();
         };
         let base = match arg_str(args, "path") {
-            Some(p) => match resolve_in(&self.root, &p) {
+            Some(p) => match resolve_tool_path(&self.root, &p) {
                 Ok(b) => b,
                 Err(e) => return e,
             },
@@ -469,7 +480,7 @@ impl FunctionTool for BashTool {
             return "错误：command 参数不能为空".into();
         };
         let work_dir = match arg_str(args, "working_directory") {
-            Some(wd) if !wd.is_empty() => match resolve_in(&self.root, &wd) {
+            Some(wd) if !wd.is_empty() => match resolve_tool_path(&self.root, &wd) {
                 Ok(p) => p,
                 Err(_) => return "错误：工作目录超出工作区范围".into(),
             },

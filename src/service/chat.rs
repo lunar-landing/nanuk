@@ -134,6 +134,8 @@ impl ChatService {
         let model_arc = Arc::new(model);
 
         let registry = Arc::new(ToolRegistry::new());
+        // 反问工具（表单卡；agent 循环拦截挂起，execute 不真实执行）
+        registry.add(Arc::new(crate::tools::ask::AskUserTool));
         // 文件工具（root 为边界）
         registry.add_all(crate::tools::build_file_tools(&self.root));
         // 网络工具
@@ -280,6 +282,7 @@ impl ChatService {
     /// 发送消息（返回流帧通道；调用方负责全局流互斥记账）
     /// cancel_rx：service::begin_stream 发放的取消令牌接收端（停止生成用）
     /// regenerate=true：不新增用户消息，从历史尾（失败轮的用户消息）直接续跑
+    /// mode：权限模式（"readonly" | "ask_every"缺省 | "full"；旧值 sandbox 兜底为 ask_every），见 docs/design-sandbox-permission-v1.md
     pub async fn send_message(
         &self,
         session_id: &str,
@@ -289,6 +292,7 @@ impl ChatService {
         read_only: bool,
         cancel_rx: tokio::sync::watch::Receiver<bool>,
         regenerate: bool,
+        mode: &str,
     ) -> Result<tokio::sync::mpsc::UnboundedReceiver<crate::agent::StreamFrame>> {
         let agent = self.ensure_agent().await?;
         if let Some(m) = model {
@@ -297,7 +301,19 @@ impl ChatService {
             }
         }
         self.recompose_system_prompt(&agent);
-        Ok(agent.call_stream(session_id, message, attachments, CallOptions { read_only, regenerate }, cancel_rx))
+        let perm = match mode {
+            "ask_every" => crate::agent::Perm::Ask,
+            "full" => crate::agent::Perm::Full,
+            _ => crate::agent::Perm::Ask,
+        };
+        Ok(agent.call_stream(
+            session_id,
+            message,
+            attachments,
+            CallOptions { read_only, regenerate, perm },
+            cancel_rx,
+            self.root.clone(),
+        ))
     }
 
     // ───────────────────────── 会话 CRUD ─────────────────────────
@@ -537,9 +553,11 @@ fn message_to_value(m: &crate::memory::MemoryMessage) -> Value {
 /// 定时任务专用：只读模式跑一轮，返回 (最终回答, userMsgId, assistantMsgId)
 pub async fn run_schedule_turn(session_id: &str, prompt: &str) -> Result<(String, String, String)> {
     let service = require(session_id).await?;
-    // 定时轮无停止入口：发放哑令牌（保持跟随生命周期即可）
+    // 定时轮无停止入口：发放哑令牌（保持跟随生命周期即可）；定时任务固定沙盒模式
     let (_cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
-    let mut rx = service.send_message(session_id, prompt, None, Vec::new(), true, cancel_rx, false).await?;
+    let mut rx = service
+        .send_message(session_id, prompt, None, Vec::new(), true, cancel_rx, false, "sandbox")
+        .await?;
     let mut answer = String::new();
     while let Some(frame) = rx.recv().await {
         match frame {

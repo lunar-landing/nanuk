@@ -19,12 +19,12 @@ import { renderMarkdown } from '@/utils/markdown'
 import hljs from 'highlight.js/lib/common'
 import { fmtTokens, nowTimeStr } from '@/utils/format'
 import { historyImageUrl, uploadAttachment } from '@/api/attachment'
-import { getContextInfo } from '@/api/chat'
+import { getContextInfo, interact } from '@/api/chat'
 import { useUiStore } from '@/stores/ui'
 import WelcomeHero from '@/components/WelcomeHero.vue'
 import ChipDetail from '@/components/ChipDetail.vue'
 import QueuedPanel from '@/components/QueuedPanel.vue'
-import type { AgentStep, ChatMessage, ContextInfo, HistoryAttachment, PendingAttachment } from '@/types'
+import type { AgentStep, ChatMessage, ContextInfo, HistoryAttachment, InteractionRequest, PendingAttachment } from '@/types'
 
 /**
  * 终端形态聊天区（ChatArea 的 REPL/CLI 隐喻变体，对齐 terminal-chat-theme-mockup）：
@@ -78,7 +78,7 @@ const rowsOf = (msg: ChatMessage): TermRow[] => {
   const out: TermRow[] = []
   let pending: CmdRow | null = null
   ;(msg.steps ?? []).forEach((step, i) => {
-    if (step.stepType === 'THOUGHT' || step.stepType === 'REASONING') {
+    if (step.stepType === 'THOUGHT' || step.stepType === 'REASONING' || step.stepType === 'APPROVAL') {
       const text = extractThought(step)
       if (text) {
         pending = null
@@ -128,9 +128,36 @@ const mdOf = (m: ChatMessage): string => {
   return html
 }
 
+async function answerPermAllowFull(it: InteractionRequest) {
+  if (!sid.value) return
+  useConfigStore().setPerm('full')
+  try { await interact(sid.value, it.id, 'allow_full') } catch (e) { useUiStore().error(e instanceof Error ? e.message : String(e)); return }
+  chat.streamOf(sid.value ?? '').interaction = null
+}
+
 const stateOf = (row: CmdRow, live: boolean): 'ok' | 'err' | 'run' => {
   if (row.result) return row.result.ok ? 'ok' : 'err'
   return live ? 'run' : 'ok'
+}
+
+/** 审批卡应答：POST 后清空挂起状态（后端恢复循环，APPROVAL 步骤随之落位） */
+async function answerPerm(it: InteractionRequest, action: string) {
+  if (!sid.value) return
+  try {
+    await interact(sid.value, it.id, action)
+  } catch (e) {
+    useUiStore().error(e instanceof Error ? e.message : String(e))
+  }
+  chat.streamOf(sid.value ?? '').interaction = null
+}
+
+/** 反问卡自由输入 */
+const askFree = ref('')
+function submitAskFree(it: InteractionRequest) {
+  const v = askFree.value.trim()
+  if (!v) return
+  askFree.value = ''
+  answerPerm(it, v)
 }
 
 // ===== 思考折叠：完成态默认折叠，live 强制展开；手动开合记录于 openSet =====
@@ -675,6 +702,31 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
               </template>
               <!-- 深度思考流式增量（reasoning_delta）：REASONING 步骤落位后由步骤接管 -->
               <div v-if="isLive(m) && stream.reasoningLive" class="t-think">{{ stream.reasoningLive }}</div>
+            </div>
+
+            <!-- 反问卡（kind=ask）：问题 + 选项 + 自由输入 -->
+            <div v-if="isLive(m) && stream.interaction && stream.interaction.kind === 'ask'" class="perm-card ask-card" style="margin-left: 22px">
+              <div class="pc-head"><GIcon name="help-circle" />{{ t('input.askTitle') }}</div>
+              <div class="pc-path">{{ stream.interaction.question }}</div>
+              <div class="pc-btns">
+                <button v-for="opt in stream.interaction.options" :key="opt" class="pc-btn once" @click="answerPerm(stream.interaction!, opt)">{{ opt }}</button>
+              </div>
+              <div class="ask-free">
+                <input v-model="askFree" :placeholder="t('input.askFree')" @keydown.enter.prevent="submitAskFree(stream.interaction!)" />
+                <button class="pc-btn once" :disabled="!askFree.trim()" @click="submitAskFree(stream.interaction!)">{{ t('input.askSend') }}</button>
+              </div>
+            </div>
+
+            <!-- 审批卡：交互挂起（文件写入/bash），点选后 POST 应答恢复循环 -->
+            <div v-else-if="isLive(m) && stream.interaction" class="perm-card" style="margin-left: 22px">
+              <div class="pc-head"><i class="fas fa-triangle-exclamation"></i>{{ stream.interaction.kind === 'bash' ? t('input.permTitleBash') : t('input.permTitle') }}</div>
+              <div class="pc-path">{{ stream.interaction.kind === 'bash' ? stream.interaction.command : stream.interaction.path }}</div>
+              <div class="pc-meta">{{ stream.interaction.tool }} · {{ stream.interaction.op === 'write' ? t('changes.write') : stream.interaction.op === 'execute' ? t('tool.bash') : t('changes.read') }}</div>
+              <div class="pc-btns">
+                <button class="pc-btn once" @click="answerPerm(stream.interaction!, 'allow')">{{ t('input.permAllowOnce') }}</button>
+                <button class="pc-btn session" @click="answerPermAllowFull(stream.interaction!)">{{ t('input.permAllowFull') }}</button>
+                <button class="pc-btn deny" @click="answerPerm(stream.interaction!, 'deny')">{{ t('input.permDeny') }}</button>
+              </div>
             </div>
 
             <div v-if="m.content" class="t-answer">

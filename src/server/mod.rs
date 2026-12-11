@@ -102,6 +102,7 @@ pub fn build_router() -> Router {
         .route("/api/chat/stop", post(api::chat_stop))
         .route("/api/chat/sessions/{id}/truncate", post(api::truncate_messages))
         .route("/api/config/files/exists", post(api::files_exist))
+        .route("/api/chat/interact", post(api::chat_interact))
         // config
         .route("/api/config", get(api::get_config).put(api::put_config))
         .route("/api/config/agent-md", get(api::get_agent_md).put(api::put_agent_md))

@@ -1466,6 +1466,10 @@ body.light-theme .steps-panel {
 .think-head svg {
     font-size: 13px;
 }
+/* live 思考转轮：品牌绿 */
+.think-head .th-spin {
+    color: var(--terminal-success, #4aad80);
+}
 .think-body {
     padding: 8px 12px 4px 2px;
 }
@@ -2068,6 +2072,11 @@ body.light-theme .msg .bubble tbody tr:nth-child(even) td {
     margin-top: -2px;
 }
 
+/* 用户分支（编辑行）：气泡与操作行之间留呼吸空间（负 margin 只适配助手分支的行号对齐） */
+.msg.user .msg-foot {
+    margin-top: 6px;
+}
+
 .msg-foot .time {
     margin-top: 8px;
 }
@@ -2081,7 +2090,7 @@ body.light-theme .msg .bubble tbody tr:nth-child(even) td {
 }
 
 .msg:hover .msg-actions,
-.msg-actions.has-retry {
+.msg-foot.has-retry .msg-actions {
     opacity: 1;
 }
 
@@ -3806,6 +3815,9 @@ body:not(.light-theme) .bind-menu {
     height: 1.35em;
 }
 .sidebar-header .refresh-btn .g-icon {
+    /* 拍板 R2：16px 幽灵图标钮 + 双箭头循环字形（辅助钮一档，仍小于主入口 19px） */
+    width: 16px;
+    height: 16px;
     transition: transform 0.55s cubic-bezier(0.33, 1, 0.68, 1);
 }
 .sidebar-header .refresh-btn:active .g-icon {
@@ -3936,3 +3948,116 @@ body:not(.light-theme) .bind-menu {
     border-radius: 99px;
     background: var(--terminal-success);
 }
+
+/* ===== 审批卡（沙盒权限：文件越界/bash/反问交互挂起） ===== */
+.perm-card {
+    max-width: 460px;
+    margin: 10px 0;
+    background: var(--panel, var(--panel2));
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--warn, #c99088);
+    border-radius: 10px;
+    padding: 13px 15px;
+}
+.perm-card .pc-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--warn, #c99088);
+}
+.perm-card .pc-path {
+    margin: 9px 0 3px;
+    font-size: 12.5px;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    background: var(--bg-inline-code, rgba(255,255,255,0.04));
+    border-radius: 6px;
+    padding: 6px 10px;
+    word-break: break-all;
+}
+.perm-card .pc-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 12px; }
+.perm-card .pc-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ===== 反问卡（kind=ask）D1 横排按钮版：绿点缀基调 + 7px 小圆角按钮（拍板于对照板 v2 D1）===== */
+/* 夜=深空玻璃（--bg-pop 半透+blur+hair-top）/ 日=纸面纯白；点缀绿=--terminal-success（夜 #7ee787/日 #0f7b4f，与思考转轮同源） */
+.perm-card.ask-card {
+    border-left: none;
+    background: var(--bg-pop);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    box-shadow: var(--shadow-pop), var(--hair-top);
+}
+.perm-card.ask-card .pc-head { color: var(--terminal-success, #4aad80); font-weight: 600; }
+.perm-card.ask-card .pc-head .g-icon { color: var(--terminal-success, #4aad80); }
+/* 问题文本=正文语气（13.5px 对齐回答/思考正文），去 mono 代码块底 */
+.perm-card.ask-card .pc-path {
+    margin: 8px 0 12px;
+    padding: 0;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.55;
+    background: transparent;
+    color: var(--text-primary);
+}
+/* 选项=横排小圆角按钮（7px 对齐审批卡 pc-btn），hover 绿染面 */
+.perm-card.ask-card .pc-btn {
+    border-radius: 7px;
+    padding: 6px 13px;
+    font-size: 12px;
+    border: 1px solid var(--border-line-2);
+    color: var(--text-secondary);
+}
+.perm-card.ask-card .pc-btn.once { border-color: var(--border-line-2); color: var(--text-secondary); }
+.perm-card.ask-card .pc-btn.once:hover {
+    background: color-mix(in srgb, var(--terminal-success, #4aad80) 10%, transparent);
+    border-color: var(--terminal-success, #4aad80);
+    color: var(--text-primary);
+}
+/* 自由输入行：聚焦绿描边、发送钮绿边绿字 */
+.perm-card.ask-card .ask-free input {
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+    background: var(--bg-input);
+}
+.perm-card.ask-card .ask-free input:focus { border-color: var(--terminal-success, #4aad80); }
+.perm-card.ask-card .ask-free .pc-btn { border-color: var(--terminal-success, #4aad80); color: var(--terminal-success, #4aad80); }
+.perm-card.ask-card .ask-free .pc-btn:hover { background: color-mix(in srgb, var(--terminal-success, #4aad80) 10%, transparent); }
+.perm-card.ask-card .ask-free .pc-btn:disabled { opacity: 0.45; }
+
+/* 反问卡自由输入行：输入框占满余宽 + 发送钮 */
+.perm-card .ask-free { display: flex; gap: 8px; margin-top: 8px; }
+.perm-card .ask-free input {
+    flex: 1;
+    min-width: 0;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input, transparent);
+    color: var(--text-primary);
+    outline: none;
+}
+.perm-card .ask-free input:focus { border-color: var(--terminal-success, #4aad80); }
+.perm-card .ask-free .pc-btn:disabled { opacity: 0.45; cursor: default; }
+.pc-btn {
+    border-radius: 7px;
+    padding: 6px 12px;
+    font-size: 11.5px;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-secondary);
+    transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.pc-btn:hover { color: var(--text-primary); }
+.pc-btn.once { border-color: var(--terminal-success, #4aad80); color: var(--terminal-success, #4aad80); }
+.pc-btn.once:hover { background: rgba(74,173,128,0.10); }
+.pc-btn.session { border-color: var(--terminal-success, #4aad80); background: rgba(74,173,128,0.10); color: var(--terminal-success, #4aad80); font-weight: 600; }
+.pc-btn.session:hover { background: rgba(74,173,128,0.18); }
+.pc-btn.perm { color: var(--text-primary); }
+.pc-btn.perm:hover { background: var(--bg-hover); }
+.pc-btn.deny { color: var(--deny, #d4574c); border-color: rgba(212,87,76,0.4); }
+.pc-btn.deny:hover { background: rgba(212,87,76,0.08); }

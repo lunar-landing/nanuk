@@ -1,6 +1,7 @@
 //! 工具系统：FunctionTool trait + ToolRegistry（对齐 core/tool；注册表独立成抽象，
 //! 修掉 Java 版「注册表=ArrayList 字段」的实现债）。
 
+pub mod ask;
 pub mod file;
 pub mod net;
 

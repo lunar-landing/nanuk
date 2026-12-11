@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>反问卡样式对照板 v2 · 点缀强调版内容排列</title>
+<style>
+/* ===== 真实 token 直搬（夜=默认 / 日=.light）===== */
+:root {
+    --bg-app: #080a10;
+    --bg-pop: rgba(18, 21, 28, 0.90);
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --bg-input: rgba(255, 255, 255, 0.03);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --border-color: rgba(255, 255, 255, 0.05);
+    --border-line-2: rgba(255, 255, 255, 0.1);
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
+    --green: #7ee787;
+    --green-deep: #4aad80;
+}
+body.light {
+    --bg-app: #ffffff;
+    --bg-pop: #ffffff;
+    --bg-hover: rgba(31, 35, 40, 0.04);
+    --bg-input: #f7f8fa;
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #8c959f;
+    --border-color: #d0d7de;
+    --border-line-2: #b6c0ca;
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
+    --green: #0f7b4f;
+    --green-deep: #0f7b4f;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: var(--bg-app);
+    color: var(--text-primary);
+    font-family: 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; padding: 40px 48px 80px;
+    transition: background .25s, color .25s;
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.meta { font-size: 12.5px; color: var(--text-secondary); }
+.theme-toggle { margin-left: auto; display: flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.theme-toggle button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--bg-hover); color: var(--text-primary); }
+.note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 34px; max-width: 780px; }
+.note b { color: var(--green); font-weight: 600; }
+
+.case { margin-bottom: 46px; max-width: 580px; }
+.case-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.case-head .tag { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.reco { font-size: 11px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--green-deep); color: var(--green); letter-spacing: 1px; }
+.case-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 14px; }
+.stage { border: 1px dashed var(--border-line-2); border-radius: 12px; padding: 26px 28px; }
+
+/* ===== D 基调容器（四案统一）===== */
+.q-icon { width: 15px; height: 15px; flex: none; }
+.d-card {
+    max-width: 460px; border: 1px solid var(--border-color); border-radius: 10px;
+    padding: 13px 15px; background: var(--bg-pop);
+    box-shadow: var(--shadow-pop), var(--hair-top);
+    backdrop-filter: blur(16px) saturate(1.2);
+}
+.d-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--green); }
+.d-q { font-size: 13.5px; line-height: 1.55; color: var(--text-primary); }
+/* 按钮=小圆角（7px，对齐审批卡 pc-btn），杜绝胶囊 */
+.btn7 {
+    border-radius: 7px; padding: 6px 13px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border-line-2); background: transparent; color: var(--text-secondary);
+    transition: background .12s, color .12s, border-color .12s; font-family: inherit;
+}
+.btn7:hover { background: color-mix(in srgb, var(--green) 10%, transparent); border-color: var(--green-deep); color: var(--text-primary); }
+.btn7.picked { background: color-mix(in srgb, var(--green) 14%, transparent); border-color: var(--green-deep); color: var(--text-primary); }
+.free-row { display: flex; gap: 8px; }
+.free-row input {
+    flex: 1; min-width: 0; border-radius: 7px; padding: 6px 11px; font-size: 12.5px;
+    border: 1px solid var(--border-color); background: var(--bg-input); color: var(--text-primary); outline: none; font-family: inherit;
+}
+.free-row input:focus { border-color: var(--green-deep); }
+.free-row input::placeholder { color: var(--text-muted); }
+.free-row .send {
+    border-radius: 7px; padding: 6px 13px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--green-deep); background: transparent; color: var(--green); font-family: inherit;
+}
+.free-row .send:hover { background: color-mix(in srgb, var(--green) 10%, transparent); }
+
+/* ── D1 横排按钮 ── */
+.d1 .d-q { margin: 8px 0 12px; }
+.d1 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+
+/* ── D2 竖排清单行 ── */
+.d2 .d-q { margin: 8px 0 6px; }
+.opt-row {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 8px 10px; margin: 0 -6px 2px; border-radius: 7px; border: none; background: transparent;
+    color: var(--text-secondary); font-size: 12.5px; cursor: pointer; text-align: left; font-family: inherit;
+    transition: background .12s, color .12s;
+}
+.opt-row:hover { background: var(--bg-hover); color: var(--text-primary); }
+.opt-row .idx {
+    width: 18px; height: 18px; flex: none; border-radius: 5px;
+    border: 1px solid var(--border-line-2); font-size: 10.5px;
+    display: flex; align-items: center; justify-content: center; color: var(--text-muted);
+    transition: border-color .12s, color .12s;
+}
+.opt-row:hover .idx { border-color: var(--green-deep); color: var(--green); }
+.opt-row.picked { color: var(--text-primary); background: color-mix(in srgb, var(--green) 8%, transparent); }
+.opt-row.picked .idx { border-color: var(--green-deep); background: var(--green-deep); color: #fff; }
+.d2 .free-row { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border-color); }
+
+/* ── D3 内联流式 ── */
+.d3 .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.d3 .d-q { margin-top: 8px; }
+.d3 .free-row { margin-top: 10px; }
+
+/* ── D4 两列网格 ── */
+.d4 .d-q { margin: 8px 0 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.grid2 .btn7 { padding: 8px 12px; text-align: center; }
+
+.foot { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="head">
+    <h1>反问卡对照板 v2 · 点缀强调基调 × 内容排列</h1>
+    <div class="meta">Pharos · 拍板：D 版绿点缀 + 按钮小圆角（7px）· 本板只变内容排列 · 真实 token 直搬</div>
+    <div class="theme-toggle">
+        <button class="on" id="tNight">夜间</button>
+        <button id="tLight">日间</button>
+    </div>
+</div>
+<p class="note">四案共享 <b>D 版基调</b>（绿点缀标题/图标、按钮 hover 与选中绿染面、输入框聚焦绿描边），按钮统一 <b>7px 小圆角</b>（对齐审批卡）。差异只在内容排列：D1 横排按钮 / D2 竖排清单行 / D3 内联流式 / D4 两列网格。选项可点击预览选中态。</p>
+
+<!-- D1 -->
+<div class="case">
+    <div class="case-head"><span class="tag">D1 · 横排按钮</span><span class="reco">推荐</span></div>
+    <div class="case-desc">最常规的排布：问题一行，选项横排 wrap，自由输入整行收底。选项短（≤6 字）时一行排下，视觉最平稳，与审批卡三按钮同构。</div>
+    <div class="stage">
+        <div class="d-card d1">
+            <div class="d-head">
+                <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+                AI 需要你的回答
+            </div>
+            <div class="d-q">这个项目的部署方式你想用哪种？</div>
+            <div class="chip-row">
+                <button class="btn7">Docker 容器</button>
+                <button class="btn7">裸机直跑</button>
+                <button class="btn7">K8s 集群</button>
+            </div>
+            <div class="free-row">
+                <input placeholder="或输入自定义答复…">
+                <button class="send">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- D2 -->
+<div class="case">
+    <div class="case-head"><span class="tag">D2 · 竖排清单行</span></div>
+    <div class="case-desc">选项竖排全宽行：左侧序号小方块（hover 变绿、选中实心绿），hover 整行染面，单击即答；细线分隔自由输入。长选项文案从容，扫读最快。</div>
+    <div class="stage">
+        <div class="d-card d2">
+            <div class="d-head">
+                <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+                AI 需要你的回答
+            </div>
+            <div class="d-q">这个项目的部署方式你想用哪种？</div>
+            <button class="opt-row"><span class="idx">1</span>Docker 容器——构建镜像一键部署，环境一致性好</button>
+            <button class="opt-row"><span class="idx">2</span>裸机直跑——单二进制 + systemd，最简依赖</button>
+            <button class="opt-row"><span class="idx">3</span>K8s 集群——多副本编排，带探针与滚动升级</button>
+            <div class="free-row">
+                <input placeholder="或输入自定义答复…">
+                <button class="send">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- D3 -->
+<div class="case">
+    <div class="case-head"><span class="tag">D3 · 内联流式</span></div>
+    <div class="case-desc">问题和选项在同一股流里 wrap（像一句自然话带内嵌按钮），卡高最矮；选项多时自动换行。节奏轻快，但选项多/文案长时容易显乱。</div>
+    <div class="stage">
+        <div class="d-card d3">
+            <div class="d-head">
+                <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+                AI 需要你的回答
+            </div>
+            <div class="d-q">这个项目的部署方式你想用哪种？</div>
+            <div class="flow">
+                <button class="btn7">Docker 容器</button>
+                <button class="btn7">裸机直跑</button>
+                <button class="btn7">K8s 集群</button>
+                <button class="btn7">都不合适，我自己说</button>
+            </div>
+            <div class="free-row">
+                <input placeholder="或输入自定义答复…">
+                <button class="send">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- D4 -->
+<div class="case">
+    <div class="case-head"><span class="tag">D4 · 两列网格</span></div>
+    <div class="case-desc">选项两列网格铺排（按钮同高居中），卡面最工整对称；适合恰好 2/4 个选项。3 个选项时末格留白略不对称。</div>
+    <div class="stage">
+        <div class="d-card d4">
+            <div class="d-head">
+                <svg class="q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/></svg>
+                AI 需要你的回答
+            </div>
+            <div class="d-q">这个项目的部署方式你想用哪种？</div>
+            <div class="grid2">
+                <button class="btn7">Docker 容器</button>
+                <button class="btn7">裸机直跑</button>
+                <button class="btn7">K8s 集群</button>
+                <button class="btn7">Compose 单机编排</button>
+            </div>
+            <div class="free-row">
+                <input placeholder="或输入自定义答复…">
+                <button class="send">发送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="foot">拍板后落 ui/src/styles/index.css（ask-card 段重写）。hover / 点击选中态均为真实交互。</div>
+
+<script>
+document.getElementById('tNight').onclick = () => { document.body.classList.remove('light'); setT('tNight') };
+document.getElementById('tLight').onclick = () => { document.body.classList.add('light'); setT('tLight') };
+function setT(id) {
+    document.getElementById('tNight').classList.toggle('on', id === 'tNight');
+    document.getElementById('tLight').classList.toggle('on', id === 'tLight');
+}
+document.querySelectorAll('.d-card').forEach(group => {
+    group.addEventListener('click', e => {
+        const b = e.target.closest('.btn7, .opt-row');
+        if (!b) return;
+        group.querySelectorAll('.btn7, .opt-row').forEach(x => x.classList.remove('picked'));
+        b.classList.add('picked');
+    });
+});
+</script>
+</body>
+</html>

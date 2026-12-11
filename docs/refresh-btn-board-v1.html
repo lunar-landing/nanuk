@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>刷新按钮对照板 v1 · Pharos</title>
+<style>
+:root {
+    --bg-app: #080a10;
+    --bg-pop: rgba(18, 21, 28, 0.90);
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --border-color: rgba(255, 255, 255, 0.05);
+    --border-line-2: rgba(255, 255, 255, 0.1);
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
+    --terminal-success: #7ee787;
+    --green-deep: #4aad80;
+}
+body.light {
+    --bg-app: #ffffff;
+    --bg-pop: #ffffff;
+    --bg-hover: rgba(31, 35, 40, 0.04);
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #8c959f;
+    --border-color: #d0d7de;
+    --border-line-2: #b6c0ca;
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
+    --terminal-success: #0f7b4f;
+    --green-deep: #0f7b4f;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: var(--bg-app); color: var(--text-primary);
+    font-family: 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; padding: 40px 48px 80px; transition: background .25s, color .25s;
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.meta { font-size: 12.5px; color: var(--text-secondary); }
+.theme-toggle { margin-left: auto; display: flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.theme-toggle button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--bg-hover); color: var(--text-primary); }
+.note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 30px; max-width: 780px; }
+
+/* 侧栏 header 语境条：每案按钮放在真实语境（标题+刷新钮并排）里看 */
+.ctx {
+    border: 1px dashed var(--border-line-2); border-radius: 12px;
+    padding: 10px 14px; margin-bottom: 46px; max-width: 420px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop), var(--hair-top);
+}
+.sidebar-header-mock { display: flex; align-items: center; }
+.header-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); flex: 1; }
+.sidebar-header-mock button {
+    background: transparent; border: none; color: var(--text-muted);
+    cursor: pointer; padding: 4px 7px; border-radius: 6px; transition: 0.2s; font-family: inherit;
+}
+.sidebar-header-mock button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.gi { display: inline-block; vertical-align: -2px; }
+.gi svg { width: 100%; height: 100%; display: block; }
+
+.case { margin-bottom: 40px; max-width: 640px; }
+.case-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.case-head .tag { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.reco { font-size: 11px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--green-deep); color: var(--terminal-success); letter-spacing: 1px; }
+.case-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 14px; }
+
+/* 旋转动效（点击按钮触发一圈） */
+@keyframes spin-once { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+.spin-once .gi { animation: spin-once 0.55s cubic-bezier(0.33, 1, 0.68, 1); }
+
+/* R3 描边方钮 */
+.sq-btn {
+    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border-line-2); border-radius: 7px; background: transparent;
+    color: var(--text-secondary); cursor: pointer; transition: background .12s, border-color .12s, color .12s;
+}
+.sq-btn:hover { border-color: var(--terminal-success); background: color-mix(in srgb, var(--terminal-success) 10%, transparent); color: var(--text-primary); }
+.sq-btn .gi { width: 13px; height: 13px; }
+
+/* R4 极简断弧（无箭头） */
+.gi .arc { }
+
+/* R5 文字链 */
+.txt-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: none; background: transparent; cursor: pointer;
+    color: var(--text-secondary); font-size: 12.5px; font-family: inherit;
+    padding: 4px 10px 4px 6px; margin-left: -6px; border-radius: 7px;
+    transition: background .12s, color .12s;
+}
+.txt-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.txt-btn .gi { width: 12px; height: 12px; }
+
+/* R6 幽灵胶囊钮 */
+.pill-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    border: none; background: transparent; cursor: pointer;
+    color: var(--text-muted); font-size: 12.5px; font-family: inherit;
+    padding: 4px 10px; border-radius: 999px; transition: background .12s, color .12s;
+}
+.pill-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.pill-btn .gi { width: 13px; height: 13px; }
+
+.foot { font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="head">
+    <h1>刷新按钮对照板 v1</h1>
+    <div class="meta">Pharos · 会话列表刷新钮 · 字形 × 形态 · 真实 token · 点击任意按钮预览转圈反馈</div>
+    <div class="theme-toggle">
+        <button class="on" id="tNight">夜间</button>
+        <button id="tLight">日间</button>
+    </div>
+</div>
+<p class="note">六案 = 字形（断弧单箭头 / 双箭头循环 / 极简断弧无箭头）× 形态（幽灵图标 / 描边方钮 / 文字链 / 幽灵胶囊）。当前已落地的是 R1 基线。每案放在真实侧栏 header 语境（「会话」标题并排）里看，点击按钮播放转圈反馈。</p>
+
+<!-- R1 -->
+<div class="case">
+    <div class="case-head"><span class="tag">R1 · 幽灵图标 14px · 断弧单箭头</span><span class="reco">现状版</span></div>
+    <div class="case-desc">当前已落地：14px 幽灵图标钮 + rotate-cw 断弧 L 形箭头。无壳，hover 起淡染面，最安静。</div>
+    <div class="ctx">
+        <div class="sidebar-header-mock">
+            <span class="header-title">会话</span>
+            <button class="rb"><span class="gi" style="width:14px;height:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></svg></span></button>
+        </div>
+    </div>
+</div>
+
+<!-- R2 -->
+<div class="case">
+    <div class="case-head"><span class="tag">R2 · 幽灵图标 16px · 双箭头循环</span></div>
+    <div class="case-desc">经典双箭头循环（lucide refresh-cw）：两段弧各带 L 形箭头，「同步/循环」语义最强；16px 稍大一档，glyph 更满。</div>
+    <div class="ctx">
+        <div class="sidebar-header-mock">
+            <span class="header-title">会话</span>
+            <button class="rb"><span class="gi" style="width:16px;height:16px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.706L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.706L3 16"/><path d="M3 21v-5h5"/></svg></span></button>
+        </div>
+    </div>
+</div>
+
+<!-- R3 -->
+<div class="case">
+    <div class="case-head"><span class="tag">R3 · 描边方钮 26px · 断弧单箭头</span></div>
+    <div class="case-desc">7px 圆角细边框小方钮（与反问卡按钮同形状语言）：按钮边界明确、可点击感最强；hover 绿染面绿描边（反问卡同款反馈）。</div>
+    <div class="ctx">
+        <div class="sidebar-header-mock">
+            <span class="header-title">会话</span>
+            <button class="sq-btn rb"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></svg></span></button>
+        </div>
+    </div>
+</div>
+
+<!-- R4 -->
+<div class="case">
+    <div class="case-head"><span class="tag">R4 · 幽灵图标 14px · 极简断弧（无箭头）</span></div>
+    <div class="case-desc">极简到只剩一段 270° 圆弧（缺口即「转」的示意，无箭头）：最轻的字形，尺寸最小（13px）。语义偏抽象，胜在干净。</div>
+    <div class="ctx">
+        <div class="sidebar-header-mock">
+            <span class="header-title">会话</span>
+            <button class="rb"><span class="gi" style="width:13px;height:13px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/></svg></span></button>
+        </div>
+    </div>
+</div>
+
+<!-- R5 -->
+<div class="case">
+    <div class="case-head"><span class="tag">R5 · 文字链「刷新」+ 12px 图标</span></div>
+    <div class="case-desc">变更清单折叠链同语言（A3 文字链拍板）：小图标+文字，hover 起微染面、文字提亮。语义直白零歧义，占宽最大。</div>
+    <div class="ctx">
+        <div class="sidebar-header-mock">
+            <span class="header-title">会话</span>
+            <button class="txt-btn rb"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></svg></span>刷新</button>
+        </div>
+    </div>
+</div>
+
+<!-- R6 -->
+<div class="case">
+    <div class="case-head"><span class="tag">R6 · 幽灵胶囊「刷新」+ 13px 图标</span></div>
+    <div class="case-desc">图标+文字装在胶囊 hover 面里（rounded-full），介于 R1 图标钮与 R5 文字链之间：有文字语义但比 R5 紧凑，hover 面是胶囊形。</div>
+    <div class="ctx">
+        <div class="sidebar-header-mock">
+            <span class="header-title">会话</span>
+            <button class="pill-btn rb"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></svg></span>刷新</button>
+        </div>
+    </div>
+</div>
+
+<div class="foot">拍板后落 SidebarArea.vue + index.css（尺寸与字形）。点击任意按钮播放转圈反馈动画。</div>
+
+<script>
+document.getElementById('tNight').onclick = () => { document.body.classList.remove('light'); setT('tNight') };
+document.getElementById('tLight').onclick = () => { document.body.classList.add('light'); setT('tLight') };
+function setT(id) {
+    document.getElementById('tNight').classList.toggle('on', id === 'tNight');
+    document.getElementById('tLight').classList.toggle('on', id === 'tLight');
+}
+// 点击按钮 → 图标转一圈（模拟刷新反馈）
+document.querySelectorAll('.rb').forEach(b => {
+    b.addEventListener('click', () => {
+        b.classList.remove('spin-once');
+        void b.offsetWidth;
+        b.classList.add('spin-once');
+    });
+});
+</script>
+</body>
+</html>

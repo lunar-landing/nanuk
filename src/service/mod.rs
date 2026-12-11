@@ -6,6 +6,7 @@ pub mod data_store;
 pub mod fsdiff;
 pub mod longterm;
 pub mod material;
+pub mod permission;
 pub mod product_tools;
 pub mod schedule;
 pub mod skill_market;
@@ -46,6 +47,7 @@ pub fn is_session_streaming(session_id: &str) -> bool {
 /// 旧令牌若残留（异常收尾未回收）会被替换——旧循环的 changed() 将 Err，按取消处理（残尸自毁）。
 pub fn begin_stream(session_id: &str) -> watch::Receiver<bool> {
     let (tx, rx) = watch::channel(false);
+    eprintln!("[sandbox] begin_stream sid={}", session_id);
     streams().insert(session_id.to_string());
     tokens().insert(session_id.to_string(), tx);
     rx
@@ -53,6 +55,7 @@ pub fn begin_stream(session_id: &str) -> watch::Receiver<bool> {
 
 /// 请求停止指定会话的生成：触发取消令牌。返回 false = 该会话当前没有可取消的流。
 pub fn cancel_stream(session_id: &str) -> bool {
+    eprintln!("[sandbox] cancel_stream sid={}", session_id);
     let tx = tokens().remove(session_id);
     match tx {
         Some(tx) => tx.send(true).is_ok(),
@@ -61,8 +64,9 @@ pub fn cancel_stream(session_id: &str) -> bool {
 }
 
 pub fn end_stream(session_id: &str) {
-    streams().remove(session_id);
+    eprintln!("[sandbox] end_stream sid={}", session_id);
     tokens().remove(session_id);
+    streams().remove(session_id);
 }
 
 /// 镜像语义：当前焦点工作区（活跃会话根优先，回落启动参数）。

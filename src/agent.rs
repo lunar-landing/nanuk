@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::mpsc;
@@ -17,6 +18,17 @@ use crate::context::ContextManager;
 use crate::memory::{AttachmentRef, Memory};
 use crate::model::{ChatCompletions, ChatMessage, ChatUsage, ContentPart, Role, ToolCallPayload, ToolSpec};
 use crate::tools::ToolRegistry;
+
+/// 取消等待（仅令牌置真才算取消）：SSE 断开导致 watch 通道关闭时永不完成（等待应答，不误判取消）
+async fn wait_stop_true(rx: &mut tokio::sync::watch::Receiver<bool>) {
+    loop {
+        if *rx.borrow() { return; }
+        match rx.changed().await {
+            Ok(_) => { if *rx.borrow_and_update() { return; } }
+            Err(_) => { tokio::time::sleep(std::time::Duration::from_millis(250)).await; }
+        }
+    }
+}
 
 // ───────────────────────── spec ─────────────────────────
 
@@ -32,6 +44,8 @@ pub enum StepType {
     Compress,
     /// 用户停止收尾标记（不入模型可见历史，前端消息尾部「已停止」chip 数据源）
     Stopped,
+    /// 文件越界审批决定记录（允许/拒绝随历史持久化，不入模型可见历史）
+    Approval,
     /// 推理模型深度思考（reasoning 流固化）：仅入前端展示与历史步骤，不进模型可见历史
     Reasoning,
 }
@@ -85,6 +99,10 @@ impl AgentStep {
     pub(crate) fn stopped() -> Self {
         AgentStep { content: None, step_type: StepType::Stopped, timestamp: 0, tool_name: None, tool_args: None }
     }
+    /// 文件越界审批决定记录（如「D:\x.json 写入 — 永久信任此目录」）
+    pub(crate) fn approval(text: impl Into<String>) -> Self {
+        AgentStep { content: Some(text.into()), step_type: StepType::Approval, timestamp: 0, tool_name: None, tool_args: None }
+    }
     /// 深度思考步骤（推理模型 reasoning 流的本轮固化文本）
     pub(crate) fn reasoning(text: impl Into<String>) -> Self {
         AgentStep { content: Some(text.into()), step_type: StepType::Reasoning, timestamp: 0, tool_name: None, tool_args: None }
@@ -131,6 +149,9 @@ pub struct AgentResponse {
     pub success: Option<bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fs_changes: Vec<FsChange>,
+    /// 交互挂起请求（审批卡数据源；response_type = interaction_request 时存在）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interaction: Option<Value>,
 }
 
 /// 统一附件模型（对齐 core Attachment record：图片走视觉通道 / 文档走文字注入）
@@ -156,12 +177,24 @@ pub enum AttachmentKind {
     Document,
 }
 
+/// 权限模式（ModeSelector 四档；只读问答由 read_only 承载，权限判定退化为沙盒档）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Perm {
+    /// 每次询问：文件写/删除/命令每次审批卡（默认档）
+    #[default]
+    Ask,
+    /// 完全访问：全部放行不询问
+    Full,
+}
+
 /// 请求级选项（对齐 CallOptions）
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CallOptions {
     pub read_only: bool,
     /// 重生成：不追加用户消息也不新增 user 轮（历史尾已是上一轮的用户消息），直接续跑
     pub regenerate: bool,
+    /// 权限模式（只读问答时自动退化为沙盒档行为）
+    pub perm: Perm,
 }
 
 /// 取消等待：令牌置真或发送端丢失（被新令牌替换）都视为取消。
@@ -336,6 +369,7 @@ impl Agent {
 
     /// 流式入口（对齐 callStream(sessionId, input, attachments, options)）
     /// cancel_rx：取消令牌接收端（service::begin_stream 发放）；触发后中断模型流/工具等待并落盘部分回答。
+    /// root：会话工作区根（沙盒边界判定基准，信任目录见 service::permission）
     pub fn call_stream(
         self: &Arc<Self>,
         session_id: impl Into<String>,
@@ -343,13 +377,14 @@ impl Agent {
         attachments: Vec<Attachment>,
         options: CallOptions,
         cancel_rx: tokio::sync::watch::Receiver<bool>,
+        root: PathBuf,
     ) -> mpsc::UnboundedReceiver<StreamFrame> {
         let (tx, rx) = mpsc::unbounded_channel::<StreamFrame>();
         let me = self.clone();
         let sid = session_id.into();
         let input = input.into();
         tokio::spawn(async move {
-            me.run_session(&tx, &sid, &input, attachments, options, cancel_rx).await;
+            me.run_session(&tx, &sid, &input, attachments, options, cancel_rx, root).await;
         });
         rx
     }
@@ -360,8 +395,9 @@ impl Agent {
         session_id: &str,
         input: &str,
         attachments: Vec<Attachment>,
-        options: CallOptions,
+        mut options: CallOptions,
         mut cancel_rx: tokio::sync::watch::Receiver<bool>,
+        root: PathBuf,
     ) {
         let start = std::time::Instant::now();
         let read_only = options.read_only; // 单实例多会话并发不能放实例字段（对齐 Java 注释）
@@ -665,10 +701,121 @@ impl Agent {
                             let msg = format!("错误：扩展拦截了工具调用：{}", ev.veto_reason.unwrap_or_default());
                             outcomes.push((id, msg.clone(), msg));
                         } else {
-                            plans.push(ExecPlan { id, tool_name, tool: tool.unwrap(), exec_args: ev.args });
+                            let mut skip = false;
+                            // ── ask_user 反问（表单卡）：不走真实执行，挂起等用户应答，答案作为工具结果回注 ──
+                            if tool_name == "ask_user" {
+                                let question = ev.args.get("question").and_then(|v| v.as_str()).unwrap_or("（模型未提供问题）").to_string();
+                                let options: Vec<String> = ev.args.get("options").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+                                let rid = uuid::Uuid::new_v4().to_string();
+                                let (answer_tx, answer_rx) = tokio::sync::oneshot::channel::<String>();
+                                crate::service::permission::register(
+                                    session_id,
+                                    &rid,
+                                    crate::service::permission::PendingInteraction {
+                                        kind: "ask".into(),
+                                        tool: "ask_user".into(),
+                                        path: String::new(),
+                                        detail: question.clone(),
+                                        sender: answer_tx,
+                                    },
+                                );
+                                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                                    response_type: "interaction_request".into(),
+                                    interaction: Some(json!({
+                                        "id": rid,
+                                        "kind": "ask",
+                                        "tool": "ask_user",
+                                        "question": question,
+                                        "options": options,
+                                    })),
+                                    ..Default::default()
+                                }));
+                                let answer = tokio::select! {
+                                    r = answer_rx => match r { Ok(v) => format!("用户的回答：{}", v), Err(_) => "（用户未应答）".to_string() },
+                                    _ = wait_stop_true(&mut cancel_rx) => "（用户已停止本轮）".to_string(),
+                                    _ = tokio::time::sleep(std::time::Duration::from_secs(600)) => "（用户暂时不在，请基于已有信息继续，不要再反问）".to_string(),
+                                };
+                                let ap = AgentStep::approval(format!("反问 · {} — {}", question, answer));
+                                all_steps.push(ap.clone());
+                                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                                    response_type: "step".into(),
+                                    steps: vec![ap],
+                                    ..Default::default()
+                                }));
+                                outcomes.push((id.clone(), answer.clone(), answer));
+                                skip = true;
+                            }
+                            // ── 权限审批（每次询问档：写类/删除/bash 每次审批卡；完全访问：放行）──
+                            // 文件工具无工作区边界（绝对路径原生支持），权限门控是唯一闸门
+                            let is_write = matches!(tool_name.as_str(), "write" | "edit" | "delete");
+                            if options.perm == Perm::Ask && !read_only && (is_write || tool_name == "bash") {
+                                let rid = uuid::Uuid::new_v4().to_string();
+                                let display = ev.args.get("file_path").or_else(|| ev.args.get("path")).or_else(|| ev.args.get("command")).and_then(|v| v.as_str()).map(|s| s.to_string()).unwrap_or_else(|| tool_name.clone());
+                                let (answer_tx, answer_rx) = tokio::sync::oneshot::channel::<String>();
+                                crate::service::permission::register(
+                                    session_id,
+                                    &rid,
+                                    crate::service::permission::PendingInteraction {
+                                        kind: if tool_name == "bash" { "bash".into() } else { "file".into() },
+                                        tool: tool_name.clone(),
+                                        path: display.clone(),
+                                        detail: String::new(),
+                                        sender: answer_tx,
+                                    },
+                                );
+                                // 审批卡：前端消息流内渲染，点选后 POST /api/chat/interact 应答
+                                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                                    response_type: "interaction_request".into(),
+                                    interaction: Some(json!({
+                                        "id": rid,
+                                        "kind": if tool_name == "bash" { "bash" } else { "file" },
+                                        "tool": tool_name,
+                                        "path": display,
+                                        "op": if is_write { "write" } else { "execute" },
+                                    })),
+                                    ..Default::default()
+                                }));
+                                // 挂起等待（select 三路）：应答 / 用户停止 / 600s 超时；SSE 断开不误判取消
+                                let decision = tokio::select! {
+                                    r = answer_rx => { eprintln!("[sandbox] 挂起完成：answer_rx 臂"); match r { Ok(v) => v, Err(_) => "deny".to_string() } },
+                                    _ = wait_stop_true(&mut cancel_rx) => { eprintln!("[sandbox] 挂起完成：停止信号臂"); "deny".to_string() },
+                                    _ = tokio::time::sleep(std::time::Duration::from_secs(600)) => { eprintln!("[sandbox] 挂起完成：600s 超时臂"); "审批超时".to_string() },
+                                };
+                                    let answer = decision;
+                                let decision_text = match answer.as_str() {
+                                    "allow" => "允许一次",
+                                    "allow_full" => "完全允许（不再询问）",
+                                    _ => "拒绝",
+                                };
+                                let ap = AgentStep::approval(format!("权限审批 · {} — {}", display, decision_text));
+                                all_steps.push(ap.clone());
+                                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                                    response_type: "step".into(),
+                                    steps: vec![ap],
+                                    ..Default::default()
+                                }));
+                                match answer.as_str() {
+                                    "allow" => {}
+                                    "allow_full" => options.perm = Perm::Full,
+                                    _ => {
+                                        let msg = format!("用户{}了本次操作。", decision_text);
+                                        outcomes.push((id.clone(), msg.clone(), msg));
+                                        skip = true;
+                                    }
+                                }
+                            }
+                            if !skip {
+                                plans.push(ExecPlan { id, tool_name, tool: tool.unwrap(), exec_args: ev.args });
+                            }
                         }
                     }
                 }
+            }
+
+            // 挂起期间用户停止 → 部分产出落盘后收尾（不再执行本批工具）
+            if *cancel_rx.borrow() {
+                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                return;
             }
 
             // ── 执行：全只读且 ≥2 → 并发（join_all）；含写类或单条 → 串行保语义 ──
@@ -729,6 +876,12 @@ impl Agent {
                 }));
 
                 messages.push(ChatMessage::tool(p.id.clone(), result_for_model));
+            }
+
+            // skip 类结果同样回注模型（此前 outcomes 只写不读=模型从未收到：
+            // 审批拒绝 / ask_user 反问应答 / veto 拦截 / 参数错误，均靠 tool_call_id 配对）
+            for (oid, model_text, _) in &outcomes {
+                messages.push(ChatMessage::tool(oid.clone(), model_text.clone()));
             }
 
             iteration += 1;
@@ -844,6 +997,7 @@ impl Agent {
             success: Some(true),
             error_message: None,
             fs_changes,
+            interaction: None,
         }));
     }
 

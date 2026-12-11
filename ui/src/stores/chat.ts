@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { getMessages } from '@/api/chat'
-import type { AgentStep, ChatMessage, FsChange, HistoryMessage, PendingAttachment, QueuedMessage } from '@/types'
+import type { AgentStep, ChatMessage, FsChange, HistoryMessage, InteractionRequest, PendingAttachment, QueuedMessage } from '@/types'
 
 /** 流式状态机状态（idle→connecting→streaming→answering→idle；error 终态可重入） */
 export type StreamStatus = 'idle' | 'connecting' | 'streaming' | 'answering' | 'error'
@@ -24,10 +24,12 @@ export interface StreamState {
   fsChanges: FsChange[]
   /** 深度思考流式缓冲（reasoning_delta 实时增量；REASONING 步骤落位即清空交接） */
   reasoningLive: string
+  /** 待应答交互（审批卡/反问卡）：非空时消息流内渲染交互卡，应答后清空 */
+  interaction: InteractionRequest | null
 }
 
 export function emptyStreamState(): StreamState {
-  return { status: 'idle', msgId: '', steps: [], fullAnswer: '', plainBubble: false, userMessage: '', error: null, compressBatch: null, fsChanges: [], reasoningLive: '' }
+  return { status: 'idle', msgId: '', steps: [], fullAnswer: '', plainBubble: false, userMessage: '', error: null, compressBatch: null, fsChanges: [], reasoningLive: '', interaction: null }
 }
 
 const EMPTY_STREAM: StreamState = emptyStreamState()

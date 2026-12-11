@@ -16,8 +16,10 @@ export interface OpenStreamOptions {
   model?: string
   /** 非空走 POST fetch 通道，否则走 GET EventSource */
   attachmentIds?: string[]
-  /** 只读问答模式：仅查询类工具可用（GET 走 query 参数，POST 走 body 字段） */
+  /** 只读问答：仅查询类工具可用 */
   readOnly?: boolean
+  /** 读写权限三档（仅操作模式生效）：sandbox（默认）/ ask_every / full（GET 走 query 参数，POST 走 body 字段） */
+  perm?: string
   /** 重生成：不新增用户消息，从历史尾（失败轮的用户消息）直接续跑（恒走 POST） */
   regenerate?: boolean
   signal?: AbortSignal
@@ -74,6 +76,7 @@ function openEventSource(opts: OpenStreamOptions, onFrame: (frame: StreamFrame) 
   const params = new URLSearchParams({ sessionId: opts.sessionId, message: opts.message })
   if (opts.model) params.set('model', opts.model)
   if (opts.readOnly) params.set('readOnly', 'true')
+  if (opts.perm) params.set('perm', opts.perm)
   const es = new EventSource(`/api/chat/stream?${params.toString()}`)
 
   let finished = false
@@ -129,6 +132,7 @@ function openPostStream(opts: OpenStreamOptions, onFrame: (frame: StreamFrame) =
           model: opts.model,
           attachmentIds: opts.attachmentIds,
           readOnly: opts.readOnly ?? false,
+          perm: opts.perm,
           regenerate: opts.regenerate ?? false,
         }),
         signal,

@@ -48,3 +48,8 @@ export function getTokenStats(days = 30): Promise<TokenStat[]> {
 export function getContextInfo(sessionId: string): Promise<ContextInfo> {
   return http.get(`/api/chat/context?sessionId=${encodeURIComponent(sessionId)}`)
 }
+
+/** 审批卡/反问卡应答：恢复挂起的 ReAct 循环 */
+export function interact(sessionId: string, requestId: string, action: string): Promise<{ resolved: boolean }> {
+  return http.post('/api/chat/interact', { sessionId, requestId, action })
+}

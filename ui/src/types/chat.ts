@@ -1,5 +1,5 @@
 /** 后端 AgentStep.StepType 枚举序列化名 */
-export type StepType = 'THOUGHT' | 'ACTION' | 'OBSERVATION' | 'ANSWER' | 'ERROR' | 'COMPRESS' | 'STOPPED' | 'REASONING'
+export type StepType = 'THOUGHT' | 'ACTION' | 'OBSERVATION' | 'ANSWER' | 'ERROR' | 'COMPRESS' | 'STOPPED' | 'REASONING' | 'APPROVAL'
 
 /** Agent 执行步骤（SSE step 事件与历史消息 steps 共用同一结构） */
 export interface AgentStep {
@@ -13,9 +13,24 @@ export interface AgentStep {
 }
 
 /** SSE JSON 负载（后端 AgentResponse 的 fastjson 序列化） */
+/** 交互挂起请求（审批卡数据源：工具越界/bash/ask_user 反问时循环暂停等待应答） */
+export interface InteractionRequest {
+  id: string
+  /** file=文件写入 | bash=命令执行 | ask=模型反问 */
+  kind: 'file' | 'bash' | 'ask' | string
+  tool: string
+  /** 文件绝对路径或 bash 命令文本 */
+  path: string
+  op: 'write' | 'read' | string
+  command: string
+  /** kind=ask 反问卡：问题与候选选项 */
+  question?: string
+  options?: string[]
+}
+
 export interface StreamEvent {
-  /** answer=全量快照（收尾/撤回）；answer_delta=增量追加（主通道）；step=步骤；stopped=用户停止收尾 */
-  responseType: 'step' | 'answer' | 'answer_delta' | 'stopped' | 'reasoning_delta'
+  /** answer=全量快照（收尾/撤回）；answer_delta=增量追加（主通道）；step=步骤；stopped=用户停止收尾；reasoning_delta=深度思考增量；interaction_request=交互挂起（审批卡/反问卡） */
+  responseType: 'step' | 'answer' | 'answer_delta' | 'stopped' | 'reasoning_delta' | 'interaction_request'
   /** responseType=answer 时的最终答案 */
   answer?: string
   /** responseType=step 时为单元素数组 */
@@ -26,6 +41,8 @@ export interface StreamEvent {
   usage?: Record<string, number>
   /** responseType=answer 收尾快照时的回合级工作区 diff */
   fsChanges?: FsChange[]
+  /** responseType=interaction_request 时的交互请求（审批卡/反问卡） */
+  interaction?: InteractionRequest
 }
 
 /** 会话上下文视图数据（输入框信号条，GET /api/chat/context） */

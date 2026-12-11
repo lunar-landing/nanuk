@@ -30,7 +30,7 @@ const paths: Record<string, string> = {
   terminal: '<path d="M5.5 7.5 10 12l-4.5 4.5M12.5 16.5H18"/>',
   // ── 导航与视图 ──
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M15.8 15.8 20.5 20.5"/>',
-  refresh: '<path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01M20.5 3.5v5.2h-5.2"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 15-6.706L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.706L3 16"/><path d="M3 21v-5h5"/>',
   panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
   list: '<path d="M9 6.5h10.5M9 12h10.5M9 17.5h10.5M5 6.5h.01M5 12h.01M5 17.5h.01"/>',
   'chevron-down': '<path d="m7 10 5 5 5-5"/>',
@@ -69,6 +69,7 @@ const paths: Record<string, string> = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   'circle-x': '<circle cx="12" cy="12" r="8.5"/><path d="m9.3 9.3 5.4 5.4M14.7 9.3l-5.4 5.4"/>',
   'triangle-alert': '<path d="M12 4 2.8 19.8h18.4L12 4z"/><path d="M12 10v4.2M12 17.3h.01"/>',
+  'help-circle': '<circle cx="12" cy="12" r="9.2"/><path d="M9.2 9.2a2.8 2.8 0 1 1 4.3 2.35c-.8.5-1.5 1-1.5 2.05"/><path d="M12 17.2h.01"/>',
   'circle-alert': '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v5M12 16.3h.01"/>',
   'circle-info': '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8h.01"/>',
   spinner: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/>',
