@@ -16,7 +16,7 @@ const IMG_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif"];
 
 pub fn run_repl(workspace: PathBuf, serve: ServeClient) -> anyhow::Result<()> {
     let Some(current) = serve.current_model_name() else {
-        anyhow::bail!("错误: 未配置模型，请先运行 'pharos init' 初始化配置");
+        anyhow::bail!("错误: 未配置模型，请先运行 'nanook init' 初始化配置");
     };
     let _ = current;
     print_welcome(workspace.as_path(), &serve);
@@ -115,7 +115,7 @@ pub fn run_repl(workspace: PathBuf, serve: ServeClient) -> anyhow::Result<()> {
 
 fn print_welcome(workspace: &Path, serve: &ServeClient) {
     println!();
-    println!(" Pharos CLI");
+    println!(" Nanook CLI");
     println!();
     println!(" Workspace : {}", workspace.to_string_lossy());
     println!();

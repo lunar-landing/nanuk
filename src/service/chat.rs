@@ -130,7 +130,7 @@ impl ChatService {
         let cfg = self.config()?;
         let model = cfg
             .create_default_model()?
-            .ok_or_else(|| anyhow!("未配置模型，请先运行 'pharos init' 初始化配置"))?;
+            .ok_or_else(|| anyhow!("未配置模型，请先运行 'nanook init' 初始化配置"))?;
         let model_arc = Arc::new(model);
 
         let registry = Arc::new(ToolRegistry::new());
@@ -196,8 +196,8 @@ impl ChatService {
             }
         }
 
-        // 系统提示词基准：项目级 .pharos/AGENT.md（旧项目回退 .qualia/AGENT.md）→ 全局 AGENT.md 覆盖
-        let mut base = std::fs::read_to_string(self.root.join(".pharos").join("AGENT.md"))
+        // 系统提示词基准：项目级 .nanook/AGENT.md（旧项目回退 .qualia/AGENT.md）→ 全局 AGENT.md 覆盖
+        let mut base = std::fs::read_to_string(self.root.join(".nanook").join("AGENT.md"))
             .or_else(|_| std::fs::read_to_string(self.root.join(".qualia").join("AGENT.md")))
             .unwrap_or_default();
         if let Some(global) = config::read_global_agent_md() {
@@ -885,7 +885,7 @@ mod ws_block_tests {
 
     #[test]
     fn workspace_block_lists_root_and_entries() {
-        let dir = std::env::temp_dir().join(format!("pharos_ws_block_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nanook_ws_block_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("README.md"), "x").unwrap();

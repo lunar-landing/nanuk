@@ -51,7 +51,7 @@ async fn serve_index() -> Response {
             .into_response(),
         Err(_) => (
             StatusCode::OK,
-            Html("<h1>Pharos</h1><p>前端未构建：请先在 ui/ 下执行 npm run build。</p>".to_string()),
+            Html("<h1>Nanook</h1><p>前端未构建：请先在 ui/ 下执行 npm run build。</p>".to_string()),
         )
             .into_response(),
     }
@@ -165,7 +165,7 @@ pub async fn start(workspace: Option<std::path::PathBuf>, port: u16) -> Result<(
     println!("Workspace: {}", service::current_workspace().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "未指定（请在页面中选择）".into()));
     println!("端口: {}", port);
     println!();
-    println!("Pharos 已启动：http://localhost:{}", port);
+    println!("Nanook 已启动：http://localhost:{}", port);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, build_router()).await?;

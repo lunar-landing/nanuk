@@ -69,7 +69,7 @@ impl TuiApp {
 
     pub fn run(&mut self) -> anyhow::Result<()> {
         let Some(current) = self.serve.current_model_name() else {
-            anyhow::bail!("错误: 未配置模型，请先运行 'pharos init' 初始化配置");
+            anyhow::bail!("错误: 未配置模型，请先运行 'nanook init' 初始化配置");
         };
         println!();
         for art in WELCOME_ART {
@@ -77,7 +77,7 @@ impl TuiApp {
         }
         println!();
         println!(
-            " {}PHAROS · TUI{}{} ── {} tools · {}{}",
+            " {}NANOOK · TUI{}{} ── {} tools · {}{}",
             ACCENT,
             RESET,
             DIM,
@@ -96,7 +96,7 @@ impl TuiApp {
             Ok(h) => reedline::Reedline::create().with_history(Box::new(h)),
             Err(_) => reedline::Reedline::create(),
         };
-        let prompt = PharosPrompt;
+        let prompt = NanookPrompt;
         while in_tui {
             match editor.read_line(&prompt) {
                 Ok(reedline::Signal::Success(line)) => {
@@ -555,9 +555,9 @@ impl TuiApp {
 }
 
 /// 提示符（❯ 主题色由 reedline 终端样式接管，形态与 Java LineReader "❯ " 一致）
-struct PharosPrompt;
+struct NanookPrompt;
 
-impl reedline::Prompt for PharosPrompt {
+impl reedline::Prompt for NanookPrompt {
     fn render_prompt_left(&self) -> std::borrow::Cow<str> {
         std::borrow::Cow::Borrowed("❯ ")
     }

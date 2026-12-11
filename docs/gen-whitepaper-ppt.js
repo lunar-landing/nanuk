@@ -55,7 +55,7 @@ function header(s, num, title, sub) {
   squiggle(s, 0.88, 1.66, 3.2);
   // 页脚
   s.addShape("rect", { x: 0.85, y: 7.08, w: 11.6, h: 0.015, fill: { color: FADE } });
-  s.addText("Pharos 产品白皮书 · 思考笔记", { x: 0.85, y: 7.14, w: 4.5, h: 0.3, fontSize: 10, color: GRAY, fontFace: FONT });
+  s.addText("Nanook 产品白皮书 · 思考笔记", { x: 0.85, y: 7.14, w: 4.5, h: 0.3, fontSize: 10, color: GRAY, fontFace: FONT });
   s.addText(num, { x: 11.3, y: 7.14, w: 1.15, h: 0.3, fontSize: 10, color: GRAY, align: "right", fontFace: "Segoe UI" });
 }
 
@@ -86,7 +86,7 @@ s.addText("数据不出本机 →", { x: 2.2, y: 2.1, w: 1.8, h: 0.6, fontSize: 
 arrow(s, 2.6, 2.75, 1.4);
 s.addText("← 四种形态", { x: 9.7, y: 5.0, w: 1.8, h: 0.5, fontSize: 13, color: GRAY, fontFace: FONT });
 
-s.addText("Pharos 产品白皮书", { x: 0, y: 4.35, w: 13.333, h: 1.0, align: "center", fontSize: 50, bold: true, color: INK, fontFace: FONT });
+s.addText("Nanook 产品白皮书", { x: 0, y: 4.35, w: 13.333, h: 1.0, align: "center", fontSize: 50, bold: true, color: INK, fontFace: FONT });
 s.addShape("rect", { x: 4.15, y: 5.42, w: 5.0, h: 0.16, fill: { color: HL } }); // 荧光笔划线
 s.addText("本地优先的 AI 编码助手 · Rust 单二进制", { x: 0, y: 5.55, w: 13.333, h: 0.5, align: "center", fontSize: 19, color: INK, fontFace: FONT });
 s.addText("ReAct 智能体 × MCP 工具链 ｜ 一套后端 · 四种形态：桌面 / Web / TUI / CLI", { x: 0, y: 6.1, w: 13.333, h: 0.42, align: "center", fontSize: 13, color: GRAY, fontFace: FONT });
@@ -131,7 +131,7 @@ s.addText("※ 关键取舍", { x: 10.9, y: 2.2, w: 1.5, h: 0.4, fontSize: 12, c
 // ── 4 设计原则 ───────────────────────────────────────
 s = pptx.addSlide(); header(s, "01", "三条设计原则", "贯穿全部形态的取舍标准");
 const principles = [
-  ["本地优先", "数据全部落在 ~/.pharos/，无云端依赖；前端资源 npm 本地化，无 CDN 请求；桌面版完全离线可用。", "①"],
+  ["本地优先", "数据全部落在 ~/.nanook/，无云端依赖；前端资源 npm 本地化，无 CDN 请求；桌面版完全离线可用。", "①"],
   ["一套后端", "桌面 / Web / TUI / CLI 四种形态共用同一个 Rust 后端；终端形态经 ServeManager 自动拉起常驻服务，走 HTTP/SSE。", "②"],
   ["可观测", "ReAct 循环每一步、上下文压缩、流式输出全部经 SSE 实时呈现，智能体的每次思考与工具调用都可被看见。", "③"],
 ];
@@ -199,10 +199,10 @@ s.addText("运行时底座：Tokio 异步运行时 + Axum 0.8 HTTP 服务 + reqw
 // ── 8 四种形态 ───────────────────────────────────────
 s = pptx.addSlide(); header(s, "04", "一套后端 · 四种形态", "同一智能体，四种入口");
 const forms = [
-  ["serve", "默认", "pharos", "REST/SSE API + Web 页面 + 定时任务调度常驻服务"],
-  ["TUI", "终端", "pharos --tui", "终端交互界面，输出排版对齐 Java 版 TUI"],
-  ["CLI", "命令", "pharos --cli", "交互式 REPL，进程内直驱智能体"],
-  ["桌面", "Desktop", "pharos-desktop", "Tauri 2 壳：窗口 + WebView 内嵌 serve 与页面"],
+  ["serve", "默认", "nanook", "REST/SSE API + Web 页面 + 定时任务调度常驻服务"],
+  ["TUI", "终端", "nanook --tui", "终端交互界面，输出排版对齐 Java 版 TUI"],
+  ["CLI", "命令", "nanook --cli", "交互式 REPL，进程内直驱智能体"],
+  ["桌面", "Desktop", "nanook-desktop", "Tauri 2 壳：窗口 + WebView 内嵌 serve 与页面"],
 ];
 // 后端汇聚示意：中央圆 + 虚线
 s.addShape("ellipse", { x: 5.97, y: 3.55, w: 1.4, h: 1.4, fill: { color: PAPER, transparency: 100 }, line: { color: INK, width: 1.2, dashType: "dash" } });
@@ -220,7 +220,7 @@ forms.forEach((f, i) => {
 // ── 9 数据与安全 ─────────────────────────────────────
 s = pptx.addSlide(); header(s, "05", "数据与安全", "你的代码和密钥只留在本机");
 const sec = [
-  ["本地数据根 ~/.pharos/", "config.json（厂商/Key/参数）、AGENT.md、skills/、sessions/、workspaces/，结构清晰、可备份可迁移。", "🗂"],
+  ["本地数据根 ~/.nanook/", "config.json（厂商/Key/参数）、AGENT.md、skills/、sessions/、workspaces/，结构清晰、可备份可迁移。", "🗂"],
   ["密钥不出本机", "API Key 仅写入本地 config.json，界面展示一律脱敏。", "🔑"],
   ["零遥测 · 零中转", "对话与产物全部本地存储，无遥测、无云端中转；模型调用直连所选厂商端点。", "🛡"],
   ["平滑迁移", "旧版 ~/.qualia/code 数据首次运行时一次性合并迁移（仅当目标项缺失时复制）。", "↻"],
@@ -239,13 +239,13 @@ s.addText("$ 终端", { x: 1.2, y: 2.1, w: 3, h: 0.35, fontSize: 12, color: GRAY
 s.addShape("rect", { x: 1.2, y: 2.5, w: 10.9, h: 0.015, fill: { color: FADE } });
 s.addText([
   { text: "# 1. 构建与初始化", options: { color: GRAY, breakLine: true } },
-  { text: "git clone https://gitee.com/lunarlanding/pharos.git", options: { breakLine: true } },
-  { text: "cd pharos && cargo build --release", options: { breakLine: true } },
-  { text: "./target/release/pharos init    # 选厂商 + 填 API Key + 定模型", options: { breakLine: true, paraSpaceAfter: 12 } },
+  { text: "git clone https://gitee.com/lunarlanding/nanook.git", options: { breakLine: true } },
+  { text: "cd nanook && cargo build --release", options: { breakLine: true } },
+  { text: "./target/release/nanook init    # 选厂商 + 填 API Key + 定模型", options: { breakLine: true, paraSpaceAfter: 12 } },
   { text: "# 2. 启动（默认 serve 模式）", options: { color: GRAY, breakLine: true } },
-  { text: "./target/release/pharos         # 打开 http://localhost:9090", options: { breakLine: true, paraSpaceAfter: 12 } },
+  { text: "./target/release/nanook         # 打开 http://localhost:9090", options: { breakLine: true, paraSpaceAfter: 12 } },
   { text: "# 3. 终端形态", options: { color: GRAY, breakLine: true } },
-  { text: "./target/release/pharos --tui   # 或 --cli", options: {} },
+  { text: "./target/release/nanook --tui   # 或 --cli", options: {} },
 ], { x: 1.25, y: 2.65, w: 10.9, h: 3.5, fontSize: 14.5, fontFace: MONO, color: INK, valign: "top" });
 s.addText("环境要求：Rust stable（edition 2021）；前端 / 桌面包构建需 Node.js ^20.19.0 || >=22.12.0；桌面安装包经 cargo tauri build 产出 msi / nsis", { x: 0.9, y: 6.45, w: 11.5, h: 0.45, fontSize: 11.5, color: GRAY, fontFace: FONT });
 
@@ -292,10 +292,10 @@ s.addShape("triangle", { x: 6.42, y: 1.5, w: 0.9, h: 1.1, fill: { color: PAPER }
 s.addShape("triangle", { x: 6.75, y: 1.25, w: 0.26, h: 0.28, fill: { color: INK } });
 s.addShape("triangle", { x: 4.1, y: 1.2, w: 2.4, h: 0.7, fill: { color: HL }, rotate: 12 });
 s.addShape("triangle", { x: 7.0, y: 1.2, w: 2.4, h: 0.7, fill: { color: HL }, rotate: 348 });
-s.addText("Pharos", { x: 0, y: 3.0, w: 13.333, h: 1.0, align: "center", fontSize: 48, bold: true, color: INK, fontFace: "Segoe UI", charSpacing: 6 });
+s.addText("Nanook", { x: 0, y: 3.0, w: 13.333, h: 1.0, align: "center", fontSize: 48, bold: true, color: INK, fontFace: "Segoe UI", charSpacing: 6 });
 s.addShape("rect", { x: 5.35, y: 4.08, w: 2.65, h: 0.16, fill: { color: HL } });
 s.addText("为本地而生的 AI 编码助手", { x: 0, y: 4.2, w: 13.333, h: 0.6, align: "center", fontSize: 21, color: INK, fontFace: FONT });
 s.addText("— 谢谢观看 · 完 —", { x: 0, y: 5.0, w: 13.333, h: 0.5, align: "center", fontSize: 15, color: GRAY, fontFace: FONT });
-s.addText("gitee.com/lunarlanding/pharos · Apache 2.0", { x: 0, y: 6.6, w: 13.333, h: 0.4, align: "center", fontSize: 12, color: FADE, fontFace: "Segoe UI" });
+s.addText("gitee.com/lunarlanding/nanook · Apache 2.0", { x: 0, y: 6.6, w: 13.333, h: 0.4, align: "center", fontSize: 12, color: FADE, fontFace: "Segoe UI" });
 
-pptx.writeFile({ fileName: "docs/Pharos-产品白皮书.pptx" }).then(f => console.log("OK " + f));
+pptx.writeFile({ fileName: "docs/Nanook-产品白皮书.pptx" }).then(f => console.log("OK " + f));

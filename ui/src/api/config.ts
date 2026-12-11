@@ -47,7 +47,7 @@ export function searchMarketSkills(query: string): Promise<MarketSkillInfo[]> {
   return http.get(`/api/config/skills/market/search?q=${encodeURIComponent(query)}`)
 }
 
-/** 从技能市场安装技能（GitHub 技能包 → ~/.pharos/skills/） */
+/** 从技能市场安装技能（GitHub 技能包 → ~/.nanook/skills/） */
 export function installMarketSkill(id: string): Promise<{ success: boolean; name: string; message: string }> {
   return http.post('/api/config/skills/market/install', { id })
 }
@@ -62,7 +62,7 @@ export function getSkillDetail(dir: string): Promise<SkillDetail> {
   return http.get(`/api/config/skills/${encodeURIComponent(dir)}/detail`)
 }
 
-/** 读取全局系统提示词（~/.pharos/AGENT.md）；exists=false 时 content 为空 */
+/** 读取全局系统提示词（~/.nanook/AGENT.md）；exists=false 时 content 为空 */
 export function getAgentMd(): Promise<{ exists: boolean; content: string; defaultPrompt: string }> {
   return http.get('/api/config/agent-md')
 }

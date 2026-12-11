@@ -64,7 +64,7 @@ impl ServeManager {
                 return Ok(());
             }
         }
-        Err(anyhow!("serve 启动超时（60s），请查看 ~/.pharos/serve.log"))
+        Err(anyhow!("serve 启动超时（60s），请查看 ~/.nanook/serve.log"))
     }
 }
 
@@ -145,7 +145,7 @@ impl ServeClient {
     pub fn upload_attachment(&self, session_id: &str, file: &Path) -> Result<String> {
         let bytes = std::fs::read(file)?;
         let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
-        let boundary = "----pharos-boundary-7d1a2c";
+        let boundary = "----nanook-boundary-7d1a2c";
         let mut body: Vec<u8> = Vec::new();
         body.extend_from_slice(format!("--{}\r\nContent-Disposition: form-data; name=\"sessionId\"\r\n\r\n{}\r\n", boundary, session_id).as_bytes());
         body.extend_from_slice(

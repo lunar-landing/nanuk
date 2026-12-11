@@ -65,7 +65,7 @@ impl McpClient {
                     "params": {
                         "protocolVersion": PROTOCOL_VERSION,
                         "capabilities": {},
-                        "clientInfo": {"name": "pharos-rs", "version": crate::VERSION}
+                        "clientInfo": {"name": "nanook-rs", "version": crate::VERSION}
                     }
                 });
                 let (resp, session) = client.http_rpc_raw(&init).await?;
@@ -131,7 +131,7 @@ impl McpClient {
             "params": {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": {"name": "pharos-rs", "version": crate::VERSION}
+                "clientInfo": {"name": "nanook-rs", "version": crate::VERSION}
             }
         });
         let resp = self.stdio_rpc(&init).await?;

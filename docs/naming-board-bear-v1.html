@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>命名榜 · 北极熊 logo 同源 · Nanook</title>
+<style>
+:root {
+    --bg-app: #080a10;
+    --bg-pop: #12151c;
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --border-color: rgba(255, 255, 255, 0.05);
+    --border-line-2: rgba(255, 255, 255, 0.1);
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
+    --green: #7ee787;
+    --green-deep: #4aad80;
+    --info: #60a5fa;
+    --amber: #f5b87e;
+}
+body.light {
+    --bg-app: #ffffff;
+    --bg-pop: #ffffff;
+    --bg-hover: rgba(31, 35, 40, 0.04);
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #8c959f;
+    --border-color: #d0d7de;
+    --border-line-2: #b6c0ca;
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
+    --green: #0f7b4f;
+    --green-deep: #0f7b4f;
+    --info: #2f6fd0;
+    --amber: #b45309;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: var(--bg-app); color: var(--text-primary);
+    font-family: 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; padding: 40px 48px 80px; transition: background .25s, color .25s;
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.meta { font-size: 12.5px; color: var(--text-secondary); }
+.theme-toggle { margin-left: auto; display: flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.theme-toggle button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--bg-hover); color: var(--text-primary); }
+.note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.8; margin-bottom: 28px; max-width: 820px; }
+.note b { color: var(--green); font-weight: 600; }
+
+.grp-head { display: flex; align-items: baseline; gap: 12px; margin: 30px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color); }
+.grp-tag { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.grp-sub { font-size: 11.5px; color: var(--text-muted); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.card {
+    border: 1px solid var(--border-color); border-radius: 10px; padding: 13px 15px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop);
+}
+.card.top { border-color: var(--green-deep); }
+.nm-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; }
+.nm { font-size: 17px; font-weight: 700; letter-spacing: .3px; color: var(--text-primary); }
+.nm-row .cn { font-size: 11px; color: var(--text-muted); }
+.badge {
+    font-size: 10px; padding: 2px 8px; border-radius: 5px; letter-spacing: .5px;
+    border: 1px solid var(--green-deep); color: var(--green);
+}
+.badge.gold { background: color-mix(in srgb, var(--green) 12%, transparent); font-weight: 600; }
+.badge.warn { border-color: var(--amber); color: var(--amber); }
+.src { font-size: 12px; color: var(--text-secondary); line-height: 1.65; }
+.meta2 { margin-top: 6px; display: flex; gap: 14px; font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
+.meta2 .ok { color: var(--green); }
+.meta2 .mid { color: var(--amber); }
+.meta2 .bad { color: var(--amber); }
+.card.dead { opacity: 0.55; }
+.card.dead .nm { text-decoration: line-through; text-decoration-color: var(--amber); }
+.pron { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+.todo {
+    margin-top: 30px; border: 1px solid var(--border-color); border-radius: 10px;
+    background: var(--bg-pop); padding: 14px 18px; max-width: 820px;
+}
+.todo .h { font-size: 13px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+.todo .b { font-size: 12px; color: var(--text-secondary); line-height: 1.9; }
+.foot { margin-top: 26px; font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="head">
+    <h1>命名榜 · 与北极熊 logo 同源</h1>
+    <div class="meta">Nanook 换名 · 三批 15 案 · 词源轴全扫 · 夜间/日间可切</div>
+    <div class="theme-toggle">
+        <button class="on" id="tNight">夜间</button>
+        <button id="tLight">日间</button>
+    </div>
+</div>
+<p class="note">方向：logo = 黑白极简北极熊，名称与它<b>意义同源</b>（熊本义 / 熊的家园 / 熊的天上）。冲突核查覆盖 AI 工具赛道与 crates.io；<b>Polaris 因同赛道撞名三度已排除</b>（浙大开源 AI 科研智能体、Synopsys Polaris、Polaris AI）。三强：Nanook / Arcturus / Arktos。</p>
+
+<!-- 第一轴 -->
+<div class="grp-head"><span class="grp-tag">熊本义轴</span><span class="grp-sub">名字直接就是「熊」</span></div>
+<div class="grid">
+    <div class="card top">
+        <div class="nm-row"><span class="nm">Nanook</span><span class="cn">因纽特语</span><span class="badge gold">首推</span></div>
+        <div class="src">因纽特语「北极熊」本词——logo 即这个词。1922 年经典纪录片《北方的纳努克》同名，纯北极气质。</div>
+        <div class="meta2"><span class="ok">冲突：几乎无</span><span>独特性：全场最高</span></div>
+        <div class="pron">纳努克</div>
+    </div>
+    <div class="card top">
+        <div class="nm-row"><span class="nm">Arktos</span><span class="cn">希腊语</span><span class="badge gold">首推</span></div>
+        <div class="src">希腊语「熊」——Arctic（北极）的词源即它：北极 = 「熊之北」。一词焊死两个意象：熊 + 旧 Nanook 的「指引（北极星）」。</div>
+        <div class="meta2"><span class="ok">冲突：开发工具未见</span><span>词源叙事最强</span></div>
+        <div class="pron">阿克托斯</div>
+    </div>
+    <div class="card top">
+        <div class="nm-row"><span class="nm">Ursus</span><span class="cn">拉丁语（学名）</span><span class="badge">次推</span></div>
+        <div class="src">北极熊学名属名 <i>Ursus maritimus</i>——学名正统感。与 crates.io 的 ursa（加密库）不同拼写。</div>
+        <div class="meta2"><span class="ok">冲突：低</span><span>学术气质</span></div>
+        <div class="pron">乌尔苏斯</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Ursa</span><span class="cn">拉丁语</span></div>
+        <div class="src">「熊」，小熊座 Ursa Minor 即北极星所在——熊 + 星双意象。但与 crates.io ursa 加密库同名。</div>
+        <div class="meta2"><span class="mid">冲突：中（ursa crate）</span></div>
+        <div class="pron">乌尔萨</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Otso</span><span class="cn">芬兰语</span></div>
+        <div class="src">《卡勒瓦拉》圣熊敬称——芬兰旧俗直呼熊名冒犯，尊称之。短促独特。</div>
+        <div class="meta2"><span class="ok">冲突：低</span></div>
+        <div class="pron">奥特索</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Karhu</span><span class="cn">芬兰语</span></div>
+        <div class="src">芬兰语「熊」现成词，硬朗短促。</div>
+        <div class="meta2"><span class="mid">冲突：中（芬兰啤酒品牌）</span></div>
+        <div class="pron">卡尔胡</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Mishka</span><span class="cn">俄语昵称</span></div>
+        <div class="src">俄语「小熊」，1980 莫斯科奥运吉祥物——亲和路线，与极简黑白熊气质相符。</div>
+        <div class="meta2"><span class="mid">冲突：中低（童装品牌等）</span></div>
+        <div class="pron">米什卡</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Bern</span><span class="cn">德语</span></div>
+        <div class="src">德语「熊」，伯尔尼城旗即一只熊——欧洲熊文化正统；地名感偏强。</div>
+        <div class="meta2"><span class="mid">冲突：中低（地名）</span></div>
+        <div class="pron">伯恩</div>
+    </div>
+</div>
+
+<!-- 第二轴 -->
+<div class="grp-head"><span class="grp-tag">熊的守望轴</span><span class="grp-sub">熊 + 星：指引语义与旧 Nanook 灯塔同源</span></div>
+<div class="grid">
+    <div class="card top">
+        <div class="nm-row"><span class="nm">Arcturus</span><span class="cn">大角星</span><span class="badge gold">首推</span></div>
+        <div class="src">夜空第四亮星，希腊语原义「熊的守望者」（Arctouros）——真星名，熊 + 指引双意象再进一层。</div>
+        <div class="meta2"><span class="ok">冲突：中低（AMD GPU 代号，工具未见）</span></div>
+        <div class="pron">阿克图鲁斯</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Callisto</span><span class="cn">希腊神话</span></div>
+        <div class="src">被宙斯化为熊的仙女，大熊座神话本源——「logo 是她」，故事最浪漫。</div>
+        <div class="meta2"><span class="mid">冲突：中（Eclipse 3.2 代号等）</span></div>
+        <div class="pron">卡利斯托</div>
+    </div>
+    <div class="card dead">
+        <div class="nm-row"><span class="nm">Polaris</span><span class="cn">北极星</span><span class="badge warn">同赛道撞名</span></div>
+        <div class="src">语义最顺（灯塔→北极星）但 AI 工具赛道三度占用：浙大开源 AI 科研智能体 Polaris、Synopsys Polaris SAST、Polaris AI——排除。</div>
+        <div class="meta2"><span class="bad">冲突：高（同赛道）</span></div>
+        <div class="pron">—</div>
+    </div>
+</div>
+
+<!-- 第三轴 -->
+<div class="grp-head"><span class="grp-tag">极地家园轴</span><span class="grp-sub">熊的栖息地与冰雪</span></div>
+<div class="grid">
+    <div class="card">
+        <div class="nm-row"><span class="nm">Tundra</span><span class="cn">北极苔原</span></div>
+        <div class="src">熊的栖息地，开阔冷冽。</div>
+        <div class="meta2"><span class="mid">冲突：中</span></div>
+        <div class="pron">通德拉</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Siku</span><span class="cn">因纽特语「冰」</span></div>
+        <div class="src">三字母极短，好拼好念好敲命令（<span style="font-family:var(--mono)">siku serve</span>）。</div>
+        <div class="meta2"><span class="ok">冲突：低</span></div>
+        <div class="pron">西库</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Qannik</span><span class="cn">因纽特语「雪花」</span></div>
+        <div class="src">独特性极高。</div>
+        <div class="meta2"><span class="ok">冲突：极低</span></div>
+        <div class="pron">坎尼克</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Isbjorn</span><span class="cn">北欧语「冰熊」</span></div>
+        <div class="src">ísbjörn 直译即「北极熊」（去变音符可敲）——直白系最优。</div>
+        <div class="meta2"><span class="mid">冲突：中低</span></div>
+        <div class="pron">伊斯比约恩</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Boreas</span><span class="cn">北风神</span></div>
+        <div class="src">希腊北风神，极地寒风化身。</div>
+        <div class="meta2"><span class="mid">冲突：中（若干同名库）</span></div>
+        <div class="pron">波瑞阿斯</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Borealis</span><span class="cn">北极光</span></div>
+        <div class="src">aurora borealis，极地夜空意象，气质美但四音节偏长。</div>
+        <div class="meta2"><span class="ok">冲突：低占用</span></div>
+        <div class="pron">波瑞亚利斯</div>
+    </div>
+</div>
+
+<!-- 第四轴 -->
+<div class="grp-head"><span class="grp-tag">文学与星官轴</span><span class="grp-sub">第四批 · 著名熊形象与大熊座星官</span></div>
+<div class="grid">
+    <div class="card top">
+        <div class="nm-row"><span class="nm">Iorek</span><span class="cn">文学北极熊王</span><span class="badge">次推</span></div>
+        <div class="src">《黑暗物质三部曲》披甲熊王 Iorek Byrnison——文学史上最著名的北极熊形象之一：高贵、忠诚、臂力无双。气质与极简黑白熊极配。</div>
+        <div class="meta2"><span class="ok">冲突：低</span><span>故事感强</span></div>
+        <div class="pron">约雷克</div>
+    </div>
+    <div class="card top">
+        <div class="nm-row"><span class="nm">Dubhe</span><span class="cn">大熊座 α 星「天枢」</span><span class="badge gold">首推</span></div>
+        <div class="src">大熊座α星（北斗天枢），阿拉伯语词源即「熊」（dubb）——四字母、好敲命令（<span style="font-family:var(--mono)">dubhe serve</span>）、与 Arcturus 同为星官双雄。</div>
+        <div class="meta2"><span class="ok">冲突：极低</span><span>星名+熊本义</span></div>
+        <div class="pron">杜贝（DOO-bee）</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Merak</span><span class="cn">大熊座 β 星「天璇」</span></div>
+        <div class="src">阿拉伯语「熊之腰」——与 Dubhe 同为北斗指极星双璧。</div>
+        <div class="meta2"><span class="ok">冲突：低（merak 邮件服务器已死）</span></div>
+        <div class="pron">梅拉克</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Orson</span><span class="cn">法语熊名</span></div>
+        <div class="src">ursus 的法语演化，欧洲民间史诗《熊骑士瓦伦丁与奥尔松》的熊主角；奥逊·威尔斯带来文化底蕴。</div>
+        <div class="meta2"><span class="mid">冲突：中低（人名感）</span></div>
+        <div class="pron">奥尔森</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Bernard</span><span class="cn">日耳曼「熊之勇」</span></div>
+        <div class="src">bern（熊）+ hard（勇敢）——词源即「熊般勇猛」；但人名感最强。</div>
+        <div class="meta2"><span class="mid">冲突：中（人名）</span></div>
+        <div class="pron">伯纳德</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Taiga</span><span class="cn">泰加林</span></div>
+        <div class="src">北极熊活动南缘的针叶林带，寒带意象开阔。</div>
+        <div class="meta2"><span class="mid">冲突：中（Taiga.io 项目管理）</span></div>
+        <div class="pron">泰加</div>
+    </div>
+</div>
+
+<!-- 第五轴 -->
+<div class="grp-head"><span class="grp-tag">组合词轴 + 中文优先轴</span><span class="grp-sub">第五批 · 双关直给与中文文化底蕴</span></div>
+<div class="grid">
+    <div class="card top">
+        <div class="nm-row"><span class="nm">Frostbyte</span><span class="cn">组合词 · frost+byte</span><span class="badge gold">首推</span></div>
+        <div class="src">frost（霜冻）+ byte（字节），谐音 frostbite「冻伤」——「冻住的字节」：极地意象+字节双关一次到位，俏皮且开发者一看就懂。</div>
+        <div class="meta2"><span class="mid">冲突：中低（零星小公司）</span></div>
+        <div class="pron">弗罗斯特拜特</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Bearbyte</span><span class="cn">组合词 · bear+byte</span></div>
+        <div class="src">bear 与 byte 近音双关——「字节熊」，念起来像绕口令一样好记。</div>
+        <div class="meta2"><span class="ok">冲突：极低</span></div>
+        <div class="pron">贝尔拜特</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Polarbyte</span><span class="cn">组合词 · polar+byte</span></div>
+        <div class="src">「极地字节」——注意与 Rust 著名数据框库 Polars 保持距离（byte 后缀已区分）。</div>
+        <div class="meta2"><span class="mid">冲突：中低（Polars 近形）</span></div>
+        <div class="pron">波拉拜特</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">Codeclaw</span><span class="cn">组合词 · code+claw</span></div>
+        <div class="src">「代码之爪」——熊爪抓代码，力量感直给。</div>
+        <div class="meta2"><span class="ok">冲突：低</span></div>
+        <div class="pron">科德克劳</div>
+    </div>
+    <div class="card top">
+        <div class="nm-row"><span class="nm">北辰</span><span class="cn">中文优先 · Beichen</span><span class="badge gold">中文首推</span></div>
+        <div class="src">北极星古称，《论语》「譬如北辰，居其所而众星共之」——中文文化底蕴天花板；北极熊立于北辰之下。英文可配 Beichen 或 Northstar（后者占用多）。</div>
+        <div class="meta2"><span class="mid">冲突：中低（英文名侧拥挤）</span></div>
+        <div class="pron">北辰（中文品牌直接可用）</div>
+    </div>
+    <div class="card">
+        <div class="nm-row"><span class="nm">辰极</span><span class="cn">中文优先 · 更罕见的北极星古称</span></div>
+        <div class="src">北极星另一古称，罕见度高于北辰，重名更少；同样众星拱之的意象。</div>
+        <div class="meta2"><span class="ok">冲突：低</span></div>
+        <div class="pron">辰极</div>
+    </div>
+</div>
+
+<div class="todo">
+    <div class="h">拍板后的改名连带清单（一次迭代轮）</div>
+    <div class="b">Gitee 仓库名 → Cargo 包名/bin 名 → ~/.nanook 数据目录迁移（老用户设置不丢）→ 桌面 exe 与窗口标题 → TUI 头带 → README 与文档站 → favicon/brand 资产名 → 全站 i18n 产品名 → 关于页/品牌页。</div>
+</div>
+
+<div class="foot">拍板单词即执行；未拍板前 Nanook 名称全部保持不变。</div>
+
+<script>
+document.getElementById('tNight').onclick = () => { document.body.classList.remove('light'); setT('tNight') };
+document.getElementById('tLight').onclick = () => { document.body.classList.add('light'); setT('tLight') };
+function setT(id) {
+    document.getElementById('tNight').classList.toggle('on', id === 'tNight');
+    document.getElementById('tLight').classList.toggle('on', id === 'tLight');
+}
+</script>
+</body>
+</html>

@@ -20,7 +20,7 @@ function safeName(title: string): string {
  */
 export async function exportSessionMarkdown(sessionId: string, title: string): Promise<void> {
   const msgs = await getMessages(sessionId)
-  const lines: string[] = [`# ${title}`, '', `> 导出自 Pharos · ${fmtTime(Date.now())} · ${msgs.length} 条消息`, '']
+  const lines: string[] = [`# ${title}`, '', `> 导出自 Nanook · ${fmtTime(Date.now())} · ${msgs.length} 条消息`, '']
   for (const m of msgs) {
     const who = m.role === 'user' ? '用户' : '助手'
     const time = fmtTime(m.createdAt)

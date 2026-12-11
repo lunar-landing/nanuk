@@ -3,7 +3,7 @@
  * - 检测：任务 store 每次加载后做快照差分（最近一次运行时间+状态为键），
  *   键变化且落到终态 = 出现新的完成轮次；仅窗口不可见（最小化/遮挡）时弹系统 Toast，
  *   界面可见时静默更新快照不打扰。
- * - 点击：Rust 侧拉起主窗口并回发 pharos-notify-open（携带该轮 sessionId），
+ * - 点击：Rust 侧拉起主窗口并回发 nanook-notify-open（携带该轮 sessionId），
  *   此处跳转到对应会话（列表没有则先刷新；文件预览签让位聊天区；设置整栏关闭）。
  * 纯浏览器（serve 模式）无 Tauri 全局：检测与监听都静默跳过。
  */
@@ -109,7 +109,7 @@ export function startNotifyOpenListener() {
   const listen = tauri()?.event?.listen
   if (typeof listen !== 'function') return
   listening = true
-  void listen('pharos-notify-open', async (e: { payload?: string | null }) => {
+  void listen('nanook-notify-open', async (e: { payload?: string | null }) => {
     const sid = typeof e?.payload === 'string' ? e.payload : null
     if (!sid) return
     const sessionStore = useSessionStore()

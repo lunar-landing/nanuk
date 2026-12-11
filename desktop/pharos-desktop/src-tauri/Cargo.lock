@@ -2552,6 +2552,53 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
+name = "nanook"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "clap",
+ "cron",
+ "crossterm",
+ "encoding_rs",
+ "futures",
+ "glob",
+ "mime_guess",
+ "pdf-extract",
+ "reedline",
+ "regex",
+ "reqwest 0.12.28",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-stream",
+ "unicode-width",
+ "uuid",
+ "walkdir",
+ "zip",
+]
+
+[[package]]
+name = "nanook-desktop"
+version = "0.3.0"
+dependencies = [
+ "nanook",
+ "raw-window-handle",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-opener",
+ "tauri-winrt-notification",
+ "tokio",
+ "windows",
+ "windows-sys 0.59.0",
+ "winreg 0.55.0",
+]
+
+[[package]]
 name = "ndk"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2950,53 +2997,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "pharos"
-version = "0.3.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "axum",
- "base64 0.22.1",
- "chrono",
- "clap",
- "cron",
- "crossterm",
- "encoding_rs",
- "futures",
- "glob",
- "mime_guess",
- "pdf-extract",
- "reedline",
- "regex",
- "reqwest 0.12.28",
- "roxmltree",
- "serde",
- "serde_json",
- "tokio",
- "tokio-stream",
- "unicode-width",
- "uuid",
- "walkdir",
- "zip",
-]
-
-[[package]]
-name = "pharos-desktop"
-version = "0.3.0"
-dependencies = [
- "pharos",
- "raw-window-handle",
- "tauri",
- "tauri-build",
- "tauri-plugin-opener",
- "tauri-winrt-notification",
- "tokio",
- "windows",
- "windows-sys 0.59.0",
- "winreg 0.55.0",
-]
 
 [[package]]
 name = "phf"

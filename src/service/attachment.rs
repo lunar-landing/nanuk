@@ -1,5 +1,5 @@
 //! 附件服务（对齐 AttachmentService.java）：上传换回执 id，发消息携带 id。
-//! 仓库 `~/.pharos/sessions/{sid}/files/{id}/`：meta.json + payload.bin(图片) | payload.md(文档解析文本)。
+//! 仓库 `~/.nanook/sessions/{sid}/files/{id}/`：meta.json + payload.bin(图片) | payload.md(文档解析文本)。
 //! 限制：单消息 ≤4 个；图片 ≤5MB（png/jpg/jpeg/gif/webp）；文档 ≤20MB；注入 ≤50000 字符。
 
 use anyhow::{anyhow, Result};

@@ -1,4 +1,4 @@
-//! Pharos — 本地 AI 编码助手（Rust 实现，对齐 Java qualia-code 0.2.0 行为面）。
+//! Nanook — 本地 AI 编码助手（Rust 实现，对齐 Java qualia-code 0.2.0 行为面）。
 //!
 //! 单 crate 分层（方案 C）：框架层模块在 agent/model/memory/tools/...，
 //! 产品层在 service/server，终端形态在 tui/cli，入口在 main.rs。

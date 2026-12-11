@@ -10,9 +10,37 @@ use std::sync::RwLock;
 use crate::model::ChatCompletions;
 use crate::util::now_millis;
 
-/// Pharos 主目录：~/.pharos（全局桶根）
-pub fn pharos_home() -> PathBuf {
-    dirs_home().join(".pharos")
+/// Nanook 主目录：~/.nanook（全局桶根）
+pub fn nanook_home() -> PathBuf {
+    let new_home = dirs_home().join(".nanook");
+    let _ = std::fs::create_dir_all(&new_home);
+    // 旧版（Pharos 时代）数据目录迁移：逐项 move、可续跑（目录被锁时跳过项下次启动补齐）。
+    // 只迁数据项；运行时临时件（desktop.lock/serve.log/icon-diag.txt 等）留旧目录不迁。
+    let old_home = dirs_home().join(".pharos");
+    if old_home.is_dir() {
+        const MIGRATE: &[&str] = &[
+            "AGENT.md", "config.json", "desktop.json", "memories.json", "schedules.json",
+            "workspaces.json", "tui-history.txt", "sessions", "skills", "materials",
+        ];
+        let mut moved_any = false;
+        for item in MIGRATE {
+            let src = old_home.join(item);
+            let dst = new_home.join(item);
+            // 配置类旧覆盖新（老用户设置优先于首次启动写入的默认值）；目录类不覆盖已存在
+            if src.is_file() {
+                let _ = std::fs::rename(&src, &dst);
+                moved_any = true;
+            } else if src.is_dir() && !dst.exists() {
+                if std::fs::rename(&src, &dst).is_ok() {
+                    moved_any = true;
+                }
+            }
+        }
+        if moved_any {
+            eprintln!("[nanook] 已从 {} 迁移数据 → {}", old_home.display(), new_home.display());
+        }
+    }
+    new_home
 }
 
 /// 旧版主目录（~/.qualia）：仅作迁移来源，只读不改
@@ -28,7 +56,7 @@ fn dirs_home() -> PathBuf {
 }
 
 pub fn global_config_dir() -> PathBuf {
-    pharos_home()
+    nanook_home()
 }
 
 pub fn global_config_file() -> PathBuf {
@@ -180,10 +208,10 @@ pub fn create_model_for(m: &ModelConfig) -> ChatCompletions {
 }
 
 fn migrate_legacy_config() {
-    // Pharos 一次性迁移：旧 ~/.qualia/code → ~/.pharos（逐项合并：仅当目标项缺失时 copy；
+    // Nanook 一次性迁移：旧 ~/.qualia/code → ~/.nanook（逐项合并：仅当目标项缺失时 copy；
     // copy 而非 move——旧目录原样保留作备份；逐项+缺失守卫天然幂等，不怕并发进程先建新目录）
     let old_dir = legacy_home().join("code");
-    let new_dir = pharos_home();
+    let new_dir = nanook_home();
     if old_dir.is_dir() {
         let _ = std::fs::create_dir_all(&new_dir);
         if let Ok(rd) = std::fs::read_dir(&old_dir) {

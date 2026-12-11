@@ -16,7 +16,7 @@ import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notif
 import { useUiStore } from '@/stores/ui'
 
 /**
- * 全局设置页（~/.pharos/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
+ * 全局设置页（~/.nanook/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
  * 左侧侧栏切设置菜单，本层只渲染当前页内容。
  * 即时保存：改什么保存什么，各配置块变更后直接持久化，无草稿与整体保存按钮。
  * 组件由 store.open（v-if）控制挂载，每次打开重新拉取（apiKey 因此总以掩码回显）。
@@ -699,10 +699,10 @@ onUnmounted(() => {
               <div class="about-hero">
                 <div class="about-logo">
                   <!-- 品牌 logo：北极熊（四角圆角版，与桌面 ICO/欢迎页同源） -->
-                  <img src="/brand-512.png" alt="Pharos" draggable="false" />
+                  <img src="/brand-512.png" alt="Nanook" draggable="false" />
                 </div>
                 <div class="about-name-row">
-                  <span class="about-name">Pharos</span>
+                  <span class="about-name">Nanook</span>
                   <span class="about-ver">v{{ APP_VERSION }}</span>
                 </div>
                 <div class="about-slogan">{{ t('switcher.brandSlogan') }}</div>
@@ -953,7 +953,7 @@ onUnmounted(() => {
               </div>
               <div class="app-md-hint">
                 <GIcon name="circle-info" />
-                <span>{{ t('settings.appHint') }}<code>~/.pharos/AGENT.md</code></span>
+                <span>{{ t('settings.appHint') }}<code>~/.nanook/AGENT.md</code></span>
                 <span v-if="!agentMdExists" class="app-md-tag">{{ t('settings.appDefaultTag') }}</span>
                 <span v-if="agentMdTip" class="app-md-tip">{{ agentMdTip }}</span>
                 <span class="spring"></span>

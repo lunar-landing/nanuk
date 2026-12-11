@@ -1,5 +1,5 @@
 //! 桌面壳（对应 Java qualia-code-desktop 的 DesktopLauncher/MainWindow/BrowserPanel）：
-//! 单实例锁 → 随机空闲端口 → 进程内嵌 pharos server → WebView 加载 127.0.0.1:port；
+//! 单实例锁 → 随机空闲端口 → 进程内嵌 nanook server → WebView 加载 127.0.0.1:port；
 //! 非本地链接转系统浏览器；服务不可达降级系统浏览器；窗口关闭即退出（serve 同进程内联）。
 
 use std::sync::OnceLock;
@@ -11,12 +11,12 @@ static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 /// 第二实例唤醒信号（命名事件）：窗口最小化进托盘后任务栏无入口，
 /// 用户再点 exe 应把已运行实例的窗口唤回，而不是静默退出
 #[cfg(windows)]
-const SHOW_EVENT_NAME: &str = "Local\\dev.lunarlanding.pharos.show";
+const SHOW_EVENT_NAME: &str = "Local\\dev.lunarlanding.nanook.show";
 
-/// 单实例文件锁（~/.pharos/desktop.lock，对齐 Java DesktopLauncher）
+/// 单实例文件锁（~/.nanook/desktop.lock，对齐 Java DesktopLauncher）
 fn acquire_single_instance() -> Result<std::fs::File, String> {
-    let lock_path = pharos::config::global_config_dir().join("desktop.lock");
-    std::fs::create_dir_all(pharos::config::global_config_dir()).map_err(|e| e.to_string())?;
+    let lock_path = nanook::config::global_config_dir().join("desktop.lock");
+    std::fs::create_dir_all(nanook::config::global_config_dir()).map_err(|e| e.to_string())?;
     let f = std::fs::OpenOptions::new()
         .create(true)
         .write(true)
@@ -24,7 +24,7 @@ fn acquire_single_instance() -> Result<std::fs::File, String> {
         .open(&lock_path)
         .map_err(|e| e.to_string())?;
     f.try_lock()
-        .map_err(|e| format!("Pharos 已在运行（desktop.lock 占用）：{:?}", e))?;
+        .map_err(|e| format!("Nanook 已在运行（desktop.lock 占用）：{:?}", e))?;
     Ok(f)
 }
 
@@ -59,7 +59,7 @@ pub fn run() {
     };
 
     let port = pick_free_port();
-    let workspace = pharos::config::latest_valid();
+    let workspace = nanook::config::latest_valid();
 
     // 独立线程跑内嵌 server（自带 tokio 运行时）
     std::thread::spawn(move || {
@@ -68,7 +68,7 @@ pub fn run() {
             .build()
             .expect("tokio runtime");
         rt.block_on(async move {
-            if let Err(e) = pharos::server::start(workspace, port).await {
+            if let Err(e) = nanook::server::start(workspace, port).await {
                 eprintln!("内嵌 serve 启动失败: {}", e);
                 std::process::exit(1);
             }
@@ -102,7 +102,7 @@ pub fn run() {
             // 恢复旧契约「侧栏/工作区面板与外壳标题栏三方同色」，并消除 WebView 白闪
             let url: tauri::Url = base.parse().expect("服务地址解析失败");
             let win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(url))
-                .title("Pharos")
+                .title("Nanook")
                 .theme(Some(Theme::Dark))
                 .background_color(tauri::window::Color(8, 10, 16, 255))
                 .inner_size(1280.0, 800.0)
@@ -122,13 +122,13 @@ pub fn run() {
             apply_shell_theme(&win, false);
             let _ = win.set_focus();
 
-            // 托盘：Pharos 图标；左键单击恢复窗口，右键菜单「打开 / 退出」
-            let open_item = tauri::menu::MenuItem::with_id(app, "open", "打开 Pharos", true, None::<&str>)?;
+            // 托盘：Nanook 图标；左键单击恢复窗口，右键菜单「打开 / 退出」
+            let open_item = tauri::menu::MenuItem::with_id(app, "open", "打开 Nanook", true, None::<&str>)?;
             let quit_item = tauri::menu::MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
             let tray_menu = tauri::menu::Menu::with_items(app, &[&open_item, &quit_item])?;
             let _tray = tauri::tray::TrayIconBuilder::new()
-                .icon(tauri::include_image!("icons/pharos-256.png"))
-                .tooltip("Pharos")
+                .icon(tauri::include_image!("icons/nanook-256.png"))
+                .tooltip("Nanook")
                 .menu(&tray_menu)
                 .menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
@@ -164,7 +164,7 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Pharos 桌面启动失败");
+        .expect("Nanook 桌面启动失败");
 }
 
 /// ui 切换主题时同步外壳：DWM 深浅模式 + WebView 底色 + Win11 标题栏染色
@@ -176,7 +176,7 @@ fn set_shell_theme(window: tauri::WebviewWindow, light: bool) {
 }
 
 /// 任务完成系统通知（Windows Toast）：前端在窗口不可见时检测到定时任务新完成轮次后调用。
-/// AUMID 已在启动时登记（ensure_toast_identity），通知左上角显示「Pharos」+ 品牌图标。
+/// AUMID 已在启动时登记（ensure_toast_identity），通知左上角显示「Nanook」+ 品牌图标。
 /// 注意：不可加按钮/激活声明——unpackaged 应用无开始菜单快捷方式时，
 /// 带 foreground 激活的 Toast 会被 Windows 整条静默拒收（实测对照确认）。
 #[tauri::command]
@@ -224,7 +224,7 @@ fn notify_diag() -> Result<String, String> {
 
 /// 桌面通知 AUMID（与 tauri.conf.json identifier 一致）
 #[cfg(windows)]
-const NOTIFY_AUMID: &str = "dev.lunarlanding.pharos";
+const NOTIFY_AUMID: &str = "dev.lunarlanding.nanook";
 
 /// Toast 消失回执（诊断）：TimedOut=横幅展示过且到时自动消失；无记录=横幅从未展示
 #[cfg(windows)]
@@ -267,7 +267,7 @@ fn show_task_toast(
             .title(title)
             .text1(body)
             // 方形裁切：品牌图 PNG 自带圆角（20% 圆角方形），圆形裁切会把它削成圆——用户点名要方圆角
-            .icon(&notify_icon_path(), IconCrop::Square, "Pharos");
+            .icon(&notify_icon_path(), IconCrop::Square, "Nanook");
         let base = match stay.as_deref() {
             Some("long") => base.duration(Duration::Long),
             Some("sticky") => {
@@ -285,7 +285,7 @@ fn show_task_toast(
         }
         restore_main_window(&restore_app);
         if let Some(sid) = &session_id {
-            let _ = restore_app.emit("pharos-notify-open", Some(sid.clone()));
+            let _ = restore_app.emit("nanook-notify-open", Some(sid.clone()));
         }
         Ok(())
     })
@@ -358,15 +358,15 @@ fn ensure_toast_identity() {
     use winreg::RegKey;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     if let Ok((key, _)) = hkcu.create_subkey(format!(r"Software\Classes\AppUserModelId\{NOTIFY_AUMID}")) {
-        let _ = key.set_value("DisplayName", &"Pharos");
+        let _ = key.set_value("DisplayName", &"Nanook");
         let _ = key.set_value("IconUri", &notify_icon_path().to_string_lossy().to_string());
     }
 }
 
-/// 通知图标落盘：内嵌前端品牌图（64px png）写入 ~/.pharos，Toast 用绝对路径引用
+/// 通知图标落盘：内嵌前端品牌图（64px png）写入 ~/.nanook，Toast 用绝对路径引用
 #[cfg(windows)]
 fn notify_icon_path() -> std::path::PathBuf {
-    let dir = pharos::config::global_config_dir();
+    let dir = nanook::config::global_config_dir();
     let path = dir.join("desktop-notify.png");
     if !path.exists() {
         let png = include_bytes!("../../../../ui/public/brand-64.png");

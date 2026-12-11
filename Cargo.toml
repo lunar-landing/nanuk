@@ -1,16 +1,16 @@
 [package]
-name = "pharos"
+name = "nanook"
 version = "0.3.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "Pharos - AI coding assistant (Rust rewrite, 1:1 of Java 0.2.0)"
+description = "Nanook - AI coding assistant (Rust rewrite, 1:1 of Java 0.2.0)"
 
 [lib]
-name = "pharos"
+name = "nanook"
 path = "src/lib.rs"
 
 [[bin]]
-name = "pharos"
+name = "nanook"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pharos",
+  "productName": "Nanook",
   "version": "0.3.0",
-  "identifier": "dev.lunarlanding.pharos",
+  "identifier": "dev.lunarlanding.nanook",
   "build": {
     "frontendDist": "../../../ui/dist"
   },

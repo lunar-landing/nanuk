@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pharos 核心架构与逻辑 · qualia-rs</title>
+<title>Nanook 核心架构与逻辑 · qualia-rs</title>
 <style>
   :root{
     --bg-page:#f6f7f8; --bg:#ffffff; --ink:#1b1e22; --sub:#5f6873; --line:#e5e7ea;
@@ -103,8 +103,8 @@
 <main>
 
 <header class="hero">
-  <h1>Pharos 核心架构与逻辑</h1>
-  <div class="sub">仓库 <code>qualia-rs</code> · 包名 <code>pharos</code> 0.3.0 · Rust 单 crate · 对齐 Java qualia-code 0.2.0 行为面（1:1）</div>
+  <h1>Nanook 核心架构与逻辑</h1>
+  <div class="sub">仓库 <code>qualia-rs</code> · 包名 <code>nanook</code> 0.3.0 · Rust 单 crate · 对齐 Java qualia-code 0.2.0 行为面（1:1）</div>
   <div class="statrow">
     <span class="stat"><b>10,637</b> 行 Rust</span>
     <span class="stat"><b>28</b> 个源文件</span>
@@ -118,7 +118,7 @@
 <!-- ═══════════════ 1 速览 ═══════════════ -->
 <section id="s1">
   <h2>1 · 项目速览</h2>
-  <p><b>Pharos 是一个本地运行的 AI 编码助手。</b>一份 axum 常驻服务承载 REST + SSE 与网页端；引擎内核是 ReAct 循环——模型边思考边调用工具（读写文件、执行命令、搜网、查资料库）迭代完成任务。网页、TUI、CLI、桌面四种形态<b>全部是瘦客户端，只走 HTTP</b>，核心引擎只有一份。</p>
+  <p><b>Nanook 是一个本地运行的 AI 编码助手。</b>一份 axum 常驻服务承载 REST + SSE 与网页端；引擎内核是 ReAct 循环——模型边思考边调用工具（读写文件、执行命令、搜网、查资料库）迭代完成任务。网页、TUI、CLI、桌面四种形态<b>全部是瘦客户端，只走 HTTP</b>，核心引擎只有一份。</p>
   <table>
     <tr><th>层</th><th>技术</th><th>说明</th></tr>
     <tr><td>服务端</td><td><code>Rust 2021 · tokio · axum · reqwest · serde</code></td><td>单 crate（<code>src/</code>），框架层 + 产品层 + 终端形态层（lib.rs 注释称"方案 C"）</td></tr>
@@ -126,7 +126,7 @@
     <tr><td>终端形态</td><td><code>reedline</code>（TUI 行编辑）· <code>clap</code>（参数）</td><td>TUI 手写 ANSI 渲染；CLI 是 REPL</td></tr>
     <tr><td>桌面壳</td><td><code>Tauri 2</code></td><td>编译期嵌入 <code>ui/dist</code>，进程内起 serve，WebView 加载本机端口</td></tr>
   </table>
-  <div class="note mint"><b>怎么验证本文档：</b>编译后运行 <code>pharos</code>（默认 serve 模式）→ 打开 <code>http://localhost:9090</code>。本文档本身是纯静态 HTML，直接双击即可阅读，不依赖服务。</div>
+  <div class="note mint"><b>怎么验证本文档：</b>编译后运行 <code>nanook</code>（默认 serve 模式）→ 打开 <code>http://localhost:9090</code>。本文档本身是纯静态 HTML，直接双击即可阅读，不依赖服务。</div>
 </section>
 
 <!-- ═══════════════ 2 全景分层 ═══════════════ -->
@@ -172,7 +172,7 @@
         <div class="box"><b>config.rs</b><span>config.json · ${ENV} 展开 · 迁移</span></div>
       </div>
     </div>
-    <div class="conn"><div class="arrow"></div><div class="label">落盘 · ~/.pharos/</div><div class="arrow"></div></div>
+    <div class="conn"><div class="arrow"></div><div class="label">落盘 · ~/.nanook/</div><div class="arrow"></div></div>
     <div class="layer">
       <div class="boxes">
         <div class="box"><b>config.json</b><span>模型 / MCP / 禁用清单</span></div>
@@ -194,27 +194,27 @@
     <tr><th>形态</th><th>启动方式</th><th>机制</th></tr>
     <tr>
       <td><b>serve</b>（默认）</td>
-      <td><code>pharos</code> 或 <code>pharos serve -w &lt;目录&gt; -p 9090</code></td>
+      <td><code>nanook</code> 或 <code>nanook serve -w &lt;目录&gt; -p 9090</code></td>
       <td>axum 监听 <code>0.0.0.0:9090</code>；静态服务从 exe/cwd 逐级向上找 <code>ui/dist</code>（防 <code>..</code> 穿越，404 回退 index 支持 SPA）；启动时挂定时调度 20s tick；工作区默认复用最近一次有效打开的目录</td>
     </tr>
     <tr>
       <td><b>TUI</b></td>
-      <td><code>pharos --tui</code></td>
-      <td>先 <code>ServeManager::ensure_serve</code>：探活 <code>GET /api/config/model</code> → 服务活着就复用；否则 spawn 自身 exe 为分离进程跑 <code>serve</code>（日志追加 <code>~/.pharos/serve.log</code>，Windows DETACHED_PROCESS）→ 500ms 轮询至多 60s。之后用 <code>ServeClient</code>（reqwest blocking）逐行解析 SSE。reedline 行编辑 + 手写 ANSI 渲染（❯ 提示符 / ✻ 思考中 / ⎿ 完成 / 打字机）</td>
+      <td><code>nanook --tui</code></td>
+      <td>先 <code>ServeManager::ensure_serve</code>：探活 <code>GET /api/config/model</code> → 服务活着就复用；否则 spawn 自身 exe 为分离进程跑 <code>serve</code>（日志追加 <code>~/.nanook/serve.log</code>，Windows DETACHED_PROCESS）→ 500ms 轮询至多 60s。之后用 <code>ServeClient</code>（reqwest blocking）逐行解析 SSE。reedline 行编辑 + 手写 ANSI 渲染（❯ 提示符 / ✻ 思考中 / ⎿ 完成 / 打字机）</td>
     </tr>
     <tr>
       <td><b>CLI</b></td>
-      <td><code>pharos --cli</code></td>
+      <td><code>nanook --cli</code></td>
       <td>同样的 ensure_serve 瘦客户端链路；REPL 命令：<code>/workspaces(/ws)</code>、<code>/new [-w 序号|路径] [标题]</code>、<code>/img &lt;路径&gt;</code>（4 张×8MB 槽）、<code>/sessions</code>、<code>exit/quit</code></td>
     </tr>
     <tr>
       <td><b>Desktop</b></td>
-      <td><code>pharos-desktop</code> 安装包（Tauri 2）</td>
-      <td>单实例文件锁 <code>~/.pharos/desktop.lock</code> → 随机空闲端口 → 独立线程内嵌起 <code>server::start</code> → WebView 加载 <code>127.0.0.1:port</code>（ui/dist 编译期嵌入，由后端静态服务兜底）→ 30s 探活失败降级系统浏览器；前端切主题经 <code>set_shell_theme</code> 回推 DWM 标题栏染色</td>
+      <td><code>nanook-desktop</code> 安装包（Tauri 2）</td>
+      <td>单实例文件锁 <code>~/.nanook/desktop.lock</code> → 随机空闲端口 → 独立线程内嵌起 <code>server::start</code> → WebView 加载 <code>127.0.0.1:port</code>（ui/dist 编译期嵌入，由后端静态服务兜底）→ 30s 探活失败降级系统浏览器；前端切主题经 <code>set_shell_theme</code> 回推 DWM 标题栏染色</td>
     </tr>
     <tr>
       <td><b>init</b>（子命令）</td>
-      <td><code>pharos init</code></td>
+      <td><code>nanook init</code></td>
       <td>交互向导：5 预设厂商（dashscope/openai/deepseek/zhipu/claude）+ 自定义 → 写 <code>config.json</code></td>
     </tr>
   </table>
@@ -407,7 +407,7 @@
   <table>
     <tr><th></th><th>会话记忆（memory.rs）</th><th>长期记忆（service/longterm.rs）</th></tr>
     <tr><td>作用</td><td>喂给模型的对话上下文</td><td>跨会话的用户偏好/项目事实，注入 system prompt</td></tr>
-    <tr><td>存储</td><td><code>~/.pharos/sessions/{sid}/</code>：<code>session.json</code>（全量消息+steps）+ <code>memory.json</code>（摘要）</td><td>全局单文件 <code>~/.pharos/memories.json</code>（损坏自动 .bak 备份）</td></tr>
+    <tr><td>存储</td><td><code>~/.nanook/sessions/{sid}/</code>：<code>session.json</code>（全量消息+steps）+ <code>memory.json</code>（摘要）</td><td>全局单文件 <code>~/.nanook/memories.json</code>（损坏自动 .bak 备份）</td></tr>
     <tr><td>接口</td><td><code>Memory</code> trait + <code>JsonMemory</code> 实现（进程内缓存）</td><td>render_block 注入（≤200 条 / 8KB 上限）</td></tr>
     <tr><td>模型读写</td><td>自动（每轮进出）</td><td>经 memory_save/update/forget/list 四个工具</td></tr>
     <tr><td>条目约束</td><td>—</td><td>type: preference｜project；scope: global｜项目路径；单条 ≤500 字；links ≤5；enabled 开关</td></tr>
@@ -418,8 +418,8 @@
     <li>assistant 消息双字段：<code>steps</code>（数组）+ <code>stepsJson</code>（字符串）——fastjson 时代落盘产物，读取时 steps 优先、stepsJson 兜底。</li>
     <li>三代旧布局幂等迁移（memory/{sid}.json → 扁平 {sid}.json → 目录布局），新位置天然 no-op。</li>
   </ul>
-  <h3>~/.pharos 全局桶</h3>
-  <pre class="treemono"><code>~/.pharos/
+  <h3>~/.nanook 全局桶</h3>
+  <pre class="treemono"><code>~/.nanook/
 ├─ config.json           <span class="cmt">模型/MCP/disabledSkills/disabledTools；apiKey 支持 ${ENV_VAR} 展开</span>
 ├─ workspaces.json       <span class="cmt">最近工作区 ≤10（Windows 路径不分大小写去重）</span>
 ├─ AGENT.md              <span class="cmt">全局系统提示词（覆盖项目级）</span>
@@ -430,14 +430,14 @@
 ├─ skills/*/skill.md     <span class="cmt">技能（目录名必须小写；市场安装经 skills.sh → github zipball，防 zip-slip）</span>
 ├─ serve.log             <span class="cmt">TUI/CLI 拉起的分离 serve 进程日志</span>
 └─ tui-history.txt       <span class="cmt">TUI 输入历史</span></code></pre>
-  <p class="muted">迁移链：旧 <code>~/.qualia/code</code> → <code>~/.pharos</code> 逐项 <b>copy 不 move</b>（目标已存在则跳过，旧目录保留作备份）；项目内 <code>.qualia/sessions</code> 旧会话惰性迁全局桶。派生沙箱 <code>~/.pharos/workspaces/{sid}</code> 可经 derivedWorkspaceDir 重定位。</p>
+  <p class="muted">迁移链：旧 <code>~/.qualia/code</code> → <code>~/.nanook</code> 逐项 <b>copy 不 move</b>（目标已存在则跳过，旧目录保留作备份）；项目内 <code>.qualia/sessions</code> 旧会话惰性迁全局桶。派生沙箱 <code>~/.nanook/workspaces/{sid}</code> 可经 derivedWorkspaceDir 重定位。</p>
 </section>
 
 <!-- ═══════════════ 11 提示词 ═══════════════ -->
 <section id="s11">
   <h2>11 · 提示词组装（三段）</h2>
-  <pre><code>system_prompt 基准 =  promptBase                      // 项目 .pharos/AGENT.md（旧项目回退 .qualia/AGENT.md）
-                     //   若存在全局 ~/.pharos/AGENT.md → 整体覆盖项目级
+  <pre><code>system_prompt 基准 =  promptBase                      // 项目 .nanook/AGENT.md（旧项目回退 .qualia/AGENT.md）
+                     //   若存在全局 ~/.nanook/AGENT.md → 整体覆盖项目级
                      + MATERIAL_GUIDE                  // 资料库使用说明（模型知道何时调 material_*）
                      + longterm::render_block(root)    // 长期记忆块（enabled 条目，≤200 条/8KB）
 每轮发送前 recompose —— 无状态派生，改记忆/改 AGENT.md 热生效
@@ -515,7 +515,7 @@ data: 发生错误: 模型请求失败 HTTP 401 : …                        ←
     <tr><td><code>service/mod.rs</code></td><td>40</td><td>ACTIVE_STREAMS 原子计数 + 工作区焦点镜像</td></tr>
     <tr><td><code>lib.rs</code></td><td>21</td><td>模块声明 + VERSION（分层定调"方案 C"）</td></tr>
   </table>
-  <p class="muted">另有 tests/（golden 契约测试、MCP 探针、技能探针、网络冒烟）与 desktop/pharos-desktop/src-tauri（Tauri 壳）。</p>
+  <p class="muted">另有 tests/（golden 契约测试、MCP 探针、技能探针、网络冒烟）与 desktop/nanook-desktop/src-tauri（Tauri 壳）。</p>
 </section>
 
 <!-- ═══════════════ 14 设计决策 ═══════════════ -->

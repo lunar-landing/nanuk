@@ -5,7 +5,7 @@ use anyhow::{anyhow, Result};
 /// PDF 全文抽取；页间以 `---` 分隔（对齐 MaterialService 上传转换的页分隔语义）
 pub fn extract_pdf_text(bytes: &[u8]) -> Result<String> {
     // pdf-extract 需要文件路径；落临时文件
-    let tmp = std::env::temp_dir().join(format!("pharos-pdf-{}.pdf", uuid::Uuid::new_v4().simple()));
+    let tmp = std::env::temp_dir().join(format!("nanook-pdf-{}.pdf", uuid::Uuid::new_v4().simple()));
     std::fs::write(&tmp, bytes)?;
     let out = extract_pdf_from_path(&tmp);
     let _ = std::fs::remove_file(&tmp);

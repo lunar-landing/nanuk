@@ -4,11 +4,11 @@
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
-use pharos::config;
-use pharos::serve_client::{ServeClient, ServeManager};
+use nanook::config;
+use nanook::serve_client::{ServeClient, ServeManager};
 
 #[derive(Parser)]
-#[command(name = "pharos", version = pharos::VERSION, about = "Pharos - AI 编码助手（本地开发智能助手）")]
+#[command(name = "nanook", version = nanook::VERSION, about = "Nanook - AI 编码助手（本地开发智能助手）")]
 struct Cli {
     /// 工作区路径（CLI 模式默认当前目录，serve 模式默认复用最近打开的工作区）
     #[arg(short, long)]
@@ -43,7 +43,7 @@ enum Command {
     },
     /// 初始化配置（交互式向导：选择模型厂商 + API Key）
     Init,
-    /// 启动桌面形态说明（桌面壳为独立安装包：见 pharos-desktop）
+    /// 启动桌面形态说明（桌面壳为独立安装包：见 nanook-desktop）
     Desktop,
 }
 
@@ -59,7 +59,7 @@ fn main() {
             run_init();
         }
         Some(Command::Desktop) => {
-            println!("桌面形态由 pharos-desktop 安装包承载（Tauri 壳内嵌本程序 serve）。");
+            println!("桌面形态由 nanook-desktop 安装包承载（Tauri 壳内嵌本程序 serve）。");
             println!("命令行当前形态：serve / --tui / --cli。");
         }
         None => {
@@ -83,7 +83,7 @@ fn run_serve(workspace: Option<PathBuf>, port: u16) {
         .build()
         .expect("构建 tokio 运行时失败");
     rt.block_on(async move {
-        if let Err(e) = pharos::server::start(workspace, port).await {
+        if let Err(e) = nanook::server::start(workspace, port).await {
             eprintln!("启动 serve 服务失败: {}", e);
             std::process::exit(1);
         }
@@ -96,7 +96,7 @@ fn run_tui(workspace: &std::path::Path, port: u16) {
         std::process::exit(1);
     }
     let serve = ServeClient::new(format!("http://localhost:{}", port));
-    if let Err(e) = pharos::tui::TuiApp::new(workspace.to_path_buf(), serve).run() {
+    if let Err(e) = nanook::tui::TuiApp::new(workspace.to_path_buf(), serve).run() {
         eprintln!("错误: {}", e);
         std::process::exit(1);
     }
@@ -108,7 +108,7 @@ fn run_cli_repl(workspace: &std::path::Path, port: u16) {
         std::process::exit(1);
     }
     let serve = ServeClient::new(format!("http://localhost:{}", port));
-    if let Err(e) = pharos::cli::run_repl(workspace.to_path_buf(), serve) {
+    if let Err(e) = nanook::cli::run_repl(workspace.to_path_buf(), serve) {
         eprintln!("错误: {}", e);
         std::process::exit(1);
     }
@@ -117,7 +117,7 @@ fn run_cli_repl(workspace: &std::path::Path, port: u16) {
 /// init 向导（对齐 InitCommand：11 预设厂商 + 自定义）
 fn run_init() {
     use std::io::Write;
-    println!("Pharos 初始化配置向导");
+    println!("Nanook 初始化配置向导");
     println!();
     println!("选择模型厂商：");
     println!("  1. dashscope（通义千问）");
@@ -171,7 +171,7 @@ fn run_init() {
         Ok(_) => {
             println!();
             println!("配置已写入 {}", config::global_config_file().display());
-            println!("运行 pharos（默认 serve 模式）开始使用。");
+            println!("运行 nanook（默认 serve 模式）开始使用。");
         }
         Err(e) => {
             eprintln!("写入配置失败: {}", e);
