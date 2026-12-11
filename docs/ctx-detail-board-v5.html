@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>压缩详情窗对照板 v5 · 新方向 · Pharos</title>
+<style>
+:root {
+    --bg-app: #080a10;
+    --bg-pop: rgba(18, 21, 28, 0.90);
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --border-color: rgba(255, 255, 255, 0.05);
+    --border-line-2: rgba(255, 255, 255, 0.1);
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
+    --green: #7ee787;
+    --green-deep: #4aad80;
+    --info: #60a5fa;
+    --amber: #f5b87e;
+    --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+}
+body.light {
+    --bg-app: #ffffff;
+    --bg-pop: #ffffff;
+    --bg-hover: rgba(31, 35, 40, 0.04);
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #8c959f;
+    --border-color: #d0d7de;
+    --border-line-2: #b6c0ca;
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
+    --green: #0f7b4f;
+    --green-deep: #0f7b4f;
+    --info: #2f6fd0;
+    --amber: #b45309;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: var(--bg-app); color: var(--text-primary);
+    font-family: 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; padding: 40px 48px 80px; transition: background .25s, color .25s;
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.meta { font-size: 12.5px; color: var(--text-secondary); }
+.theme-toggle { margin-left: auto; display: flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.theme-toggle button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--bg-hover); color: var(--text-primary); }
+.note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 30px; max-width: 800px; }
+
+.case { margin-bottom: 44px; max-width: 660px; }
+.case-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.case-head .tag { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.reco { font-size: 11px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--green-deep); color: var(--green); letter-spacing: 1px; }
+.case-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 14px; }
+
+.tip {
+    display: inline-block; min-width: 216px; padding: 9px 12px;
+    border: 1px solid var(--border-color); border-radius: 10px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop);
+    backdrop-filter: blur(16px) saturate(1.2);
+    font-size: 11px; line-height: 1.7; color: var(--text-secondary);
+}
+.tip-strong { font-weight: 600; color: var(--text-primary); }
+.tip-comp { color: var(--green); font-size: 10.5px; }
+.bd-sep { margin: 6px 0; border-top: 1px solid var(--border-color); }
+.c-tools { background: var(--green-deep); }
+.c-system { background: var(--info); }
+.c-skills { background: var(--amber); }
+.c-messages { background: var(--text-muted); }
+
+/* V22 压缩成效对比（真实压缩演示数据 47826→516） */
+.v22cmp-bars { display: flex; flex-direction: column; gap: 7px; margin-top: 7px; }
+.v22cmp-row { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; gap: 8px; white-space: nowrap; }
+.v22cmp-row .lb { color: var(--text-secondary); }
+.v22cmp-row .vl { color: var(--text-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.v22cmp-tr { height: 10px; border-radius: 5px; background: var(--bg-hover); overflow: hidden; }
+.v22cmp-tr i { display: block; height: 100%; border-radius: 5px; }
+.v22cmp-bd { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
+.v22cmp-bd i { height: 100%; }
+.v22cmp-note { margin-top: 6px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+.g-tools { background: var(--green-deep); }
+.g-system { background: var(--info); }
+.g-skills { background: var(--amber); }
+.g-msgs { background: var(--text-muted); }
+.g-compressed { background: var(--green); }
+
+/* V23 增长双列 */
+.v23gr-row { display: grid; grid-template-columns: 62px 1fr 52px 58px; align-items: center; gap: 8px; padding: 2px 0; white-space: nowrap; }
+.v23gr-row .nm { color: var(--text-secondary); }
+.v23gr-row .b { height: 4px; border-radius: 2px; background: var(--bg-hover); overflow: hidden; }
+.v23gr-row .b i { display: block; height: 100%; border-radius: 2px; }
+.v23gr-row .tk { color: var(--text-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.v23gr-row .dl { font-variant-numeric: tabular-nums; text-align: right; }
+.v23gr-row .dl.zero { color: var(--text-muted); }
+.v23gr-row .dl.up { color: var(--info); }
+.v23gr-h { font-size: 9.5px; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 3px; }
+.v23gr-hr { display: grid; grid-template-columns: 62px 1fr 52px 58px; gap: 8px; }
+.v23gr-hr span { color: var(--text-muted); }
+.v23gr-hr .r { text-align: right; }
+
+/* V24 同心双环 */
+.v24-flex { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.v24-ring { position: relative; width: 84px; height: 84px; flex: none; }
+.v24-ring svg { width: 100%; height: 100%; }
+.v24-ctr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; }
+.v24-ctr .b { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.v24-ctr .s { font-size: 8.5px; color: var(--text-muted); }
+.v24-leg { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.v24-lg { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.v24-lg .d { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.v24-lg .n { color: var(--text-secondary); }
+.v24-lg .u { color: var(--text-muted); font-variant-numeric: tabular-nums; margin-left: auto; padding-left: 12px; }
+
+/* V25 文字缩放 */
+.v25-cloud { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-top: 7px; white-space: nowrap; }
+.v25-w { display: inline-flex; align-items: baseline; gap: 4px; line-height: 1.15; }
+.v25-w .w2 { color: var(--text-primary); font-weight: 700; }
+.v25-w .p2 { color: var(--text-muted); }
+.foot { font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="head">
+    <h1>压缩详情窗对照板 v5 · 新方向</h1>
+    <div class="meta">Pharos · V22–V25 互斥新轴 · 真实 token · 与 v1–v4 板（V1–V21）并读</div>
+    <div class="theme-toggle">
+        <button class="on" id="tNight">夜间</button>
+        <button id="tLight">日间</button>
+    </div>
+</div>
+<p class="note">第五批换轴：<b>V22 压缩成效对比</b>（压缩前后双条，用真实压缩演示数据 47,826→516）、<b>V23 增长双列</b>（token + 每轮增速 Δ，固定类 Δ=0）、<b>V24 同心双环</b>（外环窗口占用 38%、内环构成分段，两层信息一图）、<b>V25 文字缩放</b>（字号=占比的标签云微缩）。</p>
+
+<!-- V22 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V22 · 压缩成效对比（前后双条）</span><span class="reco">推荐</span></div>
+    <div class="case-desc">压缩叙事本体：上条「压缩前构成」（按真实演示数据 47,826 的比例），下条「压缩后构成」（516 + 恒定底座），双条同宽对比一眼看出压缩砍掉了什么。占用条本来就讲压缩，占比与压缩成效拼在一起最自洽。</div>
+    <div class="tip" style="min-width:266px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v22cmp-bars">
+            <div class="v22cmp-row"><span class="lb">压缩前</span><span class="v22cmp-tr"><i class="g-compressed" style="width:100%"></i></span><span class="vl">47,826</span></div>
+            <div class="v22cmp-row"><span class="lb">压缩后</span><span class="v22cmp-bd"><i class="g-tools" style="width:76%"></i><i class="g-system" style="width:17%"></i><i class="g-skills" style="width:8%"></i><i class="g-msgs" style="width:3%"></i></span><span class="vl">10,078</span></div>
+        </div>
+        <div class="v22cmp-note">构成（每格 1 类）：工具 7,076 · 系统 1,752 · 技能 862 · 消息 388 · 摘要 516（省 99%）</div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V23 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V23 · 占比 + 每轮增速双列</span></div>
+    <div class="case-desc">加一列「每轮增速 Δ」：固定三类 Δ=±0，消息 Δ=+388/轮（随对话增长的元凶一目了然）。占比回答「现在多少」，增速回答「接下来谁在涨」——两维并读。</div>
+    <div class="tip" style="min-width:266px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v23gr-hr"><span>类别</span><span></span><span class="r">TOKENS</span><span class="r">每轮 Δ</span></div>
+        <div class="v23gr-row"><span class="nm">工具</span><span class="b"><i class="g-tools" style="width:76%"></i></span><span class="tk">7,076</span><span class="dl zero">±0</span></div>
+        <div class="v23gr-row"><span class="nm">系统提示词</span><span class="b"><i class="g-system" style="width:17%"></i></span><span class="tk">1,752</span><span class="dl zero">±0</span></div>
+        <div class="v23gr-row"><span class="nm">技能</span><span class="b"><i class="g-skills" style="width:8%"></i></span><span class="tk">862</span><span class="dl zero">±0</span></div>
+        <div class="v23gr-row"><span class="nm">消息</span><span class="b"><i class="g-msgs" style="width:3%"></i></span><span class="tk">388</span><span class="dl up">+388/轮</span></div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V24 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V24 · 同心双环</span></div>
+    <div class="case-desc">两层信息一图：外环=窗口占用 38%（与 ctx 条读数同源），内环=构成分段（四类按占比），环心「38% 已用」。省掉独立占用行，图形密度最高但仍在 84px 里。</div>
+    <div class="tip" style="min-width:248px">
+        <div class="tip-strong">对话 1 轮</div>
+        <div class="bd-sep"></div>
+        <div class="v24-flex">
+            <div class="v24-ring">
+                <svg viewBox="0 0 42 42">
+                    <circle cx="21" cy="21" r="18.4" fill="none" stroke="var(--bg-hover)" stroke-width="2.6"/>
+                    <circle cx="21" cy="21" r="18.4" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-dasharray="38 62" stroke-dashoffset="25" transform="rotate(-90 21 21)"/>
+                    <circle cx="21" cy="21" r="13.4" fill="none" stroke="var(--bg-hover)" stroke-width="5.2"/>
+                    <circle cx="21" cy="21" r="13.4" fill="none" stroke="var(--green-deep)" stroke-width="5.2" stroke-dasharray="76 24" stroke-dashoffset="25" transform="rotate(-90 21 21)"/>
+                    <circle cx="21" cy="21" r="13.4" fill="none" stroke="var(--info)" stroke-width="5.2" stroke-dasharray="17 83" stroke-dashoffset="-51" transform="rotate(-90 21 21)"/>
+                    <circle cx="21" cy="21" r="13.4" fill="none" stroke="var(--amber)" stroke-width="5.2" stroke-dasharray="8 92" stroke-dashoffset="-68" transform="rotate(-90 21 21)"/>
+                </svg>
+                <div class="v24-ctr"><span class="b">38%</span><span class="s">已用 / 64k</span></div>
+            </div>
+            <div class="v24-leg">
+                <div class="v24-lg"><span class="d c-tools"></span><span class="n">工具</span><span class="u">7,076 · 76%</span></div>
+                <div class="v24-lg"><span class="d c-system"></span><span class="n">系统</span><span class="u">1,752 · 17%</span></div>
+                <div class="v24-lg"><span class="d c-skills"></span><span class="n">技能</span><span class="u">862 · 8%</span></div>
+                <div class="v24-lg"><span class="d c-messages"></span><span class="n">消息</span><span class="u">388 · 3%</span></div>
+            </div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V25 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V25 · 文字缩放（标签云微缩）</span></div>
+    <div class="case-desc">字号=占比：占比大的类名字更大（76% 用 17px，3% 用 10px），百分比小字随行。零图形零色块，纯版式语言——安静且有层级，但精准数值比对需靠注脚。</div>
+    <div class="tip" style="min-width:248px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v25-cloud">
+            <span class="v25-w"><span class="w2" style="font-size:17px">工具</span><span class="p2">76% · 7,076</span></span>
+            <span class="v25-w"><span class="w2" style="font-size:13px">系统提示词</span><span class="p2">17% · 1,752</span></span>
+            <span class="v25-w"><span class="w2" style="font-size:11.5px">技能</span><span class="p2">8% · 862</span></span>
+            <span class="v25-w"><span class="w2" style="font-size:10px">消息</span><span class="p2">3% · 388</span></span>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<div class="foot">五板共 25 案并读；拍字母直接落 ContextMeter.vue，气泡+终端同步（V22 需后端 breakdown 补摘要段口径）。</div>
+
+<script>
+document.getElementById('tNight').onclick = () => { document.body.classList.remove('light'); setT('tNight') };
+document.getElementById('tLight').onclick = () => { document.body.classList.add('light'); setT('tLight') };
+function setT(id) {
+    document.getElementById('tNight').classList.toggle('on', id === 'tNight');
+    document.getElementById('tLight').classList.toggle('on', id === 'tLight');
+}
+</script>
+</body>
+</html>

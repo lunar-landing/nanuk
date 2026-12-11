@@ -243,6 +243,73 @@ impl ChatService {
         (window / 2).clamp(16_000, 120_000)
     }
 
+    /// 上下文构成占比（压缩详情弹层）：系统提示词 / 工具 / skills / 消息 四类估算。
+    /// 口径与 usedTokens 一致（chars×2）；工具类按「name+description+参数清单」拼接近似模型收到的 tools JSON。
+    pub async fn context_breakdown(&self, session_id: &str) -> Vec<serde_json::Value> {
+        let est = |s: &str| s.chars().count() as i64 * 2;
+        // 系统提示词与工具签名来自当前 agent（未初始化时即时构建；无模型配置则只算消息类）
+        // 先绑定 Arc clone 再 match：RwLock 临时守卫若留在 match 作用域会跨 ensure_agent().await（非 Send）
+        let existing = self.agent.read().unwrap().clone();
+        let agent = match existing {
+            Some(a) => Some(a),
+            None => match self.ensure_agent().await {
+                Ok(a) => {
+                    self.recompose_system_prompt(&a);
+                    Some(a)
+                }
+                Err(_) => None,
+            },
+        };
+        let (sys_text, tools): (Option<String>, Vec<std::sync::Arc<dyn crate::tools::FunctionTool>>) =
+            match &agent {
+                Some(a) => {
+                    let sys = a.system_prompt.read().unwrap().clone();
+                    (Some(sys), a.registry.list())
+                }
+                None => (None, Vec::new()),
+            };
+        let mut sys_tokens = sys_text.as_deref().map(|s| est(s)).unwrap_or(0);
+        let mut skill_tokens = 0i64;
+        let mut tool_tokens = 0i64;
+        for t in &tools {
+            let mut sig = format!("{}{}", t.name(), t.description());
+            for p in t.parameters() {
+                sig.push_str(&p.name);
+                sig.push_str(&p.description);
+                sig.push_str(&p.r#type);
+            }
+            let n = est(&sig);
+            if crate::tools::SKILL_LOADER_TOOLS.contains(&t.name()) {
+                skill_tokens += n;
+            } else {
+                tool_tokens += n;
+            }
+        }
+        // 消息类：未压缩历史（与 usedTokens 同源）
+        let msg_tokens: i64 = bucket()
+            .uncompressed_messages(session_id)
+            .iter()
+            .map(|m| m.content.chars().count() as i64 * 2)
+            .sum();
+        let rows = [
+            ("system", sys_tokens),
+            ("tools", tool_tokens),
+            ("skills", skill_tokens),
+            ("messages", msg_tokens),
+        ];
+        let total: i64 = rows.iter().map(|(_, n)| n).sum();
+        rows.iter()
+            .filter(|(_, n)| *n > 0)
+            .map(|(key, n)| {
+                serde_json::json!({
+                    "key": key,
+                    "tokens": n,
+                    "pct": if total > 0 { (n * 100 / total).max(1) } else { 0 },
+                })
+            })
+            .collect()
+    }
+
     /// 当前生效压缩预算（ctx 条 contextWindow 的数据源；70% 刻度 = 真实触发线）
     pub fn compression_budget(&self) -> i64 {
         match self.agent.read().unwrap().as_ref().map(|a| a.max_context_tokens()) {

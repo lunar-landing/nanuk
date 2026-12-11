@@ -61,6 +61,8 @@ export interface ContextInfo {
   compressedFrom?: number
   /** 历史压缩合计：摘要产物 token 量 */
   compressedTo?: number
+  /** 上下文构成占比（压缩详情弹层）：系统提示词/工具/skills/消息 四类估算 */
+  breakdown?: { key: 'system' | 'tools' | 'skills' | 'messages' | string; tokens: number; pct: number }[]
 }
 
 /** 会话信息（后端 SessionInfo） */

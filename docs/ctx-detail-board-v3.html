@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>压缩详情窗对照板 v3 · 新方向 · Pharos</title>
+<style>
+:root {
+    --bg-app: #080a10;
+    --bg-pop: rgba(18, 21, 28, 0.90);
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --border-color: rgba(255, 255, 255, 0.05);
+    --border-line-2: rgba(255, 255, 255, 0.1);
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
+    --green: #7ee787;
+    --green-deep: #4aad80;
+    --info: #60a5fa;
+    --amber: #f5b87e;
+}
+body.light {
+    --bg-app: #ffffff;
+    --bg-pop: #ffffff;
+    --bg-hover: rgba(31, 35, 40, 0.04);
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #8c959f;
+    --border-color: #d0d7de;
+    --border-line-2: #b6c0ca;
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
+    --green: #0f7b4f;
+    --green-deep: #0f7b4f;
+    --info: #2f6fd0;
+    --amber: #b45309;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: var(--bg-app); color: var(--text-primary);
+    font-family: 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; padding: 40px 48px 80px; transition: background .25s, color .25s;
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.meta { font-size: 12.5px; color: var(--text-secondary); }
+.theme-toggle { margin-left: auto; display: flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.theme-toggle button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--bg-hover); color: var(--text-primary); }
+.note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 30px; max-width: 800px; }
+
+.case { margin-bottom: 44px; max-width: 640px; }
+.case-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.case-head .tag { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.reco { font-size: 11px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--green-deep); color: var(--green); letter-spacing: 1px; }
+.case-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 14px; }
+
+.tip {
+    display: inline-block; min-width: 216px; padding: 9px 12px;
+    border: 1px solid var(--border-color); border-radius: 10px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop);
+    backdrop-filter: blur(16px) saturate(1.2);
+    font-size: 11px; line-height: 1.7; color: var(--text-secondary);
+}
+.tip-strong { font-weight: 600; color: var(--text-primary); }
+.tip-comp { color: var(--green); font-size: 10.5px; }
+.bd-sep { margin: 6px 0; border-top: 1px solid var(--border-color); }
+.c-tools { background: var(--green-deep); }
+.c-system { background: var(--info); }
+.c-skills { background: var(--amber); }
+.c-messages { background: var(--text-muted); }
+.t-tools { color: var(--green); }
+.t-system { color: var(--info); }
+.t-skills { color: var(--amber); }
+.t-messages { color: var(--text-muted); }
+
+/* V12 气泡面积：点的大小=占比 */
+.v12-flex { display: flex; align-items: flex-end; gap: 16px; margin-top: 8px; }
+.v12-bub { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.v12-bub i { display: block; border-radius: 50%; }
+.v12-bub .nm { font-size: 10px; color: var(--text-secondary); white-space: nowrap; }
+.v12-bub .pv { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+
+/* V13 四微环 */
+.v13-row { display: flex; gap: 10px; margin-top: 7px; }
+.v13-ring { position: relative; width: 46px; height: 46px; }
+.v13-ring svg { width: 100%; height: 100%; }
+.v13-ring .pv {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; color: var(--text-primary);
+}
+.v13-nm { text-align: center; font-size: 9.5px; color: var(--text-muted); margin-top: 2px; }
+.v13-item { display: flex; flex-direction: column; align-items: center; }
+
+/* V14 构成树缩进 */
+.v14-tree { margin-top: 6px; }
+.v14-row { display: flex; align-items: baseline; padding: 2px 0; white-space: nowrap; }
+.v14-k { color: var(--text-primary); font-weight: 600; }
+.v14-child { padding-left: 20px; position: relative; }
+.v14-child::before {
+    content: ''; position: absolute; left: 8px; top: 0; bottom: 0;
+    border-left: 1px solid var(--border-line-2);
+}
+.v14-child .v14-k { font-weight: 400; color: var(--text-secondary); }
+.v14-line { flex: 1; }
+.v14-pct { color: var(--text-muted); font-variant-numeric: tabular-nums; margin-left: 10px; }
+
+/* V15 面积格 treemap */
+.v15-grid {
+    display: grid; grid-template-columns: 76% 24%; grid-template-rows: 76% 24%;
+    gap: 2px; height: 84px; margin-top: 7px;
+}
+.v15-cell { border-radius: 5px; display: flex; align-items: center; justify-content: center; gap: 5px; overflow: hidden; }
+.v15-cell .nm { font-size: 10.5px; color: #fff; white-space: nowrap; }
+.v15-cell .pv { font-size: 10.5px; color: rgba(255,255,255,0.85); }
+.v15-cell.dim .nm { color: var(--text-secondary); }
+.v15-cell.dim .pv { color: var(--text-muted); }
+.v15-note { margin-top: 5px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+
+/* V16 徽章行 */
+.v16-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.v16-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border-color); border-radius: 7px; padding: 3px 9px;
+    white-space: nowrap;
+}
+.v16-chip .dot { width: 7px; height: 7px; border-radius: 2px; }
+.v16-chip .nm { color: var(--text-secondary); }
+.v16-chip .pv { color: var(--text-primary); font-weight: 600; }
+.foot { font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="head">
+    <h1>压缩详情窗对照板 v3 · 新方向</h1>
+    <div class="meta">Pharos · V12–V16 互斥新轴 · 真实 token · 与 v1（V1–V6）/ v2（V7–V11）并读</div>
+    <div class="theme-toggle">
+        <button class="on" id="tNight">夜间</button>
+        <button id="tLight">日间</button>
+    </div>
+</div>
+<p class="note">第三批换轴：<b>V12 气泡面积</b>（大小即数据）、<b>V13 四微环</b>（每类一枚占比环）、<b>V14 构成树</b>（固定底座与可变消息的层级叙事）、<b>V15 面积格</b>（treemap 微缩，面积=占比）、<b>V16 徽章行</b>（chips 语言）。</p>
+
+<!-- V12 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V12 · 气泡面积</span></div>
+    <div class="case-desc">点的大小即占比：四个圆点按占比定直径沿基线排列，点下名称与百分比。面积语言最直觉（大=多），但小类（3%）圆点极小需要外挂文字补偿。</div>
+    <div class="tip" style="min-width:240px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v12-flex">
+            <div class="v12-bub"><i class="c-tools" style="width:44px;height:44px"></i><span class="nm">工具</span><span class="pv">76%</span></div>
+            <div class="v12-bub"><i class="c-system" style="width:21px;height:21px"></i><span class="nm">系统</span><span class="pv">17%</span></div>
+            <div class="v12-bub"><i class="c-skills" style="width:15px;height:15px"></i><span class="nm">技能</span><span class="pv">8%</span></div>
+            <div class="v12-bub"><i class="c-messages" style="width:10px;height:10px"></i><span class="nm">消息</span><span class="pv">3%</span></div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V13 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V13 · 四微环</span></div>
+    <div class="case-desc">每类一枚 46px 占比环（环弧=百分比，环心数字），四枚横排下挂名称。与 ctx 条「环/条」同族，单类即读；四环并排宽度略大。</div>
+    <div class="tip" style="min-width:250px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v13-row">
+            <div class="v13-item">
+                <div class="v13-ring"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="16" fill="none" stroke="var(--bg-hover)" stroke-width="5"/><circle cx="21" cy="21" r="16" fill="none" stroke="var(--green-deep)" stroke-width="5" stroke-dasharray="76 24" stroke-dashoffset="25" transform="rotate(-90 21 21)"/></svg><span class="pv">76%</span></div>
+                <div class="v13-nm">工具 7.1k</div>
+            </div>
+            <div class="v13-item">
+                <div class="v13-ring"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="16" fill="none" stroke="var(--bg-hover)" stroke-width="5"/><circle cx="21" cy="21" r="16" fill="none" stroke="var(--info)" stroke-width="5" stroke-dasharray="17 83" stroke-dashoffset="25" transform="rotate(-90 21 21)"/></svg><span class="pv">17%</span></div>
+                <div class="v13-nm">系统 1.8k</div>
+            </div>
+            <div class="v13-item">
+                <div class="v13-ring"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="16" fill="none" stroke="var(--bg-hover)" stroke-width="5"/><circle cx="21" cy="21" r="16" fill="none" stroke="var(--amber)" stroke-width="5" stroke-dasharray="8 92" stroke-dashoffset="25" transform="rotate(-90 21 21)"/></svg><span class="pv">8%</span></div>
+                <div class="v13-nm">技能 862</div>
+            </div>
+            <div class="v13-item">
+                <div class="v13-ring"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="16" fill="none" stroke="var(--bg-hover)" stroke-width="5"/><circle cx="21" cy="21" r="16" fill="none" stroke="var(--text-muted)" stroke-width="5" stroke-dasharray="3 97" stroke-dashoffset="25" transform="rotate(-90 21 21)"/></svg><span class="pv">3%</span></div>
+                <div class="v13-nm">消息 388</div>
+            </div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V14 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V14 · 构成树</span><span class="reco">推荐</span></div>
+    <div class="case-desc">不只给占比，还给「构成关系」：固定底座（系统提示词+工具+技能）作为父级，消息作为随对话生长的子级缩进在树里——回答了「这 100% 里什么是固定的、什么会涨」。叙事最强，无图形纯文本。</div>
+    <div class="tip" style="min-width:248px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v14-tree">
+            <div class="v14-row"><span class="v14-k">固定底座（每轮恒定）</span><span class="v14-line"></span><span class="v14-pct">96% · 9.7k</span></div>
+            <div class="v14-row v14-child"><span class="v14-k">工具</span><span class="v14-line"></span><span class="v14-pct">76% · 7,076</span></div>
+            <div class="v14-row v14-child"><span class="v14-k">系统提示词</span><span class="v14-line"></span><span class="v14-pct">17% · 1,752</span></div>
+            <div class="v14-row v14-child"><span class="v14-k">技能</span><span class="v14-line"></span><span class="v14-pct">8% · 862</span></div>
+            <div class="v14-row"><span class="v14-k">消息（随对话增长）</span><span class="v14-line"></span><span class="v14-pct">3% · 388</span></div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V15 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V15 · 面积格（treemap 微缩）</span></div>
+    <div class="case-desc">格子面积=占比：一行两列网格，大格工具占满左列，右列上下分系统/技能/消息。面积语言+分段色，零浪费空间；小类（3%）格里放不下文字靠下方注脚行补全。</div>
+    <div class="tip" style="min-width:250px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v15-grid">
+            <div class="v15-cell c-tools" style="grid-row:1/3"><span class="nm">工具</span><span class="pv">76%</span></div>
+            <div class="v15-cell c-system"><span class="nm">系统</span><span class="pv">17%</span></div>
+            <div class="v15-cell c-skills"><span class="nm">技能 8%</span></div>
+        </div>
+        <div class="v15-note">工具 7,076 · 系统 1,752 · 技能 862 · 消息 388（灰 3%）</div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V16 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V16 · 徽章行</span></div>
+    <div class="case-desc">chips 语言：每类一枚徽章（色点+名称+加粗百分比），自动换行流式排布。最轻的「有图形」方案——比纯数字行多色点定位，比条形少一整层图形。</div>
+    <div class="tip" style="min-width:236px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v16-chips">
+            <span class="v16-chip"><span class="dot c-tools"></span><span class="nm">工具</span><span class="pv">76%</span></span>
+            <span class="v16-chip"><span class="dot c-system"></span><span class="nm">系统提示词</span><span class="pv">17%</span></span>
+            <span class="v16-chip"><span class="dot c-skills"></span><span class="nm">技能</span><span class="pv">8%</span></span>
+            <span class="v16-chip"><span class="dot c-messages"></span><span class="nm">消息</span><span class="pv">3%</span></span>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<div class="foot">三板共 16 案并读（v1 V1–V6 / v2 V7–V11 / 本板 V12–V16）；拍字母直接落 ContextMeter.vue，气泡+终端两视图同步。</div>
+
+<script>
+document.getElementById('tNight').onclick = () => { document.body.classList.remove('light'); setT('tNight') };
+document.getElementById('tLight').onclick = () => { document.body.classList.add('light'); setT('tLight') };
+function setT(id) {
+    document.getElementById('tNight').classList.toggle('on', id === 'tNight');
+    document.getElementById('tLight').classList.toggle('on', id === 'tLight');
+}
+</script>
+</body>
+</html>

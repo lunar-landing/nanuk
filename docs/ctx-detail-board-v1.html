@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>压缩详情窗对照板 v1 · Pharos</title>
+<style>
+:root {
+    --bg-app: #080a10;
+    --bg-pop: rgba(18, 21, 28, 0.90);
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --border-color: rgba(255, 255, 255, 0.05);
+    --border-line-2: rgba(255, 255, 255, 0.1);
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
+    --green: #7ee787;
+    --green-deep: #4aad80;
+    --info: #60a5fa;
+    --amber: #f5b87e;
+}
+body.light {
+    --bg-app: #ffffff;
+    --bg-pop: #ffffff;
+    --bg-hover: rgba(31, 35, 40, 0.04);
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #8c959f;
+    --border-color: #d0d7de;
+    --border-line-2: #b6c0ca;
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
+    --green: #0f7b4f;
+    --green-deep: #0f7b4f;
+    --info: #2f6fd0;
+    --amber: #b45309;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: var(--bg-app); color: var(--text-primary);
+    font-family: 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; padding: 40px 48px 80px; transition: background .25s, color .25s;
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.meta { font-size: 12.5px; color: var(--text-secondary); }
+.theme-toggle { margin-left: auto; display: flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.theme-toggle button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--bg-hover); color: var(--text-primary); }
+.note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 30px; max-width: 800px; }
+.note b { color: var(--green); font-weight: 600; }
+
+.case { margin-bottom: 44px; max-width: 640px; }
+.case-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.case-head .tag { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.reco { font-size: 11px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--green-deep); color: var(--green); letter-spacing: 1px; }
+.case-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 14px; }
+
+/* 弹层壳（真实 cg-tip 材质） */
+.tip {
+    display: inline-block; min-width: 216px; padding: 9px 12px;
+    border: 1px solid var(--border-color); border-radius: var(--radius-lg, 10px);
+    background: var(--bg-pop); box-shadow: var(--shadow-pop);
+    backdrop-filter: blur(16px) saturate(1.2);
+    font-size: 11px; line-height: 1.7; color: var(--text-secondary);
+}
+.tip-strong { font-weight: 600; color: var(--text-primary); }
+.tip-sub { color: var(--text-muted); }
+.tip-comp { color: var(--green); font-size: 10.5px; }
+.bd-sep { margin: 6px 0; border-top: 1px solid var(--border-color); }
+
+/* 数据（真机值） */
+/* tools 7076 76% / skills 862 8% / system 1752 17% / messages 388 3% —— 降序展示 */
+
+/* V1 行式（现状） */
+.v1-row { display: grid; grid-template-columns: 62px 64px auto; align-items: center; gap: 8px; white-space: nowrap; padding: 2px 0; }
+.v1-name { color: var(--text-secondary); }
+.v1-bar { height: 5px; border-radius: 3px; background: var(--bg-hover); overflow: hidden; }
+.v1-bar i { display: block; height: 100%; border-radius: 3px; background: var(--green-deep); min-width: 2px; }
+.v1-num { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* V2 分段堆叠条 + 图例 */
+.v2-stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 7px 0 8px; }
+.v2-stack i { height: 100%; }
+.v2-legend { display: flex; flex-direction: column; gap: 2px; }
+.v2-lg { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.v2-dot { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.v2-lg .nm { color: var(--text-secondary); }
+.v2-lg .nu { color: var(--text-muted); font-variant-numeric: tabular-nums; margin-left: auto; padding-left: 18px; }
+
+/* V3 环形 */
+.v3-flex { display: flex; align-items: center; gap: 14px; }
+.v3-donut { position: relative; width: 74px; height: 74px; flex: none; }
+.v3-donut .ctr {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; line-height: 1.25;
+}
+.v3-donut .big { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.v3-donut .small { font-size: 9px; color: var(--text-muted); }
+.v3-legend { display: flex; flex-direction: column; gap: 2px; }
+
+/* V4 表格式 */
+.v4-tbl { width: 100%; border-collapse: collapse; white-space: nowrap; }
+.v4-tbl th {
+    text-align: left; font-weight: 400; color: var(--text-muted);
+    font-size: 10px; letter-spacing: .5px; padding: 1px 8px 3px 0; border-bottom: 1px solid var(--border-color);
+}
+.v4-tbl td { padding: 3px 8px 3px 0; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.v4-tbl td:first-child { color: var(--text-secondary); }
+.v4-tbl td.bar { width: 84px; }
+.v4-tbl .mini { height: 4px; border-radius: 2px; background: var(--bg-hover); overflow: hidden; }
+.v4-tbl .mini i { display: block; height: 100%; background: var(--green-deep); }
+
+/* V5 双列卡 */
+.v5-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 7px; }
+.v5-card { border: 1px solid var(--border-color); border-radius: 8px; padding: 7px 10px 8px; }
+.v5-card .nm { font-size: 10.5px; color: var(--text-secondary); }
+.v5-card .pv { font-size: 16px; font-weight: 700; color: var(--text-primary); line-height: 1.3; }
+.v5-card .pv small { font-size: 10px; color: var(--text-muted); font-weight: 400; margin-left: 4px; }
+.v5-card .bar { height: 4px; border-radius: 2px; background: var(--bg-hover); overflow: hidden; margin-top: 5px; }
+.v5-card .bar i { display: block; height: 100%; background: var(--green-deep); }
+
+/* V6 纵向粗条 */
+.v6-col { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
+.v6-row { position: relative; height: 20px; border-radius: 5px; background: var(--bg-hover); overflow: hidden; }
+.v6-row i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
+.v6-row .lb {
+    position: absolute; left: 8px; top: 0; bottom: 0; display: flex; align-items: center; gap: 8px;
+    font-size: 10.5px; white-space: nowrap;
+}
+.v6-row .lb .nm2 { color: var(--text-primary); }
+.v6-row .lb .nu2 { color: var(--text-secondary); }
+
+/* 四色（V2/V3/V6 用，全部现有色板家族） */
+.c-tools { background: var(--green-deep); }
+.c-system { background: var(--info); }
+.c-skills { background: var(--amber); }
+.c-messages { background: var(--text-muted); }
+.t-tools { color: var(--green); }
+.t-system { color: var(--info); }
+.t-skills { color: var(--amber); }
+.t-messages { color: var(--text-muted); }
+.foot { font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="head">
+    <h1>压缩详情窗对照板 v1</h1>
+    <div class="meta">Pharos · ctx 弹层构成占比 · 六种信息呈现 · 真实 token（tools 7076 / system 1752 / skills 862 / messages 388）</div>
+    <div class="theme-toggle">
+        <button class="on" id="tNight">夜间</button>
+        <button id="tLight">日间</button>
+    </div>
+</div>
+<p class="note">六案共用真实弹层材质（--bg-pop 玻璃+发丝线）与真机数据。V1 为现状基线；V2–V6 换信息呈现形态。<b>配色两个口径</b>：V1/V4/V5 单色绿（点缀口径）；V2/V3/V6 四类四色（绿=工具 / 蓝=系统 / 琥珀=技能 / 灰=消息，全部现有色板家族）——占比形态天生适合分色，但会引入多色。</p>
+
+<!-- V1 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V1 · 行式占比</span><span class="reco">现状版</span></div>
+    <div class="case-desc">每类一行：名称 + 5px 绿横条 + token·百分比，按占用降序。信息密度均衡，最贴近现有弹层语言。</div>
+    <div class="tip">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div>全会话累计 10.0k tokens</div>
+        <div class="bd-sep"></div>
+        <div class="v1-row"><span class="v1-name">工具</span><span class="v1-bar"><i style="width:76%"></i></span><span class="v1-num">7.1k · 76%</span></div>
+        <div class="v1-row"><span class="v1-name">系统提示词</span><span class="v1-bar"><i style="width:17%"></i></span><span class="v1-num">1.8k · 17%</span></div>
+        <div class="v1-row"><span class="v1-name">技能</span><span class="v1-bar"><i style="width:8%"></i></span><span class="v1-num">862 · 8%</span></div>
+        <div class="v1-row"><span class="v1-name">消息</span><span class="v1-bar"><i style="width:3%"></i></span><span class="v1-num">388 · 3%</span></div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V2 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V2 · 分段堆叠条 + 图例</span><span class="reco">推荐</span></div>
+    <div class="case-desc">一根分段堆叠横条呈现整体构成（每段宽度=占比），下方图例逐类对色。占比「结构感」最强——一眼看出工具是大头；分段条是变更清单汇总条的同族语言。</div>
+    <div class="tip">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div>全会话累计 10.0k tokens</div>
+        <div class="bd-sep"></div>
+        <div class="v2-stack">
+            <i class="c-tools" style="width:76%"></i><i class="c-system" style="width:17%"></i><i class="c-skills" style="width:8%"></i><i class="c-messages" style="width:3%"></i>
+        </div>
+        <div class="v2-legend">
+            <div class="v2-lg"><span class="v2-dot c-tools"></span><span class="nm">工具</span><span class="nu">7.1k · 76%</span></div>
+            <div class="v2-lg"><span class="v2-dot c-system"></span><span class="nm">系统提示词</span><span class="nu">1.8k · 17%</span></div>
+            <div class="v2-lg"><span class="v2-dot c-skills"></span><span class="nm">技能</span><span class="nu">862 · 8%</span></div>
+            <div class="v2-lg"><span class="v2-dot c-messages"></span><span class="nm">消息</span><span class="nu">388 · 3%</span></div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V3 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V3 · 环形占比 + 图例</span></div>
+    <div class="case-desc">左侧 SVG 环形图（分段弧=各类占比，环心显消息量），右侧图例。图形化最强，弹层高度也最高；环形与 ctx 条的「条」语言不同族。</div>
+    <div class="tip">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v3-flex">
+            <div class="v3-donut">
+                <svg viewBox="0 0 42 42" style="width:100%;height:100%">
+                    <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--bg-hover)" stroke-width="6"/>
+                    <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--green-deep)" stroke-width="6" stroke-dasharray="76 24" stroke-dashoffset="25" transform="rotate(-90 21 21)"/>
+                    <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--info)" stroke-width="6" stroke-dasharray="17 83" stroke-dashoffset="-51" transform="rotate(-90 21 21)"/>
+                    <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--amber)" stroke-width="6" stroke-dasharray="8 92" stroke-dashoffset="-68" transform="rotate(-90 21 21)"/>
+                </svg>
+                <div class="ctr"><span class="big">7.1k</span><span class="small">固定底座</span></div>
+            </div>
+            <div class="v2-legend">
+                <div class="v2-lg"><span class="v2-dot c-tools"></span><span class="nm">工具</span><span class="nu">76%</span></div>
+                <div class="v2-lg"><span class="v2-dot c-system"></span><span class="nm">系统提示词</span><span class="nu">17%</span></div>
+                <div class="v2-lg"><span class="v2-dot c-skills"></span><span class="nm">技能</span><span class="nu">8%</span></div>
+                <div class="v2-lg"><span class="v2-dot c-messages"></span><span class="nm">消息</span><span class="nu">3%</span></div>
+            </div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V4 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V4 · 数据表格式</span></div>
+    <div class="case-desc">纯数据行表（类别/token/占比/迷你条四列），零图形装饰。最「账本」，扫读数字最快，与你偏好的扁平数据行清单一致。</div>
+    <div class="tip" style="min-width:248px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <table class="v4-tbl">
+            <tr><th>类别</th><th>TOKENS</th><th>占比</th><th class="bar"></th></tr>
+            <tr><td>工具</td><td>7,076</td><td>76%</td><td class="bar"><div class="mini"><i style="width:76%"></i></div></td></tr>
+            <tr><td>系统提示词</td><td>1,752</td><td>17%</td><td class="bar"><div class="mini"><i style="width:17%"></i></div></td></tr>
+            <tr><td>技能</td><td>862</td><td>8%</td><td class="bar"><div class="mini"><i style="width:8%"></i></div></td></tr>
+            <tr><td>消息</td><td>388</td><td>3%</td><td class="bar"><div class="mini"><i style="width:3%"></i></div></td></tr>
+        </table>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V5 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V5 · 双列小卡</span></div>
+    <div class="case-desc">每类一张小卡（名称 + 大号百分比 + token 小字 + mini 条），2×2 网格。卡片化最「产品感」，但弹层高度翻倍，密度偏松。</div>
+    <div class="tip" style="min-width:250px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v5-grid">
+            <div class="v5-card"><div class="nm">工具</div><div class="pv">76%<small>7.1k</small></div><div class="bar"><i style="width:76%"></i></div></div>
+            <div class="v5-card"><div class="nm">系统提示词</div><div class="pv">17%<small>1.8k</small></div><div class="bar"><i style="width:17%"></i></div></div>
+            <div class="v5-card"><div class="nm">技能</div><div class="pv">8%<small>862</small></div><div class="bar"><i style="width:8%"></i></div></div>
+            <div class="v5-card"><div class="nm">消息</div><div class="pv">3%<small>388</small></div><div class="bar"><i style="width:3%"></i></div></div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V6 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V6 · 纵向粗条内嵌文字</span></div>
+    <div class="case-desc">每类一整行粗条（20px 高，分段色底），名称与 token 直接嵌在条内——条即行，零图例。最「态势墙」，但小类（3%）条内放不下文字需外溢。</div>
+    <div class="tip" style="min-width:250px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v6-col">
+            <div class="v6-row"><i class="c-tools" style="width:76%"></i><span class="lb"><span class="nm2">工具</span><span class="nu2">7.1k · 76%</span></span></div>
+            <div class="v6-row"><i class="c-system" style="width:17%"></i><span class="lb"><span class="nm2">系统提示词</span><span class="nu2">1.8k · 17%</span></span></div>
+            <div class="v6-row"><i class="c-skills" style="width:8%"></i><span class="lb"><span class="nm2">技能</span><span class="nu2">862 · 8%</span></span></div>
+            <div class="v6-row"><i class="c-messages" style="width:3%"></i><span class="lb"><span class="nm2">消息</span><span class="nu2">388 · 3%</span></span></div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<div class="foot">拍板后落 ContextMeter.vue 弹层（气泡视图）+ ChatTerminal 终端 tooltip 同步。</div>
+
+<script>
+document.getElementById('tNight').onclick = () => { document.body.classList.remove('light'); setT('tNight') };
+document.getElementById('tLight').onclick = () => { document.body.classList.add('light'); setT('tLight') };
+function setT(id) {
+    document.getElementById('tNight').classList.toggle('on', id === 'tNight');
+    document.getElementById('tLight').classList.toggle('on', id === 'tLight');
+}
+</script>
+</body>
+</html>

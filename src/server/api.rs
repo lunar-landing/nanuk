@@ -147,7 +147,13 @@ pub async fn chat_context(Query(q): Query<ContextQuery>) -> Response {
         .map(|s| s.compression_budget())
         .unwrap_or(64_000);
     match chat::read_context_info(&sid, budget) {
-        Ok(v) => ok_json(v),
+        Ok(mut v) => {
+            // 构成占比（压缩详情弹层）：系统提示词/工具/skills/消息 四类估算
+            if let Ok(svc) = chat::require(&sid).await {
+                v["breakdown"] = serde_json::Value::Array(svc.context_breakdown(&sid).await);
+            }
+            ok_json(v)
+        }
         Err(e) => internal(e),
     }
 }

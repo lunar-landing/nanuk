@@ -2575,6 +2575,39 @@ body.light-theme .input-wrapper:focus-within {
     color: var(--text-primary);
 }
 
+/* 构成占比段（压缩详情弹层）：V1 行式（拍板 ctx-detail-board-all V1）——每类一行 = 名称 + 微型横条 + token·百分比 */
+.cg-bd {
+    margin: 6px 0 4px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.cg-bd-row {
+    display: grid;
+    grid-template-columns: 62px 64px auto;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+.cg-bd-name { color: var(--text-secondary); }
+.cg-bd-bar {
+    height: 5px;
+    border-radius: 3px;
+    background: var(--bg-hover);
+    overflow: hidden;
+}
+.cg-bd-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--terminal-success, #4aad80);
+    min-width: 2px;
+}
+.cg-bd-num { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
 .cg-tip-row + .cg-tip-row {
     margin-top: 1px;
 }

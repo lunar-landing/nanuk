@@ -341,6 +341,9 @@ const ctxPct = computed(() => {
 const ctxTitle = computed(() => {
   if (!ctx.value) return ''
   let title = `${t('input.ctxTurns', { n: ctx.value.turnCount })} · ${t('input.ctxTotal', { n: fmtTokens(ctx.value.sessionTotalTokens) })}`
+  // 构成占比与气泡版面积格同口径（title 纯文本形态：每类 名称 百分比）
+  const bd = [...(ctx.value.breakdown ?? [])].sort((a, b) => b.tokens - a.tokens)
+  if (bd.length) title += `\n${bd.map((r) => `${t('input.bd_' + r.key)} ${r.pct}%`).join(' · ')}`
   // 压缩统计与气泡版提示窗同口径（同ctxTitle浮层信息）
   const from = ctx.value.compressedFrom ?? 0
   const to = ctx.value.compressedTo ?? 0

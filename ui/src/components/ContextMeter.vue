@@ -30,6 +30,9 @@ const compPct = computed(() => {
   return from > 0 ? Math.round((1 - to / from) * 100) : 0
 })
 const hasCompressed = computed(() => (props.info?.compressedBatches ?? 0) > 0 && compPct.value > 0)
+
+/** 构成占比行（V1 行式，拍板 ctx-detail-board-all）：tokens 降序，名称 + 绿横条 + token·百分比 */
+const breakdown = computed(() => [...(props.info?.breakdown ?? [])].sort((a, b) => b.tokens - a.tokens))
 </script>
 
 <template>
@@ -40,6 +43,14 @@ const hasCompressed = computed(() => (props.info?.compressedBatches ?? 0) > 0 &&
     <div class="cg-tip">
       <div class="cg-tip-row cg-tip-strong">{{ t('input.ctxTurns', { n: info.turnCount }) }}</div>
       <div class="cg-tip-row">{{ t('input.ctxTotal', { n: fmtTokens(info.sessionTotalTokens) }) }}</div>
+      <!-- 构成占比：每类一行（名称 + 微型横条 + token·百分比），0% 类不渲染 -->
+      <div v-if="breakdown.length" class="cg-bd">
+        <div v-for="row in breakdown" :key="row.key" class="cg-bd-row">
+          <span class="cg-bd-name">{{ t('input.bd_' + row.key) }}</span>
+          <span class="cg-bd-bar"><i :style="{ width: row.pct + '%' }"></i></span>
+          <span class="cg-bd-num">{{ fmtTokens(row.tokens) }} · {{ row.pct }}%</span>
+        </div>
+      </div>
       <div v-if="hasCompressed" class="cg-tip-row cg-comp">
         {{ t('input.ctxCompressed', { n: info.compressedBatches, from: fmtTokens(info.compressedFrom), to: fmtTokens(info.compressedTo), pct: compPct }) }}
       </div>

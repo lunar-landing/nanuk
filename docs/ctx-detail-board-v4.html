@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>压缩详情窗对照板 v4 · 新方向 · Pharos</title>
+<style>
+:root {
+    --bg-app: #080a10;
+    --bg-pop: rgba(18, 21, 28, 0.90);
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --border-color: rgba(255, 255, 255, 0.05);
+    --border-line-2: rgba(255, 255, 255, 0.1);
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
+    --green: #7ee787;
+    --green-deep: #4aad80;
+    --info: #60a5fa;
+    --amber: #f5b87e;
+    --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+}
+body.light {
+    --bg-app: #ffffff;
+    --bg-pop: #ffffff;
+    --bg-hover: rgba(31, 35, 40, 0.04);
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #8c959f;
+    --border-color: #d0d7de;
+    --border-line-2: #b6c0ca;
+    --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
+    --green: #0f7b4f;
+    --green-deep: #0f7b4f;
+    --info: #2f6fd0;
+    --amber: #b45309;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: var(--bg-app); color: var(--text-primary);
+    font-family: 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh; padding: 40px 48px 80px; transition: background .25s, color .25s;
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+.meta { font-size: 12.5px; color: var(--text-secondary); }
+.theme-toggle { margin-left: auto; display: flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+.theme-toggle button {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--bg-hover); color: var(--text-primary); }
+.note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 30px; max-width: 800px; }
+
+.case { margin-bottom: 44px; max-width: 660px; }
+.case-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.case-head .tag { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+.reco { font-size: 11px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--green-deep); color: var(--green); letter-spacing: 1px; }
+.case-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 14px; }
+
+.tip {
+    display: inline-block; min-width: 216px; padding: 9px 12px;
+    border: 1px solid var(--border-color); border-radius: 10px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop);
+    backdrop-filter: blur(16px) saturate(1.2);
+    font-size: 11px; line-height: 1.7; color: var(--text-secondary);
+}
+.tip-strong { font-weight: 600; color: var(--text-primary); }
+.tip-comp { color: var(--green); font-size: 10.5px; }
+.bd-sep { margin: 6px 0; border-top: 1px solid var(--border-color); }
+.c-tools { background: var(--green-deep); }
+.c-system { background: var(--info); }
+.c-skills { background: var(--amber); }
+.c-messages { background: var(--text-muted); }
+
+/* V17 预算对账 */
+.v17-cols { display: flex; gap: 16px; margin-top: 7px; }
+.v17-col { flex: 1; min-width: 0; }
+.v17-h { font-size: 10px; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 4px; }
+.v17-big { font-size: 15px; font-weight: 700; color: var(--text-primary); line-height: 1.3; }
+.v17-big small { font-size: 10px; color: var(--text-muted); font-weight: 400; }
+.v17-line { display: flex; justify-content: space-between; white-space: nowrap; padding: 1px 0; }
+.v17-line .k { color: var(--text-secondary); }
+.v17-line .v { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.v17-arrow { align-self: center; color: var(--text-muted); font-size: 14px; flex: none; }
+
+/* V20 半环仪表 */
+.v20-flex { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.v20-gauge { width: 96px; height: 52px; flex: none; position: relative; }
+.v20-read { text-align: center; margin-top: -14px; line-height: 1.3; }
+.v20-read .b { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.v20-read .s { font-size: 9px; color: var(--text-muted); display: block; }
+.v20-seg { display: flex; flex-direction: column; gap: 2px; }
+.v20-sg { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.v20-sg .d { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.v20-sg .n { color: var(--text-secondary); }
+.v20-sg .p { color: var(--text-muted); font-variant-numeric: tabular-nums; margin-left: auto; padding-left: 14px; }
+
+/* V21 渐进披露 */
+.v21-main { display: flex; align-items: center; justify-content: space-between; white-space: nowrap; padding: 2px 0; }
+.v21-main .l { color: var(--text-primary); font-weight: 600; }
+.v21-main .r { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.v21-det { margin-top: 5px; }
+.v21-row { display: flex; align-items: center; gap: 7px; padding: 1px 0; white-space: nowrap; }
+.v21-dot { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.v21-row .n { color: var(--text-secondary); }
+.v21-row .b { height: 4px; border-radius: 2px; background: var(--bg-hover); overflow: hidden; flex: 1; }
+.v21-row .b i { display: block; height: 100%; border-radius: 2px; }
+.v21-row .p { color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+.v21-more { color: var(--text-muted); font-size: 10px; margin-top: 3px; cursor: pointer; }
+.v21-more:hover { color: var(--text-primary); }
+
+/* V22 点阵 waffle */
+.v22-waffle { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; margin-top: 7px; }
+.v22-c { width: 100%; aspect-ratio: 1; border-radius: 2px; background: var(--bg-hover); }
+.v22-c.f { background: var(--green-deep); }
+.v22-c.s { background: var(--info); }
+.v22-c.k { background: var(--amber); }
+.v22-c.m { background: var(--text-muted); }
+.v22-note { margin-top: 6px; white-space: nowrap; font-size: 10px; color: var(--text-muted); }
+.v22-note b { color: var(--text-secondary); font-weight: 600; }
+
+/* V23 洞察大弹窗 */
+.v23-win {
+    display: inline-flex; width: 420px; border: 1px solid var(--border-color); border-radius: 12px;
+    background: var(--bg-pop); box-shadow: var(--shadow-pop);
+    backdrop-filter: blur(16px) saturate(1.2); overflow: hidden;
+}
+.v23-left { flex: 1.1; padding: 14px; border-right: 1px solid var(--border-color); }
+.v23-right { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.v23-h { font-size: 12px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+.v23-tm { display: grid; grid-template-columns: 76% 24%; grid-template-rows: 76% 24%; gap: 2px; height: 110px; }
+.v23-cell { border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 6px; overflow: hidden; }
+.v23-cell .n { font-size: 11px; color: #fff; }
+.v23-cell .p { font-size: 11px; color: rgba(255,255,255,0.85); }
+.v23-ins { border: 1px solid var(--border-color); border-radius: 8px; padding: 7px 10px; }
+.v23-ins .t { font-size: 11px; color: var(--text-primary); font-weight: 600; }
+.v23-ins .d { font-size: 10.5px; color: var(--text-muted); line-height: 1.5; margin-top: 1px; }
+.v23-ins .d b { color: var(--green); font-weight: 600; }
+.foot { font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="head">
+    <h1>压缩详情窗对照板 v4 · 新方向</h1>
+    <div class="meta">Pharos · V17–V21 互斥新轴 · 真实 token · 与 v1–v3 板（V1–V16）并读</div>
+    <div class="theme-toggle">
+        <button class="on" id="tNight">夜间</button>
+        <button id="tLight">日间</button>
+    </div>
+</div>
+<p class="note">第四批换轴：<b>V17 预算对账</b>（窗口预算 vs 实际构成，收支叙事）、<b>V20 半环仪表</b>（仪表盘指针语言）、<b>V21 渐进披露</b>（主行摘要+点击展开明细）、<b>V22 点阵</b>（100 格 waffle，单元计数语言）、<b>V23 洞察大弹窗</b>（点击 ctx 条弹居中大窗，占比+可行动建议）。</p>
+
+<!-- V17 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V17 · 预算对账</span></div>
+    <div class="case-desc">收支叙事：左「窗口预算 64k」右「实际占用 9.7k+388」，中缝箭头；下方逐类明细行对账。回答的是「预算花哪了」而非单纯占比——和压缩预算口径天然衔接。</div>
+    <div class="tip" style="min-width:260px">
+        <div class="tip-strong">对话 1 轮</div>
+        <div class="bd-sep"></div>
+        <div class="v17-cols">
+            <div class="v17-col">
+                <div class="v17-h">窗口预算</div>
+                <div class="v17-big">64k <small>tokens</small></div>
+            </div>
+            <div class="v17-arrow">→</div>
+            <div class="v17-col">
+                <div class="v17-h">实际占用</div>
+                <div class="v17-big">9.7k <small>+ 消息 388</small></div>
+            </div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="v17-line"><span class="k">工具（每轮恒定）</span><span class="v">7,076</span></div>
+        <div class="v17-line"><span class="k">系统提示词（每轮恒定）</span><span class="v">1,752</span></div>
+        <div class="v17-line"><span class="k">技能（每轮恒定）</span><span class="v">862</span></div>
+        <div class="v17-line"><span class="k">消息（随对话增长）</span><span class="v">388</span></div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V20 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V20 · 半环仪表 + 构成分段</span></div>
+    <div class="case-desc">半环仪表盘：底弧=窗口预算满量，内层分段弧=各类占比，中心读数「已用/预算」；右侧对色明细。仪表语言与 ctx 条读数衔接最顺，弧分段在半环上仍可辨。</div>
+    <div class="tip" style="min-width:250px">
+        <div class="tip-strong">对话 1 轮</div>
+        <div class="bd-sep"></div>
+        <div class="v20-flex">
+            <div>
+                <div class="v20-gauge">
+                    <svg viewBox="0 0 100 56" style="width:100%;height:100%">
+                        <path d="M8 50 A42 42 0 0 1 92 50" fill="none" stroke="var(--bg-hover)" stroke-width="9" stroke-linecap="round"/>
+                        <path d="M8 50 A42 42 0 0 1 36 12.6" fill="none" stroke="var(--green-deep)" stroke-width="9" stroke-linecap="round"/>
+                        <path d="M38.6 11.6 A42 42 0 0 1 62 12.4" fill="none" stroke="var(--info)" stroke-width="9" stroke-linecap="round"/>
+                        <path d="M64.6 13.6 A42 42 0 0 1 74 22" fill="none" stroke="var(--amber)" stroke-width="9" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="v20-read"><span class="b">38%</span><span class="s">已用 / 64k</span></div>
+            </div>
+            <div class="v20-seg">
+                <div class="v20-sg"><span class="d c-tools"></span><span class="n">工具</span><span class="p">76%</span></div>
+                <div class="v20-sg"><span class="d c-system"></span><span class="n">系统</span><span class="p">17%</span></div>
+                <div class="v20-sg"><span class="d c-skills"></span><span class="n">技能</span><span class="p">8%</span></div>
+                <div class="v20-sg"><span class="d c-messages"></span><span class="n">消息</span><span class="p">3%</span></div>
+            </div>
+        </div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V21 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V21 · 渐进披露</span><span class="reco">推荐</span></div>
+    <div class="case-desc">主行只给最要紧的一句（「固定底座占 96% · 会话消息 3%」），下方折叠明细行（色点+名+细条+百分比）默认展开可收——hover 浮层里信息可分层，扫读不被四行明细淹没。</div>
+    <div class="tip" style="min-width:250px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v21-main"><span class="l">固定底座 96%</span><span class="r">9.7k / 10.1k</span></div>
+        <div class="v21-det">
+            <div class="v21-row"><span class="v21-dot c-tools"></span><span class="n">工具</span><span class="b"><i class="c-tools" style="width:76%"></i></span><span class="p">76%</span></div>
+            <div class="v21-row"><span class="v21-dot c-system"></span><span class="n">系统提示词</span><span class="b"><i class="c-system" style="width:17%"></i></span><span class="p">17%</span></div>
+            <div class="v21-row"><span class="v21-dot c-skills"></span><span class="n">技能</span><span class="b"><i class="c-skills" style="width:8%"></i></span><span class="p">8%</span></div>
+            <div class="v21-row"><span class="v21-dot c-messages"></span><span class="n">消息</span><span class="b"><i class="c-messages" style="width:3%"></i></span><span class="p">3%</span></div>
+        </div>
+        <div class="v21-more">收起明细 ▾</div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V22 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V22 · 百格点阵（waffle）</span></div>
+    <div class="case-desc">100 个微格按占比着色（每格=1%）：工具 76 格 / 系统 17 / 技能 8 / 消息 3。「单元计数」语言，占比被具象成一格一格——结构感与点阵质感并存，格子极小不抢空间。</div>
+    <div class="tip" style="min-width:250px">
+        <div class="tip-strong">对话 1 轮 · 已用 388 / 64k</div>
+        <div class="bd-sep"></div>
+        <div class="v22-waffle" id="wf"></div>
+        <div class="v22-note"><b>76</b> 工具 · <b>17</b> 系统 · <b>8</b> 技能 · <b>3</b> 消息（每格 1%）</div>
+        <div class="bd-sep"></div>
+        <div class="tip-comp">历史压缩 0 次 · 70% 触发压缩</div>
+    </div>
+</div>
+
+<!-- V23 -->
+<div class="case">
+    <div class="case-head"><span class="tag">V23 · 洞察大弹窗</span></div>
+    <div class="case-desc">跳出 hover 浮层：点击 ctx 条弹**居中大窗**——左侧大号面积格，右侧「可行动洞察」卡（工具占比高→精简 MCP/技能的建议+预计节省）。占比从「展示」升级为「诊断」，交互成本多一次点击。</div>
+    <div class="v23-win">
+        <div class="v23-left">
+            <div class="v23-h">上下文构成</div>
+            <div class="v23-tm">
+                <div class="v23-cell c-tools" style="grid-row:1/3"><span class="n">工具</span><span class="p">76%</span></div>
+                <div class="v23-cell c-system"><span class="n">系统 17%</span></div>
+                <div class="v23-cell c-skills"><span class="n">技能 8%</span></div>
+            </div>
+            <div style="margin-top:8px;font-size:10.5px;color:var(--text-muted)">消息 388 · 3%（未入格）</div>
+        </div>
+        <div class="v23-right">
+            <div class="v23-h">洞察</div>
+            <div class="v23-ins"><div class="t">固定底座占 96%</div><div class="d">每轮恒定 9.7k。装 3 个 MCP 可能让工具占比逼近预算上限。</div></div>
+            <div class="v23-ins"><div class="t">精简空间估算</div><div class="d">停用低频技能预计省 <b>~862 tokens/轮</b>；裁剪 MCP 工具预计省 <b>~2k/轮</b>。</div></div>
+        </div>
+    </div>
+</div>
+
+<div class="foot">四板共 21 案并读；拍字母落 ContextMeter.vue（大弹窗形态则新增点击交互），气泡+终端同步。</div>
+
+<script>
+document.getElementById('tNight').onclick = () => { document.body.classList.remove('light'); setT('tNight') };
+document.getElementById('tLight').onclick = () => { document.body.classList.add('light'); setT('tLight') };
+function setT(id) {
+    document.getElementById('tNight').classList.toggle('on', id === 'tNight');
+    document.getElementById('tLight').classList.toggle('on', id === 'tLight');
+}
+// V22 waffle：100 格按占比着色（每格 1%）
+(function () {
+  const wf = document.getElementById('wf')
+  if (!wf) return
+  const seq = []
+  for (let i = 0; i < 76; i++) seq.push('f')
+  for (let i = 0; i < 17; i++) seq.push('s')
+  for (let i = 0; i < 8; i++) seq.push('k')
+  for (let i = 0; i < 3; i++) seq.push('m')
+  seq.forEach(c => { const d = document.createElement('span'); d.className = 'v22-c ' + c; wf.appendChild(d) })
+})()
+</script>
+</body>
+</html>

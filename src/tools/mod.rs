@@ -83,7 +83,7 @@ impl dyn FunctionTool {
 }
 
 /// 无技能时从签名中摘除的三个加载类工具（选择器保留，对齐 getAvailableTools）
-const SKILL_LOADER_TOOLS: &[&str] = &["skill_loader", "skill_script_runner", "skill_reference_reader"];
+pub const SKILL_LOADER_TOOLS: &[&str] = &["skill_loader", "skill_script_runner", "skill_reference_reader"];
 
 /// 工具注册表（对齐 ReActAgent.tools 字段的行为面；并发安全）
 pub struct ToolRegistry {
