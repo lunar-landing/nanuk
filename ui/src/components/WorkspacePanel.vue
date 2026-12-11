@@ -25,11 +25,12 @@ const sessionStore = useSessionStore()
 const preview = usePreviewStore()
 const browser = useBrowserStore()
 
-// label 存字典 key，渲染时 t() 翻译，保证切语言同步（文件在首位，对齐「先看结构再看变更」动线）
+// label 存字典 key，渲染时 t() 翻译，保证切语言同步（文件在首位，对齐「先看结构再看变更」动线）；
+// 图标已去（12-11：FA 字形与 CJK 文字视觉中线难对齐，纯文字标签无此问题）
 const TABS = [
-  { id: 'wsFiles', icon: 'fa-folder-tree', label: 'wsPanel.files' },
-  { id: 'wsChanges', icon: 'fa-code-pull-request', label: 'wsPanel.changes' },
-  { id: 'wsPreview', icon: 'fa-globe', label: 'wsPanel.browser' },
+  { id: 'wsFiles', label: 'wsPanel.files' },
+  { id: 'wsChanges', label: 'wsPanel.changes' },
+  { id: 'wsPreview', label: 'wsPanel.browser' },
 ] as const
 
 const panelEl = ref<HTMLElement | null>(null)
@@ -152,7 +153,7 @@ watch(
         :class="{ active: ws.activeTab === tab.id, dot: ws.tabDots[tab.id] }"
         @click="ws.switchTab(tab.id)"
       >
-        <i class="fas" :class="tab.icon"></i> {{ t(tab.label) }}
+        {{ t(tab.label) }}
       </button>
     </div>
 

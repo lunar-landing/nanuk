@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>方向板 v7 · 回复底部附件列表（第三批新方向 × 日间/夜间）</title>
+<style>
+/* 夜间（默认） */
+body[data-theme="night"] {
+  --pv-bg: #0b0e14; --pv-bg2: #080a10; --pv-pop: #12151c;
+  --pv-border: rgba(255,255,255,0.05); --pv-border2: rgba(255,255,255,0.09);
+  --pv-text: #e4e9f2; --pv-sub: #8f97ae; --pv-muted: #4f566b; --pv-hover: rgba(255,255,255,0.04);
+  --op-write: #34d399; --op-edit: #f59e0b; --op-del: #f87171;
+}
+/* 日间 */
+body[data-theme="day"] {
+  --pv-bg: #eef1f4; --pv-bg2: #ffffff; --pv-pop: #ffffff;
+  --pv-border: rgba(31,35,40,0.08); --pv-border2: rgba(31,35,40,0.14);
+  --pv-text: #1f2328; --pv-sub: #57657a; --pv-muted: #8a93a3; --pv-hover: #e4e9ee;
+  --op-write: #059669; --op-edit: #b45309; --op-del: #dc2626;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #080a10; color: #e4e9f2;
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif; font-size: 13px;
+  padding: 36px 0 90px;
+}
+.board { max-width: 800px; margin: 0 auto; }
+.board-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.board-title { font-size: 16px; font-weight: 700; }
+.theme-sw { display: flex; border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; overflow: hidden; }
+.theme-sw button {
+  border: none; background: transparent; color: #8f97ae; font-size: 12px; font-family: inherit;
+  padding: 5px 14px; cursor: pointer;
+}
+.theme-sw button.on { background: rgba(255,255,255,0.08); color: #e4e9f2; font-weight: 600; }
+.board-sub { color: #8f97ae; font-size: 12px; line-height: 1.7; margin-bottom: 24px; }
+.sec { margin-bottom: 34px; }
+.sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.sec-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 5px; letter-spacing: 0.5px; background: rgba(255,255,255,0.06); color: #8f97ae; }
+.sec-tag.new { background: rgba(52,211,153,0.12); color: #34d399; }
+.sec-name { font-size: 14px; font-weight: 700; }
+.sec-note { color: #7a828f; font-size: 11.5px; line-height: 1.7; margin-bottom: 12px; }
+/* 预览画布：随主题切换（=消息区背景） */
+.pv {
+  background: var(--pv-bg2); border: 1px solid var(--pv-border);
+  border-radius: 10px; padding: 14px 16px;
+  color: var(--pv-text); font-size: 12.5px; line-height: 1.65;
+  transition: background 0.2s, color 0.2s;
+}
+.pv + .pv { margin-top: 10px; }
+.pv .time { color: var(--pv-muted); font-size: 10.5px; margin-top: 8px; }
+.notes { margin-top: 12px; padding: 10px 14px; border-left: 2px solid rgba(255,255,255,0.08); }
+.notes-t { font-size: 11px; font-weight: 700; color: #8f97ae; margin-bottom: 6px; letter-spacing: 0.5px; }
+.notes li { list-style: none; color: #7a828f; font-size: 11.5px; line-height: 1.8; }
+.notes li b { color: #a9b1c0; font-weight: 600; }
+.opw { color: var(--op-write); }
+.ope { color: var(--op-edit); }
+.opd { color: var(--op-del); }
+
+/* ===== 方向 A：产出目录树（终端树状图隐喻） ===== */
+.sa-tree {
+  margin-top: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+  line-height: 2.0;
+}
+.sa-dir { color: var(--pv-sub); font-weight: 700; letter-spacing: 0.3px; }
+.sa-dir .n { color: var(--pv-muted); font-weight: 400; font-size: 10px; margin-left: 8px; }
+.sa-file { display: flex; align-items: baseline; color: var(--pv-text); cursor: pointer; border-radius: 5px; padding: 0 6px; margin-left: -6px; transition: background 0.12s; }
+.sa-file:hover { background: var(--pv-hover); }
+.sa-file .tr { color: var(--pv-muted); white-space: pre; }
+.sa-nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-op { margin-left: 10px; font-size: 10px; font-weight: 600; flex-shrink: 0; }
+.sa-file.isdel .sa-nm { color: var(--pv-muted); text-decoration: line-through; }
+
+/* ===== 方向 B：回执头像行（圆形字符徽章 + hover 名牌） ===== */
+.sb-row { margin-top: 12px; display: flex; align-items: center; gap: 7px; }
+.sb-ava {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.3px;
+  background: var(--pv-bg); transition: transform 0.12s;
+}
+.sb-ava:hover { transform: translateY(-2px); }
+.sb-ava.w { border: 1.5px solid color-mix(in srgb, var(--op-write) 55%, transparent); color: var(--op-write); }
+.sb-ava.e { border: 1.5px solid color-mix(in srgb, var(--op-edit) 55%, transparent); color: var(--op-edit); }
+.sb-ava.d { border: 1.5px dashed color-mix(in srgb, var(--op-del) 60%, transparent); color: var(--op-del); opacity: 0.6; }
+.sb-ava.demo { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+.sb-more { color: var(--pv-muted); font-size: 10.5px; margin-left: 3px; }
+/* hover 名牌（弹层画法对齐 cmdk 实心拍板） */
+.sb-tip {
+  margin-top: 26px; display: inline-flex; flex-direction: column; gap: 3px;
+  background: var(--pv-pop); border: 1px solid var(--pv-border2); border-radius: 10px;
+  padding: 8px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.35); max-width: 300px; position: relative;
+}
+.sb-tip::before { content: ''; position: absolute; top: -5px; left: 22px; width: 9px; height: 9px; background: var(--pv-pop); border-left: 1px solid var(--pv-border2); border-top: 1px solid var(--pv-border2); transform: rotate(45deg); }
+body[data-theme="day"] .sb-tip { box-shadow: 0 8px 28px rgba(31,35,40,0.14); }
+.sb-tip-nm { color: var(--pv-text); font-size: 12px; font-weight: 600; }
+.sb-tip-sub { color: var(--pv-muted); font-size: 10.5px; }
+.sb-tip-sub b { font-weight: 600; }
+.sb-tip-go { color: var(--pv-sub); font-size: 10.5px; }
+
+/* ===== 方向 C：产出频谱条（分段条 hover 名牌） ===== */
+.sc-bar {
+  margin-top: 14px; display: flex; gap: 2px; height: 10px; border-radius: 6px; overflow: hidden;
+}
+.sc-seg { flex: 1; cursor: pointer; transition: filter 0.12s, transform 0.12s; }
+.sc-seg:hover { filter: brightness(1.25); }
+.sc-seg.w { background: var(--op-write); }
+.sc-seg.e { background: var(--op-edit); }
+.sc-seg.d { background: var(--op-del); opacity: 0.55; }
+.sc-seg.demo { filter: brightness(1.3); outline: 1px solid rgba(255,255,255,0.35); outline-offset: -1px; }
+.sc-legend { margin-top: 8px; display: flex; align-items: center; gap: 12px; font-size: 10.5px; color: var(--pv-muted); }
+.sc-legend .li { display: inline-flex; align-items: center; gap: 5px; }
+.sc-legend .dt { width: 7px; height: 7px; border-radius: 50%; }
+.sc-legend .dt.w { background: var(--op-write); } .sc-legend .dt.e { background: var(--op-edit); } .sc-legend .dt.d { background: var(--op-del); opacity: 0.55; }
+.sc-tip {
+  margin: 26px 0 0 130px; display: inline-flex; flex-direction: column; gap: 3px;
+  background: var(--pv-pop); border: 1px solid var(--pv-border2); border-radius: 10px;
+  padding: 8px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.35); position: relative; max-width: 300px;
+}
+.sc-tip::before { content: ''; position: absolute; top: -5px; left: 18px; width: 9px; height: 9px; background: var(--pv-pop); border-left: 1px solid var(--pv-border2); border-top: 1px solid var(--pv-border2); transform: rotate(45deg); }
+body[data-theme="day"] .sc-tip { box-shadow: 0 8px 28px rgba(31,35,40,0.14); }
+.sc-tip-nm { color: var(--pv-text); font-size: 12px; font-weight: 600; }
+.sc-tip-sub { color: var(--pv-muted); font-size: 10.5px; }
+.sc-tip-sub b { font-weight: 600; }
+
+/* ===== 方向 D：流程缎带（op 分组链 + 点击展开组内文件） ===== */
+.sd-ribbon { margin-top: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sd-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent;
+  transition: background 0.12s, border-color 0.12s;
+}
+.sd-chip .n { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+.sd-chip.w { color: var(--op-write); background: color-mix(in srgb, var(--op-write) 10%, transparent); border-color: color-mix(in srgb, var(--op-write) 22%, transparent); }
+.sd-chip.e { color: var(--op-edit); background: color-mix(in srgb, var(--op-edit) 10%, transparent); border-color: color-mix(in srgb, var(--op-edit) 22%, transparent); }
+.sd-chip.d { color: var(--op-del); background: color-mix(in srgb, var(--op-del) 8%, transparent); border-color: color-mix(in srgb, var(--op-del) 20%, transparent); }
+.sd-chip.open { outline: 1px solid color-mix(in srgb, var(--op-edit) 45%, transparent); outline-offset: 1px; }
+.sd-chip:hover { filter: brightness(1.1); }
+.sd-arrow { color: var(--pv-muted); font-size: 10px; }
+/* 展开的组：内嵌文件行 */
+.sd-group { margin-top: 8px; border: 1px dashed var(--pv-border2); border-radius: 9px; padding: 3px 10px; max-width: 340px; }
+.sd-gline { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 11.5px; cursor: pointer; border-radius: 5px; transition: background 0.12s; }
+.sd-gline:hover { background: var(--pv-hover); }
+.sd-gline .g-nm { color: var(--pv-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sd-gline .g-dir { margin-left: auto; color: var(--pv-muted); font-size: 10px; flex-shrink: 0; }
+.sd-hint { margin-top: 8px; font-size: 10.5px; color: var(--pv-muted); }
+
+/* 轴对照表 */
+table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); color: #a9b1c0; }
+th { color: #8f97ae; font-weight: 600; font-size: 11px; }
+td b { color: #e4e9f2; font-weight: 600; }
+</style>
+</head>
+<body data-theme="night">
+<div class="board">
+  <div class="board-head">
+    <div class="board-title">方向板 v7 · 回复底部附件列表（第三批）</div>
+    <div class="theme-sw">
+      <button id="sw-night" class="on" onclick="setTheme('night')">夜间</button>
+      <button id="sw-day" onclick="setTheme('day')">日间</button>
+    </div>
+  </div>
+  <div class="board-sub">
+    接 v6 再开四向，同样避开全部已出形态（v1~v6）。数据同前：2 写入 / 2 修改 / 1 删除。
+    日/夜顶部切换全局生效；方向间可杂交，可与 v6 四向杂交。
+  </div>
+
+  <!-- 方向 A -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag new">A</span><span class="sec-name">产出目录树</span></div>
+    <div class="sec-note">终端树状图隐喻：等宽字体 + ├─/└─ 连接线，按目录归堆（目录行带计数），文件行尾挂 op。从「路径结构」角度看这轮产出。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <div class="sa-tree">
+        <div class="sa-dir">docs/<span class="n">3 个文件</span></div>
+        <div class="sa-file"><span class="tr">├─ </span><span class="sa-nm">Pharos-项目介绍.pptx</span><span class="sa-op opw">+ 新增</span></div>
+        <div class="sa-file"><span class="tr">├─ </span><span class="sa-nm">Pharos-产品白皮书.pptx</span><span class="sa-op opw">+ 新增</span></div>
+        <div class="sa-file"><span class="tr">└─ </span><span class="sa-nm">gen-ppt.js</span><span class="sa-op ope">~ 修改</span></div>
+        <div class="sa-dir" style="margin-top:4px">根目录<span class="n">2 个文件</span></div>
+        <div class="sa-file"><span class="sa-nm">login.html</span><span class="sa-op ope">~ 修改</span></div>
+        <div class="sa-file isdel"><span class="sa-nm">draft-v1.html</span><span class="sa-op opd">− 删除</span></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">适用</div>
+      <li><b>结构感最强</b>：产出落在哪些目录一目了然；目录计数 + 终端符号对开发者气质契合；文件多时依然整齐。</li>
+    </div>
+  </div>
+
+  <!-- 方向 B -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag new">B</span><span class="sec-name">回执头像行</span></div>
+    <div class="sec-note">群头像/表情回应隐喻：一排圆形字符徽章（扩展名当头像字），op 决定描边色（删除=虚线圈），文件名收进 hover 名牌。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <div class="sb-row">
+        <span class="sb-ava w">PPT</span>
+        <span class="sb-ava w">PPT</span>
+        <span class="sb-ava e">JS</span>
+        <span class="sb-ava e demo">HTML</span>
+        <span class="sb-ava d">HTM</span>
+        <span class="sb-more">5 个文件</span>
+      </div>
+      <div class="sb-tip">
+        <span class="sb-tip-nm">login.html</span>
+        <span class="sb-tip-sub"><b class="ope">修改</b> · 根目录</span>
+        <span class="sb-tip-go">点击预览 ↗</span>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">适用</div>
+      <li><b>占位极小且有趣味感</b>：头像行像表情回应；缺点是文件名不直接可见，重度靠 hover（文件多时可截断为 +N）。</li>
+    </div>
+  </div>
+
+  <!-- 方向 C -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag new">C</span><span class="sec-name">产出频谱条</span></div>
+    <div class="sec-note">分段使用率条隐喻：一根细条按文件切段、按 op 着色（段宽不表示大小，只表示数量），图例行下注，hover 出名牌、点击开预览。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <div class="sc-bar">
+        <span class="sc-seg w"></span>
+        <span class="sc-seg w"></span>
+        <span class="sc-seg e"></span>
+        <span class="sc-seg e demo"></span>
+        <span class="sc-seg d"></span>
+      </div>
+      <div class="sc-legend">
+        <span>5 个文件</span>
+        <span class="li"><span class="dt w"></span>写入 2</span>
+        <span class="li"><span class="dt e"></span>修改 2</span>
+        <span class="li"><span class="dt d"></span>删除 1</span>
+      </div>
+      <div class="sc-tip">
+        <span class="sc-tip-nm">login.html</span>
+        <span class="sc-tip-sub"><b class="ope">修改</b> · 根目录 · 第 4 段</span>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">适用</div>
+      <li><b>一根条讲完</b>：最紧凑的一向，op 比例（绿/黄/红占比）一眼可感；细节全靠 hover，可读性换空间。</li>
+    </div>
+  </div>
+
+  <!-- 方向 D -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag new">D</span><span class="sec-name">流程缎带</span></div>
+    <div class="sec-note">工序链隐喻：op 分组彩色胶囊按「写入 → 修改 → 删除」串成链，胶囊带计数；点开某段，组内文件在下方虚线抽屉展开。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <div class="sd-ribbon">
+        <span class="sd-chip w">写入 <span class="n">×2</span></span>
+        <span class="sd-arrow">→</span>
+        <span class="sd-chip e open">修改 <span class="n">×2</span></span>
+        <span class="sd-arrow">→</span>
+        <span class="sd-chip d">删除 <span class="n">×1</span></span>
+      </div>
+      <div class="sd-group">
+        <div class="sd-gline"><span class="g-nm">gen-ppt.js</span><span class="g-dir">docs</span></div>
+        <div class="sd-gline"><span class="g-nm">login.html</span><span class="g-dir">根目录</span></div>
+      </div>
+      <div class="sd-hint">点胶囊开合组内清单 · 点文件名开预览</div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">适用</div>
+      <li><b>先总后分</b>：常态只占一行（三枚胶囊一根链），动作构成即总览；要看细节再点开对应组，收放自如。</li>
+    </div>
+  </div>
+
+  <!-- 轴对照表 -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-name">轴对照</span></div>
+    <table>
+      <tr><th>方向</th><th>占位高度</th><th>一眼可见度</th><th>信息密度</th><th>最适合</th></tr>
+      <tr><td><b>A 目录树</b></td><td>中（行×目录数）</td><td>高（结构清晰）</td><td>高（含路径分组）</td><td>多目录多文件、开发向</td></tr>
+      <tr><td><b>B 头像行</b></td><td>极低（一行圆徽章）</td><td>低（名靠 hover）</td><td>低</td><td>轻量回复、趣味感</td></tr>
+      <tr><td><b>C 频谱条</b></td><td>极低（一根条+图例）</td><td>低（比例直观、名靠 hover）</td><td>中（图例带计数）</td><td>极简偏好、op 构成即信息</td></tr>
+      <tr><td><b>D 流程缎带</b></td><td>低（常态一行）</td><td>中（构成直观）</td><td>中（展开后全量）</td><td>先总后分的收放式清单</td></tr>
+    </table>
+    <div class="notes" style="margin-top:12px">
+      <li>跨板杂交示例：v6-C 弹层里可装 v7-A 目录树；v7-D 缎带的组内抽屉可换 v6-A 字母行画法。</li>
+    </div>
+  </div>
+</div>
+
+<script>
+function setTheme(t) {
+  document.body.dataset.theme = t
+  document.getElementById('sw-night').classList.toggle('on', t === 'night')
+  document.getElementById('sw-day').classList.toggle('on', t === 'day')
+}
+</script>
+</body>
+</html>

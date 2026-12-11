@@ -99,6 +99,9 @@ pub fn build_router() -> Router {
         .route("/api/chat/stats/tokens", get(api::chat_token_stats))
         .route("/api/chat/tools", get(api::chat_tools))
         .route("/api/chat/stream", get(api::stream_get).post(api::stream_post))
+        .route("/api/chat/stop", post(api::chat_stop))
+        .route("/api/chat/sessions/{id}/truncate", post(api::truncate_messages))
+        .route("/api/config/files/exists", post(api::files_exist))
         // config
         .route("/api/config", get(api::get_config).put(api::put_config))
         .route("/api/config/agent-md", get(api::get_agent_md).put(api::put_agent_md))
@@ -110,6 +113,7 @@ pub fn build_router() -> Router {
         .route("/api/config/file", get(api::config_file))
         .route("/api/config/file/raw", get(api::config_file_raw))
         .route("/api/config/file/reveal", post(api::config_file_reveal))
+        .route("/api/config/file/open", post(api::config_file_open))
         .route("/api/config/skills", get(api::list_skills))
         .route("/api/config/skills/market/search", get(api::skills_market_search))
         .route("/api/config/skills/market/install", post(api::skills_market_install))

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { getMessages } from '@/api/chat'
-import type { AgentStep, ChatMessage, HistoryMessage, PendingAttachment, QueuedMessage } from '@/types'
+import type { AgentStep, ChatMessage, FsChange, HistoryMessage, PendingAttachment, QueuedMessage } from '@/types'
 
 /** 流式状态机状态（idle→connecting→streaming→answering→idle；error 终态可重入） */
 export type StreamStatus = 'idle' | 'connecting' | 'streaming' | 'answering' | 'error'
@@ -20,10 +20,14 @@ export interface StreamState {
   error: string | null
   /** 上下文压缩进行中：当前批次号（null = 非压缩态；COMPRESS 进度帧驱动，不进消息流） */
   compressBatch: number | null
+  /** 回合级工作区快照 diff（收尾快照帧携带，随消息落库） */
+  fsChanges: FsChange[]
+  /** 深度思考流式缓冲（reasoning_delta 实时增量；REASONING 步骤落位即清空交接） */
+  reasoningLive: string
 }
 
 export function emptyStreamState(): StreamState {
-  return { status: 'idle', msgId: '', steps: [], fullAnswer: '', plainBubble: false, userMessage: '', error: null, compressBatch: null }
+  return { status: 'idle', msgId: '', steps: [], fullAnswer: '', plainBubble: false, userMessage: '', error: null, compressBatch: null, fsChanges: [], reasoningLive: '' }
 }
 
 const EMPTY_STREAM: StreamState = emptyStreamState()
@@ -46,6 +50,7 @@ function toChatMessage(m: HistoryMessage, index: number, sid: string): ChatMessa
   }
   if (m.attachments?.length) msg.attachments = m.attachments
   if (m.steps?.length) msg.steps = m.steps
+  if (m.fsChanges?.length) msg.fsChanges = m.fsChanges
   return msg
 }
 
@@ -152,6 +157,40 @@ export const useChatStore = defineStore('chat', {
       return msgId
     },
 
+    /** 重生成轮：不新增用户消息（历史尾已是失败轮的用户消息），只落助手占位并建流状态 */
+    beginRegenerate(sid: string): string {
+      const msgId = genId('msg')
+      this.appendMessage(sid, { id: msgId, role: 'assistant', content: '' })
+      this.streamBySession[sid] = {
+        ...emptyStreamState(),
+        status: 'connecting',
+        msgId,
+      }
+      return msgId
+    },
+
+    /** 重试前置：截掉末条用户消息之后的本地消息（失败占位/错误气泡）。返回该用户消息原文（找不到返回 null） */
+    truncateAfterLastUser(sid: string): string | null {
+      const list = this.messagesBySession[sid]
+      if (!list) return null
+      for (let i = list.length - 1; i >= 0; i--) {
+        const m = list[i]!
+        if (m.role === 'user') {
+          list.splice(i + 1)
+          return m.content
+        }
+      }
+      return null
+    },
+
+    /** 编辑重发本地截断：删除 msgId 及其后的全部消息（后端 truncate 端点已先行落地） */
+    truncateFrom(sid: string, msgId: string) {
+      const list = this.messagesBySession[sid]
+      if (!list) return
+      const idx = list.findIndex((m) => m.id === msgId)
+      if (idx >= 0) list.splice(idx)
+    },
+
     setStreamStatus(sid: string, status: StreamStatus) {
       const s = this.streamBySession[sid]
       if (s) s.status = status
@@ -174,9 +213,9 @@ export const useChatStore = defineStore('chat', {
       if (msg && !msg.content && !msg.steps?.length) this.removeMessage(sid, s.msgId)
     },
 
-    /** 错误气泡（无步骤无答案时流失败的回复形态，对齐旧版 handleStreamError） */
+    /** 错误气泡（无步骤无答案时流失败的回复形态，对齐旧版 handleStreamError）；带 error 标记供重试入口识别 */
     appendErrorMessage(sid: string, text: string) {
-      this.appendMessage(sid, { id: genId('err'), role: 'assistant', content: text })
+      this.appendMessage(sid, { id: genId('err'), role: 'assistant', content: text, error: true })
     },
 
     /** 空轮次清理占位消息（对齐旧版：无步骤无答案时不产生任何消息） */

@@ -96,3 +96,13 @@ export function rawFileUrl(path: string, sessionId?: string | null): string {
 export function revealWorkspaceFile(path: string, sessionId?: string | null): Promise<{ success: boolean }> {
   return http.post(`/api/config/file/reveal?path=${encodeURIComponent(path)}${sidQuery(sessionId)}`)
 }
+
+/** 用系统默认程序打开工作区文件（从本地打开） */
+export function openWorkspaceFile(path: string, sessionId?: string | null): Promise<{ success: boolean }> {
+  return http.post(`/api/config/file/open?path=${encodeURIComponent(path)}${sidQuery(sessionId)}`)
+}
+
+/** 批量存在性探测（变更清单「已删除」过时标记）：逐路径返回是否为工作区内现存文件 */
+export function filesExist(sessionId: string, paths: string[]): Promise<Record<string, boolean>> {
+  return http.post('/api/config/files/exists', { sessionId, paths })
+}

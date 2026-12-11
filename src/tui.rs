@@ -157,6 +157,37 @@ impl TuiApp {
         let model = self.current_model.clone();
         let read_only = self.read_only;
 
+        // Esc 停止监视（生成期间武装）：crossterm 轮询按键，Esc → POST /api/chat/stop（服务端中断模型流并落盘部分回答）。
+        // 监视线程消费生成期间的全部按键事件（Esc 之外的键入不缓存），轮末置位收回；事件源不可用则线程自退（停止降级为不可用）
+        let esc_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let esc_watcher = {
+            let sid = sid.clone();
+            let base = self.serve.base.clone();
+            let flag = std::sync::Arc::clone(&esc_flag);
+            std::thread::spawn(move || {
+                let client = crate::serve_client::ServeClient::new(base);
+                use crossterm::event::{Event, KeyCode, KeyEventKind, poll, read};
+                loop {
+                    if flag.load(std::sync::atomic::Ordering::SeqCst) {
+                        break;
+                    }
+                    match poll(std::time::Duration::from_millis(150)) {
+                        Ok(true) => {
+                            let Ok(ev) = read() else { break };
+                            if let Event::Key(k) = ev {
+                                if k.kind == KeyEventKind::Press && k.code == KeyCode::Esc {
+                                    let _ = client.stop_session(&sid);
+                                    break;
+                                }
+                            }
+                        }
+                        Ok(false) => {}
+                        Err(_) => break,
+                    }
+                }
+            })
+        };
+
         let result = self.serve.stream_chat(&sid, input, model.as_deref(), read_only, attach, |r: &AgentResponse| {
             if r.response_type == "step" {
                 if let Some(step) = r.steps.first() {
@@ -274,6 +305,10 @@ impl TuiApp {
             }
         });
 
+        // 轮末收回 Esc 监视线程（须在任何提前 return 之前）
+        esc_flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = esc_watcher.join();
+
         if let Err(e) = result {
             // 对齐 Java catch：flush + 清行 + 清半行 + ✻ 本轮异常（异常轮不折叠，保留现场）
             out.spin_halt();
@@ -319,6 +354,7 @@ impl TuiApp {
                 println!("  {ACCENT}/usage{RESET}                    {DIM}查看本次累计 token 用量{RESET}");
                 println!("  {ACCENT}/tools{RESET}                    {DIM}列出运行时工具{RESET}");
                 println!("  {ACCENT}/clear{RESET}                    {DIM}清屏{RESET}");
+                println!("  {ACCENT}Esc{RESET}                     {DIM}生成中：停止当前轮{RESET}");
                 println!("  {ACCENT}/quit (/exit, /q){RESET}         {DIM}退出{RESET}");
                 println!();
             }

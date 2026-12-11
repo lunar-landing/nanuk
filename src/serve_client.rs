@@ -131,6 +131,12 @@ impl ServeClient {
         Ok(())
     }
 
+    /// 停止指定会话的生成（POST /api/chat/stop；TUI 生成期间 Esc 触发）
+    pub fn stop_session(&self, session_id: &str) -> Result<()> {
+        self.post_json("/api/chat/stop", &serde_json::json!({"sessionId": session_id}))?;
+        Ok(())
+    }
+
     pub fn workspace_info(&self) -> Value {
         self.get_json("/api/workspace").unwrap_or(Value::Null)
     }

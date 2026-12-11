@@ -22,6 +22,7 @@ import { useSchedulesStore } from '@/stores/schedules'
 import { useSkillsStore } from '@/stores/skills'
 import { useMemoryStore } from '@/stores/memory'
 import { useSettingsStore } from '@/stores/settings'
+import { useUiStore } from '@/stores/ui'
 
 /**
  * 资料视图状态：双页结构（列表页 ⇄ 详情页）+ 详情页三态（目录 / 阅读 / 编辑）。
@@ -224,7 +225,7 @@ export const useMaterialsStore = defineStore('materials', {
         await this.refreshTree()
         this.notifyUpload(results)
       } catch (e) {
-        this.showToast(e instanceof Error ? e.message : String(e), undefined, true)
+        useUiStore().error(e instanceof Error ? e.message : String(e))
       } finally {
         this.uploading = this.uploading.filter((n) => !names.includes(n))
       }
@@ -233,23 +234,16 @@ export const useMaterialsStore = defineStore('materials', {
     notifyUpload(results: MaterialUploadResult[]) {
       const ok = results.filter((r) => r.ok)
       const failed = results.filter((r) => !r.ok)
+      const ui = useUiStore()
       if (ok.length > 0) {
-        this.showToast(i18n.global.t('materials.toastImported', { n: ok.length }), ok.map((r) => r.title).join(' · '))
+        ui.success(i18n.global.t('materials.toastImported', { n: ok.length }), ok.map((r) => r.title).join(' · '))
       }
       if (failed.length > 0) {
-        this.showToast(
+        ui.error(
           i18n.global.t('materials.toastFailed', { n: failed.length }),
           failed.map((r) => `${r.name}: ${r.error}`).join(' · '),
-          true,
         )
       }
-    },
-
-    showToast(text: string, sub?: string, fail = false) {
-      this.toast = { text, sub, fail }
-      window.setTimeout(() => {
-        if (this.toast?.text === text) this.toast = null
-      }, 4200)
     },
   },
 })

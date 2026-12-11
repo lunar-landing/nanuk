@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMaterialsStore } from '@/stores/materials'
+import { useUiStore } from '@/stores/ui'
 import { formatWordCount, relTime } from '@/utils/format'
 import type { MaterialInfo } from '@/api/materials'
 
@@ -73,18 +74,23 @@ async function submitDialog() {
     }
     dialogOpen.value = false
   } catch (e) {
-    materials.showToast(e instanceof Error ? e.message : String(e), undefined, true)
+    useUiStore().error(e instanceof Error ? e.message : String(e))
   } finally {
     submitting.value = false
   }
 }
 
 async function removeKb(kb: MaterialInfo) {
-  if (!window.confirm(t('materials.deleteKbConfirm', { name: kb.name }))) return
+  const ok = await useUiStore().confirm({
+    title: t('materials.deleteKbConfirm', { name: kb.name }),
+    danger: true,
+    confirmText: t('common.delete'),
+  })
+  if (!ok) return
   try {
     await materials.deleteKb(kb.id)
   } catch (e) {
-    materials.showToast(e instanceof Error ? e.message : String(e), undefined, true)
+    useUiStore().error(e instanceof Error ? e.message : String(e))
   }
 }
 

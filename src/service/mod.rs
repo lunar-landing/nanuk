@@ -3,6 +3,7 @@
 pub mod attachment;
 pub mod chat;
 pub mod data_store;
+pub mod fsdiff;
 pub mod longterm;
 pub mod material;
 pub mod product_tools;
@@ -10,16 +11,25 @@ pub mod schedule;
 pub mod skill_market;
 pub mod skills;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::OnceLock;
+use tokio::sync::watch;
 
 /// 活跃流注册表（按会话粒度互斥）：同会话串行、跨会话并行。
 /// 全局 any 查询（is_streaming）保留给工作区切换等「任何流都不该撞」的操作。
 pub static ACTIVE_STREAMS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
+/// 每会话取消令牌：begin_stream 发放新令牌（随流接收端交给生成循环），cancel_stream 触发，end_stream 回收。
+/// 与 ACTIVE_STREAMS 分表存放：取消只动令牌，互斥只动会话集，互不持锁。
+static CANCEL_TOKENS: OnceLock<Mutex<HashMap<String, watch::Sender<bool>>>> = OnceLock::new();
+
 fn streams() -> std::sync::MutexGuard<'static, HashSet<String>> {
     ACTIVE_STREAMS.get_or_init(|| Mutex::new(HashSet::new())).lock().unwrap()
+}
+
+fn tokens() -> std::sync::MutexGuard<'static, HashMap<String, watch::Sender<bool>>> {
+    CANCEL_TOKENS.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap()
 }
 
 /// 任意会话在流式中（工作区切换等全局操作的守卫用）
@@ -32,12 +42,27 @@ pub fn is_session_streaming(session_id: &str) -> bool {
     streams().contains(session_id)
 }
 
-pub fn begin_stream(session_id: &str) {
+/// 开流：登记互斥并发放取消令牌（返回接收端交给生成循环 select）。
+/// 旧令牌若残留（异常收尾未回收）会被替换——旧循环的 changed() 将 Err，按取消处理（残尸自毁）。
+pub fn begin_stream(session_id: &str) -> watch::Receiver<bool> {
+    let (tx, rx) = watch::channel(false);
     streams().insert(session_id.to_string());
+    tokens().insert(session_id.to_string(), tx);
+    rx
+}
+
+/// 请求停止指定会话的生成：触发取消令牌。返回 false = 该会话当前没有可取消的流。
+pub fn cancel_stream(session_id: &str) -> bool {
+    let tx = tokens().remove(session_id);
+    match tx {
+        Some(tx) => tx.send(true).is_ok(),
+        None => false,
+    }
 }
 
 pub fn end_stream(session_id: &str) {
     streams().remove(session_id);
+    tokens().remove(session_id);
 }
 
 /// 镜像语义：当前焦点工作区（活跃会话根优先，回落启动参数）。

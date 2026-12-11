@@ -1,3 +1,4 @@
+import { http } from './http'
 import type { StreamEvent } from '@/types'
 
 /**
@@ -17,6 +18,8 @@ export interface OpenStreamOptions {
   attachmentIds?: string[]
   /** 只读问答模式：仅查询类工具可用（GET 走 query 参数，POST 走 body 字段） */
   readOnly?: boolean
+  /** 重生成：不新增用户消息，从历史尾（失败轮的用户消息）直接续跑（恒走 POST） */
+  regenerate?: boolean
   signal?: AbortSignal
 }
 
@@ -32,9 +35,14 @@ export interface StreamConnection {
  *   避免 URL 编码后请求行超出服务器请求头限制（Tomcat 默认 8KB）返回 431
  */
 export function openStream(opts: OpenStreamOptions, onFrame: (frame: StreamFrame) => void): StreamConnection {
-  if (opts.attachmentIds?.length) return openPostStream(opts, onFrame)
+  if (opts.regenerate || opts.attachmentIds?.length) return openPostStream(opts, onFrame)
   const urlBytes = encodeURIComponent(opts.message).length + opts.sessionId.length + 64
   return urlBytes > MAX_GET_URL_BYTES ? openPostStream(opts, onFrame) : openEventSource(opts, onFrame)
+}
+
+/** 请求停止指定会话的生成（后端中断模型流/工具等待，落盘部分回答）。返回 stopped=false 表示当前无可取消的流 */
+export function cancelGeneration(sessionId: string): Promise<{ stopped: boolean }> {
+  return http.post('/api/chat/stop', { sessionId })
 }
 
 /** GET 通道 URL 长度安全阈值（字节）：为 Cookie / UA 等其余请求头预留余量 */
@@ -121,6 +129,7 @@ function openPostStream(opts: OpenStreamOptions, onFrame: (frame: StreamFrame) =
           model: opts.model,
           attachmentIds: opts.attachmentIds,
           readOnly: opts.readOnly ?? false,
+          regenerate: opts.regenerate ?? false,
         }),
         signal,
       })

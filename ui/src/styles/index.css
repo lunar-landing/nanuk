@@ -1084,6 +1084,7 @@ body:not(.light-theme) .chat-float-actions {
     min-width: 420px;
     /* 夜间平涂=侧栏同色（渐变随侧栏一并撤掉），右壳三方一体；日间保留渐变 */
     background: #12151c;
+    /* 左缘细描边（12-10 拍板加回）：柔影之外补一条发丝线定界，收起/放大态撤 */
     border-left: 1px solid var(--border-color);
     /* 投影只在静置态挂（:not 规则）：宽动画每帧带 28px 模糊影重绘是折叠卡顿主源之一，
        折叠方向 box-shadow 0s 立即撤，动画全程零投影重绘 */
@@ -1127,6 +1128,8 @@ body.light-theme .steps-panel {
     width: 100% !important;
     min-width: 0 !important;
     background: var(--bg-app);
+    /* 撑满内容层后左缘贴屏幕边：细线随左缘一并撤 */
+    border-left: none;
 }
 .steps-panel.maximized .ws-resizer {
     display: none;
@@ -1134,9 +1137,10 @@ body.light-theme .steps-panel {
 .steps-panel.collapsed {
     width: 0 !important;
     min-width: 0 !important;
-    border-left: none;
     /* 收起态投影会残留在聊天区上：随面板一并撤掉 */
     box-shadow: none;
+    /* width:0 时边框仍会画出 1px 悬浮线：一并撤 */
+    border-left: none;
 }
 /* 左边缘拖拽手柄 */
 .ws-resizer {
@@ -1201,6 +1205,7 @@ body.light-theme .steps-panel {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    line-height: 1.2;
     background: transparent;
     border: none;
     color: var(--text-secondary);
@@ -1210,9 +1215,6 @@ body.light-theme .steps-panel {
     border-radius: 7px;
     cursor: pointer;
     transition: background 0.2s, color 0.2s, box-shadow 0.2s;
-}
-.ws-tab i {
-    font-size: 10.5px;
 }
 .ws-tab:hover {
     background: var(--bg-hover);
@@ -1425,6 +1427,71 @@ body.light-theme .steps-panel {
 }
 .act-flow.collapsed {
     display: none;
+}
+/* ===== 思考折叠区（Qoder 式）：头部行 = 转轮/箭头 + 标签 + 计数；正文 = 纯思考段落 ===== */
+.think-block {
+    margin-bottom: 10px;
+}
+.think-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 9px;
+    margin-left: -9px;
+    border-radius: 7px;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s, background 0.12s;
+}
+.think-head:hover {
+    color: var(--text-secondary);
+    background: var(--bg-hover);
+}
+.think-head .th-label {
+    font-weight: 500;
+}
+.think-head .th-count {
+    color: var(--text-muted);
+}
+.think-head .th-chevron {
+    font-size: 11px;
+    transition: transform 0.15s ease;
+}
+.think-head.open .th-chevron {
+    transform: rotate(90deg);
+}
+.think-head :deep(svg),
+.think-head svg {
+    font-size: 13px;
+}
+.think-body {
+    padding: 8px 12px 4px 2px;
+}
+.think-text {
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding: 6px 12px;
+    border-left: 2px solid var(--border-color);
+    margin-bottom: 10px;
+}
+.think-text:last-child {
+    margin-bottom: 4px;
+}
+.think-text.current {
+    color: var(--text-primary);
+    border-left-color: var(--accent-light);
+}
+/* 过程折叠区内工具组：与思考段落时序交错，节奏与思考段一致（10px 档） */
+.think-chips {
+    margin: 10px 0;
+}
+.think-chips .tc-detail {
+    margin-top: 6px;
 }
 /* 活动流：垂直时间线，思考节点与工具 chips 按时间顺序交替 */
 .act-flow {
@@ -1990,6 +2057,76 @@ body.light-theme .msg .bubble tbody tr:nth-child(even) td {
     letter-spacing: 0.2px;
     opacity: 1;
     transition: color 0.25s;
+}
+
+/* ===== 消息操作条（复制/重试）：悬浮浮现，失败重试常驻 ===== */
+.msg-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: -2px;
+}
+
+.msg-foot .time {
+    margin-top: 8px;
+}
+
+.msg-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+.msg:hover .msg-actions,
+.msg-actions.has-retry {
+    opacity: 1;
+}
+
+.ma-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.ma-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.ma-btn svg,
+.ma-btn i {
+    font-size: 11px;
+}
+
+/* ===== 停止标记 chip（stopped 轮消息尾部） ===== */
+.msg-stopped {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 7px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--bg-hover);
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    line-height: 1.5;
+    letter-spacing: 0.2px;
+}
+
+.msg-stopped svg {
+    font-size: 10px;
 }
 
 .msg.user .time {

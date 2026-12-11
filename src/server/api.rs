@@ -195,7 +195,7 @@ pub struct StreamQuery {
 }
 
 pub async fn stream_get(Query(q): Query<StreamQuery>) -> Response {
-    start_stream(q.session_id, q.message, q.model, None, q.read_only.as_deref() == Some("true")).await
+    start_stream(q.session_id, q.message, q.model, None, q.read_only.as_deref() == Some("true"), false).await
 }
 
 #[derive(Deserialize)]
@@ -211,10 +211,74 @@ pub struct StreamBody {
     pub attachment_ids: Option<Vec<String>>,
     #[serde(default)]
     pub read_only: bool,
+    /// 重生成：不新增用户消息，从历史尾（失败轮的用户消息）直接续跑（无附件通道）
+    #[serde(default)]
+    pub regenerate: bool,
 }
 
 pub async fn stream_post(Json(body): Json<StreamBody>) -> Response {
-    start_stream(body.session_id, body.message, body.model, body.attachment_ids, body.read_only).await
+    start_stream(body.session_id, body.message, body.model, body.attachment_ids, body.read_only, body.regenerate).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StopBody {
+    #[serde(default)]
+    pub session_id: Option<String>,
+}
+
+/// 停止指定会话的生成：触发取消令牌（中断模型流/工具等待，落盘部分回答后发 stopped 终帧）
+pub async fn chat_stop(Json(body): Json<StopBody>) -> Response {
+    let Some(sid) = body.session_id.filter(|s| !s.is_empty()) else { return bad("缺少 sessionId") };
+    let stopped = service::cancel_stream(&sid);
+    ok_json(json!({ "stopped": stopped }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TruncateBody {
+    /// 保留第 user_index（0 基）条用户消息之前的全部消息，该条及其后全删
+    pub user_index: usize,
+}
+
+/// 编辑重发前置截断：删第 user_index 条用户消息及其后全部（前端回填输入框后重新发送即干净追加）
+pub async fn truncate_messages(AxPath(id): AxPath<String>, Json(body): Json<TruncateBody>) -> Response {
+    if service::is_session_streaming(&id) {
+        return busy("该会话已有对话进行中");
+    }
+    match chat::bucket().truncate_before_user(&id, body.user_index) {
+        Ok(removed) => ok_json(json!({ "removed": removed })),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExistsBody {
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    pub paths: Vec<String>,
+}
+
+/// 批量存在性探测（变更清单「已删除」过时标记的数据源）：逐路径返回是否为工作区内现存文件
+pub async fn files_exist(Json(body): Json<ExistsBody>) -> Response {
+    let Some(root) = resolve_ws_root(body.session_id.as_deref()) else {
+        return bad("请先选择工作区");
+    };
+    if body.paths.len() > 100 {
+        return bad("路径过多");
+    }
+    let mut out = serde_json::Map::new();
+    for p in &body.paths {
+        if p.is_empty() {
+            continue;
+        }
+        let n = normalize_path(&root.join(p));
+        let ok = n.starts_with(&root) && n.is_file();
+        out.insert(p.clone(), Value::Bool(ok));
+    }
+    ok_json(Value::Object(out))
 }
 
 async fn start_stream(
@@ -223,11 +287,12 @@ async fn start_stream(
     model: Option<String>,
     attachment_ids: Option<Vec<String>>,
     read_only: bool,
+    regenerate: bool,
 ) -> Response {
     let Some(sid) = session_id.filter(|s| !s.is_empty()) else { return bad("缺少 sessionId") };
     let msg = message.unwrap_or_default();
-    let ids = attachment_ids.unwrap_or_default();
-    if msg.trim().is_empty() && ids.is_empty() {
+    let ids = if regenerate { Vec::new() } else { attachment_ids.unwrap_or_default() };
+    if !regenerate && msg.trim().is_empty() && ids.is_empty() {
         return bad("消息与附件不能同时为空");
     }
     // 流互斥按会话粒度：同会话拒绝重复流，跨会话并行（P0-2）
@@ -252,11 +317,27 @@ async fn start_stream(
         }
     }
 
+    // 重生成前置：历史尾必须是用户消息（失败轮遗留）。后端缺该消息（如模型名校验失败的早期失败路径）
+    // 且请求带原文时 → 降级为普通发送（补落用户消息再跑），避免重试永远卡死
+    let mut regenerate = regenerate;
+    if regenerate {
+        let tail_is_user = chat::read_messages(&sid)
+            .map(|m| m.last().and_then(|x| x["role"].as_str()) == Some("user"))
+            .unwrap_or(false);
+        if !tail_is_user {
+            if msg.trim().is_empty() {
+                return bad("没有可重试的用户消息");
+            }
+            regenerate = false;
+        }
+    }
+    let ids = if regenerate { Vec::new() } else { ids };
+
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-    service::begin_stream(&sid);
+    let cancel_rx = service::begin_stream(&sid);
     tokio::spawn(async move {
         let result = service
-            .send_message(&sid, &msg, model.as_deref(), attachments, read_only)
+            .send_message(&sid, &msg, model.as_deref(), attachments, read_only, cancel_rx, regenerate)
             .await;
         match result {
             Ok(mut agent_rx) => {
@@ -523,10 +604,14 @@ pub async fn config_workspace() -> Response {
 
 /// 工作区根解析：sessionId 绑定优先，回落镜像
 fn resolve_ws_root(session_id: Option<&str>) -> Option<PathBuf> {
-    if let Some(sid) = session_id {
+    if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
         if let Some(p) = data_store::read_binding(sid) {
             return Some(p);
         }
+        // 未绑定会话 = 自己的派生沙箱（与 agent 写入侧 resolve_derived_with_migration 同根）。
+        // 不回落全局 current_workspace：全局根随焦点会话漂移，未绑定会话的文件读取/文件树会
+        // 解析到别的工作区（附件「文件不存在」/ 文件树串台实锤 2026-12-11）
+        return Some(data_store::resolve_derived_with_migration(sid));
     }
     service::current_workspace()
 }
@@ -713,6 +798,40 @@ pub async fn config_file_reveal(Query(q): Query<PathQuery>) -> Response {
     let full = normalize_path(&root.join(&rel));
     reveal_in_file_manager(&full);
     ok_json(json!({"success": true}))
+}
+
+/// 用系统默认程序打开文件（工作区文件「从本地打开」）
+pub async fn config_file_open(Query(q): Query<PathQuery>) -> Response {
+    let Some(root) = resolve_ws_root(q.session_id.as_deref()) else {
+        return bad("请先选择工作区");
+    };
+    let Some(rel) = q.path.filter(|p| !p.is_empty()) else {
+        return bad("缺少 path");
+    };
+    let full = normalize_path(&root.join(&rel));
+    if !full.exists() {
+        return bad("文件不存在");
+    }
+    open_with_default_app(&full);
+    ok_json(json!({"success": true}))
+}
+
+fn open_with_default_app(p: &std::path::Path) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/c", "start", ""])
+            .arg(p)
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(p).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(p).spawn();
+    }
 }
 
 fn reveal_in_file_manager(p: &std::path::Path) {

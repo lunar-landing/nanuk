@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMaterialsStore } from '@/stores/materials'
+import { useUiStore } from '@/stores/ui'
 import { renderMarkdown } from '@/utils/markdown'
 import { formatWordCount, relTime } from '@/utils/format'
 import { materialOriginalUrl, type MaterialNode, type MaterialKind } from '@/api/materials'
@@ -327,7 +328,7 @@ async function saveEdit() {
   try {
     await materials.saveEdit(editContent.value)
   } catch (e) {
-    materials.showToast(e instanceof Error ? e.message : String(e), undefined, true)
+    useUiStore().error(e instanceof Error ? e.message : String(e))
   } finally {
     saving.value = false
   }
@@ -377,8 +378,13 @@ async function submitDlg() {
   else if (dlgNode.value && name !== dlgNode.value.name) void materials.renameNode(dlgNode.value.path, name)
 }
 
-function onDeleteNode(node: MaterialNode) {
-  if (window.confirm(t('materials.confirmDelete', { name: node.name }))) void materials.deleteNode(node.path)
+async function onDeleteNode(node: MaterialNode) {
+  const ok = await useUiStore().confirm({
+    title: t('materials.confirmDelete', { name: node.name }),
+    danger: true,
+    confirmText: t('common.delete'),
+  })
+  if (ok) void materials.deleteNode(node.path)
 }
 
 function updatedTs(ts: number): string {

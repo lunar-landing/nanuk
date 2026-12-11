@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>对照板 v4 · 回答底部附件列表（变更清单）样式重设计</title>
+<style>
+:root {
+  --bg-app: #080a10;
+  --bg-hover: rgba(255, 255, 255, 0.04);
+  --bg-active: rgba(230, 237, 243, 0.10);
+  --bg-codeblock: #0b0e14;
+  --text-primary: #e4e9f2;
+  --text-secondary: #8f97ae;
+  --text-muted: #4f566b;
+  --border-color: rgba(255, 255, 255, 0.05);
+  --op-write: #34d399;
+  --op-edit: #f59e0b;
+  --op-delete: #4f566b;
+  --ic-html: #d9704a;
+  --ic-code: #3d85c6;
+  --ic-ppt: #e5615c;
+  --ic-md: #519aba;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  padding: 40px 0 80px;
+}
+.board { max-width: 780px; margin: 0 auto; }
+.board-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+.board-sub { color: var(--text-secondary); font-size: 12px; line-height: 1.7; margin-bottom: 28px; }
+.sec { margin-bottom: 44px; }
+.sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.sec-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 5px; letter-spacing: 0.5px; }
+.sec-tag.base { background: rgba(255,255,255,.06); color: var(--text-secondary); }
+.sec-tag.new { background: rgba(52, 211, 153, 0.12); color: var(--op-write); }
+.sec-name { font-size: 14px; font-weight: 700; }
+.sec-note { color: var(--text-muted); font-size: 11.5px; line-height: 1.7; margin-bottom: 14px; }
+/* 消息列上下文：回复尾部（答案尾行 + 时间） */
+.msg-ctx {
+  background: var(--bg-codeblock);
+  border: 1px solid var(--border-color);
+  border-radius: 10px 10px 0 0;
+  padding: 14px 16px 10px;
+  border-bottom: none;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.msg-ctx .dim { color: var(--text-secondary); }
+.msg-ctx .time { color: var(--text-muted); font-size: 10.5px; margin-top: 8px; }
+.msg-tail {
+  background: var(--bg-codeblock);
+  border: 1px solid var(--border-color);
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  padding: 2px 16px 12px;
+}
+/* ============ 现状基线（忠实还原现役实现） ============ */
+.cfd { margin-top: 2px; }
+.cfd-sum {
+  display: inline-flex; align-items: center; gap: 8px; padding: 3px 6px; margin-left: -6px;
+  border-radius: 6px; cursor: pointer; user-select: none; text-align: left;
+  font-family: inherit; background: transparent; border: none; transition: background 0.12s;
+  color: var(--text-secondary); font-size: 12.5px;
+}
+.cfd-sum:hover { background: var(--bg-hover); }
+.cfd-chev { transition: transform 0.15s; font-size: 10px; color: var(--text-muted); }
+.cfd-sum.open .cfd-chev { transform: rotate(90deg); }
+.cfd-sum-n:hover { color: var(--text-primary); }
+.cfd-sum-c { font-size: 10.5px; }
+.cfd-sum-c.write { color: var(--op-write); }
+.cfd-sum-c.edit { color: var(--op-edit); }
+.cfd-list { margin-top: 4px; }
+.cfd-grp + .cfd-grp { margin-top: 8px; }
+.cfd-grp-h { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+.cfd-grp-n { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+.cfd-grp-n.write { color: var(--op-write); }
+.cfd-grp-n.edit { color: var(--op-edit); }
+.cfd-grp-line { flex: 1; height: 1px; background: var(--border-color); }
+.cfd-row {
+  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px;
+  border-radius: 8px; transition: background 0.12s;
+}
+.cfd-row:hover { background: var(--bg-hover); }
+.cfd-tt {
+  flex-shrink: 0; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 4px; font-size: 8px; font-weight: 700; letter-spacing: 0.3px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.cfd-tt.icon-html { color: var(--ic-html); }
+.cfd-tt.icon-code { color: var(--ic-code); }
+.cfd-tt.icon-text { color: #7a8493; }
+.cfd-dir { color: var(--text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfd-name { color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
+.cfd-row:hover .cfd-name { color: var(--text-primary); }
+.cfd-pv {
+  margin-left: auto; flex-shrink: 0; border: none; background: transparent; cursor: pointer;
+  color: var(--text-muted); font-size: 11px; padding: 3px 6px; border-radius: 5px;
+  font-family: inherit; opacity: 0; transition: opacity 0.12s, color 0.12s;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.cfd-row:hover .cfd-pv { opacity: 1; }
+.cfd-pv:hover { color: var(--text-primary); background: var(--bg-hover); }
+.cfd-pv i { font-size: 9px; }
+/* ============ 新版方案「附件卡」 ============ */
+.nfd { margin-top: 2px; }
+/* 汇总条：类型图组先行 + 附件计数 + op 计数，保持去壳文字链语言 */
+.nfd-sum {
+  display: inline-flex; align-items: center; gap: 9px; padding: 4px 8px; margin-left: -8px;
+  border-radius: 7px; cursor: pointer; user-select: none;
+  font-family: inherit; background: transparent; border: none; transition: background 0.12s;
+  color: var(--text-secondary); font-size: 12.5px;
+}
+.nfd-sum:hover { background: var(--bg-hover); }
+.nfd-sum.open .nfd-chev { transform: rotate(90deg); }
+.nfd-tiles { display: inline-flex; gap: 3px; }
+.nfd-tile {
+  width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 5px; font-size: 8px; font-weight: 700; letter-spacing: 0.3px;
+}
+.nfd-tile.t-html { color: var(--ic-html); background: color-mix(in srgb, var(--ic-html) 14%, transparent); }
+.nfd-tile.t-code { color: var(--ic-code); background: color-mix(in srgb, var(--ic-code) 14%, transparent); }
+.nfd-tile.t-ppt { color: var(--ic-ppt); background: color-mix(in srgb, var(--ic-ppt) 14%, transparent); }
+.nfd-chev { transition: transform 0.15s; font-size: 10px; color: var(--text-muted); }
+.nfd-sum-n:hover { color: var(--text-primary); }
+.nfd-sum-c { font-size: 10.5px; display: inline-flex; align-items: center; gap: 4px; }
+.nfd-sum-c::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.8; }
+.nfd-sum-c.write { color: var(--op-write); }
+.nfd-sum-c.edit { color: var(--op-edit); }
+/* 分组头：op 徽章 + 计数 + 发丝线 */
+.nfd-grp + .nfd-grp { margin-top: 10px; }
+.nfd-grp-h { display: flex; align-items: center; gap: 8px; padding: 2px 2px 6px; }
+.nfd-grp-badge {
+  font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 5px; letter-spacing: 0.5px;
+}
+.nfd-grp-badge.write { color: var(--op-write); background: color-mix(in srgb, var(--op-write) 12%, transparent); }
+.nfd-grp-badge.edit { color: var(--op-edit); background: color-mix(in srgb, var(--op-edit) 12%, transparent); }
+.nfd-grp-badge.delete { color: var(--op-delete); background: color-mix(in srgb, var(--op-delete) 12%, transparent); }
+.nfd-grp-n { font-size: 10.5px; color: var(--text-muted); }
+.nfd-grp-line { flex: 1; height: 1px; background: var(--border-color); }
+/* 附件卡行：44px 双行结构（名+徽章 / 目录），22px 类型块 */
+.nfd-row {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px;
+  border-radius: 9px; transition: background 0.12s; cursor: default;
+}
+.nfd-row:hover { background: var(--bg-hover); }
+.nfd-row .big-tile {
+  flex-shrink: 0; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 6px; font-size: 8.5px; font-weight: 700; letter-spacing: 0.3px;
+}
+.nfd-row .big-tile.t-html { color: var(--ic-html); background: color-mix(in srgb, var(--ic-html) 14%, transparent); }
+.nfd-row .big-tile.t-code { color: var(--ic-code); background: color-mix(in srgb, var(--ic-code) 14%, transparent); }
+.nfd-row .big-tile.t-ppt { color: var(--ic-ppt); background: color-mix(in srgb, var(--ic-ppt) 14%, transparent); }
+.nfd-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nfd-line1 { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.nfd-name { color: var(--text-primary); font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nfd-badge { flex-shrink: 0; font-size: 9.5px; font-weight: 600; padding: 1px 7px; border-radius: 4px; }
+.nfd-badge.write { color: var(--op-write); background: color-mix(in srgb, var(--op-write) 12%, transparent); }
+.nfd-badge.edit { color: var(--op-edit); background: color-mix(in srgb, var(--op-edit) 12%, transparent); }
+.nfd-badge.delete { color: var(--text-muted); background: color-mix(in srgb, var(--op-delete) 12%, transparent); }
+.nfd-dir { color: var(--text-muted); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nfd-acts { flex-shrink: 0; display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
+.nfd-row:hover .nfd-acts { opacity: 1; }
+.nfd-act {
+  border: none; background: transparent; cursor: pointer; color: var(--text-muted);
+  font-size: 11px; padding: 4px 7px; border-radius: 6px; font-family: inherit;
+  display: inline-flex; align-items: center; gap: 4px; transition: color 0.12s, background 0.12s;
+}
+.nfd-act:hover { color: var(--text-primary); background: var(--bg-hover); }
+/* 标注 */
+.notes { margin-top: 12px; padding: 10px 14px; border-left: 2px solid var(--border-color); }
+.notes-t { font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; letter-spacing: 0.5px; }
+.notes li { list-style: none; color: var(--text-muted); font-size: 11.5px; line-height: 1.8; }
+.notes li b { color: var(--text-secondary); font-weight: 600; }
+.vs-tip { color: var(--text-muted); font-size: 11px; margin-top: 10px; }
+
+/* ============ 新版：常驻附件托盘 ============ */
+.tray {
+  background: var(--bg-codeblock);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 9px 10px 10px;
+}
+.tray-head { display: flex; align-items: center; gap: 7px; padding: 0 2px 8px; }
+.tray-clip { color: var(--text-muted); font-size: 11px; }
+.tray-title { font-size: 11px; font-weight: 700; color: var(--text-secondary); letter-spacing: 0.5px; }
+.tray-n { font-size: 11px; font-weight: 700; color: var(--text-primary); font-family: 'JetBrains Mono', monospace; }
+.tray-ops { display: inline-flex; gap: 3px; align-items: center; }
+.dot { width: 5px; height: 5px; border-radius: 50%; }
+.dot.w { background: var(--op-write); }
+.dot.e { background: var(--op-edit); }
+.tray-spring { flex: 1; }
+.tray-hint { font-size: 10px; color: var(--text-muted); }
+.tray-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tcard {
+  display: flex; align-items: center; gap: 9px; padding: 8px 10px;
+  background: var(--bg-app); border: 1px solid var(--border-color); border-radius: 8px;
+  cursor: pointer; transition: background 0.12s, border-color 0.12s; min-width: 0;
+}
+.tcard:hover { background: var(--bg-hover); border-color: rgba(255,255,255,0.10); }
+.tc-tile {
+  flex-shrink: 0; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 7px; font-size: 9px; font-weight: 700; letter-spacing: 0.3px;
+}
+.tc-tile.t-ppt { color: #e5615c; background: rgba(229, 97, 92, 0.14); }
+.tc-tile.t-code { color: #3d85c6; background: rgba(61, 133, 198, 0.14); }
+.tc-tile.t-html { color: #7a8493; background: rgba(122, 132, 147, 0.14); }
+.tc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tc-name { color: var(--text-primary); font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-name.strike { text-decoration: line-through; color: var(--text-muted); }
+.tc-sub { color: var(--text-muted); font-size: 10.5px; display: flex; gap: 5px; align-items: center; }
+.op-w { color: var(--op-write); }
+.op-e { color: var(--op-edit); }
+.op-d { color: var(--text-muted); }
+.tcard.dim { opacity: 0.55; }
+.tc-x { flex-shrink: 0; color: var(--text-muted); font-size: 11px; opacity: 0; transition: opacity 0.12s; }
+.tcard:hover .tc-x { opacity: 1; }
+/* 存档区弱化 */
+.sec.arch { opacity: 0.45; }
+
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="board-title">对照板 v4 · 回答底部附件列表（变更清单）</div>
+  <div class="board-sub">
+    现状基线 = 线上实现（v3 A3 文字链 + B2 分组行式）。新版方案按「附件卡」语义重排：回复产出的文件即附件，
+    收起态类型图组先行，展开后双行附件卡 + op 徽章。两块均可交互（hover / 展开收起），数据取自当前会话真实流程。
+  </div>
+
+  <!-- ================= 现状基线 ================= -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag base">基线</span><span class="sec-name">现状实现</span></div>
+    <div class="sec-note">汇总条文字链 → 分组行式（30px 单行：类型块 + 目录 + 文件名 + 预览链）。</div>
+
+    <div class="msg-ctx">搞定了 ✅ 项目里本来就有一套现成的 PPT 生成脚本（<span class="dim">docs/gen-ppt.js</span>），我直接复用它，重新生成了 <span class="dim">docs/Pharos-项目介绍.pptx</span>。<div class="time">08:18</div></div>
+    <div class="msg-tail">
+      <div class="cfd">
+        <button class="cfd-sum open" onclick="toggleBase(this)">
+          <span class="cfd-chev">›</span>
+          <span class="cfd-sum-n">1 个文件变更</span>
+          <span class="cfd-sum-c edit">修改 1</span>
+        </button>
+        <div class="cfd-list">
+          <div class="cfd-grp">
+            <div class="cfd-grp-h"><span class="cfd-grp-n edit">修改 · 1</span><span class="cfd-grp-line"></span></div>
+            <div class="cfd-row edit" title="docs/gen-ppt.js">
+              <span class="cfd-tt icon-code">JS</span>
+              <span class="cfd-dir">docs ›</span>
+              <span class="cfd-name">gen-ppt.js</span>
+              <button class="cfd-pv">预览 <i>↗</i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">基线观察</div>
+      <li>单行 30px 信息密度高，但<b>类型块 16px 太小</b>、文件类型不显眼；</li>
+      <li>op（修改/写入）只体现在分组头文字色，<b>行内无 op 识别</b>，多文件时回溯成本高；</li>
+      <li>「附件」语义弱——看起来像日志清单而不是回复产出的文件。</li>
+    </div>
+  </div>
+
+      <!-- ================= 新版方案（托盘） ================= -->
+    <div class="sec">
+      <div class="sec-head"><span class="sec-tag new">新版</span><span class="sec-name">常驻附件托盘</span></div>
+      <div class="sec-note">彻底换范式：无汇总条、无展开收起、无清单行——回复下方直接接一枚附件托盘，文件卡片常驻一眼全见，点卡片即开预览。</div>
+
+      <div class="msg-ctx">搞定了 ✅ 项目里本来就有一套现成的 PPT 生成脚本（<span class="dim">docs/gen-ppt.js</span>），我直接复用它，重新生成了 <span class="dim">docs/Pharos-项目介绍.pptx</span> 和 <span class="dim">docs/Pharos-产品白皮书.pptx</span>，并修正了 <span class="dim">login.html</span> 的入口样式。<div class="time">08:18</div></div>
+      <div class="tray">
+        <div class="tray-head">
+          <span class="tray-clip">📎</span>
+          <span class="tray-title">附件</span>
+          <span class="tray-n">4</span>
+          <span class="tray-ops"><span class="dot w"></span><span class="dot w"></span><span class="dot e"></span><span class="dot e"></span></span>
+          <span class="tray-spring"></span>
+          <span class="tray-hint">点击卡片预览</span>
+        </div>
+        <div class="tray-grid">
+          <div class="tcard" title="docs/Pharos-项目介绍.pptx">
+            <span class="tc-tile t-ppt">PPT</span>
+            <span class="tc-main">
+              <span class="tc-name">Pharos-项目介绍.pptx</span>
+              <span class="tc-sub"><span class="op-w">写入</span> · docs</span>
+            </span>
+            <span class="tc-x">↗</span>
+          </div>
+          <div class="tcard" title="docs/Pharos-产品白皮书.pptx">
+            <span class="tc-tile t-ppt">PPT</span>
+            <span class="tc-main">
+              <span class="tc-name">Pharos-产品白皮书.pptx</span>
+              <span class="tc-sub"><span class="op-w">写入</span> · docs</span>
+            </span>
+            <span class="tc-x">↗</span>
+          </div>
+          <div class="tcard" title="docs/gen-ppt.js">
+            <span class="tc-tile t-code">JS</span>
+            <span class="tc-main">
+              <span class="tc-name">gen-ppt.js</span>
+              <span class="tc-sub"><span class="op-e">修改</span> · docs</span>
+            </span>
+            <span class="tc-x">↗</span>
+          </div>
+          <div class="tcard dim" title="login.html（示例：删除行形态）">
+            <span class="tc-tile t-html">HTM</span>
+            <span class="tc-main">
+              <span class="tc-name strike">login.html</span>
+              <span class="tc-sub"><span class="op-d">删除</span> · 根目录</span>
+            </span>
+            <span class="tc-x">↗</span>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <div class="notes-t">范式差异（与基线/上一版全面不同）</div>
+        <li><b>常驻无折叠</b>：去掉汇总条与展开收起——附件贴在回复下面，一眼全见，交互零步；</li>
+        <li><b>卡片网格</b>：文件=卡片（类型色块 + 文件名 + op + 目录），不是清单行；删除行降透明带删线；</li>
+        <li><b>托盘小帽</b>：回形针 + 附件数 + op 色点行（一眼看动作构成），右侧轻提示「点击卡片预览」；</li>
+        <li><b>整卡可点</b>：点卡片任意位置开面板预览，右上角 ↗ 为资源管理器外开。</li>
+      </div>
+      <div class="vs-tip">上一版「附件卡行式」已否存档（板尾附录）。本版为独立范式，与基线无样式继承关系。</div>
+    </div>
+
+    <!-- ================= 存档（已否） ================= -->
+    <div class="sec arch">
+      <div class="sec-head"><span class="sec-tag base">已否存档</span><span class="sec-name">附件卡行式（上一版）</span></div>
+      <div class="sec-note">基于现有样式重排的方案，已否——保留作对照，不再迭代。</div>
+    </div>
+
+<div class="vs-tip">两块均直接在消息列尾部上下文中呈现，交互（hover / 展开收起）可操作。拍板后按所选方案落 ChangedFiles 实现。</div>
+  </div>
+</div>
+
+<script>
+function toggleBase(btn) {
+  btn.classList.toggle('open')
+  const list = btn.parentElement.querySelector('.cfd-list')
+  list.style.display = list.style.display === 'none' ? '' : 'none'
+}
+function toggleNew(btn) {
+  btn.classList.toggle('open')
+  const list = btn.parentElement.querySelector('.nfd-list')
+  list.style.display = list.style.display === 'none' ? '' : 'none'
+}
+</script>
+</body>
+</html>

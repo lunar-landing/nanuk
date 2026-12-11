@@ -278,6 +278,8 @@ impl ChatService {
     }
 
     /// 发送消息（返回流帧通道；调用方负责全局流互斥记账）
+    /// cancel_rx：service::begin_stream 发放的取消令牌接收端（停止生成用）
+    /// regenerate=true：不新增用户消息，从历史尾（失败轮的用户消息）直接续跑
     pub async fn send_message(
         &self,
         session_id: &str,
@@ -285,6 +287,8 @@ impl ChatService {
         model: Option<&str>,
         attachments: Vec<crate::agent::Attachment>,
         read_only: bool,
+        cancel_rx: tokio::sync::watch::Receiver<bool>,
+        regenerate: bool,
     ) -> Result<tokio::sync::mpsc::UnboundedReceiver<crate::agent::StreamFrame>> {
         let agent = self.ensure_agent().await?;
         if let Some(m) = model {
@@ -293,7 +297,7 @@ impl ChatService {
             }
         }
         self.recompose_system_prompt(&agent);
-        Ok(agent.call_stream(session_id, message, attachments, CallOptions { read_only }))
+        Ok(agent.call_stream(session_id, message, attachments, CallOptions { read_only, regenerate }, cancel_rx))
     }
 
     // ───────────────────────── 会话 CRUD ─────────────────────────
@@ -524,13 +528,18 @@ fn message_to_value(m: &crate::memory::MemoryMessage) -> Value {
     if !steps.is_empty() {
         v["steps"] = serde_json::to_value(&steps).unwrap_or(Value::Null);
     }
+    if !m.fs_changes.is_empty() {
+        v["fsChanges"] = serde_json::to_value(&m.fs_changes).unwrap_or(Value::Null);
+    }
     v
 }
 
 /// 定时任务专用：只读模式跑一轮，返回 (最终回答, userMsgId, assistantMsgId)
 pub async fn run_schedule_turn(session_id: &str, prompt: &str) -> Result<(String, String, String)> {
     let service = require(session_id).await?;
-    let mut rx = service.send_message(session_id, prompt, None, Vec::new(), true).await?;
+    // 定时轮无停止入口：发放哑令牌（保持跟随生命周期即可）
+    let (_cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
+    let mut rx = service.send_message(session_id, prompt, None, Vec::new(), true, cancel_rx, false).await?;
     let mut answer = String::new();
     while let Some(frame) = rx.recv().await {
         match frame {

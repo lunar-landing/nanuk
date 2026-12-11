@@ -12,6 +12,8 @@ import SkillsView from '@/components/skills/SkillsView.vue'
 import MemoryView from '@/components/memory/MemoryView.vue'
 import type { AppConfigPatch, ModelConfig, ModelType, McpTransport, ToolInfo } from '@/types'
 import { NAV_GROUPS, SETTINGS_TABS, useSettingsStore, type SettingsTabId } from '@/stores/settings'
+import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notifyPrefs'
+import { useUiStore } from '@/stores/ui'
 
 /**
  * 全局设置页（~/.pharos/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
@@ -326,12 +328,17 @@ function saveEditDialog() {
   persistModels()
   closeEditDialog()
 }
-function delInDialog() {
+async function delInDialog() {
   const i = editIndex.value
   if (i < 0) return
   const m = models.value[i]
   if (!m) return
-  if (!window.confirm(t('settings.deleteModelConfirm', { name: m.name || m.model }))) return
+  const ok = await useUiStore().confirm({
+    title: t('settings.deleteModelConfirm', { name: m.name || m.model }),
+    danger: true,
+    confirmText: t('common.delete'),
+  })
+  if (!ok) return
   delModel(i)
   closeEditDialog()
 }
@@ -432,10 +439,29 @@ function jumpSearch() {
   if (first) activeTab.value = first
 }
 
+// ===== 通知 Tab：桌面通知偏好（localStorage 持久化，通知触发时现读现用） =====
+const notifyPrefs = ref(loadNotifyPrefs())
+/** 驻留档位（短=默认 WinRT 时长 / 长=加长 / 常驻=scenario reminder 到手动关闭） */
+const NOTIFY_STAY_OPTIONS: { id: NotifyStay; label: string }[] = [
+  { id: 'short', label: 'settings.stayShort' },
+  { id: 'long', label: 'settings.stayLong' },
+  { id: 'sticky', label: 'settings.staySticky' },
+]
+const stayOpen = ref(false)
+function setNotifyEnabled(v: boolean) {
+  notifyPrefs.value = { ...notifyPrefs.value, enabled: v }
+  saveNotifyPrefs(notifyPrefs.value)
+}
+function setNotifyStay(stay: NotifyStay) {
+  notifyPrefs.value = { ...notifyPrefs.value, stay }
+  saveNotifyPrefs(notifyPrefs.value)
+  stayOpen.value = false
+}
+
 /** 内容区节标题行（标题 + 动态副标题） */
 const secMeta = computed(() => {
-  // 关于页与个性页为纯本地内容，技能/记忆页自拉数据，均不受配置加载状态影响，始终可看
-  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && (loading.value || loadError.value)) return null
+  // 关于页/个性页/通知页为纯本地内容，技能/记忆页自拉数据，均不受配置加载状态影响，始终可看
+  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'notify' && (loading.value || loadError.value)) return null
   switch (activeTab.value) {
     case 'models': {
       const d = models.value[defaultIndex.value]?.name || models.value[defaultIndex.value]?.model || '—'
@@ -457,6 +483,8 @@ const secMeta = computed(() => {
       return { title: t('settings.tabApp'), sub: t('settings.secAppSub') }
     case 'personalize':
       return { title: t('settings.tabPersonalize'), sub: t('settings.secPersonalizeSub') }
+    case 'notify':
+      return { title: t('settings.tabNotify'), sub: t('settings.notifyStayDesc') }
     case 'about':
       return { title: t('settings.tabAbout'), sub: t('settings.secAboutSub') }
     default:
@@ -611,6 +639,8 @@ async function resetDerivedDir() {
 // ===== 全局监听：Esc 分层关闭 / 点击下拉外部收起 =====
 function onDocKey(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
+  const ui = useUiStore()
+  if (ui.confirmOpen) return // 站内确认框打开时 Esc 归确认框（取消确认，不连退设置）
   if (mcpDraft.value) {
     closeMcpDialog()
     return
@@ -625,6 +655,7 @@ function onDocClick(e: MouseEvent) {
   if (!(e.target as HTMLElement | null)?.closest('.custom-select')) {
     providerOpen.value = false
     mcpTpOpen.value = false
+    stayOpen.value = false
   }
 }
 onMounted(() => {
@@ -681,6 +712,44 @@ onUnmounted(() => {
             </template>
 
             <!-- 个性 Tab：外观 / 视图 / 语言（纯本地偏好，更改即时生效，不依赖配置加载态） -->
+            <!-- 通知 Tab：桌面通知开关 + 驻留档位（localStorage 即时持久化，同个性页口径） -->
+            <template v-else-if="activeTab === 'notify'">
+              <div class="pref-card">
+                <div class="pref-info">
+                  <span class="pref-title"><GIcon name="bell" />{{ t('settings.notifyEnable') }}</span>
+                  <span class="pref-desc">{{ t('settings.notifyEnableDesc') }}</span>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" :checked="notifyPrefs.enabled" tabindex="-1" @change="setNotifyEnabled(($event.target as HTMLInputElement).checked)" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="pref-card" :class="{ off: !notifyPrefs.enabled }">
+                <div class="pref-info">
+                  <span class="pref-title"><GIcon name="clock" />{{ t('settings.notifyStay') }}</span>
+                  <span class="pref-desc">{{ t('settings.notifyStayDesc') }}</span>
+                </div>
+                <div class="custom-select notify-stay-select" :class="{ open: stayOpen }">
+                  <div class="custom-select-trigger" @click="stayOpen = !stayOpen">
+                    <span class="trigger-text">{{ t(NOTIFY_STAY_OPTIONS.find((o) => o.id === notifyPrefs.stay)?.label || 'settings.stayShort') }}</span>
+                    <GIcon name="chevron-down" class="trigger-arrow" />
+                  </div>
+                  <div class="custom-select-dropdown">
+                    <div
+                      v-for="opt in NOTIFY_STAY_OPTIONS"
+                      :key="opt.id"
+                      class="custom-option"
+                      :class="{ active: notifyPrefs.stay === opt.id }"
+                      @click="setNotifyStay(opt.id)"
+                    >
+                      <span class="option-text">{{ t(opt.label) }}</span>
+                      <GIcon name="check" class="check-icon" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
             <template v-else-if="activeTab === 'personalize'">
               <div class="pref-card">
                 <div class="pref-info">
@@ -2377,6 +2446,14 @@ body:not(.light-theme) .custom-select-dropdown {
 .pref-seg {
     width: 168px;
     flex-shrink: 0;
+}
+/* 通知页：驻留下拉固定宽度靠右；关闭通知时驻留卡整卡弱化 */
+.custom-select.notify-stay-select {
+    flex: 0 0 200px;
+    min-width: 200px;
+}
+.pref-card.off {
+    opacity: 0.55;
 }
 /* 视图选项：双缩略图等宽并排，所见即所选（微缩预览取用真实视图的主题变量） */
 /* 视图行纵向布局：标题/描述在上，缩略图选项在下占满整行 */

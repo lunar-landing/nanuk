@@ -96,7 +96,11 @@ export const useWorkspaceStore = defineStore('workspace', {
       delete this.tabDots[tab]
     },
 
-    /** 文件树/变更清单点击工作区文件：开成聊天位预览签（FileTabsView 渲染，面板不再承载预览） */
+    /**
+     * 文件区（文件树）点击工作区文件：一律开成聊天位预览签（FileTabsView 渲染）——12-10 拍板。
+     * diff 产出的差异文件预览（气泡/终端变更清单、AI 写 html 自动预览）走
+     * utils/autoPreview.openChangedFilePreview（右侧面板浏览器），两入口分工勿混。
+     */
     openFilePreview(path: string) {
       usePreviewStore().openFile(path)
     },

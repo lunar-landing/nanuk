@@ -13,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use crate::agent::{AgentStep, StepType};
+use crate::agent::{AgentStep, FsChange, StepType};
 use crate::util::{atomic_write, now_millis, to_json_tab};
 
 /// 附件引用元数据（正文不入记忆，对齐 AttachmentRef）
@@ -49,6 +49,9 @@ pub struct MemoryMessage {
     /// fastjson 双字段怪癖：Java 落盘同时写 steps 数组与 stepsJson 字符串
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps_json: Option<String>,
+    /// 回合级工作区快照 diff（bash 等脚本产出的文件没有工具步骤，快照差集补齐）
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fs_changes: Vec<FsChange>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_content: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -115,6 +118,7 @@ pub trait Memory: Send + Sync {
         reasoning: Option<String>,
         usage: Option<crate::model::ChatUsage>,
         duration_ms: i64,
+        fs_changes: Vec<FsChange>,
     );
     fn get_session_history(&self, session_id: &str) -> Vec<MemoryMessage>;
     fn get_all_summaries(&self, session_id: &str) -> Vec<SummaryRecord>;
@@ -253,6 +257,34 @@ impl JsonMemory {
         Ok(())
     }
 
+    /// 编辑重发前置截断：删除第 user_index（0 基）条用户消息及其后的全部消息（该用户消息一并删，
+    /// 前端回填输入框后重新发送即干净追加，无重复）。compact 落盘 + 进程内缓存整条覆盖。
+    /// 返回删除的消息条数；找不到第 user_index 条用户消息时报错。
+    pub fn truncate_before_user(&self, session_id: &str, user_index: usize) -> Result<usize> {
+        let snapshot = self.load(session_id);
+        let mut seen: usize = 0;
+        let mut cut: Option<usize> = None;
+        for (i, m) in snapshot.messages.iter().enumerate() {
+            if m.is_user() {
+                if seen == user_index {
+                    cut = Some(i);
+                    break;
+                }
+                seen += 1;
+            }
+        }
+        let Some(cut) = cut else { return Err(anyhow::anyhow!("用户消息序号越界（共 {} 条）", seen)) };
+        let kept: Vec<MemoryMessage> = snapshot.messages[..cut].to_vec();
+        let removed = snapshot.messages.len() - kept.len();
+        self.compact_session(session_id, &kept)?;
+        let mut guard = self.cache.lock().unwrap();
+        guard.insert(
+            session_id.to_string(),
+            SessionCache { messages: kept, summaries: snapshot.summaries, wal_lines: 0 },
+        );
+        Ok(removed)
+    }
+
     /// WAL 追加一条消息（O(1) 追加写，替代每轮全量重写）+ 达阈值即 compaction。
     /// 追加失败（磁盘异常）回退为全量 compact 落盘：宁可写放大不可丢消息。
     fn append_wal(&self, session_id: &str, msg: &MemoryMessage) {
@@ -370,6 +402,7 @@ impl Memory for JsonMemory {
         reasoning: Option<String>,
         usage: Option<crate::model::ChatUsage>,
         duration_ms: i64,
+        fs_changes: Vec<FsChange>,
     ) {
         let mut cache = self.cache.lock().unwrap();
         let entry = cache.entry(session_id.to_string()).or_default();
@@ -383,6 +416,7 @@ impl Memory for JsonMemory {
             role: "ASSISTANT".into(),
             content: content.to_string(),
             steps_json: Some(serde_json::to_string(&steps).unwrap_or_else(|_| "[]".into())),
+            fs_changes,
             reasoning_content: reasoning,
             prompt_tokens: pt,
             completion_tokens: ct,

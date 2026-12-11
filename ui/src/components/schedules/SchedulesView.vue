@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSchedulesStore } from '@/stores/schedules'
 import { useSessionStore } from '@/stores/session'
+import { useUiStore } from '@/stores/ui'
 import { fmtDuration, fmtRelNext, fmtRunTime } from '@/utils/schedule'
 import type { ScheduleDef, ScheduleRun } from '@/types'
 
@@ -83,11 +84,16 @@ async function toggleEnabled(def: ScheduleDef) {
 }
 
 async function runNow(def: ScheduleDef) {
-  await sched.runNow(def.id).catch((e: unknown) => alert(e instanceof Error ? e.message : String(e)))
+  await sched.runNow(def.id).catch((e: unknown) => useUiStore().error(e instanceof Error ? e.message : String(e)))
 }
 
 async function remove(def: ScheduleDef) {
-  if (!window.confirm(t('sched.removeConfirm', { title: def.title }))) return
+  const ok = await useUiStore().confirm({
+    title: t('sched.removeConfirm', { title: def.title }),
+    danger: true,
+    confirmText: t('common.delete'),
+  })
+  if (!ok) return
   await sched.remove(def.id).catch(() => undefined)
 }
 

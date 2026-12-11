@@ -35,20 +35,26 @@ export const useBrowserStore = defineStore('browser', {
     title(): string {
       return this.current?.title ?? ''
     },
-    /** 形状对齐位：浏览器签无文件语义，恒空串 */
+    /** 文件语义路径：file 模式签（变更清单「预览」入口）带真实路径；内联页/网页签恒空 */
     path(): string {
-      return ''
+      return this.current?.path ?? ''
     },
   },
   actions: {
-    /** 通用入栈：去重键 = url / 内联页 html+title */
+    /** 通用入栈：去重键 = url / 文件 path / 内联页 html+title。
+     *  同签重开 = 载荷刷新；file 模式（磁盘内容可能已变）或渲染内容有变时打 refreshAt 戳驱动重载，
+     *  内容无变的内联页不打戳（免 iframe 无谓重挂闪动） */
     pushTab(tab: Omit<PreviewTab, 'id'>) {
       const dup = this.tabs.find(
         (t) =>
           (tab.url && t.url === tab.url && tab.mode === 'url') ||
-          (!tab.url && t.mode === 'html' && t.title === tab.title && t.html === tab.html),
+          (tab.path && t.path === tab.path && tab.mode === 'file') ||
+          (!tab.url && tab.mode === 'html' && t.title === tab.title && t.html === tab.html),
       )
       if (dup) {
+        const contentChanged = dup.html !== tab.html
+        Object.assign(dup, tab)
+        if (tab.mode === 'file' || contentChanged) dup.refreshAt = ++this.seq
         this.activeId = dup.id
         this.seq++
         return
@@ -64,6 +70,10 @@ export const useBrowserStore = defineStore('browser', {
     },
     openUrl(url: string) {
       this.pushTab({ mode: 'url', html: '', url, title: '', path: '' })
+    },
+    /** 工作区文件签（代码/图片等 FilePreview 渲染）：变更清单「预览」入口用——清单预览一律归面板，不占聊天区 */
+    openFile(path: string) {
+      this.pushTab({ mode: 'file', html: '', url: '', title: '', path })
     },
     /** 切换标签 */
     activate(id: string) {

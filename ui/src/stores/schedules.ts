@@ -10,6 +10,7 @@ import { useMaterialsStore } from '@/stores/materials'
 import { useSkillsStore } from '@/stores/skills'
 import { useMemoryStore } from '@/stores/memory'
 import { useSettingsStore } from '@/stores/settings'
+import { diffScheduleRuns, notifyFinishedRun } from '@/utils/desktopNotify'
 import type { ScheduleDef, ScheduleRun } from '@/types'
 
 /**
@@ -74,6 +75,8 @@ export const useSchedulesStore = defineStore('schedules', {
       try {
         this.list = await listSchedules()
         syncPolling(this.list.length)
+        // 桌面壳：加载即差分，发现新的完成轮次且窗口不可见时弹系统通知
+        diffScheduleRuns(this.list)
       } finally {
         this.loading = false
       }
@@ -105,8 +108,12 @@ export const useSchedulesStore = defineStore('schedules', {
 
     /** 手动立即执行一轮：忙时抛 ApiError（409），成功后重拉标记 running */
     async runNow(id: string) {
+      const before = this.list.find((d) => d.id === id)?.lastRunAt ?? null
       await runScheduleNow(id)
       await this.load()
+      // 手动轮次在窗口不可见时完成 → 补发系统通知（差分基线等不到这次转变，见 notifyFinishedRun）
+      const def = this.list.find((d) => d.id === id)
+      if (def && def.lastRunAt && def.lastRunAt !== before) notifyFinishedRun(def, def.runs[0])
     },
 
     // ===== 新建/修改弹窗 =====

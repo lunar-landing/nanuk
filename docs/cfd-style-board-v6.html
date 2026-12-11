@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>方向板 v6 · 回复底部附件列表（第二轮新方向 × 日间/夜间）</title>
+<style>
+/* 夜间（默认） */
+body[data-theme="night"] {
+  --pv-bg: #0b0e14; --pv-bg2: #080a10; --pv-pop: #12151c;
+  --pv-border: rgba(255,255,255,0.05); --pv-border2: rgba(255,255,255,0.09);
+  --pv-text: #e4e9f2; --pv-sub: #8f97ae; --pv-muted: #4f566b; --pv-hover: rgba(255,255,255,0.04);
+  --op-write: #34d399; --op-edit: #f59e0b; --op-del: #f87171;
+}
+/* 日间 */
+body[data-theme="day"] {
+  --pv-bg: #eef1f4; --pv-bg2: #ffffff; --pv-pop: #ffffff;
+  --pv-border: rgba(31,35,40,0.08); --pv-border2: rgba(31,35,40,0.14);
+  --pv-text: #1f2328; --pv-sub: #57657a; --pv-muted: #8a93a3; --pv-hover: #e4e9ee;
+  --op-write: #059669; --op-edit: #b45309; --op-del: #dc2626;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #080a10; color: #e4e9f2;
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif; font-size: 13px;
+  padding: 36px 0 90px;
+}
+.board { max-width: 800px; margin: 0 auto; }
+.board-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.board-title { font-size: 16px; font-weight: 700; }
+.theme-sw { display: flex; border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; overflow: hidden; }
+.theme-sw button {
+  border: none; background: transparent; color: #8f97ae; font-size: 12px; font-family: inherit;
+  padding: 5px 14px; cursor: pointer;
+}
+.theme-sw button.on { background: rgba(255,255,255,0.08); color: #e4e9f2; font-weight: 600; }
+.board-sub { color: #8f97ae; font-size: 12px; line-height: 1.7; margin-bottom: 24px; }
+.sec { margin-bottom: 34px; }
+.sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.sec-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 5px; letter-spacing: 0.5px; background: rgba(255,255,255,0.06); color: #8f97ae; }
+.sec-tag.new { background: rgba(52,211,153,0.12); color: #34d399; }
+.sec-name { font-size: 14px; font-weight: 700; }
+.sec-note { color: #7a828f; font-size: 11.5px; line-height: 1.7; margin-bottom: 12px; }
+/* 预览画布：随主题切换（=消息区背景） */
+.pv {
+  background: var(--pv-bg2); border: 1px solid var(--pv-border);
+  border-radius: 10px; padding: 14px 16px;
+  color: var(--pv-text); font-size: 12.5px; line-height: 1.65;
+  transition: background 0.2s, color 0.2s;
+}
+.pv + .pv { margin-top: 10px; }
+.pv .dim { color: var(--pv-sub); }
+.pv .time { color: var(--pv-muted); font-size: 10.5px; margin-top: 8px; }
+.notes { margin-top: 12px; padding: 10px 14px; border-left: 2px solid rgba(255,255,255,0.08); }
+.notes-t { font-size: 11px; font-weight: 700; color: #8f97ae; margin-bottom: 6px; letter-spacing: 0.5px; }
+.notes li { list-style: none; color: #7a828f; font-size: 11.5px; line-height: 1.8; }
+.notes li b { color: #a9b1c0; font-weight: 600; }
+/* 类型块与 op 色（双主题通用） */
+.tile { display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; font-weight: 700; letter-spacing: 0.3px; }
+.tile.t-ppt { color: #e5615c; background: color-mix(in srgb, #e5615c 14%, transparent); }
+.tile.t-code { color: #3d85c6; background: color-mix(in srgb, #3d85c6 14%, transparent); }
+.tile.t-html { color: #d9704a; background: color-mix(in srgb, #d9704a 14%, transparent); }
+.opw { color: var(--op-write); }
+.ope { color: var(--op-edit); }
+.opd { color: var(--op-del); }
+
+/* ===== 已交付对照：极简注脚（v5-D） ===== */
+.pd-foot { margin-top: 10px; color: var(--pv-sub); font-size: 11.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pd-clip { color: var(--pv-muted); }
+.pd-link { color: var(--pv-sub); border-bottom: 1px dashed var(--pv-muted); cursor: pointer; transition: color 0.12s; }
+.pd-link.del { text-decoration: line-through; color: var(--pv-muted); border-bottom-color: transparent; cursor: default; }
+.pd-op { font-size: 10px; padding: 0 5px; border-radius: 4px; }
+.pd-op.w { color: var(--op-write); background: color-mix(in srgb, var(--op-write) 10%, transparent); }
+.pd-op.e { color: var(--op-edit); background: color-mix(in srgb, var(--op-edit) 10%, transparent); }
+.pd-sep { color: var(--pv-muted); }
+
+/* ===== 方向 A：SCM 字母行（VS Code 变更列表隐喻） ===== */
+.sa-list { margin-top: 10px; }
+.sa-row {
+  display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 7px;
+  cursor: pointer; transition: background 0.12s; font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+}
+.sa-row:hover { background: var(--pv-hover); }
+.sa-row.demo-hover { background: var(--pv-hover); }
+.sa-badge {
+  flex-shrink: 0; width: 16px; height: 16px; border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 9.5px; font-weight: 700;
+}
+.sa-badge.a { color: var(--op-write); background: color-mix(in srgb, var(--op-write) 13%, transparent); }
+.sa-badge.m { color: var(--op-edit); background: color-mix(in srgb, var(--op-edit) 13%, transparent); }
+.sa-badge.d { color: var(--op-del); background: color-mix(in srgb, var(--op-del) 13%, transparent); }
+.sa-path { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--pv-text); }
+.sa-path i { font-style: normal; color: var(--pv-muted); }
+.sa-row.isdel .sa-path { color: var(--pv-muted); }
+.sa-go { margin-left: auto; flex-shrink: 0; color: var(--pv-muted); font-size: 11px; opacity: 0; transition: opacity 0.12s; }
+.sa-row:hover .sa-go, .sa-row.demo-hover .sa-go { opacity: 1; }
+.sa-cnt { margin-top: 6px; color: var(--pv-muted); font-size: 10.5px; display: flex; gap: 10px; }
+.sa-cnt b { color: var(--pv-sub); font-weight: 600; }
+
+/* ===== 方向 B：附件胶片带（邮件附件卡隐喻） ===== */
+.sb-strip { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.sb-card {
+  width: 128px; padding: 9px 10px 8px; border-radius: 9px;
+  background: var(--pv-bg); border: 1px solid var(--pv-border);
+  display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+  transition: background 0.12s, border-color 0.12s; position: relative;
+}
+.sb-card:hover { background: var(--pv-hover); border-color: var(--pv-border2); }
+.sb-card.isdel { border-style: dashed; opacity: 0.55; }
+.sb-tile { width: 32px; height: 32px; font-size: 9.5px; }
+.sb-nm {
+  color: var(--pv-text); font-size: 11.5px; line-height: 1.4; height: 32px; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.sb-meta { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--pv-muted); }
+.sb-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.sb-dot.w { background: var(--op-write); } .sb-dot.e { background: var(--op-edit); } .sb-dot.d { background: var(--op-del); }
+.sb-flag {
+  position: absolute; top: 7px; right: 7px; font-size: 9px; font-weight: 700;
+  color: var(--op-del); background: color-mix(in srgb, var(--op-del) 13%, transparent);
+  padding: 1px 5px; border-radius: 4px;
+}
+
+/* ===== 方向 C：附件弹层（零占位 pill + 点击弹出） ===== */
+.sc-pill {
+  margin-top: 10px; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  background: var(--pv-bg); border: 1px solid var(--pv-border2);
+  color: var(--pv-sub); font-size: 11.5px; transition: background 0.12s;
+}
+.sc-pill:hover { background: var(--pv-hover); color: var(--pv-text); }
+.sc-pill b { color: var(--pv-text); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+.sc-pill .chev { font-size: 9px; color: var(--pv-muted); }
+/* 弹层：实心浮层（对齐 cmdk 夜间实心拍板） */
+.sc-pop {
+  margin-top: 10px; background: var(--pv-pop); border: 1px solid var(--pv-border2);
+  border-radius: 11px; box-shadow: 0 8px 28px rgba(0,0,0,0.35); overflow: hidden; max-width: 360px;
+}
+body[data-theme="day"] .sc-pop { box-shadow: 0 8px 28px rgba(31,35,40,0.14); }
+.sc-pop-head { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border-bottom: 1px solid var(--pv-border); }
+.sc-pop-t { font-size: 11px; font-weight: 700; color: var(--pv-sub); letter-spacing: 0.5px; }
+.sc-pop-n { font-size: 11px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--pv-text); }
+.sc-pop-spring { flex: 1; }
+.sc-pop-act { border: none; background: transparent; color: var(--pv-sub); font-size: 10.5px; font-family: inherit; padding: 3px 8px; border-radius: 5px; cursor: pointer; }
+.sc-pop-act:hover { background: var(--pv-hover); color: var(--pv-text); }
+.sc-pop-row { display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; font-size: 12px; transition: background 0.12s; }
+.sc-pop-row:hover { background: var(--pv-hover); }
+.sc-pop-row + .sc-pop-row { border-top: 1px solid var(--pv-border); }
+.sc-pop-row .sa-badge { width: 15px; height: 15px; font-size: 9px; }
+.sc-pop-nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--pv-text); }
+.sc-pop-row.isdel .sc-pop-nm { color: var(--pv-muted); text-decoration: line-through; }
+.sc-pop-dir { margin-left: auto; flex-shrink: 0; color: var(--pv-muted); font-size: 10.5px; }
+
+/* ===== 方向 D：产出回执单（票据隐喻） ===== */
+.sd-receipt {
+  margin-top: 10px; max-width: 380px; background: var(--pv-bg);
+  border: 1px solid var(--pv-border); border-radius: 10px; padding: 10px 14px 9px;
+}
+.sd-head { display: flex; align-items: center; gap: 7px; padding-bottom: 8px; border-bottom: 1px dashed var(--pv-border2); }
+.sd-clip { color: var(--pv-muted); font-size: 11px; }
+.sd-t { font-size: 11px; font-weight: 700; color: var(--pv-sub); letter-spacing: 0.5px; }
+.sd-spring { flex: 1; }
+.sd-n { font-size: 11px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--pv-text); }
+.sd-row { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; font-size: 12px; cursor: pointer; }
+.sd-row:hover .sd-nm { color: var(--pv-text); }
+.sd-nm { color: var(--pv-sub); transition: color 0.12s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.sd-row.isdel .sd-nm { color: var(--pv-muted); text-decoration: line-through; }
+.sd-leader { flex: 1; min-width: 18px; border-bottom: 1px dotted var(--pv-muted); transform: translateY(-3px); }
+.sd-op { flex-shrink: 0; font-size: 10px; font-weight: 600; }
+.sd-foot { display: flex; align-items: center; gap: 8px; margin-top: 7px; padding-top: 8px; border-top: 1px dashed var(--pv-border2); font-size: 10.5px; color: var(--pv-muted); }
+.sd-foot .lnk { color: var(--pv-sub); cursor: pointer; }
+.sd-foot .lnk:hover { color: var(--pv-text); }
+.sd-spring2 { flex: 1; }
+
+/* 轴对照表 */
+table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); color: #a9b1c0; }
+th { color: #8f97ae; font-weight: 600; font-size: 11px; }
+td b { color: #e4e9f2; font-weight: 600; }
+</style>
+</head>
+<body data-theme="night">
+<div class="board">
+  <div class="board-head">
+    <div class="board-title">方向板 v6 · 回复底部附件列表（第二轮）</div>
+    <div class="theme-sw">
+      <button id="sw-night" class="on" onclick="setTheme('night')">夜间</button>
+      <button id="sw-day" onclick="setTheme('day')">日间</button>
+    </div>
+  </div>
+  <div class="board-sub">
+    v5 四向之外的新轴，全部避开已出过的形态（芯片行 / 时间线 / 产出面板 / 注脚 的老画法）。
+    数据加了一条删除示例（draft-v1.html），五个方向各自演示删除文件的画法。日/夜顶部切换全局生效；方向间可杂交。
+  </div>
+
+  <!-- 已交付对照 -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag">已交付</span><span class="sec-name">现状 · 极简注脚（v5-D）</span></div>
+    <div class="sec-note">当前线上形态，作对照基线。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <div class="pd-foot">
+        <span class="pd-clip">📎</span><span>5 个文件：</span>
+        <span class="pd-link">Pharos-项目介绍.pptx</span><span class="pd-op w">写入</span><span class="pd-sep">·</span>
+        <span class="pd-link">Pharos-产品白皮书.pptx</span><span class="pd-op w">写入</span><span class="pd-sep">·</span>
+        <span class="pd-link">gen-ppt.js</span><span class="pd-op e">修改</span><span class="pd-sep">·</span>
+        <span class="pd-link">login.html</span><span class="pd-op e">修改</span><span class="pd-sep">·</span>
+        <span class="pd-link del">draft-v1.html</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 方向 A -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag new">A</span><span class="sec-name">SCM 字母行</span></div>
+    <div class="sec-note">VS Code 变更列表隐喻：等宽字体行 + 单字母状态徽章（A 新增 / M 修改 / D 删除），目录路径淡显、文件名实色。开发者一眼懂的语言。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <div class="sa-list">
+        <div class="sa-row demo-hover"><span class="sa-badge a">A</span><span class="sa-path"><i>docs/</i>Pharos-项目介绍.pptx</span><span class="sa-go">↗</span></div>
+        <div class="sa-row"><span class="sa-badge a">A</span><span class="sa-path"><i>docs/</i>Pharos-产品白皮书.pptx</span><span class="sa-go">↗</span></div>
+        <div class="sa-row"><span class="sa-badge m">M</span><span class="sa-path"><i>docs/</i>gen-ppt.js</span><span class="sa-go">↗</span></div>
+        <div class="sa-row"><span class="sa-badge m">M</span><span class="sa-path">login.html</span><span class="sa-go">↗</span></div>
+        <div class="sa-row isdel"><span class="sa-badge d">D</span><span class="sa-path">draft-v1.html</span></div>
+      </div>
+      <div class="sa-cnt"><span><b>2</b> 新增</span><span><b>2</b> 修改</span><span><b>1</b> 删除</span></div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">适用</div>
+      <li><b>零学习成本</b>（对开发者）：git 状态字母 + 淡显目录，行窄省地；底部一行统计汇总 op 分布。</li>
+    </div>
+  </div>
+
+  <!-- 方向 B -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag new">B</span><span class="sec-name">附件胶片带</span></div>
+    <div class="sec-note">邮件/IM 附件卡隐喻：小竖卡（类型块 + 文件名 + op 圆点），自动换行平铺。文件是视觉主角，类型一眼可辨。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <div class="sb-strip">
+        <div class="sb-card"><span class="sb-tile tile t-ppt">PPT</span><span class="sb-nm">Pharos-项目介绍.pptx</span><span class="sb-meta"><span class="sb-dot w"></span>写入 · docs</span></div>
+        <div class="sb-card"><span class="sb-tile tile t-ppt">PPT</span><span class="sb-nm">Pharos-产品白皮书.pptx</span><span class="sb-meta"><span class="sb-dot w"></span>写入 · docs</span></div>
+        <div class="sb-card"><span class="sb-tile tile t-code">JS</span><span class="sb-nm">gen-ppt.js</span><span class="sb-meta"><span class="sb-dot e"></span>修改 · docs</span></div>
+        <div class="sb-card"><span class="sb-tile tile t-html">HTML</span><span class="sb-nm">login.html</span><span class="sb-meta"><span class="sb-dot e"></span>修改 · 根目录</span></div>
+        <div class="sb-card isdel"><span class="sb-flag">已删除</span><span class="sb-tile tile t-html">HTML</span><span class="sb-nm">draft-v1.html</span><span class="sb-meta"><span class="sb-dot d"></span>删除 · 根目录</span></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">适用</div>
+      <li><b>类型视觉主导</b>：色块类型 + 竖卡阵列，「这轮产出了什么类型的文件」一眼扫出；占位最高，适合生成类回复。</li>
+    </div>
+  </div>
+
+  <!-- 方向 C -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag new">C</span><span class="sec-name">附件弹层</span></div>
+    <div class="sec-note">零占位轴：聊天流里只留一枚计数胶囊，点开后在上方弹出实心浮层（对齐 cmdk 夜间实心拍板）列全清单 + 面板级动作。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <span class="sc-pill">📎 本轮产出 <b>5</b> 个文件 <span class="chev">▲</span></span>
+    </div>
+    <div class="pv">
+      <div class="sc-pop">
+        <div class="sc-pop-head"><span class="sc-pop-t">本轮产出</span><span class="sc-pop-n">5</span><span class="sc-pop-spring"></span><button class="sc-pop-act">全部预览</button><button class="sc-pop-act">打开目录</button></div>
+        <div class="sc-pop-row"><span class="sa-badge a">A</span><span class="sc-pop-nm">Pharos-项目介绍.pptx</span><span class="sc-pop-dir">docs</span></div>
+        <div class="sc-pop-row"><span class="sa-badge a">A</span><span class="sc-pop-nm">Pharos-产品白皮书.pptx</span><span class="sc-pop-dir">docs</span></div>
+        <div class="sc-pop-row"><span class="sa-badge m">M</span><span class="sc-pop-nm">gen-ppt.js</span><span class="sc-pop-dir">docs</span></div>
+        <div class="sc-pop-row"><span class="sa-badge m">M</span><span class="sc-pop-nm">login.html</span><span class="sc-pop-dir">根目录</span></div>
+        <div class="sc-pop-row isdel"><span class="sa-badge d">D</span><span class="sc-pop-nm">draft-v1.html</span><span class="sc-pop-dir">根目录</span></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">适用</div>
+      <li><b>聊天流零打扰</b>：常态只有一行胶囊；浮层内放得下动作与全路径，文件很多时也不撑高消息。</li>
+    </div>
+  </div>
+
+  <!-- 方向 D -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-tag new">D</span><span class="sec-name">产出回执单</span></div>
+    <div class="sec-note">票据隐喻：虚线分隔的「回执」小卡，文件名与 op 之间点线引导（菜单价目表画法），底部虚线上小结 op 分布 + 动作。</div>
+    <div class="pv">
+      <div>搞定了 ✅ 重新生成了项目介绍与白皮书两份 PPT，并修正了 login.html 的入口样式，草稿已清理。<div class="time">08:18</div></div>
+      <div class="sd-receipt">
+        <div class="sd-head"><span class="sd-clip">📎</span><span class="sd-t">本轮产出</span><span class="sd-spring"></span><span class="sd-n">5</span></div>
+        <div class="sd-row"><span class="sd-nm">Pharos-项目介绍.pptx</span><span class="sd-leader"></span><span class="sd-op opw">写入</span></div>
+        <div class="sd-row"><span class="sd-nm">Pharos-产品白皮书.pptx</span><span class="sd-leader"></span><span class="sd-op opw">写入</span></div>
+        <div class="sd-row"><span class="sd-nm">gen-ppt.js</span><span class="sd-leader"></span><span class="sd-op ope">修改</span></div>
+        <div class="sd-row"><span class="sd-nm">login.html</span><span class="sd-leader"></span><span class="sd-op ope">修改</span></div>
+        <div class="sd-row isdel"><span class="sd-nm">draft-v1.html</span><span class="sd-leader"></span><span class="sd-op opd">删除</span></div>
+        <div class="sd-foot"><span>2 写入 · 2 修改 · 1 删除</span><span class="sd-spring2"></span><span class="lnk">全部预览</span></div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="notes-t">适用</div>
+      <li><b>清单感最强</b>：点线引导让「文件 → 动作」的对应关系一目了然；收据形态自带「本轮交付完毕」的仪式感。</li>
+    </div>
+  </div>
+
+  <!-- 轴对照表 -->
+  <div class="sec">
+    <div class="sec-head"><span class="sec-name">轴对照</span></div>
+    <table>
+      <tr><th>方向</th><th>占位高度</th><th>一眼可见度</th><th>信息密度</th><th>最适合</th></tr>
+      <tr><td><b>A SCM字母行</b></td><td>低（紧凑行）</td><td>中高（字母+路径）</td><td>中高（含目录）</td><td>开发向回复、文件多</td></tr>
+      <tr><td><b>B 胶片带</b></td><td>高（卡阵列）</td><td>高（类型主导）</td><td>低</td><td>生成类回复、文件是主角</td></tr>
+      <tr><td><b>C 弹层</b></td><td>极低（一枚胶囊）</td><td>低（需点击）</td><td>高（弹层内全量）</td><td>文件很多、聊天流优先</td></tr>
+      <tr><td><b>D 回执单</b></td><td>中（窄卡）</td><td>高（点线清单）</td><td>中高（含小结）</td><td>交付仪式感、中量文件</td></tr>
+    </table>
+    <div class="notes" style="margin-top:12px">
+      <li>可杂交：如「C 弹层」的零占位胶囊 + 弹层内用「A 字母行」画法；「D 回执」的虚线小结嫁接到任意列表形态。</li>
+      <li>删除文件的画法各向不同：A=灰显 D 徽章 / B=虚线卡降透明 / C、D=删线灰显——选向后可再收敛。</li>
+    </div>
+  </div>
+</div>
+
+<script>
+function setTheme(t) {
+  document.body.dataset.theme = t
+  document.getElementById('sw-night').classList.toggle('on', t === 'night')
+  document.getElementById('sw-day').classList.toggle('on', t === 'day')
+}
+</script>
+</body>
+</html>

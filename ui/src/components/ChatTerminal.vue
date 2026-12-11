@@ -6,21 +6,21 @@ import type { StreamState } from '@/stores/chat'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useConfigStore } from '@/stores/config'
-import { usePreviewStore } from '@/stores/preview'
 import { useChatStream, tryConsumeQueue } from '@/composables/useChatStream'
+import { truncateMessages } from '@/api/chat'
 import { useThrottledRef } from '@/composables/useThrottledRef'
 import { useLightbox } from '@/composables/useLightbox'
-import { useTheme } from '@/composables/theme'
-import { extractThought, stepFilePath, changeKeyOf, baseName } from '@/utils/steps'
+import { openChangedFilePreview } from '@/utils/autoPreview'
+import { extractThought, stepFilePath, baseName } from '@/utils/steps'
+import { mergeChangedFiles } from '@/utils/autoPreview'
 import { argStr, domainOf, shortScriptName, type ToolArgs } from '@/utils/chip'
 import { splitSkillMessage } from '@/utils/skillSlash'
 import { renderMarkdown } from '@/utils/markdown'
 import hljs from 'highlight.js/lib/common'
-import { buildMarkdownPage, isMarkdownFile } from '@/utils/markdownPage'
 import { fmtTokens, nowTimeStr } from '@/utils/format'
 import { historyImageUrl, uploadAttachment } from '@/api/attachment'
 import { getContextInfo } from '@/api/chat'
-import { readFileContent } from '@/api/config'
+import { useUiStore } from '@/stores/ui'
 import WelcomeHero from '@/components/WelcomeHero.vue'
 import ChipDetail from '@/components/ChipDetail.vue'
 import QueuedPanel from '@/components/QueuedPanel.vue'
@@ -43,8 +43,6 @@ const chat = useChatStore()
 const sessionStore = useSessionStore()
 const ws = useWorkspaceStore()
 const config = useConfigStore()
-const previewStore = usePreviewStore()
-const { isLight } = useTheme()
 const { send, stop } = useChatStream()
 const { open: openLightbox } = useLightbox()
 
@@ -80,7 +78,7 @@ const rowsOf = (msg: ChatMessage): TermRow[] => {
   const out: TermRow[] = []
   let pending: CmdRow | null = null
   ;(msg.steps ?? []).forEach((step, i) => {
-    if (step.stepType === 'THOUGHT') {
+    if (step.stepType === 'THOUGHT' || step.stepType === 'REASONING') {
       const text = extractThought(step)
       if (text) {
         pending = null
@@ -275,6 +273,25 @@ watch(processing, (now, prev) => {
 })
 const modelLabel = computed(() => config.selectedModel || config.defaultModel || '')
 
+// ===== 编辑重发预填：watch ui.inputDraft（响应式投放，按 sid 认领取走即清） =====
+watch(() => useUiStore().inputDraft, () => {
+  const ui = useUiStore()
+  const draft = ui.takeDraft(sid.value ?? '')
+  if (draft != null) {
+    input.value = draft
+    void nextTick(() => {
+      autoResize()
+      textareaEl.value?.focus()
+    })
+  }
+}, { immediate: true })
+
+// 切会话/清空输入 = 放弃编辑（历史不动）
+watch(sid, () => useUiStore().clearEdit())
+watch(input, (v) => {
+  if (!v.trim()) useUiStore().clearEdit(sid.value ?? '')
+})
+
 // ===== 上下文占用（对齐气泡版 InputArea.refreshCtx：切会话拉取，流收尾边沿刷新；终端风以文本指示呈现） =====
 async function refreshCtx() {
   if (!sid.value) {
@@ -335,41 +352,12 @@ function changedOpOf(steps: AgentStep[]): ChangedFile['op'] {
   return steps.some((s) => s.toolName === 'edit') ? 'edit' : 'write'
 }
 
-const changedFilesOf = (msg: ChatMessage): ChangedFile[] => {
-  const byPath = new Map<string, AgentStep[]>()
-  for (const s of msg.steps ?? []) {
-    const key = changeKeyOf(s)
-    if (!key) continue
-    const list = byPath.get(key)
-    if (list) list.push(s)
-    else byPath.set(key, [s])
-  }
-  return [...byPath].map(([path, steps]) => ({ path, op: changedOpOf(steps) }))
-}
+const changedFilesOf = (msg: ChatMessage): ChangedFile[] =>
+  mergeChangedFiles(msg.steps, msg.fsChanges)
 
-/** 预览路由对齐 ChangedFiles.open：html/md → 浏览器 Tab（md 转阅读页），失败回落预览层，其余直接预览层 */
-async function openChanged(f: ChangedFile) {
-  const htmlLike = /\.html?$/i.test(f.path)
-  const mdLike = isMarkdownFile(f.path)
-  if (!htmlLike && !mdLike) {
-    ws.openFilePreview(f.path)
-    return
-  }
-  try {
-    const res = await readFileContent(f.path, sid.value)
-    if (res.type === 'text') {
-      const content = String(res.content ?? '')
-      previewStore.openHtml(
-        mdLike ? buildMarkdownPage(content, isLight.value) : content,
-        baseName(f.path),
-        f.path,
-      )
-      return
-    }
-  } catch {
-    /* 读取失败回落预览层 */
-  }
-  ws.openFilePreview(f.path)
+/** 预览路由同 ChangedFiles（diff 产出差异文件）：一律右侧面板浏览器，不占聊天区 */
+async function openChanged(f: ChangedFile, msg: ChatMessage) {
+  await openChangedFilePreview(f.path, msg.steps ?? [], sessionStore.currentSessionId)
 }
 
 // ===== 工作区绑定菜单（对齐气泡版 InputArea：最近列表快速换绑，浏览更多开全局选择弹窗；终端风复用 --model 菜单体系） =====
@@ -414,7 +402,7 @@ async function pickRecent(path: string) {
     await sessionStore.bindSession(sessionStore.currentSessionId!, path)
     wsMenuOpen.value = false
   } catch (e) {
-    alert(e instanceof Error ? e.message : String(e))
+    useUiStore().error(e instanceof Error ? e.message : String(e))
   } finally {
     wsBinding.value = false
   }
@@ -425,7 +413,7 @@ function openWsPicker() {
   ws.openPicker()
 }
 
-/** 解除绑定：删 binding.json 回未设置态；错误 alert 透传 */
+/** 解除绑定：删 binding.json 回未设置态；错误 toast 透传 */
 async function unbind() {
   if (!sid.value || wsBinding.value) return
   wsBinding.value = true
@@ -433,7 +421,7 @@ async function unbind() {
     await sessionStore.bindSession(sid.value, null)
     wsMenuOpen.value = false
   } catch (e) {
-    alert(e instanceof Error ? e.message : String(e))
+    useUiStore().error(e instanceof Error ? e.message : String(e))
   } finally {
     wsBinding.value = false
   }
@@ -466,15 +454,30 @@ const onKeydown = (e: KeyboardEvent) => {
   }
 }
 
-function doSend() {
+async function doSend() {
   const text = input.value.trim()
   const attachments = pending.value.slice()
   if (!text && attachments.length === 0) return
+  // 编辑重发结算：真正发送才截断旧历史（点「编辑」时只预填不动历史）；清空输入/切会话即放弃
+  const ui = useUiStore()
+  const pe = ui.pendingEdit
+  if (pe && pe.sid === sid.value && text) {
+    try {
+      await truncateMessages(pe.sid, pe.userIndex)
+      chat.truncateFrom(pe.sid, pe.msgId)
+      ui.clearEdit()
+    } catch (e) {
+      ui.error(e instanceof Error ? e.message : String(e))
+      return
+    }
+  } else if (pe && pe.sid === sid.value) {
+    ui.clearEdit()
+  }
   const queued = !!sid.value && (processing.value || chat.queueOf(sid.value).length > 0)
   if (queued && sid.value) {
     // 流进行中入队（回复完自动接发）；空闲但队列非空（恢复/编辑挂起）→ 入队后立即消费保 FIFO
     if (!chat.enqueue(sid.value, text, attachments)) {
-      alert(t('input.queueFull'))
+      useUiStore().error(t('input.queueFull'))
       return
     }
     // 队列条目只留上传回执元数据，释放不再被引用的 blob 预览
@@ -528,16 +531,16 @@ onBeforeUnmount(() => {
 async function addFiles(files: FileList | File[]) {
   for (const file of Array.from(files)) {
     if (pending.value.length >= MAX_ATTACHMENTS) {
-      alert(t('input.maxAttachments'))
+      useUiStore().error(t('input.maxAttachments'))
       break
     }
     const isImage = !!file.type && file.type.startsWith('image/')
     if (isImage && file.size > MAX_IMAGE_BYTES) {
-      alert(t('input.imageTooLarge', { name: file.name }))
+      useUiStore().error(t('input.imageTooLarge', { name: file.name }))
       continue
     }
     if (!isImage && file.size > MAX_DOC_BYTES) {
-      alert(t('input.docTooLarge', { name: file.name }))
+      useUiStore().error(t('input.docTooLarge', { name: file.name }))
       continue
     }
     try {
@@ -545,7 +548,7 @@ async function addFiles(files: FileList | File[]) {
       if (!target) target = (await sessionStore.createSession()).id
       const receipt = await uploadAttachment(target, file)
       if (receipt.status !== 'ready' || !receipt.id) {
-        alert(
+        useUiStore().error(
           t('input.parseFailed', {
             name: file.name,
             reason: receipt.error || t('input.unknownReason'),
@@ -562,7 +565,7 @@ async function addFiles(files: FileList | File[]) {
       if (att.type === 'image') att.objectUrl = URL.createObjectURL(file)
       pending.value.push(att)
     } catch (err) {
-      alert(t('input.uploadFailed', { name: file.name, reason: err instanceof Error ? err.message : String(err) }))
+      useUiStore().error(t('input.uploadFailed', { name: file.name, reason: err instanceof Error ? err.message : String(err) }))
     }
   }
 }
@@ -644,13 +647,13 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
             <div class="md" v-html="mdOf(m)"></div>
           </div>
 
-          <!-- 助手消息（有步骤）→ 思考折叠 + 命令行 + 回答 -->
+          <!-- 助手消息（有步骤）→ 过程折叠区（思考与命令按时序交错，收起一行头）+ 回答（Qoder 式） -->
           <div v-else class="t-block">
-            <div class="t-think-toggle" :class="{ open: thinkOpen(m) }" @click="!isLive(m) && toggleThink(m.id)">
+            <div v-if="rowsOf(m).length" class="t-think-toggle" :class="{ open: thinkOpen(m) }" @click="!isLive(m) && toggleThink(m.id)">
               <span v-if="isLive(m)" class="tri spin-live">{{ spin }}</span>
               <span v-else class="tri"></span>
               <span class="lbl">{{ isLive(m) ? t('chat.thinking') : t('chat.thoughtProcess') }}</span> ·
-              {{ (m.steps ?? []).filter((s) => s.stepType === 'THOUGHT').length }}
+              {{ rowsOf(m).length }}
             </div>
             <div v-show="thinkOpen(m)" class="t-flow">
               <template v-for="row in rowsOf(m)" :key="row.key">
@@ -670,6 +673,8 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
                   </div>
                 </template>
               </template>
+              <!-- 深度思考流式增量（reasoning_delta）：REASONING 步骤落位后由步骤接管 -->
+              <div v-if="isLive(m) && stream.reasoningLive" class="t-think">{{ stream.reasoningLive }}</div>
             </div>
 
             <div v-if="m.content" class="t-answer">
@@ -686,7 +691,7 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
                 class="t-changed-row"
                 :class="{ link: f.op !== 'delete' }"
                 :title="f.op !== 'delete' ? f.path : ''"
-                @click="f.op !== 'delete' && openChanged(f)"
+                @click="f.op !== 'delete' && openChanged(f, m)"
               >
                 <span class="op" :class="f.op">{{ OP_MARK[f.op] }}</span>
                 <span class="pth">{{ f.path }}</span>
@@ -937,9 +942,9 @@ body.light-theme .term-chat {
 
 /* 思考过程折叠行 + :: 暗色斜体行 */
 .term-chat .t-think-toggle {
-  margin: 10px 0 4px 22px;
+  margin: 12px 0 6px 22px;
   color: var(--t-faint);
-  font-size: 12px;
+  font-size: 12.5px;
   cursor: pointer;
   user-select: none;
 }
@@ -975,7 +980,7 @@ body.light-theme .term-chat {
   margin: 12px 0 4px 22px;
   color: var(--terminal-idle);
   font-style: italic;
-  font-size: 12.5px;
+  font-size: 13px;
   word-break: break-word;
 }
 
@@ -988,6 +993,7 @@ body.light-theme .term-chat {
 /* 工具调用 → $ 命令行 + 状态 */
 .term-chat .t-cmd {
   margin: 10px 0 2px 22px;
+  font-size: 13px;
   cursor: pointer;
   min-width: 0;
 }

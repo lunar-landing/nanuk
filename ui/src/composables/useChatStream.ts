@@ -1,15 +1,16 @@
-import { openStream } from '@/api/stream'
+import { cancelGeneration, openStream } from '@/api/stream'
 import type { StreamConnection, StreamFrame } from '@/api/stream'
 import { i18n } from '@/i18n'
 import { useChatStore } from '@/stores/chat'
 import { useConfigStore } from '@/stores/config'
 import { DEFAULT_SESSION_TITLE, useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
-import { usePreviewStore } from '@/stores/preview'
+import { useBrowserStore } from '@/stores/browser'
 import { readFileContent } from '@/api/config'
 import { CHANGE_TOOLS, baseName, stepFilePath } from '@/utils/steps'
 import { pickHtmlWrite } from '@/utils/autoPreview'
 import { parseSkillSlash, rewriteSkillMessage } from '@/utils/skillSlash'
+import { notifyChatReply } from '@/utils/desktopNotify'
 import type { AgentStep, HistoryAttachment, PendingAttachment, StreamEvent } from '@/types'
 
 /** 流连接注册表：sid → 连接句柄。多会话并行流的句柄管理，连接对象不可序列化故不入 Pinia */
@@ -17,6 +18,9 @@ const connections = new Map<string, StreamConnection>()
 
 /** 文件树瞬时读操作（read ACTION 置 R 徽标，对应 OBSERVATION 到达时清除） */
 let pendingFileAction: { tool: string; path: string } | null = null
+
+/** 已请求停止的会话：防止停止轮误触队列接发与完成通知（stopSession / stopped 终帧双入口登记） */
+const stoppedBySession = new Set<string>()
 
 /** 接发防重入：send 在 ensureHistory await 窗口内尚未置流状态，连点立即发送会双发（模块级，跨组件共享） */
 const consuming = new Set<string>()
@@ -32,19 +36,25 @@ export function useChatStream() {
   /** 发送消息：无会话时先创建；带附件或超长文本走 POST 通道，短文本走 EventSource */
   async function send(text: string, pending: PendingAttachment[] = []) {
     const sessionStore = useSessionStore()
-    const chat = useChatStore()
-    const config = useConfigStore()
 
     if (!text.trim() && pending.length === 0) return
 
     // /技能 语法：发送前改写为标准指令文本（前端单点改写，实时回显/历史回读与发送内容天然一致）
-    const slash = parseSkillSlash(text, config.skills)
+    const slash = parseSkillSlash(text, useConfigStore().skills)
     if (slash) text = rewriteSkillMessage(slash.rest, t('input.skillRewrite', { name: slash.name }))
 
     let sid = sessionStore.currentSessionId
     if (!sid) {
       sid = (await sessionStore.createSession()).id
     }
+    await sendTo(sid, text, pending)
+  }
+
+  /** 显式会话发送（「继续」/定向通道）：互斥、历史落地、自动标题、流打开全在内部 */
+  async function sendTo(sid: string, text: string, pending: PendingAttachment[] = []) {
+    const chat = useChatStore()
+    const config = useConfigStore()
+    if (!text.trim() && pending.length === 0) return
     // 同会话流进行中禁止重入（旧版 isProcessing 拦截）
     if (chat.isProcessing(sid)) return
 
@@ -52,7 +62,7 @@ export function useChatStream() {
     await chat.ensureHistory(sid)
 
     // 默认标题「新会话」就地替换为首条消息截断文本（与后端 getSessions 自动标题规则一致，免刷新同步）
-    const session = sessionStore.sessions.find((s) => s.id === sid)
+    const session = useSessionStore().sessions.find((s) => s.id === sid)
     if (session && (!session.title || session.title === DEFAULT_SESSION_TITLE)) {
       session.title = text.length > 20 ? `${text.slice(0, 20)}...` : text
     }
@@ -79,16 +89,48 @@ export function useChatStream() {
     connections.set(sid, conn)
   }
 
-  /** 停止当前会话生成（仅断开前端流，后端任务继续，对齐旧版 stopGeneration） */
+  /** 停止当前会话生成：先发真取消（后端中断模型流/工具等待并落盘部分回答），本地立即收尾不等网络 */
   function stop() {
     const sid = useSessionStore().currentSessionId
     if (sid) stopSession(sid)
   }
 
   function stopSession(sid: string) {
+    const chat = useChatStore()
+    stoppedBySession.add(sid)
+    void cancelGeneration(sid).catch(() => {})
+    // 停止标记就地补齐（连接即断，服务端 stopped 帧不再到达）：与后端落盘守卫同构——
+    // 有实质产出（部分回答/步骤）才补 STOPPED 步骤，消息尾「已停止」chip 与「继续」实时可见
+    const st = chat.streamBySession[sid]
+    if (st) {
+      const msg = chat.messagesOf(sid).find((m) => m.id === st.msgId)
+      if (msg && (msg.content || msg.steps?.length)) {
+        chat.appendStep(sid, st.msgId, { content: '', stepType: 'STOPPED', timestamp: Date.now() })
+      }
+    }
     closeConn(sid)
-    useChatStore().endStream(sid)
+    chat.endStream(sid)
     useWorkspaceStore().clearTransientBadges()
+  }
+
+  /** 重试失败轮：截掉本地失败占位 → 重生成流（后端从历史尾用户消息续跑；后端缺该消息时带原文降级普通发送） */
+  async function retry(sid: string) {
+    const chat = useChatStore()
+    const config = useConfigStore()
+    if (chat.isProcessing(sid)) return
+    const text = chat.truncateAfterLastUser(sid)
+    if (text === null) return
+    chat.beginRegenerate(sid)
+    const conn = openStream(
+      { sessionId: sid, message: text, regenerate: true, model: config.selectedModel || undefined },
+      (frame) => handleFrame(sid, frame),
+    )
+    connections.set(sid, conn)
+  }
+
+  /** 停止轮续跑：末条停止消息点「继续」→ 以普通消息发送（显式 sid，后台会话也能续） */
+  async function continueTurn(sid: string) {
+    await sendTo(sid, t('chat.continue'))
   }
 
   /** 队列接发：会话空闲且无条目编辑时出队首条发送（finish 收尾 / 立即发送 / 入队后共用） */
@@ -102,7 +144,7 @@ export function useChatStream() {
     void send(next.text, next.attachments ?? []).finally(() => consuming.delete(sid))
   }
 
-  return { send, stop, stopSession, closeAll, consumeQueue }
+  return { send, stop, stopSession, retry, continueTurn, closeAll, consumeQueue }
 }
 
 /** 模块级接发入口（无 setup 上下文可用）：流收尾、面板按钮、入队后触发 */
@@ -110,15 +152,32 @@ export function tryConsumeQueue(sid: string) {
   useChatStream().consumeQueue(sid)
 }
 
+/** 模块级重试入口：消息操作条（复制/重试）调用 */
+export function retrySession(sid: string) {
+  useChatStream().retry(sid)
+}
+
+/** 模块级继续入口：停止标记旁的「继续」按钮调用 */
+export function continueSession(sid: string) {
+  useChatStream().continueTurn(sid)
+}
+
 function closeConn(sid: string) {
   connections.get(sid)?.close()
   connections.delete(sid)
 }
 
-/** 工作区切换时关闭全部会话的流连接并收尾状态（旧 onWorkspaceSwitched 的连接清理部分） */
+/** 通知用会话标题（列表找不到时回默认标题） */
+function sessionTitleOf(sid: string): string {
+  const s = useSessionStore().sessions.find((x) => x.id === sid)
+  return s?.title || DEFAULT_SESSION_TITLE
+}
+
+/** 工作区切换时关闭全部会话的流连接并收尾状态（旧 onWorkspaceSwitched 的连接清理部分）；后端流同步真取消 */
 function closeAll() {
   const chat = useChatStore()
   for (const [sid, conn] of connections) {
+    void cancelGeneration(sid).catch(() => {})
     conn.close()
     chat.endStream(sid)
   }
@@ -154,15 +213,31 @@ function handleEvent(sid: string, evt: StreamEvent) {
       if (st.steps.length === 0) st.plainBubble = true
       st.status = 'answering'
     }
+    // 收尾快照帧携带回合级工作区 diff（脚本产出文件的附件注脚数据源）
+    if (evt.fsChanges?.length) st.fsChanges = evt.fsChanges
   } else if (evt.responseType === 'answer_delta') {
     // 增量帧（P1-2 主通道）：追加，避免全量快照 O(n²) 带宽
     st.fullAnswer += evt.answer ?? ''
     chat.patchMessage(sid, st.msgId, { content: st.fullAnswer })
     if (st.steps.length === 0) st.plainBubble = true
     if (st.status === 'connecting' || st.status === 'streaming') st.status = 'answering'
+  } else if (evt.responseType === 'stopped') {
+    // 停止终帧：以服务端口径校正部分回答（工具轮撤回语义一致），停止标记步骤随帧落位（消息尾「已停止」chip），随后 [DONE] 走 finish
+    stoppedBySession.add(sid)
+    st.fullAnswer = evt.answer ?? ''
+    chat.patchMessage(sid, st.msgId, { content: st.fullAnswer })
+    for (const step of evt.steps ?? []) {
+      st.steps.push(step)
+      chat.appendStep(sid, st.msgId, step)
+    }
+    if (st.steps.length === 0 && !st.fullAnswer) chat.removeMessage(sid, st.msgId)
+  } else if (evt.responseType === 'reasoning_delta') {
+    // 深度思考流式增量（推理模型 reasoning 流）：思考折叠区实时渲染，REASONING 步骤落位后交接
+    st.reasoningLive += evt.answer ?? ''
   } else if (evt.responseType === 'step' && evt.steps?.length) {
     const step = evt.steps[0]
     if (!step) return
+    if (step.stepType === 'REASONING') st.reasoningLive = ''
     // 压缩进度帧：不进消息流（聊天区不渲染），只落位输入框压缩态；
     // 批次推进/收尾时后端已改写 memory，输入框 watch compressBatch 即时刷新占用
     if (step.stepType === 'COMPRESS') {
@@ -177,11 +252,12 @@ function handleEvent(sid: string, evt: StreamEvent) {
   }
 }
 
-/** 流正常收尾（[DONE]）：对齐旧版 done 分支 */
+/** 流正常收尾（[DONE]）：对齐旧版 done 分支；停止轮不接发队列、不发完成通知 */
 function finish(sid: string) {
   const chat = useChatStore()
   const st = chat.streamBySession[sid]
   closeConn(sid)
+  const stopped = stoppedBySession.delete(sid)
   // 空轮次清理占位消息（旧版不产生任何消息）
   if (st && !st.fullAnswer && st.steps.length === 0) {
     chat.removeMessage(sid, st.msgId)
@@ -189,11 +265,16 @@ function finish(sid: string) {
   // 自动预览：本轮写入了 HTML 文件时，工作区浏览器区域打开行数最多的一份（endStream 前读 steps）
   if (st) autoPreviewWrittenHtml(sid, st.steps)
   const hasContent = !!st && (st.steps.length > 0 || !!st.fullAnswer)
+  // 回合级工作区 diff 落到消息上（附件注脚数据源；endStream 前取值避免被重置吞掉）
+  const fsChanges = st ? [...st.fsChanges] : []
   chat.endStream(sid)
+  if (st && fsChanges.length) chat.patchMessage(sid, st.msgId, { fsChanges })
   markUnreadIfBackground(sid, hasContent)
+  // 窗口不可见（最小化进托盘）时回复完成 → 系统通知，点击查看跳回该会话（停止轮不算完成）
+  if (hasContent && st && !stopped) notifyChatReply(sid, sessionTitleOf(sid), st.fullAnswer, false)
   useWorkspaceStore().clearTransientBadges()
   // 正常完成 → 自动接发待发送队列（错误/停止不触发，队列挂起待手动恢复）
-  tryConsumeQueue(sid)
+  if (!stopped) tryConsumeQueue(sid)
 }
 
 /**
@@ -204,7 +285,7 @@ function finish(sid: string) {
 function autoPreviewWrittenHtml(sid: string, steps: AgentStep[]) {
   const pick = pickHtmlWrite(steps)
   if (!pick) return
-  const open = (html: string) => usePreviewStore().openHtml(html, baseName(pick.path), pick.path)
+  const open = (html: string) => useBrowserStore().openHtml(html, baseName(pick.path))
   if (pick.content != null) {
     open(pick.content)
   } else {
@@ -228,6 +309,8 @@ function fail(sid: string, message: string) {
   chat.endStream(sid, message)
   // 错误总视为有产出（错误气泡需要用户回来查看）
   markUnreadIfBackground(sid, true)
+  // 窗口不可见时回复失败同样提醒（错误消息作为摘要）
+  notifyChatReply(sid, sessionTitleOf(sid), message || '', true)
   useWorkspaceStore().clearTransientBadges()
 }
 

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSchedulesStore } from '@/stores/schedules'
+import { useUiStore } from '@/stores/ui'
 import { updateSchedule } from '@/api/schedules'
 import { buildCron, parseCronParts, previewNextRun, fmtRunTime, type SchedMode } from '@/utils/schedule'
 import type { ScheduleDef } from '@/types'
@@ -88,7 +89,7 @@ async function submit() {
     }
     emit('close')
   } catch (e) {
-    alert(e instanceof Error ? e.message : String(e))
+    useUiStore().error(e instanceof Error ? e.message : String(e))
   } finally {
     submitting.value = false
   }

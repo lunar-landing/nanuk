@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useSessionStore } from '@/stores/session'
+import { useSessionStore, DEFAULT_SESSION_TITLE } from '@/stores/session'
 import { useChatStore } from '@/stores/chat'
 import { useSchedulesStore } from '@/stores/schedules'
+import { useUiStore } from '@/stores/ui'
 import { sessionRowTime } from '@/utils/format'
+import { exportSessionMarkdown } from '@/utils/exportMd'
 import { useSessionGroupMode } from '@/composables/sessionGroupMode'
 import type { ChatSession } from '@/types'
 
@@ -148,7 +150,7 @@ const menu = ref({ open: false, x: 0, y: 0, sid: '' })
 
 function openMenu(e: MouseEvent, sid: string) {
   e.preventDefault()
-  const mw = 140, mh = 84
+  const mw = 150, mh = 112
   let x = e.clientX
   let y = e.clientY
   if (x + mw > window.innerWidth) x = window.innerWidth - mw - 8
@@ -167,10 +169,27 @@ function onMenuAction(act: string) {
   if (!sid) return
   if (act === 'rename') startRename(sid)
   if (act === 'delete') removeSession(sid)
+  if (act === 'export') exportSession(sid)
 }
 
-function removeSession(sid: string) {
-  if (!window.confirm(t('conversation.deleteConfirm'))) return
+/** 导出会话为 Markdown（右键菜单）：内容来自服务端历史，Blob 下载 */
+async function exportSession(sid: string) {
+  try {
+    const session = sessionStore.sessions.find((s) => s.id === sid)
+    await exportSessionMarkdown(sid, session?.title || DEFAULT_SESSION_TITLE)
+    useUiStore().success(t('conversation.exported'))
+  } catch (e) {
+    useUiStore().error(e instanceof Error ? e.message : String(e))
+  }
+}
+
+async function removeSession(sid: string) {
+  const ok = await useUiStore().confirm({
+    title: t('conversation.deleteConfirm'),
+    danger: true,
+    confirmText: t('common.delete'),
+  })
+  if (!ok) return
   void sessionStore.removeSession(sid)
 }
 
@@ -281,6 +300,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div v-show="menu.open" class="session-menu open" :style="{ left: menu.x + 'px', top: menu.y + 'px' }">
       <button @click.stop="onMenuAction('rename')"><GIcon name="pen" />{{ t('common.rename') }}</button>
+      <button @click.stop="onMenuAction('export')"><GIcon name="download" />{{ t('conversation.export') }}</button>
       <button class="danger" @click.stop="onMenuAction('delete')"><GIcon name="trash" />{{ t('common.delete') }}</button>
     </div>
   </Teleport>

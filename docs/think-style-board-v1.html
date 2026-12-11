@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>思考过程可视形态对照板 v1</title>
+<style>
+  :root {
+    --bg: #080a10; --panel: #12151c; --panel2: #0d0f15;
+    --ink: #e6ebf2; --ink2: #b7c1cd; --mut: #8b94a3; --faint: #5b6572;
+    --line: #2b3039; --accent: #8fb3d9; --ok: #4aad80; --warn: #c99088;
+    --chip: rgba(255,255,255,0.04);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: 'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif; padding: 28px 20px 60px; }
+  .head { max-width: 760px; margin: 0 auto 8px; }
+  .head h1 { font-size: 18px; margin-bottom: 6px; }
+  .head p { font-size: 12.5px; color: var(--mut); line-height: 1.7; }
+  .sec-title { max-width: 760px; margin: 34px auto 10px; font-size: 14px; font-weight: 600; color: var(--accent); }
+  .sec-note { max-width: 760px; margin: 0 auto 14px; font-size: 12px; color: var(--faint); line-height: 1.6; }
+  .variant { max-width: 760px; margin: 0 auto 26px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+  .v-tag { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--line); }
+  .v-tag .letter { font-size: 13px; font-weight: 700; color: var(--accent); }
+  .v-tag .name { font-size: 13px; font-weight: 600; }
+  .v-tag .desc { font-size: 11.5px; color: var(--mut); }
+  .stage { padding: 14px 18px 18px; }
+  /* 气泡 mock 公共件 */
+  .u-bubble { margin-left: auto; max-width: 70%; background: #1a1e26; border-radius: 14px; padding: 8px 12px; font-size: 12.5px; color: var(--ink); width: fit-content; }
+  .a-block { margin-top: 10px; }
+  .a-head { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--faint); margin: 10px 0 6px; }
+  .toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--mut); cursor: default; }
+  .toggle .tri { color: var(--accent); font-size: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--chip); border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; font-size: 11px; color: var(--ink2); }
+  .chip .ic { color: var(--faint); font-family: ui-monospace, monospace; font-size: 10px; }
+  .chip .ok { color: var(--ok); font-size: 10px; }
+  .answer { font-size: 12.5px; line-height: 1.7; color: var(--ink); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .answer .dim { color: var(--mut); }
+  /* A 单行可展开 */
+  .t-row { display: flex; align-items: baseline; gap: 7px; padding: 3px 0; font-size: 11.5px; color: var(--mut); cursor: default; }
+  .t-row .tri { color: var(--faint); font-size: 9px; flex-shrink: 0; }
+  .t-row .tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-row.open .tri { color: var(--accent); }
+  .t-row.open .tx { white-space: normal; color: var(--ink2); line-height: 1.6; }
+  .t-row.live .tx { color: var(--ink); }
+  .caret { display: inline-block; width: 6px; height: 12px; background: var(--accent); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  /* B 迭代分组 */
+  .iter { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .iter:last-child { border-bottom: none; }
+  .iter .intent { font-size: 11.5px; color: var(--ink2); line-height: 1.6; margin-bottom: 7px; }
+  .iter .intent .k { color: var(--accent); font-size: 10px; margin-right: 6px; font-weight: 600; }
+  .iter .chips { margin: 0; }
+  /* C 极简内联 */
+  .t-inline { font-size: 11.5px; font-style: italic; color: var(--mut); line-height: 1.55; margin: 8px 0 2px; }
+  .t-inline::before { content: '· '; color: var(--faint); }
+  /* D 思考卡 */
+  .t-card { background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; margin: 8px 0; font-size: 11.5px; color: var(--ink2); line-height: 1.6; }
+  .t-card .lab { font-size: 10px; color: var(--faint); margin-bottom: 3px; }
+  /* 终端 mock 公共件 */
+  .term { font-family: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.65; color: var(--ink2); background: #080a10; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .term .p { color: var(--faint); }
+  .term .think { color: #6e7a88; font-style: italic; }
+  .term .cmd { color: var(--ink); }
+  .term .cmd .dollar { color: var(--ok); }
+  .term .ok { color: var(--ok); font-size: 11px; }
+  .term .ans { color: var(--ink); }
+  .term .dim { color: var(--faint); }
+  .term .tri { color: var(--ok); }
+  .term .t1line { color: #6e7a88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .term .t1line .tri { font-style: normal; }
+  .term .gap { height: 10px; }
+  .term .fold { color: var(--faint); }
+  .foot { max-width: 760px; margin: 30px auto 0; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; font-size: 12px; color: var(--ink2); line-height: 1.8; background: var(--panel); }
+  .foot b { color: var(--ink); }
+  .foot .k { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="head">
+  <h1>思考过程可视形态对照板 v1</h1>
+  <p>内容取自真实会话（layui-vue Word 文档生成轮）：3 段意图思考 + 6 个工具调用。基线 = 现状。同一轮在两种视图、各变体下的形态。</p>
+</div>
+
+<div class="sec-title">一、气泡模式</div>
+<div class="sec-note">现状病灶：时间线上思考文本、圆点、工具 chip 三种元素同权重堆叠；live 态全量流式展开无法收起，长任务时是一面墙。</div>
+
+<!-- 气泡 基线 -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">基线</span><span class="name">现状</span><span class="desc">垂直时间线：圆点 + 灰字思考块 + 工具 chip 按时序交替，轮末收起为「思考过程 · N」</span></div>
+  <div class="stage">
+    <div class="u-bubble">编写一个关于 layui-vue 的 word 产品手册</div>
+    <div class="a-block">
+      <div class="toggle"><span class="tri">▸</span> 思考过程 · 3</div>
+      <div style="position: relative; padding-left: 19px; margin-top: 8px;">
+        <div style="position: absolute; left: 6px; top: 8px; bottom: 8px; width: 1px; background: var(--line);"></div>
+        <div style="position: relative; font-size: 11.5px; color: var(--mut); line-height: 1.6; margin-bottom: 9px;">我先确认一下本机环境能否生成 Word 文档（比如 Python + python-docx），然后写一份 layui-vue 介绍文档并转成 .docx。</div>
+        <div class="chips"><span class="chip"><span class="ic">$</span> python -c "import docx" <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> which python python3 pip <span class="ok">✓</span></span></div>
+        <div style="position: relative; font-size: 11.5px; color: var(--mut); line-height: 1.6; margin: 9px 0;">先确认环境里有哪些工具可以生成 Word 文档，并搜集 layui-vue 的资料。</div>
+        <div class="chips"><span class="chip"><span class="ic">🔍</span> baidu_search layui-vue <span class="ok">✓</span></span></div>
+        <div style="position: relative; font-size: 11.5px; color: var(--mut); line-height: 1.6; margin: 9px 0;">环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文档。先装依赖再写脚本。</div>
+        <div class="chips"><span class="chip"><span class="ic">$</span> npm install docx <span class="ok">✓</span></span><span class="chip"><span class="ic">📝</span> write gen-docx.js <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> node gen-docx.js <span class="ok">✓</span></span></div>
+      </div>
+      <div class="answer">搞定，已在工作区生成 <span class="dim">layui-vue产品手册.docx</span>…</div>
+    </div>
+  </div>
+</div>
+
+<!-- 气泡 A -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">A</span><span class="name">单行可展开</span><span class="desc">每段思考只占一行（超长省略），点击展开全文；live 态 = 一行 + 光标闪烁。墙变行，密度最低</span></div>
+  <div class="stage">
+    <div class="u-bubble">编写一个关于 layui-vue 的 word 产品手册</div>
+    <div class="a-block">
+      <div class="t-row"><span class="tri">▸</span><span class="tx">我先确认一下本机环境能否生成 Word 文档（比如 Python + python-docx）…</span></div>
+      <div class="chips"><span class="chip"><span class="ic">$</span> python -c "import docx" <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> which python python3 pip <span class="ok">✓</span></span></div>
+      <div class="t-row"><span class="tri">▸</span><span class="tx">先确认环境里有哪些工具可以生成 Word 文档，并搜集 layui-vue 的资料。</span></div>
+      <div class="chips"><span class="chip"><span class="ic">🔍</span> baidu_search layui-vue <span class="ok">✓</span></span></div>
+      <div class="t-row open"><span class="tri">▾</span><span class="tx">环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文档。先装依赖再写脚本。</span></div>
+      <div class="chips"><span class="chip"><span class="ic">$</span> npm install docx <span class="ok">✓</span></span><span class="chip"><span class="ic">📝</span> write gen-docx.js <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> node gen-docx.js <span class="ok">✓</span></span></div>
+      <div class="t-row live"><span class="tri">▸</span><span class="tx">接下来打开文档验证字数与格式… <span class="caret"></span></span></div>
+      <div class="answer">搞定，已在工作区生成 <span class="dim">layui-vue产品手册.docx</span>…</div>
+    </div>
+  </div>
+</div>
+
+<!-- 气泡 B -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">B</span><span class="name">迭代分组</span><span class="desc">按「一轮推理 + 它驱动的工具」分块，块间发丝线；意图句是块头，工具归在块内。读起来是分步叙事</span></div>
+  <div class="stage">
+    <div class="u-bubble">编写一个关于 layui-vue 的 word 产品手册</div>
+    <div class="a-block">
+      <div class="iter">
+        <div class="intent"><span class="k">1</span>我先确认一下本机环境能否生成 Word 文档（比如 Python + python-docx），然后写一份 layui-vue 介绍文档并转成 .docx。</div>
+        <div class="chips"><span class="chip"><span class="ic">$</span> python -c "import docx" <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> which python python3 pip <span class="ok">✓</span></span></div>
+      </div>
+      <div class="iter">
+        <div class="intent"><span class="k">2</span>先确认环境里有哪些工具可以生成 Word 文档，并搜集 layui-vue 的资料。</div>
+        <div class="chips"><span class="chip"><span class="ic">🔍</span> baidu_search layui-vue <span class="ok">✓</span></span></div>
+      </div>
+      <div class="iter">
+        <div class="intent"><span class="k">3</span>环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文档。先装依赖再写脚本。</div>
+        <div class="chips"><span class="chip"><span class="ic">$</span> npm install docx <span class="ok">✓</span></span><span class="chip"><span class="ic">📝</span> write gen-docx.js <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> node gen-docx.js <span class="ok">✓</span></span></div>
+      </div>
+      <div class="answer">搞定，已在工作区生成 <span class="dim">layui-vue产品手册.docx</span>…</div>
+    </div>
+  </div>
+</div>
+
+<!-- 气泡 C -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">C</span><span class="name">极简内联</span><span class="desc">去掉时间线和圆点，思考 = 斜体暗色一行句，紧贴它驱动的工具 chip；整体像一份安静的执行日志</span></div>
+  <div class="stage">
+    <div class="u-bubble">编写一个关于 layui-vue 的 word 产品手册</div>
+    <div class="a-block">
+      <div class="t-inline">我先确认一下本机环境能否生成 Word 文档（比如 Python + python-docx），然后写一份 layui-vue 介绍文档并转成 .docx。</div>
+      <div class="chips"><span class="chip"><span class="ic">$</span> python -c "import docx" <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> which python python3 pip <span class="ok">✓</span></span></div>
+      <div class="t-inline">先确认环境里有哪些工具可以生成 Word 文档，并搜集 layui-vue 的资料。</div>
+      <div class="chips"><span class="chip"><span class="ic">🔍</span> baidu_search layui-vue <span class="ok">✓</span></span></div>
+      <div class="t-inline">环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文档。先装依赖再写脚本。</div>
+      <div class="chips"><span class="chip"><span class="ic">$</span> npm install docx <span class="ok">✓</span></span><span class="chip"><span class="ic">📝</span> write gen-docx.js <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> node gen-docx.js <span class="ok">✓</span></span></div>
+      <div class="answer">搞定，已在工作区生成 <span class="dim">layui-vue产品手册.docx</span>…</div>
+    </div>
+  </div>
+</div>
+
+<!-- 气泡 D -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">D</span><span class="name">思考卡</span><span class="desc">思考装进微底圆角卡（带「思考」小标签），与工具 chip 形态区隔最强；信息层级最重，视觉存在感最高</span></div>
+  <div class="stage">
+    <div class="u-bubble">编写一个关于 layui-vue 的 word 产品手册</div>
+    <div class="a-block">
+      <div class="t-card"><div class="lab">思考 · 1</div>我先确认一下本机环境能否生成 Word 文档（比如 Python + python-docx），然后写一份 layui-vue 介绍文档并转成 .docx。</div>
+      <div class="chips"><span class="chip"><span class="ic">$</span> python -c "import docx" <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> which python python3 pip <span class="ok">✓</span></span></div>
+      <div class="t-card"><div class="lab">思考 · 2</div>先确认环境里有哪些工具可以生成 Word 文档，并搜集 layui-vue 的资料。</div>
+      <div class="chips"><span class="chip"><span class="ic">🔍</span> baidu_search layui-vue <span class="ok">✓</span></span></div>
+      <div class="t-card"><div class="lab">思考 · 3</div>环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文档。先装依赖再写脚本。</div>
+      <div class="chips"><span class="chip"><span class="ic">$</span> npm install docx <span class="ok">✓</span></span><span class="chip"><span class="ic">📝</span> write gen-docx.js <span class="ok">✓</span></span><span class="chip"><span class="ic">$</span> node gen-docx.js <span class="ok">✓</span></span></div>
+      <div class="answer">搞定，已在工作区生成 <span class="dim">layui-vue产品手册.docx</span>…</div>
+    </div>
+  </div>
+</div>
+
+<div class="sec-title">二、终端模式</div>
+<div class="sec-note">现状病灶：`::` 斜体思考行与 `$` 命令行、[ok] 标记逐行平铺，长思考换行多行会把回答顶下去，前缀噪音密。</div>
+
+<!-- 终端 基线 -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">基线</span><span class="name">现状</span><span class="desc">思考 = `::` 暗色斜体行全文平铺；命令 = `$` 行 + [ok]；完成态折叠为「思考过程 · N」</span></div>
+  <div class="stage">
+    <div class="term">
+      <div class="think">:: 我先确认一下本机环境能否生成 Word 文档（比如 Python +<br>&nbsp;&nbsp; python-docx），然后写一份 layui-vue 介绍文档并转成 .docx。</div>
+      <div><span class="dollar">$</span> <span class="cmd">python -c "import docx"</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">which python python3 pip</span> <span class="ok">[ok]</span></div>
+      <div class="think">:: 先确认环境里有哪些工具可以生成 Word 文档，并搜集 layui-vue 的资料。</div>
+      <div><span class="dollar">$</span> <span class="cmd">baidu_search layui-vue</span> <span class="ok">[ok]</span></div>
+      <div class="think">:: 环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文档。先装依赖再写脚本。</div>
+      <div><span class="dollar">$</span> <span class="cmd">npm install docx</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">write gen-docx.js</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">node gen-docx.js</span> <span class="ok">[ok]</span></div>
+      <div class="ans">搞定，已在工作区生成 layui-vue产品手册.docx…</div>
+    </div>
+  </div>
+</div>
+
+<!-- 终端 A -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">A</span><span class="name">单行 ▸</span><span class="desc">思考压成单行暗色 ▸ 句（省略号截断，可展开），命令行不动；密度与命令行对齐</span></div>
+  <div class="stage">
+    <div class="term">
+      <div class="t1line"><span class="tri">▸</span> 我先确认一下本机环境能否生成 Word 文档（比如 Python + pyt…</div>
+      <div><span class="dollar">$</span> <span class="cmd">python -c "import docx"</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">which python python3 pip</span> <span class="ok">[ok]</span></div>
+      <div class="t1line"><span class="tri">▸</span> 先确认环境里有哪些工具可以生成 Word 文档，并搜集 layui-vue…</div>
+      <div><span class="dollar">$</span> <span class="cmd">baidu_search layui-vue</span> <span class="ok">[ok]</span></div>
+      <div class="t1line"><span class="tri">▸</span> 环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文…</div>
+      <div><span class="dollar">$</span> <span class="cmd">npm install docx</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">write gen-docx.js</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">node gen-docx.js</span> <span class="ok">[ok]</span></div>
+      <div class="ans">搞定，已在工作区生成 layui-vue产品手册.docx…</div>
+    </div>
+  </div>
+</div>
+
+<!-- 终端 B -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">B</span><span class="name">块间空行</span><span class="desc">思考全文保留，但按迭代分块、块间空行（对齐 TUI 轮末空行口径）；思考换 `·` 前缀弱化</span></div>
+  <div class="stage">
+    <div class="term">
+      <div class="think">· 我先确认一下本机环境能否生成 Word 文档（比如 Python +<br>&nbsp; python-docx），然后写一份 layui-vue 介绍文档并转成 .docx。</div>
+      <div><span class="dollar">$</span> <span class="cmd">python -c "import docx"</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">which python python3 pip</span> <span class="ok">[ok]</span></div>
+      <div class="gap"></div>
+      <div class="think">· 先确认环境里有哪些工具可以生成 Word 文档，并搜集 layui-vue 的资料。</div>
+      <div><span class="dollar">$</span> <span class="cmd">baidu_search layui-vue</span> <span class="ok">[ok]</span></div>
+      <div class="gap"></div>
+      <div class="think">· 环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文档。先装依赖再写脚本。</div>
+      <div><span class="dollar">$</span> <span class="cmd">npm install docx</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">write gen-docx.js</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">node gen-docx.js</span> <span class="ok">[ok]</span></div>
+      <div class="ans">搞定，已在工作区生成 layui-vue产品手册.docx…</div>
+    </div>
+  </div>
+</div>
+
+<!-- 终端 C -->
+<div class="variant">
+  <div class="v-tag"><span class="letter">C</span><span class="name">折叠计数</span><span class="desc">完成的迭代思考折叠为「· 思考（42 字）」一行，只留最近/live 态思考展开；最省行数，信息靠点开</span></div>
+  <div class="stage">
+    <div class="term">
+      <div class="fold">· 思考（78 字）</div>
+      <div><span class="dollar">$</span> <span class="cmd">python -c "import docx"</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">which python python3 pip</span> <span class="ok">[ok]</span></div>
+      <div class="fold">· 思考（42 字）</div>
+      <div><span class="dollar">$</span> <span class="cmd">baidu_search layui-vue</span> <span class="ok">[ok]</span></div>
+      <div class="think">· 环境里没有 Python 和 pandoc，我用 Node 的 docx 库来生成 Word 文档。先装依赖再写脚本。</div>
+      <div><span class="dollar">$</span> <span class="cmd">npm install docx</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">write gen-docx.js</span> <span class="ok">[ok]</span></div>
+      <div><span class="dollar">$</span> <span class="cmd">node gen-docx.js</span> <span class="ok">[ok]</span></div>
+      <div class="ans">搞定，已在工作区生成 layui-vue产品手册.docx…</div>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  <b>口径说明</b><br>
+  <span class="k">改动面</span>：只动渲染层（MessageItem 气泡活动流 / ChatTerminal 终端行模型），帧协议、steps 存储、「思考过程 · N」汇总条与轮末折叠机制不变。<br>
+  <span class="k">live 行为</span>：气泡 A 的 live 态=最新思考单行+光标；气泡 B/C/D live 态跟随各自形态流式；终端 C 的 live 态=最新思考展开、之前的折叠。<br>
+  <span class="k">连带决策点</span>：① 气泡与终端是否必须同款形态（可以异构，两种媒介阅读习惯不同）；② 轮末「思考过程 · N」汇总条保留，点开后的展开视图跟随所选变体。
+</div>
+
+</body>
+</html>

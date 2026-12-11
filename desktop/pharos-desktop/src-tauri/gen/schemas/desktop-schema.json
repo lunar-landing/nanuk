@@ -345,10 +345,34 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the notify_diag command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-notify-diag",
+          "markdownDescription": "Enables the notify_diag command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the notify_task_complete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-notify-task-complete",
+          "markdownDescription": "Enables the notify_task_complete command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_shell_theme command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-shell-theme",
           "markdownDescription": "Enables the set_shell_theme command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the notify_diag command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-notify-diag",
+          "markdownDescription": "Denies the notify_diag command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the notify_task_complete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-notify-task-complete",
+          "markdownDescription": "Denies the notify_task_complete command without any pre-configured scope."
         },
         {
           "description": "Denies the set_shell_theme command without any pre-configured scope.",

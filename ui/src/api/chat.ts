@@ -22,6 +22,11 @@ export function getMessages(sessionId: string): Promise<HistoryMessage[]> {
   return http.get(`/api/chat/sessions/${encodeURIComponent(sessionId)}/messages`)
 }
 
+/** 编辑重发前置截断：删除第 userIndex（0 基）条用户消息及其后全部消息（含该条，后端重写 session 存储） */
+export function truncateMessages(sessionId: string, userIndex: number): Promise<{ removed: number }> {
+  return http.post(`/api/chat/sessions/${encodeURIComponent(sessionId)}/truncate`, { userIndex })
+}
+
 /**
  * 绑定/解绑工作区：唯一写入口（binding.json 后端权威）。
  * workspace 为 null/undefined = 解绑回派生沙箱；create=true 时目录不存在会先创建；

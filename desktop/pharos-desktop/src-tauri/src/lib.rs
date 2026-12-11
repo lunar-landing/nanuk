@@ -2,7 +2,16 @@
 //! 单实例锁 → 随机空闲端口 → 进程内嵌 pharos server → WebView 加载 127.0.0.1:port；
 //! 非本地链接转系统浏览器；服务不可达降级系统浏览器；窗口关闭即退出（serve 同进程内联）。
 
+use std::sync::OnceLock;
 use tauri::{Theme, WebviewUrl};
+
+/// 全局 AppHandle（第二实例唤醒线程用：setup 后置入）
+static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+/// 第二实例唤醒信号（命名事件）：窗口最小化进托盘后任务栏无入口，
+/// 用户再点 exe 应把已运行实例的窗口唤回，而不是静默退出
+#[cfg(windows)]
+const SHOW_EVENT_NAME: &str = "Local\\dev.lunarlanding.pharos.show";
 
 /// 单实例文件锁（~/.pharos/desktop.lock，对齐 Java DesktopLauncher）
 fn acquire_single_instance() -> Result<std::fs::File, String> {
@@ -19,12 +28,18 @@ fn acquire_single_instance() -> Result<std::fs::File, String> {
     Ok(f)
 }
 
-/// 随机空闲端口（对齐 pickFreePort）
+/// 端口策略：优先固定 7520，被占（上次实例未退净等）退回随机。
+/// localStorage 按「源」隔离——随机端口 = 每次启动换源 = 个性化设置（主题/视图/语言/通知偏好）丢失，
+/// 故内嵌 serve 必须尽量钉在同源端口上（2026-12-11 设置丢失根因）
 fn pick_free_port() -> u16 {
+    const PREFERRED: u16 = 7520;
+    if std::net::TcpListener::bind(("127.0.0.1", PREFERRED)).is_ok() {
+        return PREFERRED;
+    }
     std::net::TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
         .map(|a| a.port())
-        .unwrap_or(19090)
+        .unwrap_or(PREFERRED)
 }
 
 fn is_local_url(s: &str) -> bool {
@@ -35,6 +50,9 @@ pub fn run() {
     let _lock = match acquire_single_instance() {
         Ok(g) => g,
         Err(msg) => {
+            // 已有实例在跑（可能正藏在托盘）：唤醒它显示窗口，本次启动退出
+            #[cfg(windows)]
+            signal_show_event();
             eprintln!("{}", msg);
             return;
         }
@@ -61,8 +79,11 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![set_shell_theme])
+        .invoke_handler(tauri::generate_handler![set_shell_theme, notify_task_complete, notify_diag])
         .setup(move |app| {
+            // 未打包 exe 弹 Windows Toast 的身份登记（HKCU AUMID + DisplayName/IconUri），幂等
+            #[cfg(windows)]
+            ensure_toast_identity();
             // 轮询服务就绪（最多 30s，对齐 waitForReady）；失败降级系统浏览器
             let probe_base = base.clone();
             for _ in 0..60 {
@@ -100,6 +121,46 @@ pub fn run() {
             // 启动外壳按夜间染（存储的日间偏好会在页面 initTheme 时经 set_shell_theme 推回来）
             apply_shell_theme(&win, false);
             let _ = win.set_focus();
+
+            // 托盘：Pharos 图标；左键单击恢复窗口，右键菜单「打开 / 退出」
+            let open_item = tauri::menu::MenuItem::with_id(app, "open", "打开 Pharos", true, None::<&str>)?;
+            let quit_item = tauri::menu::MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+            let tray_menu = tauri::menu::Menu::with_items(app, &[&open_item, &quit_item])?;
+            let _tray = tauri::tray::TrayIconBuilder::new()
+                .icon(tauri::include_image!("icons/pharos-256.png"))
+                .tooltip("Pharos")
+                .menu(&tray_menu)
+                .menu_on_left_click(false)
+                .on_tray_icon_event(|tray, event| {
+                    if let tauri::tray::TrayIconEvent::Click {
+                        button: tauri::tray::MouseButton::Left,
+                        button_state: tauri::tray::MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        restore_main_window(tray.app_handle());
+                    }
+                })
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "open" => restore_main_window(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .build(app)?;
+
+            // 最小化 → 隐藏进托盘：任务栏不留窗口（托盘图标 / 通知点击 / 再点 exe 均可唤回）
+            let hide_win = win.clone();
+            win.on_window_event(move |event| {
+                if let tauri::WindowEvent::Resized(_) = event {
+                    if hide_win.is_minimized().unwrap_or(false) {
+                        let _ = hide_win.hide();
+                    }
+                }
+            });
+
+            // 第二实例唤醒监听（命名事件置位 → 显示主窗口）
+            let _ = APP.set(app.handle().clone());
+            spawn_show_event_thread();
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -112,6 +173,207 @@ pub fn run() {
 #[tauri::command]
 fn set_shell_theme(window: tauri::WebviewWindow, light: bool) {
     apply_shell_theme(&window, light);
+}
+
+/// 任务完成系统通知（Windows Toast）：前端在窗口不可见时检测到定时任务新完成轮次后调用。
+/// AUMID 已在启动时登记（ensure_toast_identity），通知左上角显示「Pharos」+ 品牌图标。
+/// 注意：不可加按钮/激活声明——unpackaged 应用无开始菜单快捷方式时，
+/// 带 foreground 激活的 Toast 会被 Windows 整条静默拒收（实测对照确认）。
+#[tauri::command]
+fn notify_task_complete(
+    app: tauri::AppHandle,
+    title: String,
+    body: String,
+    session_id: Option<String>,
+    stay: Option<String>,
+    button_label: Option<String>,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        // 无条件提醒（用户拍板 12-11：不最小化/被遮盖/甚至正看着界面时，完成都要弹）。
+        // 历史：曾按 is_visible/is_focused 静默「正在看」的场景，但用户发消息后窗口常驻焦点、
+        // 人已走开——焦点≠在看，判不出现实，两轮放宽后干脆全弹（Toast 不抢焦点，代价可接受）。
+        // stay = 设置页「通知·驻留时长」：short(默认约5秒) / long(约25秒) / sticky(常驻到手动关闭)
+        show_task_toast(&app, &title, &body, session_id, stay, button_label)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, title, body, session_id, stay, button_label);
+        Ok(())
+    }
+}
+
+/// 诊断：平台对本 AUMID 的 Toast 裁决值 + 消失回执流水（TimedOut=横幅展示过）
+#[tauri::command]
+fn notify_diag() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        use windows::core::HSTRING;
+        use windows::UI::Notifications::{ToastNotificationManager, NotificationSetting};
+        let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(NOTIFY_AUMID))
+            .map_err(|e| e.to_string())?;
+        let setting: NotificationSetting = notifier.Setting().map_err(|e| e.to_string())?;
+        let events = TOAST_EVENTS.lock().map(|v| v.join(" | ")).unwrap_or_default();
+        Ok(format!("{setting:?} | events: [{events}]"))
+    }
+    #[cfg(not(windows))]
+    {
+        Ok("n/a".into())
+    }
+}
+
+/// 桌面通知 AUMID（与 tauri.conf.json identifier 一致）
+#[cfg(windows)]
+const NOTIFY_AUMID: &str = "dev.lunarlanding.pharos";
+
+/// Toast 消失回执（诊断）：TimedOut=横幅展示过且到时自动消失；无记录=横幅从未展示
+#[cfg(windows)]
+static TOAST_EVENTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(windows)]
+fn toast_event(ts: u64, label: &str) {
+    if let Ok(mut v) = TOAST_EVENTS.lock() {
+        v.push(format!("{ts} {label}"));
+        if v.len() > 10 {
+            let drop = v.len() - 10;
+            v.drain(0..drop);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn show_task_toast(
+    app: &tauri::AppHandle,
+    title: &str,
+    body: &str,
+    session_id: Option<String>,
+    stay: Option<String>,
+    button_label: Option<String>,
+) -> Result<(), String> {
+    use tauri::Emitter;
+    use tauri_winrt_notification::{Duration, IconCrop, Scenario, Toast};
+
+    let restore_app = app.clone();
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    // 驻留档位：long=加长（约25秒）；sticky=scenario reminder（横幅不自动消失，到手动关闭）。
+    // reminder 无按钮时 Windows 按普通短驻留处理（实测 TimedOut）——常驻必须配 action 按钮，
+    // 点「关闭」仅收掉通知（action=dismiss 走 on_activated 短路，不拉窗不跳会话）
+    let sticky = stay.as_deref() == Some("sticky");
+    let toast = {
+        let base = Toast::new(NOTIFY_AUMID)
+            .title(title)
+            .text1(body)
+            // 方形裁切：品牌图 PNG 自带圆角（20% 圆角方形），圆形裁切会把它削成圆——用户点名要方圆角
+            .icon(&notify_icon_path(), IconCrop::Square, "Pharos");
+        let base = match stay.as_deref() {
+            Some("long") => base.duration(Duration::Long),
+            Some("sticky") => {
+                let close = button_label.as_deref().unwrap_or("关闭");
+                base.scenario(Scenario::Reminder).add_button(close, "dismiss")
+            }
+            _ => base,
+        };
+        base
+    }
+    .on_activated(move |action| {
+        // 点「关闭」按钮（action=dismiss）：只收掉通知；正文/其他激活才拉窗跳会话
+        if sticky && action.as_deref() == Some("dismiss") {
+            return Ok(());
+        }
+        restore_main_window(&restore_app);
+        if let Some(sid) = &session_id {
+            let _ = restore_app.emit("pharos-notify-open", Some(sid.clone()));
+        }
+        Ok(())
+    })
+    .on_dismissed(move |reason| {
+        // 消失回执：TimedOut=横幅展示过且到时消失；UserCanceled=用户点掉；无回调=从未展示
+        let label = match reason {
+            Some(r) => format!("{r:?}"),
+            None => "None".into(),
+        };
+        toast_event(ts, &format!("dismissed {label}"));
+        Ok(())
+    });
+    toast.show().map_err(|e| e.to_string())?;
+    toast_event(ts, "show() ok");
+    Ok(())
+}
+
+/// 唤回主窗口（托盘点击 / 菜单「打开」/ 通知点击 / 第二实例唤醒共用）：
+/// 先 show 再 unminimize——窗口处于「隐藏且最小化」态时该顺序才能完整恢复
+fn restore_main_window(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+}
+
+/// 第二实例唤醒监听：等命名事件置位 → 恢复主窗口（进程级常驻）
+#[cfg(windows)]
+fn spawn_show_event_thread() {
+    use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
+    std::thread::spawn(move || {
+        let name: Vec<u16> = SHOW_EVENT_NAME.encode_utf16().chain([0]).collect();
+        let handle = unsafe { CreateEventW(std::ptr::null(), 0, 0, name.as_ptr()) };
+        if handle.is_null() {
+            return;
+        }
+        loop {
+            unsafe { WaitForSingleObject(handle, INFINITE) };
+            if let Some(app) = APP.get() {
+                restore_main_window(app);
+            }
+        }
+    });
+}
+
+/// 通知已运行实例显示窗口（第二实例启动时调用）
+#[cfg(windows)]
+fn signal_show_event() {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE};
+    let name: Vec<u16> = SHOW_EVENT_NAME.encode_utf16().chain([0]).collect();
+    unsafe {
+        let handle = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
+        if !handle.is_null() {
+            SetEvent(handle);
+            CloseHandle(handle);
+        }
+    }
+}
+
+/// 通知点击：从最小化/后台拉起主窗口并聚焦
+
+/// AUMID 登记（未打包应用弹 Toast 的官方姿势，微软文档 send-local-toast-other-apps）：
+/// HKCU\Software\Classes\AppUserModelId\<AUMID> 写 DisplayName（通知显示名）与 IconUri；幂等。
+#[cfg(windows)]
+fn ensure_toast_identity() {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    if let Ok((key, _)) = hkcu.create_subkey(format!(r"Software\Classes\AppUserModelId\{NOTIFY_AUMID}")) {
+        let _ = key.set_value("DisplayName", &"Pharos");
+        let _ = key.set_value("IconUri", &notify_icon_path().to_string_lossy().to_string());
+    }
+}
+
+/// 通知图标落盘：内嵌前端品牌图（64px png）写入 ~/.pharos，Toast 用绝对路径引用
+#[cfg(windows)]
+fn notify_icon_path() -> std::path::PathBuf {
+    let dir = pharos::config::global_config_dir();
+    let path = dir.join("desktop-notify.png");
+    if !path.exists() {
+        let png = include_bytes!("../../../../ui/public/brand-64.png");
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(&path, png);
+    }
+    path
 }
 
 fn apply_shell_theme(win: &tauri::WebviewWindow, light: bool) {

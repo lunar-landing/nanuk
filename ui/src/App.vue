@@ -14,9 +14,12 @@ import WorkspaceSwitcher from '@/components/WorkspaceSwitcher.vue'
 import Lightbox from '@/components/Lightbox.vue'
 import SettingsPage from '@/components/SettingsPage.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
+import AppToast from '@/components/ui/AppToast.vue'
+import AppConfirm from '@/components/ui/AppConfirm.vue'
 import { initTheme } from '@/composables/theme'
 import { initChatView, useChatView } from '@/composables/chatView'
 import { initSessionGroupMode } from '@/composables/sessionGroupMode'
+import { startNotifyOpenListener } from '@/utils/desktopNotify'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useConfigStore } from '@/stores/config'
 import { useSessionStore } from '@/stores/session'
@@ -41,6 +44,7 @@ onMounted(async () => {
   initTheme()
   initChatView()
   initSessionGroupMode()
+  startNotifyOpenListener() // 桌面壳：系统通知点击 → 拉起窗口跳对应会话
 
   const config = useConfigStore()
   const sessionStore = useSessionStore()
@@ -90,5 +94,8 @@ onMounted(async () => {
     <WorkspaceSwitcher v-if="wsStore.pickerOpen" @close="wsStore.closePicker()" />
     <!-- 定时任务新建/修改弹窗：任务中心与输入区管理浮层共用，由 schedules store 开合 -->
     <ScheduleDialog v-if="schedStore.dialog" @close="schedStore.closeDialog()" />
+    <!-- 全局 toast（顶部居中）与站内确认对话框（替代原生 alert/confirm） -->
+    <AppToast />
+    <AppConfirm />
   </div>
 </template>

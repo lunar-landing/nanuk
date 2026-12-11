@@ -122,7 +122,7 @@ const durationText = computed(() => {
   display: inline-flex;
   align-items: baseline;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   font-family: 'JetBrains Mono', monospace;
   color: var(--text-secondary);
@@ -141,7 +141,7 @@ const durationText = computed(() => {
   background: var(--bg-hover);
 }
 .tool-chip .chip-ico {
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--text-muted);
   flex-shrink: 0;
   align-self: center;
@@ -151,7 +151,7 @@ const durationText = computed(() => {
   flex-shrink: 0;
 }
 .tool-chip .chip-arg {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -216,13 +216,13 @@ body.light-theme .tool-chip .chip-st.err { background: #dc2626; }
   min-width: 0;
 }
 .tc-file-head i, .tc-search-head i {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--accent-light);
   flex-shrink: 0;
 }
 .tc-path {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -232,7 +232,7 @@ body.light-theme .tool-chip .chip-st.err { background: #dc2626; }
 }
 .tc-pattern {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-primary);
   background: var(--bg-inline-code);
   padding: 2px 6px;
@@ -243,7 +243,7 @@ body.light-theme .tool-chip .chip-st.err { background: #dc2626; }
 }
 .tc-badge {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   font-family: 'JetBrains Mono', monospace;
   color: var(--text-muted);
@@ -255,7 +255,7 @@ body.light-theme .tool-chip .chip-st.err { background: #dc2626; }
 /* 代码 / 输出块（跟随 --bg-codeblock：暗色深底、浅色浅底） */
 .tc-code {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
@@ -271,7 +271,7 @@ body.light-theme .tool-chip .chip-st.err { background: #dc2626; }
 /* read 编辑器风格块（行号列 + 代码列） */
 .tc-editor {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.65;
   background: var(--bg-codeblock);
   border: 1px solid var(--border-color);
@@ -316,7 +316,7 @@ body.light-theme .tc-ed-line:hover { background: rgba(0, 0, 0, 0.04); }
   border-radius: 7px;
   overflow: hidden;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.65;
 }
 .tc-diff-del, .tc-diff-ins {
@@ -354,7 +354,7 @@ body.light-theme .tc-diff-ins { color: #047857; }
   border-radius: 7px;
   padding: 9px 11px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.7;
 }
 .tc-term-cmd { color: #7ee2b8; }
@@ -379,7 +379,7 @@ body.light-theme .tc-term-wait { color: #2563eb; }
   display: flex;
   align-items: baseline;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 .tc-result i { color: #34d399; font-size: 10.5px; }
@@ -387,14 +387,14 @@ body.light-theme .tc-term-wait { color: #2563eb; }
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: #60a5fa;
 }
 
 /* 通用回退段 */
 .tc-sec { min-width: 0; }
 .tc-label {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -407,7 +407,7 @@ body.light-theme .tc-term-wait { color: #2563eb; }
 .sk-head > i { font-size: 10.5px; color: var(--accent-light); flex-shrink: 0; }
 .sk-name {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -417,7 +417,7 @@ body.light-theme .tc-term-wait { color: #2563eb; }
   margin-left: auto;
   flex-shrink: 0;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 .sk-args {
@@ -425,13 +425,13 @@ body.light-theme .tc-term-wait { color: #2563eb; }
   flex-wrap: wrap;
   gap: 3px 14px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 .sk-args b { font-weight: 400; color: var(--text-muted); margin-right: 5px; }
 .sk-body {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
@@ -453,7 +453,7 @@ body.light-theme .sk-body.err { color: #dc2626; }
   flex-wrap: wrap;
   gap: 3px 14px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 .sk-meta i { font-size: 9.5px; color: var(--accent-light); margin-right: 6px; }
@@ -461,7 +461,7 @@ body.light-theme .sk-body.err { color: #dc2626; }
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
   cursor: pointer;
   user-select: none;
@@ -476,7 +476,7 @@ body.light-theme .sk-body.err { color: #dc2626; }
 .sk-fold-err { color: #f87171; }
 body.light-theme .sk-fold-err { color: #dc2626; }
 .sk-desc {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.65;
   color: var(--text-secondary);
   display: -webkit-box;
@@ -495,7 +495,7 @@ body.light-theme .sk-fold-err { color: #dc2626; }
   border-radius: 7px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: 11px;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
@@ -550,7 +550,7 @@ body.light-theme .sk-fold-err { color: #dc2626; }
   color: var(--text-primary);
 }
 .sk-skill-desc {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--text-secondary);
   display: -webkit-box;

@@ -1,5 +1,5 @@
 /** 后端 AgentStep.StepType 枚举序列化名 */
-export type StepType = 'THOUGHT' | 'ACTION' | 'OBSERVATION' | 'ANSWER' | 'ERROR' | 'COMPRESS'
+export type StepType = 'THOUGHT' | 'ACTION' | 'OBSERVATION' | 'ANSWER' | 'ERROR' | 'COMPRESS' | 'STOPPED' | 'REASONING'
 
 /** Agent 执行步骤（SSE step 事件与历史消息 steps 共用同一结构） */
 export interface AgentStep {
@@ -14,8 +14,8 @@ export interface AgentStep {
 
 /** SSE JSON 负载（后端 AgentResponse 的 fastjson 序列化） */
 export interface StreamEvent {
-  /** answer=全量快照（收尾/撤回）；answer_delta=增量追加（主通道）；step=步骤 */
-  responseType: 'step' | 'answer' | 'answer_delta'
+  /** answer=全量快照（收尾/撤回）；answer_delta=增量追加（主通道）；step=步骤；stopped=用户停止收尾 */
+  responseType: 'step' | 'answer' | 'answer_delta' | 'stopped' | 'reasoning_delta'
   /** responseType=answer 时的最终答案 */
   answer?: string
   /** responseType=step 时为单元素数组 */
@@ -24,6 +24,8 @@ export interface StreamEvent {
   totalSteps?: number
   errorMessage?: string
   usage?: Record<string, number>
+  /** responseType=answer 收尾快照时的回合级工作区 diff */
+  fsChanges?: FsChange[]
 }
 
 /** 会话上下文视图数据（输入框信号条，GET /api/chat/context） */
@@ -74,9 +76,15 @@ export interface HistoryMessage {
   content: string
   attachments?: HistoryAttachment[]
   steps?: AgentStep[]
+  fsChanges?: FsChange[]
 }
 
 /** 前端统一消息模型：历史消息与流式期间的活跃消息合并为单轨（消除旧 DOM/Map 双轨） */
+export interface FsChange {
+  path: string
+  op: 'write' | 'edit' | 'delete'
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -84,6 +92,10 @@ export interface ChatMessage {
   attachments?: HistoryAttachment[]
   /** assistant 消息的执行步骤（ToolChip 列表数据源） */
   steps?: AgentStep[]
+  /** 回合级工作区快照 diff（bash 等脚本产出的文件没有工具步骤，服务端补齐） */
+  fsChanges?: FsChange[]
+  /** 流失败产生的错误气泡（显示重试入口） */
+  error?: boolean
 }
 
 /** 每日 token 用量（GET /api/chat/stats/tokens） */

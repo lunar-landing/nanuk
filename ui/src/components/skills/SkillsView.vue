@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { getSkillDetail, installMarketSkill, revealSkillFolder, searchMarketSkills } from '@/api/config'
 import { useSkillsStore } from '@/stores/skills'
 import { useBrowserStore } from '@/stores/browser'
+import { useUiStore } from '@/stores/ui'
 import { enhanceCodeBlocks, escapeHtml, renderMarkdown } from '@/utils/markdown'
 import type { MarketSkillInfo, SkillDetail, SkillInfo } from '@/types'
 
@@ -40,15 +41,21 @@ async function onReveal(s: SkillInfo) {
   try {
     await revealSkillFolder(s.dir || s.name)
   } catch (e) {
-    window.alert(t('settings.openFolderFailed', { msg: e instanceof Error ? e.message : String(e) }))
+    useUiStore().error(t('settings.openFolderFailed', { msg: e instanceof Error ? e.message : String(e) }))
   }
 }
 async function onUninstall(s: SkillInfo) {
-  if (!window.confirm(t('skills.uninstallConfirm', { name: s.name }))) return
+  const ui = useUiStore()
+  const ok = await ui.confirm({
+    title: t('skills.uninstallConfirm', { name: s.name }),
+    danger: true,
+    confirmText: t('common.delete'),
+  })
+  if (!ok) return
   try {
     await skills.remove(s)
   } catch (e) {
-    window.alert(t('settings.deleteFailed', { msg: e instanceof Error ? e.message : String(e) }))
+    ui.error(t('settings.deleteFailed', { msg: e instanceof Error ? e.message : String(e) }))
   }
 }
 
@@ -185,7 +192,7 @@ async function onInstall(m: MarketSkillInfo) {
     m.installed = true
     await skills.rescan() // 安装落盘后刷新已安装列表
   } catch (e) {
-    window.alert(t('settings.installFailed', { msg: e instanceof Error ? e.message : String(e) }))
+    useUiStore().error(t('settings.installFailed', { msg: e instanceof Error ? e.message : String(e) }))
   } finally {
     installingId.value = ''
   }

@@ -12,6 +12,8 @@ import { fmtDuration, fmtRunTime } from '@/utils/schedule'
 import { enhanceCodeBlocks, renderMarkdown } from '@/utils/markdown'
 import { splitSkillMessage } from '@/utils/skillSlash'
 import { historyImageUrl } from '@/api/attachment'
+import { continueSession, retrySession } from '@/composables/useChatStream'
+import { useUiStore } from '@/stores/ui'
 import ToolChip from '@/components/ToolChip.vue'
 import ChipDetail from '@/components/ChipDetail.vue'
 import ChangedFiles from '@/components/ChangedFiles.vue'
@@ -83,7 +85,7 @@ const segments = computed<Seg[]>(() => {
   let chipsSeg: ChipsSeg | null = null
   let pending: ChipItem | null = null
   steps.forEach((step, i) => {
-    if (step.stepType === 'THOUGHT') {
+    if (step.stepType === 'THOUGHT' || step.stepType === 'REASONING') {
       const text = extractThought(step)
       if (text) {
         chipsSeg = null
@@ -118,14 +120,15 @@ const hasThought = computed(() => thoughtSegs.value.length > 0)
 const chipCount = computed(() =>
   segments.value.reduce((n, s) => (s.kind === 'chips' ? n + s.chips.length : n), 0),
 )
+// live 展开流式、完成自动收起（Qoder 口径）；手动开合在完成后生效
+const thoughtOpen = ref(false)
+watch(isLive, (live) => {
+  thoughtOpen.value = live ? true : false
+})
 /** 摘要条角标 = 思考段数 + 工具次数 */
 const summaryCount = computed(() => thoughtSegs.value.length + chipCount.value)
 
-// ===== 终态摘要条（旧 finalizeActivity/collapseActivity） =====
-const flowOpen = ref(false)
-watch(isLive, (live) => {
-  if (!live) flowOpen.value = false
-})
+// ===== 终态摘要条（旧 finalizeActivity/collapseActivity）——已并入思考折叠头（Qoder 式布局），此块退役 =====
 
 /** 附件图片 src：实时消息用 dataUrl/blob 预览，历史消息走会话回显接口 */
 function imageSrc(att: HistoryAttachment): string {
@@ -139,6 +142,87 @@ function toggleChip(key: string) {
   if (next.has(key)) next.delete(key)
   else next.add(key)
   openChips.value = next
+}
+
+// ===== 消息操作条：复制正文 + 失败重试（悬浮显示；错误气泡/末条失败轮常驻重试） =====
+const ui = useUiStore()
+const copied = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | null = null
+
+/** 复制消息正文：clipboard API 优先，被拒（无激活/失焦）回落 execCommand，双双失败才报错 */
+async function copyContent() {
+  const text = props.msg.content
+  if (!text) return
+  const legacyCopy = (): boolean => {
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      const ok = document.execCommand('copy')
+      ta.remove()
+      return ok
+    } catch {
+      return false
+    }
+  }
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+    } else if (!legacyCopy()) {
+      ui.error(t('chat.copyFailed'))
+      return
+    }
+  } catch {
+    // 权限/激活拒绝 → execCommand 兜底（桌面 WebView2 失焦等场景 clipboard API 会拒）
+    if (!legacyCopy()) {
+      ui.error(t('chat.copyFailed'))
+      return
+    }
+  }
+  copied.value = true
+  if (copiedTimer) clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => (copied.value = false), 1600)
+}
+
+/** 重试入口：错误气泡常驻；末条助手消息在会话处于 error 终态时显示（失败轮部分产出也重跑） */
+const isErrorMsg = computed(() => props.msg.error === true)
+const isLastMsg = computed(() => {
+  const list = chat.messagesOf(props.sid)
+  return list.length > 0 && list[list.length - 1]!.id === props.msg.id
+})
+const showRetry = computed(
+  () => props.msg.role === 'assistant' && !isLive.value && (isErrorMsg.value || (isLastMsg.value && stream.value.status === 'error')),
+)
+
+/** 停止标记：steps 含 STOPPED 步骤（服务端停止收尾落盘/实时帧双通道同构） */
+const isStopped = computed(() => (props.msg.steps ?? []).some((s) => s.stepType === 'STOPPED'))
+
+/** 继续按钮：末条停止消息（停止轮专属动作，普通消息不显示） */
+const showContinue = computed(() => props.msg.role === 'assistant' && !isLive.value && isStopped.value && isLastMsg.value)
+
+// ===== 编辑重发：仅末条用户消息（后端按用户消息序号截断，本地/后端用户序列 1:1 对齐） =====
+const isLastUser = computed(() => {
+  let last: ChatMessage | undefined
+  for (const m of chat.messagesOf(props.sid)) {
+    if (m.role === 'user') last = m
+  }
+  return last?.id === props.msg.id
+})
+const showEdit = computed(() => props.msg.role === 'user' && !chat.isProcessing(props.sid) && isLastUser.value)
+
+/** 编辑重发：只回填原文进输入框并记录待截断目标（发送时才真正截断历史，误点不毁史） */
+function editResend() {
+  if (chat.isProcessing(props.sid)) return
+  let userIndex = 0
+  for (const m of chat.messagesOf(props.sid)) {
+    if (m.id === props.msg.id) break
+    if (m.role === 'user') userIndex++
+  }
+  ui.beginEdit(props.sid, props.msg.id, userIndex)
+  ui.prefill(props.sid, props.msg.content)
 }
 </script>
 
@@ -178,7 +262,15 @@ function toggleChip(key: string) {
           </div>
         </template>
       </div>
-      <div class="time">{{ timeStr }}</div>
+      <div class="msg-foot user-foot" :class="{ 'has-retry': showEdit }">
+        <div class="msg-actions">
+          <button v-if="showEdit" class="ma-btn" type="button" @click="editResend">
+            <GIcon name="pen" />
+            <span>{{ t('chat.edit') }}</span>
+          </button>
+        </div>
+        <div class="time">{{ timeStr }}</div>
+      </div>
     </div>
   </div>
 
@@ -186,7 +278,24 @@ function toggleChip(key: string) {
   <div v-else-if="!hasSteps && msg.content" class="msg codex">
     <div>
       <div ref="mdContainer" class="bubble" v-html="answerHtml"></div>
-      <div class="time">{{ timeStr }}</div>
+      <div v-if="isStopped" class="msg-stopped"><GIcon name="stop" /><span>{{ t('chat.stopped') }}</span></div>
+      <div class="msg-foot" :class="{ 'has-retry': showRetry }">
+        <div class="time">{{ timeStr }}</div>
+        <div class="msg-actions">
+          <button class="ma-btn" type="button" @click="copyContent">
+            <GIcon :name="copied ? 'check' : 'copy'" />
+            <span>{{ copied ? t('chat.copied') : t('chat.copy') }}</span>
+          </button>
+          <button v-if="showRetry" class="ma-btn" type="button" @click="retrySession(props.sid)">
+            <GIcon name="retry" />
+            <span>{{ t('common.retry') }}</span>
+          </button>
+          <button v-if="showContinue" class="ma-btn" type="button" @click="continueSession(props.sid)">
+            <GIcon name="send" />
+            <span>{{ t('chat.continue') }}</span>
+          </button>
+        </div>
+      </div>
       <div v-if="schedMark?.kind === 'assistant'" class="sched-summary" :class="schedMark.run.status">
         <i class="fas" :class="schedMark.run.status === 'error' ? 'fa-circle-xmark' : 'fa-circle-check'"></i>
         <span>{{ schedMark.run.status === 'error' ? t('sched.runFail') : t('sched.runOk') }}</span>
@@ -200,65 +309,71 @@ function toggleChip(key: string) {
     </div>
   </div>
 
-  <!-- 助手消息（有步骤）：活动容器 = 摘要条 + 思考/工具流 + 思考状态条 + 回答（显式 hasSteps：空占位消息三分支均不命中，不渲染） -->
+  <!-- 助手消息（有步骤）：Qoder 式 = 过程折叠区（思考与执行按时序交错，收起一行头）+ 回答 -->
   <div v-else-if="hasSteps" class="msg codex" :data-msg-id="msg.id">
     <div class="act-col">
-      <div
-        v-show="!isLive && summaryCount > 0"
-        class="think-toggle"
-        :class="{ open: flowOpen }"
-        @click="flowOpen = !flowOpen"
-      >
-        <GIcon name="chevron-right" class="tt-chevron" />
-        <span class="tt-text">{{ t('chat.thoughtProcess') }}</span>
-        <span class="tt-count">· {{ summaryCount }}</span>
-      </div>
-
-      <div class="act-flow" :class="{ collapsed: !isLive && !flowOpen }">
-        <template v-for="seg in segments" :key="seg.key">
-          <div
-            v-if="seg.kind === 'thought'"
-            class="act-thought"
-            :class="{ current: isLive && seg.key === lastThoughtKey }"
-          >{{ seg.text }}</div>
-          <div v-else class="chips-block">
-            <div class="tool-chips">
-              <ToolChip
-                v-for="chip in seg.chips"
-                :key="chip.key"
-                :step="chip.step"
-                :result="chip.result"
-                :live="isLive"
-                :active="openChips.has(chip.key)"
-                :duration="chip.result?.duration"
-                @toggle="toggleChip(chip.key)"
-              />
-            </div>
-            <!-- 详情块挂在 chips 组下方（对齐旧 DOM 锚点插入位置）；v-show 保持挂载，输出到达自动刷新 -->
+      <!-- 过程折叠区：思考段落与工具执行按时间序交错；live=展开流式，完成=自动收起 -->
+      <div class="think-block">
+        <div class="think-head" :class="{ open: isLive || thoughtOpen }" @click="thoughtOpen = !thoughtOpen">
+          <GIcon v-if="isLive" name="spinner" spin />
+          <GIcon v-else name="chevron-right" class="th-chevron" />
+          <span class="th-label">{{ isLive ? t('chat.thinking') : t('chat.thoughtProcess') }}</span>
+          <span class="th-count">· {{ summaryCount }}</span>
+        </div>
+        <div v-show="isLive || thoughtOpen" class="think-body">
+          <template v-for="seg in segments" :key="seg.key">
             <div
-              v-for="chip in seg.chips"
-              v-show="openChips.has(chip.key)"
-              :key="chip.key + '-detail'"
-              class="tc-detail"
-            >
-              <ChipDetail :step="chip.step" :result="chip.result" />
+              v-if="seg.kind === 'thought'"
+              class="think-text"
+              :class="{ current: isLive && seg.key === lastThoughtKey }"
+            >{{ seg.text }}</div>
+            <div v-else class="think-chips">
+              <template v-for="chip in seg.chips" :key="chip.key">
+                <ToolChip
+                  :step="chip.step"
+                  :result="chip.result"
+                  :live="isLive"
+                  :active="openChips.has(chip.key)"
+                  :duration="chip.result?.duration"
+                  @toggle="toggleChip(chip.key)"
+                />
+                <div v-show="openChips.has(chip.key)" class="tc-detail">
+                  <ChipDetail :step="chip.step" :result="chip.result" />
+                </div>
+              </template>
             </div>
-          </div>
-        </template>
-      </div>
-
-      <div v-show="isLive && hasThought" class="think-bar running">
-        <GIcon name="spinner" spin />
-        <span class="tb-text">{{ t('chat.thinking') }}</span>
+          </template>
+          <!-- 深度思考流式增量（reasoning_delta）：REASONING 步骤落位后由步骤接管 -->
+          <div v-if="isLive && stream.reasoningLive" class="think-text current">{{ stream.reasoningLive }}</div>
+        </div>
       </div>
 
       <template v-if="msg.content">
         <div ref="mdContainer" class="bubble" v-html="answerHtml"></div>
-        <div class="time">{{ timeStr }}</div>
+        <div class="msg-foot" :class="{ 'has-retry': showRetry }">
+          <div class="time">{{ timeStr }}</div>
+          <div class="msg-actions">
+            <button class="ma-btn" type="button" @click="copyContent">
+              <GIcon :name="copied ? 'check' : 'copy'" />
+              <span>{{ copied ? t('chat.copied') : t('chat.copy') }}</span>
+            </button>
+            <button v-if="showRetry" class="ma-btn" type="button" @click="retrySession(props.sid)">
+              <GIcon name="retry" />
+              <span>{{ t('common.retry') }}</span>
+            </button>
+            <button v-if="showContinue" class="ma-btn" type="button" @click="continueSession(props.sid)">
+              <GIcon name="send" />
+              <span>{{ t('chat.continue') }}</span>
+            </button>
+          </div>
+        </div>
       </template>
 
-      <!-- 消息尾部变更清单：从 steps 派生 edit/write/delete，点预览走整面板层 -->
-      <ChangedFiles :steps="msg.steps ?? []" />
+      <!-- 停止标记：steps 含 STOPPED 步骤时渲染（实时停止帧与历史重载同构） -->
+      <div v-if="isStopped" class="msg-stopped"><GIcon name="stop" /><span>{{ t('chat.stopped') }}</span></div>
+
+      <!-- 消息尾部变更清单：从 steps 派生 + 回合快照 diff 合并，点预览走整面板层 -->
+      <ChangedFiles :steps="msg.steps ?? []" :fs-changes="msg.fsChanges ?? []" />
 
       <!-- 定时轮次执行摘要：成败 + 耗时 + 结论首行（数据来自 schedules store 执行记录） -->
       <div v-if="schedMark?.kind === 'assistant'" class="sched-summary" :class="schedMark.run.status">

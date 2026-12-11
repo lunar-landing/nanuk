@@ -138,8 +138,10 @@ async function copyText(text: string) {
     <span class="bp-empty-hint">{{ t('wsPanel.emptyBrowserHint') }}</span>
   </div>
   <template v-else>
-    <!-- 多标签条：一次预览一签；同文件/同 URL 复用已开签；关闭激活签自动落右邻 -->
+    <!-- 多标签条：一次预览一签；同文件/同 URL 复用已开签；关闭激活签自动落右邻。
+         行首 leading 槽：聊天位文件签视图在此塞「回到会话」钮（sticky 元素，签多横向滚动不被卷走） -->
     <div v-if="store.tabs.length > 1 || store.tabs.length === 1" class="bp-tabs">
+      <slot name="leading"></slot>
       <div
         v-for="(tab, i) in store.tabs"
         :key="tab.id"
@@ -156,7 +158,7 @@ async function copyText(text: string) {
       </div>
     </div>
     <!-- 工作区文件签（非 html/md）：FilePreview 渲染（行号高亮/图片/二进制提示），关签走签条 ✕ -->
-    <FilePreview v-if="store.mode === 'file'" :path="store.path" />
+    <FilePreview v-if="store.mode === 'file'" :path="store.path" :refresh-key="store.current?.refreshAt ?? 0" />
     <template v-else>
       <div class="bp-bar">
         <div class="bp-addr" :title="isFile ? store.path : store.url">
@@ -231,7 +233,7 @@ async function copyText(text: string) {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 7px 8px 0;
+  padding: 8px 9px 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -245,6 +247,7 @@ async function copyText(text: string) {
   max-width: 190px;
   min-width: 0;
   flex: none;
+  margin-bottom: 4px;
   padding: 5px 6px 5px 10px;
   border-radius: 8px;
   background: transparent;

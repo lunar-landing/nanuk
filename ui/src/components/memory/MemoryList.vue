@@ -8,6 +8,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMemoryStore } from '@/stores/memory'
+import { useUiStore } from '@/stores/ui'
 import { sessionRowTime } from '@/utils/format'
 import type { Memory } from '@/types'
 
@@ -32,11 +33,17 @@ const groups = computed(() => {
 })
 
 async function onDelete(m: Memory) {
-  if (!window.confirm(t('mem.deleteConfirm'))) return
+  const ui = useUiStore()
+  const ok = await ui.confirm({
+    title: t('mem.deleteConfirm'),
+    danger: true,
+    confirmText: t('common.delete'),
+  })
+  if (!ok) return
   try {
     await mem.remove(m.id)
   } catch (e) {
-    window.alert(e instanceof Error ? e.message : String(e))
+    ui.error(e instanceof Error ? e.message : String(e))
   }
 }
 </script>

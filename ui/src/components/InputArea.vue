@@ -7,9 +7,10 @@ import { useConfigStore } from '@/stores/config'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useChatStream, tryConsumeQueue } from '@/composables/useChatStream'
 import { uploadAttachment } from '@/api/attachment'
-import { getContextInfo } from '@/api/chat'
+import { getContextInfo, truncateMessages } from '@/api/chat'
 import { rewriteSkillMessage, joinSkillNames } from '@/utils/skillSlash'
 import { docIconMeta, formatBytes, relTime } from '@/utils/format'
+import { useUiStore } from '@/stores/ui'
 import ModelSelector from '@/components/ModelSelector.vue'
 import ModeSelector from '@/components/ModeSelector.vue'
 import ContextMeter from '@/components/ContextMeter.vue'
@@ -42,6 +43,28 @@ const textareaEl = ref<HTMLTextAreaElement | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 /** 上传回执（发送只带 ID，对齐旧 pendingAttachments） */
 const pending = ref<PendingAttachment[]>([])
+
+// ===== 编辑重发预填：watch ui.inputDraft（响应式投放，按 sid 认领取走即清） =====
+const uiStore = useUiStore()
+// 切会话/清空输入 = 放弃编辑（历史不动）
+watch(sid, () => uiStore.clearEdit())
+watch(input, (v) => {
+  if (!v.trim()) uiStore.clearEdit(sid.value ?? '')
+})
+watch(
+  () => uiStore.inputDraft,
+  () => {
+    const draft = uiStore.takeDraft(sid.value ?? '')
+    if (draft != null) {
+      input.value = draft
+      nextTick(() => {
+        autoResize()
+        textareaEl.value?.focus()
+      })
+    }
+  },
+  { immediate: true },
+)
 
 /** 对齐旧 autoResize：空值回基准高（单行 52px），非空压回基准再按 scrollHeight 伸缩（52~200） */
 function autoResize() {
@@ -118,7 +141,7 @@ function isCurrent(path: string): boolean {
   return path.toLowerCase() === (ws.current?.path ?? '').toLowerCase()
 }
 
-/** 快速绑定最近项目：无会话先静默创建；409 等错误 alert 透传（对齐 unbind） */
+/** 快速绑定最近项目：无会话先静默创建；409 等错误 toast 透传（对齐 unbind） */
 async function pickRecent(path: string) {
   if (binding.value) return
   binding.value = true
@@ -127,7 +150,7 @@ async function pickRecent(path: string) {
     await sessionStore.bindSession(sessionStore.currentSessionId!, path)
     bindMenuOpen.value = false
   } catch (e) {
-    alert(e instanceof Error ? e.message : String(e))
+    useUiStore().error(e instanceof Error ? e.message : String(e))
   } finally {
     binding.value = false
   }
@@ -139,7 +162,7 @@ function openPicker() {
   ws.openPicker()
 }
 
-/** 移除工作区：删 binding.json 回未设置态（流式 409 由后端裁决，alert 透传原因） */
+/** 移除工作区：删 binding.json 回未设置态（流式 409 由后端裁决，toast 透传原因） */
 async function unbind() {
   if (!sid.value || binding.value) return
   binding.value = true
@@ -147,7 +170,7 @@ async function unbind() {
     await sessionStore.bindSession(sid.value, null)
     bindMenuOpen.value = false
   } catch (e) {
-    alert(e instanceof Error ? e.message : String(e))
+    useUiStore().error(e instanceof Error ? e.message : String(e))
   } finally {
     binding.value = false
   }
@@ -231,10 +254,24 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
-function doSend() {
+async function doSend() {
   const raw = input.value.trim()
   const attachments = pending.value.slice()
   if (!raw && !selectedSkills.value.length && attachments.length === 0) return
+  // 编辑重发结算：真正发送才截断旧历史（点「编辑」时只预填不动历史）；清空输入/切会话即放弃
+  const pe = uiStore.pendingEdit
+  if (pe && pe.sid === sid.value && raw) {
+    try {
+      await truncateMessages(pe.sid, pe.userIndex)
+      chat.truncateFrom(pe.sid, pe.msgId)
+      uiStore.clearEdit()
+    } catch (e) {
+      uiStore.error(e instanceof Error ? e.message : String(e))
+      return
+    }
+  } else if (pe && pe.sid === sid.value) {
+    uiStore.clearEdit()
+  }
   // 已选技能 → 组装改写指令（发送/回显/历史的唯一事实源）；手敲 /token 由 send 内兑底解析
   let text = raw
   if (selectedSkills.value.length) {
@@ -254,7 +291,7 @@ function doSend() {
     if (sid.value && chat.enqueue(sid.value, text, attachments)) {
       releaseObjectUrls(attachments)
       clearDraft()
-    } else alert(t('input.queueFull'))
+    } else useUiStore().error(t('input.queueFull'))
     return
   }
   // 空闲但队列非空（刷新恢复/编辑暂停挂起）→ 同样入队后立即消费，保证 FIFO 顺序
@@ -264,7 +301,7 @@ function doSend() {
       clearDraft()
       tryConsumeQueue(sid.value)
     } else {
-      alert(t('input.queueFull'))
+      useUiStore().error(t('input.queueFull'))
     }
     return
   }
@@ -285,20 +322,20 @@ function releaseObjectUrls(list: PendingAttachment[]) {
   for (const a of list) if (a.objectUrl) URL.revokeObjectURL(a.objectUrl)
 }
 
-/** 上传换回执，失败逐个 alert（对齐旧 addAttachmentFiles 的限额与降级） */
+/** 上传换回执，失败逐个 toast（对齐旧 addAttachmentFiles 的限额与降级） */
 async function addFiles(files: FileList | File[]) {
   for (const file of Array.from(files)) {
     if (pending.value.length >= MAX_ATTACHMENTS) {
-      alert(t('input.maxAttachments'))
+      useUiStore().error(t('input.maxAttachments'))
       break
     }
     const isImage = !!file.type && file.type.startsWith('image/')
     if (isImage && file.size > MAX_IMAGE_BYTES) {
-      alert(t('input.imageTooLarge', { name: file.name }))
+      useUiStore().error(t('input.imageTooLarge', { name: file.name }))
       continue
     }
     if (!isImage && file.size > MAX_DOC_BYTES) {
-      alert(t('input.docTooLarge', { name: file.name }))
+      useUiStore().error(t('input.docTooLarge', { name: file.name }))
       continue
     }
     try {
@@ -306,7 +343,7 @@ async function addFiles(files: FileList | File[]) {
       if (!target) target = (await sessionStore.createSession()).id
       const receipt = await uploadAttachment(target, file)
       if (receipt.status !== 'ready' || !receipt.id) {
-        alert(
+        useUiStore().error(
           t('input.parseFailed', {
             name: file.name,
             reason: receipt.error || t('input.unknownReason'),
@@ -323,7 +360,7 @@ async function addFiles(files: FileList | File[]) {
       if (att.type === 'image') att.objectUrl = URL.createObjectURL(file)
       pending.value.push(att)
     } catch (err) {
-      alert(t('input.uploadFailed', { name: file.name, reason: err instanceof Error ? err.message : String(err) }))
+      useUiStore().error(t('input.uploadFailed', { name: file.name, reason: err instanceof Error ? err.message : String(err) }))
     }
   }
 }

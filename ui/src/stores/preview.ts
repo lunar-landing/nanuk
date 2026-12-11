@@ -18,6 +18,8 @@ export interface PreviewTab {
   path: string
   /** 渲染页标题（文件名） */
   title: string
+  /** 刷新戳：同路径签被再次打开时打点，FilePreview watch 之重读磁盘（同路径重点击不陈旧） */
+  refreshAt?: number
 }
 
 export const usePreviewStore = defineStore('preview', {
@@ -56,13 +58,14 @@ export const usePreviewStore = defineStore('preview', {
     },
   },
   actions: {
-    /** 通用入栈：去重键 = 文件 path（同文件复用已开签并激活）；打开即重新展开收起态 */
+    /** 通用入栈：去重键 = 文件 path（同文件复用已开签并激活）；打开即重新展开收起态。
+     *  同路径重开 = 载荷刷新 + 打 refreshAt 戳（FilePreview 重读磁盘），同名文件重复点击不陈旧 */
     pushTab(tab: Omit<PreviewTab, 'id'>) {
       const dup = this.tabs.find((t) => !!tab.path && t.path === tab.path)
       if (dup) {
+        Object.assign(dup, tab, { refreshAt: ++this.seq })
         this.activeId = dup.id
         this.hidden = false
-        this.seq++
         return
       }
       const id = `t${++this.seq}`

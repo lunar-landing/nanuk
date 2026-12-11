@@ -7,6 +7,7 @@ import BrowserPane from './BrowserPane.vue'
  * 聊天位文件预览视图：工作区文件签（preview store）存在且未收起时占住聊天区位置
  * （ChatArea/ChatTerminal 让位，工作区面板保持原位不受影响），支持多签。
  * 「回到会话」收起预览但保留签；再点任何文件（打开动作）重新展开；签全关同样回聊天。
+ * 钮以 leading 槽塞进 BrowserPane 签条行首（sticky），是真实布局位故不与首签重叠。
  * 内联页/外部网页不走这里（面板浏览器签，browser store）。
  * 内容渲染复用 BrowserPane(pane=chat)（多签条 + 地址栏动作 + iframe / FilePreview）。
  */
@@ -16,12 +17,15 @@ const preview = usePreviewStore()
 
 <template>
   <div v-show="!preview.chatVisible" class="ftv">
-    <!-- 回到会话：收起预览区保留签；钉在签条行右端（签多横向滚动时不被卷走） -->
-    <button class="ftv-back" :title="t('wsPanel.backToChat')" @click="preview.hidden = true">
-      <GIcon name="chevron-right" class="ftv-back-ico" />
-      <span>{{ t('wsPanel.backToChat') }}</span>
-    </button>
-    <BrowserPane />
+    <BrowserPane>
+      <template #leading>
+        <!-- 回到会话：收起预览区保留签；签条行首 sticky 元素，与首签互不重叠且横向滚动时不被卷走 -->
+        <button class="ftv-back" :title="t('wsPanel.backToChat')" @click="preview.hidden = true">
+          <GIcon name="chevron-right" class="ftv-back-ico" />
+          <span>{{ t('wsPanel.backToChat') }}</span>
+        </button>
+      </template>
+    </BrowserPane>
   </div>
 </template>
 
@@ -35,20 +39,22 @@ const preview = usePreviewStore()
   display: flex;
   flex-direction: column;
 }
-/* 回到会话钮：实心底 + 左缘发丝线，盖住滚动到右端的签 */
+/* 回到会话钮：签条行首 sticky 元素（实心底 + 右缘发丝线），占真实布局位故与首签互不重叠，
+   签多横向滚动时仍钉在左端不被卷走 */
 .ftv-back {
-  position: absolute;
-  top: 0;
-  right: 0;
+  position: sticky;
+  left: 0;
   z-index: 2;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 33px;
-  padding: 0 12px 0 11px;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 0 11px 0 12px;
   background: var(--bg-app);
   border: none;
-  border-left: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
   color: var(--text-secondary);
   font-size: 11px;
   cursor: pointer;

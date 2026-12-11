@@ -30,6 +30,10 @@ pub enum StepType {
     Answer,
     Error,
     Compress,
+    /// 用户停止收尾标记（不入模型可见历史，前端消息尾部「已停止」chip 数据源）
+    Stopped,
+    /// 推理模型深度思考（reasoning 流固化）：仅入前端展示与历史步骤，不进模型可见历史
+    Reasoning,
 }
 
 /// 单个 ReAct 步骤（对齐 AgentStep；timestamp 落盘恒 0 是 Java 怪癖，保持）
@@ -77,6 +81,14 @@ impl AgentStep {
             tool_args: Some(progress.as_object().cloned().unwrap_or_default()),
         }
     }
+    /// 用户停止标记步骤（无正文；历史回显与模型历史渲染均忽略此类型）
+    pub(crate) fn stopped() -> Self {
+        AgentStep { content: None, step_type: StepType::Stopped, timestamp: 0, tool_name: None, tool_args: None }
+    }
+    /// 深度思考步骤（推理模型 reasoning 流的本轮固化文本）
+    pub(crate) fn reasoning(text: impl Into<String>) -> Self {
+        AgentStep { content: Some(text.into()), step_type: StepType::Reasoning, timestamp: 0, tool_name: None, tool_args: None }
+    }
 }
 
 /// 答案知识来源溯源（对齐 KnowledgeSource 五字段）
@@ -117,6 +129,8 @@ pub struct AgentResponse {
     pub sources: Option<Vec<KnowledgeSource>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub success: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fs_changes: Vec<FsChange>,
 }
 
 /// 统一附件模型（对齐 core Attachment record：图片走视觉通道 / 文档走文字注入）
@@ -126,6 +140,14 @@ pub struct Attachment {
     pub kind: AttachmentKind,
     pub data_url: Option<String>,
     pub parsed_content: Option<String>,
+}
+
+/// 工作区文件变更（回合快照 diff）：bash 等脚本产出的文件没有 write/edit 工具步骤，
+/// 回合前后工作区快照取差集得到，随助手消息持久化与下发
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FsChange {
+    pub path: String,
+    pub op: String, // "write" | "edit" | "delete"
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +160,26 @@ pub enum AttachmentKind {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CallOptions {
     pub read_only: bool,
+    /// 重生成：不追加用户消息也不新增 user 轮（历史尾已是上一轮的用户消息），直接续跑
+    pub regenerate: bool,
+}
+
+/// 取消等待：令牌置真或发送端丢失（被新令牌替换）都视为取消。
+/// 供模型流 recv 与工具执行两处 select 竞争。
+async fn wait_cancelled(rx: &mut tokio::sync::watch::Receiver<bool>) {
+    loop {
+        if *rx.borrow() {
+            return;
+        }
+        match rx.changed().await {
+            Ok(_) => {
+                if *rx.borrow_and_update() {
+                    return;
+                }
+            }
+            Err(_) => return, // 发送端被回收/替换 → 无主循环，按取消处理
+        }
+    }
 }
 
 // ───────────────────────── 提示词常量（逐字对齐 Constant.java） ─────────────────────────
@@ -293,19 +335,21 @@ impl Agent {
     }
 
     /// 流式入口（对齐 callStream(sessionId, input, attachments, options)）
+    /// cancel_rx：取消令牌接收端（service::begin_stream 发放）；触发后中断模型流/工具等待并落盘部分回答。
     pub fn call_stream(
         self: &Arc<Self>,
         session_id: impl Into<String>,
         input: impl Into<String>,
         attachments: Vec<Attachment>,
         options: CallOptions,
+        cancel_rx: tokio::sync::watch::Receiver<bool>,
     ) -> mpsc::UnboundedReceiver<StreamFrame> {
         let (tx, rx) = mpsc::unbounded_channel::<StreamFrame>();
         let me = self.clone();
         let sid = session_id.into();
         let input = input.into();
         tokio::spawn(async move {
-            me.run_session(&tx, &sid, &input, attachments, options).await;
+            me.run_session(&tx, &sid, &input, attachments, options, cancel_rx).await;
         });
         rx
     }
@@ -317,23 +361,29 @@ impl Agent {
         input: &str,
         attachments: Vec<Attachment>,
         options: CallOptions,
+        mut cancel_rx: tokio::sync::watch::Receiver<bool>,
     ) {
         let start = std::time::Instant::now();
         let read_only = options.read_only; // 单实例多会话并发不能放实例字段（对齐 Java 注释）
+        // 回合前工作区快照：脚本（bash/node 等）产出的文件没有 write/edit 工具步骤，
+        // 回合结束与回合后快照取差集，作为 fsChanges 随助手消息下发（详见 service::fsdiff）
+        let fs_before = crate::service::fsdiff::snapshot_workspace(session_id);
 
-        // 1. 记忆只存占位符（base64 与正文不入记忆）
-        let memory_text = build_memory_text(input, &attachments);
-        let refs: Vec<AttachmentRef> = attachments
-            .iter()
-            .map(|a| match a.kind {
-                AttachmentKind::Image => AttachmentRef::image(a.name.clone()),
-                AttachmentKind::Document => AttachmentRef::document(a.name.clone()),
-            })
-            .collect();
-        self.memory.add_user_message(session_id, &memory_text, refs);
+        // 1. 记忆只存占位符（base64 与正文不入记忆）；重生成轮不新增用户消息（历史尾已是失败轮的用户消息）
+        if !options.regenerate {
+            let memory_text = build_memory_text(input, &attachments);
+            let refs: Vec<AttachmentRef> = attachments
+                .iter()
+                .map(|a| match a.kind {
+                    AttachmentKind::Image => AttachmentRef::image(a.name.clone()),
+                    AttachmentKind::Document => AttachmentRef::document(a.name.clone()),
+                })
+                .collect();
+            self.memory.add_user_message(session_id, &memory_text, refs);
+        }
 
-        // 2. 本地语言检测（零 LLM 成本）
-        let reply_language = detect_language(input);
+        // 2. 本地语言检测（零 LLM 成本）；重生成轮沿用历史语言（无当轮文本）
+        let reply_language = if options.regenerate { None } else { detect_language(input) };
 
         // 3. 消息排布（前缀缓存三层）；压缩进度帧透传 tx（聊天区不渲染，输入框就地反映）
         let mut messages = self
@@ -343,6 +393,7 @@ impl Agent {
                 &attachments,
                 reply_language.as_deref(),
                 read_only,
+                options.regenerate,
                 Some(tx),
             )
             .await;
@@ -352,12 +403,18 @@ impl Agent {
         let mut acc = UsageAccumulator::default();
 
         loop {
+            // 取消检查（工具批执行/上轮收尾期间到达的停止）
+            if *cancel_rx.borrow() {
+                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                return;
+            }
+
             // 最大迭代封顶
             if iteration >= self.max_iterations.load(Ordering::SeqCst) {
                 let final_response = "达到最大迭代次数，未能得到最终答案";
                 let error_step = AgentStep::error(final_response);
                 all_steps.push(error_step.clone());
-                self.memory.add_assistant_message(session_id, final_response, all_steps, None, None, start.elapsed().as_millis() as i64);
+                self.memory.add_assistant_message(session_id, final_response, all_steps, None, None, start.elapsed().as_millis() as i64, Vec::new());
                 let _ = tx.send(StreamFrame::Frame(AgentResponse {
                     response_type: "step".into(),
                     steps: vec![error_step],
@@ -418,8 +475,17 @@ impl Agent {
             let mut answer_buffer = String::new();
             let mut call_aggregator: std::collections::BTreeMap<u32, ToolCallPayload> = std::collections::BTreeMap::new();
             let mut stream_usage: Option<ChatUsage> = None;
+            let mut cancelled = false;
 
-            while let Some(item) = rx_model.recv().await {
+            // 模型流消费 + 停止竞争：停止到达即跳出（接收端丢弃 → chat_stream 内部任务退出 → HTTP 请求随 resp 释放中断）
+            loop {
+                let item = tokio::select! {
+                    item = rx_model.recv() => match item {
+                        Some(i) => i,
+                        None => break, // 模型流自然结束
+                    },
+                    _ = wait_cancelled(&mut cancel_rx) => { cancelled = true; break; }
+                };
                 let Ok(chunk) = item else {
                     let e = item.unwrap_err();
                     let _ = tx.send(StreamFrame::Fatal(format!("{}", e)));
@@ -430,6 +496,12 @@ impl Agent {
                 }
                 if let Some(rc) = &chunk.reasoning_content {
                     reasoning_buffer.push_str(rc);
+                    // 深度思考实时下发（reasoning_delta 前导流）：前端思考折叠区流式渲染
+                    let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                        response_type: "reasoning_delta".into(),
+                        answer: Some(rc.clone()),
+                        ..Default::default()
+                    }));
                 }
                 if !chunk.tool_calls.is_empty() {
                     saw_tool_calls = true;
@@ -459,6 +531,19 @@ impl Agent {
                 }
             }
 
+            // 停止到达于模型流式期间：已见 tool_calls 时意图文本归属思考段（原会撤回），回答留空
+            if cancelled {
+                if saw_tool_calls {
+                    if !content_buffer.is_empty() {
+                        all_steps.push(AgentStep::thought(content_buffer.clone()));
+                    }
+                    self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                } else {
+                    self.finish_stopped(tx, session_id, &answer_buffer, &all_steps, start, &fs_before);
+                }
+                return;
+            }
+
             // 累加用量
             acc.add(stream_usage.as_ref());
             // AfterModelCallEvent（纯观测）
@@ -476,9 +561,22 @@ impl Agent {
                 }
             }
 
+            // 深度思考固化（本轮 REASONING 步骤）：先于意图说明，流内实时下发 + 步骤入历史；
+            // 落步骤后清空缓冲（finish_answer 的 reasoning_opt 不再重复携带）
+            if !reasoning_buffer.is_empty() {
+                let rs = AgentStep::reasoning(reasoning_buffer.clone());
+                all_steps.push(rs.clone());
+                let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                    response_type: "step".into(),
+                    steps: vec![rs],
+                    ..Default::default()
+                }));
+                reasoning_buffer.clear();
+            }
+
             // 无工具调用 → 最终回答收尾
             if call_aggregator.is_empty() {
-                self.finish_answer(tx, session_id, &answer_buffer, &reasoning_buffer, &all_steps, &acc, start);
+                self.finish_answer(tx, session_id, &answer_buffer, &reasoning_buffer, &all_steps, &acc, start, &fs_before);
                 return;
             }
 
@@ -574,7 +672,12 @@ impl Agent {
             }
 
             // ── 执行：全只读且 ≥2 → 并发（join_all）；含写类或单条 → 串行保语义 ──
+            // 停止已到达则不再启动新一批工具；串行批内停止 → 弃等当前工具并收尾（内层任务自然结束）
             let parallel = plans.len() > 1 && plans.iter().all(|p| p.tool.is_read_only());
+            if *cancel_rx.borrow() {
+                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                return;
+            }
             let mut raws: Vec<(String, i64)> = Vec::with_capacity(plans.len());
             if parallel {
                 let futs = plans.iter().map(|p| {
@@ -590,7 +693,13 @@ impl Agent {
             } else {
                 for p in &plans {
                     let s = std::time::Instant::now();
-                    let raw = execute_tool_safe(&p.tool, &p.exec_args).await;
+                    let raw = tokio::select! {
+                        r = execute_tool_safe(&p.tool, &p.exec_args) => r,
+                        _ = wait_cancelled(&mut cancel_rx) => {
+                            self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                            return;
+                        }
+                    };
                     raws.push((raw, s.elapsed().as_millis() as i64));
                 }
             }
@@ -628,6 +737,7 @@ impl Agent {
 
     /// 消息排布：静态 msg[0] → 历史（摘要+只追加）→ 当轮 user（易变挂尾部）
     /// tx 非空时上下文压缩的 COMPRESS 进度帧透传到流（输入框压缩状态的数据源）
+    /// regenerate=true：不追加当轮 user 消息（历史尾已是失败轮的用户消息，直接续跑）
     async fn initialize_messages(
         &self,
         session_id: &str,
@@ -635,6 +745,7 @@ impl Agent {
         attachments: &[Attachment],
         reply_language: Option<&str>,
         read_only: bool,
+        regenerate: bool,
         progress: Option<&mpsc::UnboundedSender<StreamFrame>>,
     ) -> Vec<ChatMessage> {
         let mut out = vec![ChatMessage::system(self.build_system_prompt(read_only))];
@@ -645,6 +756,10 @@ impl Agent {
             } else {
                 out.push(ChatMessage::assistant(render_assistant_history(&msg)));
             }
+        }
+
+        if regenerate {
+            return out;
         }
 
         let volatile_hint = build_volatile_hint(reply_language);
@@ -698,6 +813,7 @@ impl Agent {
         all_steps: &[AgentStep],
         acc: &UsageAccumulator,
         start: std::time::Instant,
+        fs_before: &std::collections::BTreeMap<String, u128>,
     ) {
         let usage = acc.to_usage();
         if usage.prompt_tokens > 0 {
@@ -713,15 +829,51 @@ impl Agent {
         let duration = start.elapsed().as_millis() as i64;
         let sources = sources_from_steps(all_steps);
         let reasoning_opt = if reasoning.is_empty() { None } else { Some(reasoning.to_string()) };
-        self.memory.add_assistant_message(session_id, answer, all_steps.to_vec(), reasoning_opt.clone(), Some(usage.clone()), duration);
+        // 回合后快照 → 差集 = 本回合真实产出（含脚本生成的文件）
+        let fs_after = crate::service::fsdiff::snapshot_workspace(session_id);
+        let fs_changes = crate::service::fsdiff::diff_changes(fs_before, &fs_after);
+        self.memory.add_assistant_message(session_id, answer, all_steps.to_vec(), reasoning_opt.clone(), Some(usage.clone()), duration, fs_changes.clone());
         let _ = tx.send(StreamFrame::Frame(AgentResponse {
             response_type: "answer".into(),
             answer: Some(answer.to_string()),
             reasoning_content: reasoning_opt,
+            steps: Vec::new(),
             duration_ms: Some(duration),
             usage: Some(usage),
             sources: if sources.is_empty() { None } else { Some(sources) },
             success: Some(true),
+            error_message: None,
+            fs_changes,
+        }));
+    }
+
+    /// 停止收尾：落盘部分产出（部分回答 + 已执行步骤 + 停止标记 + 回合 fs diff），发 stopped 终帧。
+    /// 有实质产出（部分回答或步骤）才写记忆，避免空壳助手消息；历史保持 user→assistant 配对。
+    fn finish_stopped(
+        &self,
+        tx: &mpsc::UnboundedSender<StreamFrame>,
+        session_id: &str,
+        answer: &str,
+        all_steps: &[AgentStep],
+        start: std::time::Instant,
+        fs_before: &std::collections::BTreeMap<String, u128>,
+    ) {
+        let duration = start.elapsed().as_millis() as i64;
+        let fs_after = crate::service::fsdiff::snapshot_workspace(session_id);
+        let fs_changes = crate::service::fsdiff::diff_changes(fs_before, &fs_after);
+        let stopped_step = AgentStep::stopped();
+        if !answer.is_empty() || !all_steps.is_empty() {
+            let mut steps = all_steps.to_vec();
+            steps.push(stopped_step.clone());
+            self.memory.add_assistant_message(session_id, answer, steps, None, None, duration, fs_changes.clone());
+        }
+        let _ = tx.send(StreamFrame::Frame(AgentResponse {
+            response_type: "stopped".into(),
+            answer: Some(answer.to_string()),
+            steps: vec![stopped_step],
+            duration_ms: Some(duration),
+            success: Some(false),
+            fs_changes,
             ..Default::default()
         }));
     }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notify-diag"
+description = "Enables the notify_diag command without any pre-configured scope."
+commands.allow = ["notify_diag"]
+
+[[permission]]
+identifier = "deny-notify-diag"
+description = "Denies the notify_diag command without any pre-configured scope."
+commands.deny = ["notify_diag"]

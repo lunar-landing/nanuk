@@ -351,7 +351,7 @@ function onCaretMove() {
 .med-btn.mono {
   width: auto;
   padding: 0 7px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Noto Sans SC Variable', 'Noto Sans SC', 'Microsoft YaHei', monospace;
   font-weight: 600;
   font-size: 10.5px;
 }
@@ -434,7 +434,7 @@ function onCaretMove() {
 .ln-no {
   padding-right: 12px;
   text-align: right;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Noto Sans SC Variable', 'Noto Sans SC', 'Microsoft YaHei', monospace;
   font-size: 11px;
   line-height: 24.375px;
   color: var(--mat-line-2);
@@ -460,7 +460,7 @@ function onCaretMove() {
   overflow-wrap: break-word;
   word-break: normal;
   tab-size: 2;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Noto Sans SC Variable', 'Noto Sans SC', 'Microsoft YaHei', monospace;
   font-size: 12.5px;
   line-height: 24.375px;
   color: var(--mat-ink-2);
@@ -496,7 +496,7 @@ function onCaretMove() {
   outline: none;
   padding: 18px 24px;
   background: transparent;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Noto Sans SC Variable', 'Noto Sans SC', 'Microsoft YaHei', monospace;
   font-size: 12.5px;
   line-height: 24.375px;
   tab-size: 2;
@@ -542,7 +542,7 @@ function onCaretMove() {
   padding: 0 18px;
   border-top: 1px solid var(--mat-line);
   background: var(--mat-card);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Noto Sans SC Variable', 'Noto Sans SC', 'Microsoft YaHei', monospace;
   font-size: 10.5px;
   color: var(--mat-faint);
 }

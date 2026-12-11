@@ -8,7 +8,7 @@ description = "Pharos desktop shell (Tauri): window + WebView over embedded serv
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 tokio = { version = "1", features = ["rt-multi-thread"] }
 pharos = { path = "../../.." }
@@ -18,5 +18,10 @@ name = "pharos_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Threading"] }
 raw-window-handle = "0.6"
+# 任务完成系统通知（Windows Toast）：未打包 exe 经 HKCU AUMID 登记后可弹原生通知
+tauri-winrt-notification = "0.8"
+winreg = "0.55"
+# 诊断用：直读 ToastNotifier.Setting（平台对 AUMID 的裁决值）
+windows = { version = "0.62", features = ["Foundation", "UI_Notifications"] }
