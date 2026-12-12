@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { browse } from '@/api/workspace'
 import { useChatStore } from '@/stores/chat'
 import { useSessionStore } from '@/stores/session'
+import { useUiStore } from '@/stores/ui'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { relTime } from '@/utils/format'
 import type { BrowseDir, BrowseResult } from '@/types'
@@ -184,6 +185,22 @@ async function switchTo(path: string, create = false) {
   }
 }
 
+// ===== 归档项目（最近行悬浮钮）：数据保留，设置 → 归档可恢复 =====
+async function archiveRecent(item: { path: string; name: string }) {
+  const ok = await useUiStore().confirm({
+    title: t('conversation.archiveProjectConfirm', { name: item.name }),
+    confirmText: t('conversation.archive'),
+  })
+  if (!ok) return
+  try {
+    await ws.archiveWorkspace(item.path)
+    await sessionStore.reloadAndPrune()
+    useUiStore().success(t('conversation.projectArchivedToast', { name: item.name }))
+  } catch (e) {
+    showError(e instanceof Error ? e.message : String(e))
+  }
+}
+
 // ===== 关闭路径 =====
 function requestClose() {
   emit('close')
@@ -259,6 +276,9 @@ onBeforeUnmount(() => {
                 </div>
                 <span v-if="item.path.toLowerCase() === currentPathLower" class="cur-tag">{{ t('switcher.inUse') }}</span>
                 <span class="tm">{{ item.exists === false ? t('switcher.notExist') : relTime(item.lastOpened) }}</span>
+                <button class="ws-arch" :title="t('conversation.archiveProject')" @click.stop="archiveRecent(item)">
+                  <GIcon name="archive" />
+                </button>
                 <i class="fas fa-arrow-right go"></i>
               </div>
             </template>
@@ -605,6 +625,27 @@ body:not(.light-theme) .ws-sw-dialog {
   padding: 2px 8px;
 }
 .ws-sw-rp .tm { flex-shrink: 0; font-size: 10px; color: var(--text-muted); }
+/* 归档钮：悬浮显现（与 go 箭头同族），点击不触发选项目 */
+.ws-sw-rp .ws-arch {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.15s;
+}
+.ws-sw-rp:hover .ws-arch { opacity: 1; }
+.ws-sw-rp .ws-arch:hover { background: var(--bg-active); color: var(--text-primary); }
+.ws-sw-rp.missing .ws-arch { opacity: 0; }
+.ws-sw-rp.missing:hover .ws-arch { opacity: 1; }
 .ws-sw-rp .go {
   flex-shrink: 0;
   color: var(--accent-light);

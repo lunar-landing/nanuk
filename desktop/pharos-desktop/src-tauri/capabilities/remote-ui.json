@@ -7,5 +7,5 @@
   "remote": {
     "urls": ["http://127.0.0.1:*", "http://localhost:*"]
   },
-  "permissions": ["core:default", "allow-set-shell-theme", "allow-notify-task-complete", "allow-notify-diag"]
+  "permissions": ["core:default", "allow-set-shell-theme", "allow-notify-task-complete", "allow-notify-diag", "allow-update-check", "allow-update-install"]
 }

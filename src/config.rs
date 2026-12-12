@@ -274,6 +274,11 @@ pub struct WorkspaceRef {
     pub path: String,
     #[serde(rename = "lastOpened")]
     pub last_opened: String, // ISO-8601
+    /// 归档标记：true = 从最近列表/侧栏分组隐藏，数据本体不动（设置 → 归档可恢复）
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub archived: bool,
+    #[serde(default, rename = "archivedAt", skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<String>, // ISO-8601
 }
 
 const MAX_RECENT: usize = 10;
@@ -282,7 +287,8 @@ pub fn workspaces_file() -> PathBuf {
     global_config_dir().join("workspaces.json")
 }
 
-/// 记录最近打开（头部插入、路径去重 Windows 不分大小写、上限 10）
+/// 记录最近打开（头部插入、路径去重 Windows 不分大小写、活跃项上限 10）。
+/// 重新打开已归档项目 = 隐式恢复（去重后新条目 archived=false）；归档项不占活跃上限、不被截断。
 pub fn record_workspace(path: &Path) {
     let mut list = list_recent_raw();
     let norm = normalize_ws(path);
@@ -292,12 +298,15 @@ pub fn record_workspace(path: &Path) {
         WorkspaceRef {
             path: norm,
             last_opened: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true),
+            archived: false,
+            archived_at: None,
         },
     );
-    if list.len() > MAX_RECENT {
-        list.truncate(MAX_RECENT);
-    }
-    save_recent(&list);
+    let mut active: Vec<WorkspaceRef> = list.iter().filter(|r| !r.archived).cloned().collect();
+    active.truncate(MAX_RECENT);
+    let archived: Vec<WorkspaceRef> = list.iter().filter(|r| r.archived).cloned().collect();
+    active.extend(archived);
+    save_recent(&active);
 }
 
 fn normalize_ws(p: &Path) -> String {
@@ -329,10 +338,11 @@ fn save_recent(list: &[WorkspaceRef]) {
     let _ = crate::util::atomic_write(&workspaces_file(), &crate::util::to_json_tab(&v));
 }
 
-/// 最近列表（附带 name/exists/lastOpened；对齐 WorkspaceHistory.list）
+/// 最近列表（附带 name/exists/lastOpened；对齐 WorkspaceHistory.list）；已归档项目不出现
 pub fn list_recent() -> Vec<(String, String, bool, String)> {
     list_recent_raw()
         .into_iter()
+        .filter(|r| !r.archived)
         .map(|r| {
             let name = Path::new(&r.path)
                 .file_name()
@@ -344,12 +354,51 @@ pub fn list_recent() -> Vec<(String, String, bool, String)> {
         .collect()
 }
 
-/// 最近仍存在的工作区（serve/TUI/桌面静默复用）
+/// 最近仍存在的工作区（serve/TUI/桌面静默复用）；已归档项目不参与静默复用
 pub fn latest_valid() -> Option<PathBuf> {
     list_recent_raw()
         .into_iter()
+        .filter(|r| !r.archived)
         .map(|r| PathBuf::from(&r.path))
         .find(|p| p.is_dir())
+}
+
+/// 置/清项目归档标记（只改 workspaces.json 条目；项目目录与绑定会话数据不动）。
+/// 匹配按分隔符折叠（Windows 下 / 与 \ 等价）+ 不分大小写：项目目录已删除后再恢复也能命中原条目。
+/// 只允许归档最近列表里已有的路径（绑定/打开过必留痕），未知路径拒绝，避免拼错路径造出幽灵条目。
+pub fn set_workspace_archived(path: &str, archived: bool) -> Result<()> {
+    let trimmed = path.trim();
+    anyhow::ensure!(!trimmed.is_empty(), "缺少项目路径");
+    let mut list = list_recent_raw();
+    let key = |p: &str| -> String {
+        let mut s = p.to_lowercase();
+        if cfg!(windows) {
+            s = s.replace('/', "\\");
+        }
+        s
+    };
+    let target = key(trimmed);
+    let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+    if let Some(r) = list.iter_mut().find(|r| key(&r.path) == target) {
+        r.archived = archived;
+        r.archived_at = if archived { Some(now) } else { None };
+    } else if archived {
+        anyhow::bail!("项目不存在或未在最近列表中，无法归档");
+    } else {
+        return Ok(()); // 恢复未知路径 = 无操作
+    }
+    save_recent(&list);
+    Ok(())
+}
+
+/// 已归档项目清单（设置 → 归档页消费）
+pub fn archived_workspaces() -> Vec<WorkspaceRef> {
+    list_recent_raw().into_iter().filter(|r| r.archived).collect()
+}
+
+/// 已归档项目路径集合（会话列表过滤用：绑定到归档项目的会话随项目隐藏）
+pub fn archived_workspace_paths() -> Vec<String> {
+    archived_workspaces().into_iter().map(|r| r.path).collect()
 }
 
 // ───────────────────────── 全局 AGENT.md ─────────────────────────

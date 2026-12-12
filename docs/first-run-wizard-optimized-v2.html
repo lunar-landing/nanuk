@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>首启向导 · 精修原型 v2（基于现实装）</title>
+<style>
+  :root {
+    --bg: #05070c;
+    --panel: #12151c;
+    --panel-2: #0d1017;
+    --line: rgba(255,255,255,.08);
+    --tx: #e4e9f2;
+    --tx-2: #8f97ae;
+    --tx-3: #4f566b;
+    --green: #4aad80;
+    --green-soft: rgba(74,173,128,.14);
+    --amber: #d9a441;
+    --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--tx);
+    font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 34px clamp(14px, 4vw, 48px) 60px;
+  }
+  .stage-head { max-width: 1280px; margin: 0 auto 14px; }
+  .stage-head h1 { font-size: 16px; font-weight: 700; }
+  .stage-head h1 em { font-style: normal; color: var(--green); }
+  .stage-head p { color: var(--tx-2); font-size: 12px; margin-top: 4px; }
+
+  /* 状态切换 */
+  .st-sw { max-width: 1280px; margin: 0 auto 16px; display: flex; align-items: center; gap: 8px; }
+  .st-sw .cap-l { font-size: 11.5px; color: var(--tx-3); margin-right: 4px; }
+  .st-b {
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--tx-2);
+    font: inherit; font-size: 12px; padding: 5px 16px; border-radius: 7px; cursor: pointer;
+    transition: all .15s ease;
+  }
+  .st-b.on { color: var(--green); border-color: rgba(74,173,128,.4); background: var(--green-soft); font-weight: 600; }
+
+  /* ===== 窗框 ===== */
+  .win {
+    max-width: 1280px; margin: 0 auto;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0,0,0,.55), 0 10px 24px rgba(0,0,0,.38);
+  }
+  .caption { height: 40px; background: #12151c; display: flex; align-items: center; padding: 0 14px; gap: 9px; user-select: none; }
+  .caption img { width: 17px; height: 17px; border-radius: 4px; }
+  .caption .t { font-size: 12px; color: var(--text-secondary); }
+  .caption .win-btns { margin-left: auto; display: flex; gap: 6px; }
+  .caption .wb { width: 30px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 11px; border-radius: 6px; }
+  .g-icon { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; width: 1.35em; height: 1.35em; }
+
+  /* ===== 应用区（现役令牌） ===== */
+  .app {
+    --bg-app: #080a10;
+    --bg-hover: rgba(255,255,255,.04);
+    --border-color: rgba(255,255,255,.05);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --terminal-success: #7ee787;
+    position: relative;
+    background: var(--bg-app);
+    overflow: hidden;
+  }
+  .glow { position: absolute; inset: 0; pointer-events: none; }
+  .glow::before {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 62% 42% at 50% 16%, rgba(74,173,128,.14), transparent 70%),
+      radial-gradient(ellipse 44% 34% at 74% 74%, rgba(43,91,180,.10), transparent 70%);
+  }
+  .inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 0 24px 30px; }
+
+  /* hero（沿用已追认形态，仅收紧与卡的距离） */
+  .hero { text-align: center; padding-top: 54px; user-select: none; }
+  .hero img { width: 84px; height: 84px; border-radius: 19px; filter: drop-shadow(0 14px 36px rgba(0,0,0,.6)); }
+  .hero .nm { font-size: 23px; font-weight: 700; letter-spacing: 1px; margin-top: 13px; }
+  .hero .sl { font-size: 12px; color: var(--text-secondary); margin-top: 5px; }
+  .hero .trust {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 10px; font-size: 11px; color: var(--text-secondary);
+    border: 1px solid var(--border-color); background: rgba(255,255,255,.02);
+    border-radius: 16px; padding: 3px 12px;
+  }
+  .hero .trust .g-icon { color: var(--green); }
+
+  /* ===== 精修卡 ===== */
+  .card {
+    width: 620px; max-width: 100%;
+    margin-top: 24px;
+    background: #12151c;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 10px;
+    padding: 20px 22px 16px;
+    text-align: left;
+  }
+  .crow { display: flex; gap: 18px; }
+  .crow + .crow, .fld + .fld, .fld + .crow, .crow + .fld { margin-top: 13px; }
+  .fld { flex: 1; min-width: 0; }
+  .fld.pv { flex: 1.1; }
+  .lb { font-size: 11px; color: var(--text-secondary); margin-bottom: 5px; display: flex; align-items: center; gap: 6px; }
+  .lb .lk { color: var(--green); font-size: 11px; text-decoration: none; margin-left: auto; display: inline-flex; align-items: center; gap: 3px; }
+  .lb .lk:hover { text-decoration: underline; }
+  .lb .hint { margin-left: auto; font-size: 10.5px; color: var(--text-muted); }
+  /* 下划线字段（F4 保留） */
+  .inp {
+    width: 100%; background: none; border: none;
+    border-bottom: 1px solid rgba(255,255,255,.14);
+    padding: 7px 2px; font-size: 12.5px; color: var(--text-primary);
+    outline: none; transition: border-color .15s ease;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: inherit;
+  }
+  .inp.mono { font-family: var(--mono); font-size: 12px; }
+  .inp:focus, .inp.focus-demo { border-bottom-color: rgba(230,237,243,.45); }
+  .inp .ph-c { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .mc { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot-z { background: linear-gradient(145deg,#2354e6,#5a8bff); }
+  .arr { color: var(--text-muted); font-size: 10px; }
+  .eye { color: var(--text-muted); }
+  /* 计费分段（attached seg，同语言收敛） */
+  .seg { display: inline-flex; border: 1px solid var(--border-color); border-radius: 7px; overflow: hidden; }
+  .seg span {
+    font-size: 11px; color: var(--text-secondary);
+    padding: 5px 14px; cursor: pointer; background: none;
+  }
+  .seg span + span { border-left: 1px solid var(--border-color); }
+  .seg span.on { color: var(--green); background: var(--green-soft); font-weight: 600; }
+  /* CTA */
+  .cta {
+    width: 100%; margin-top: 16px;
+    padding: 10px 0;
+    background: var(--terminal-success); color: #0a130d;
+    border: none; border-radius: 7px;
+    font-size: 13px; font-weight: 600; font-family: inherit;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: filter .15s ease;
+  }
+  .cta:hover { filter: brightness(1.05); }
+  /* 成功横幅（升级：薄文本行 → 绿底微染横幅） */
+  .okline {
+    margin-top: 12px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--green-soft);
+    border: 1px solid rgba(74,173,128,.35);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px; color: var(--terminal-success);
+  }
+  .okline .lat { font-family: var(--mono); font-size: 11px; color: var(--text-secondary); }
+  .foot { margin-top: 12px; font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+  .foot .g-icon { color: var(--green); }
+  .foot .sk { margin-left: auto; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
+
+  /* 成功态切换 */
+  .st-ok .fields-hide { display: none; }
+  #okline, .cta-ok-mark { display: none; }
+  .st-ok #okline { display: flex; }
+  .st-ok .cta .idle-mark { display: none; }
+  .st-ok .cta .cta-ok-mark { display: flex; }
+  .app.st-ok .glow::before { filter: brightness(1.18); }
+
+  /* ===== 改动明细 ===== */
+  .notes { max-width: 1280px; margin: 22px auto 0; }
+  .n-tbl { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .n-tbl table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .n-tbl th { text-align: left; padding: 8px 14px; background: var(--panel); color: var(--tx-2); font-weight: 600; font-size: 11.5px; border-bottom: 1px solid var(--line); }
+  .n-tbl td { padding: 8px 14px; border-bottom: 1px solid var(--line); color: var(--tx-2); vertical-align: top; }
+  .n-tbl tr:last-child td { border-bottom: none; }
+  .n-tbl td:first-child { color: var(--tx); font-weight: 600; white-space: nowrap; }
+  .foot-note { max-width: 1280px; margin: 14px auto 0; color: var(--text-muted); font-size: 11.5px; }
+  .foot-note b { color: var(--text-secondary); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="stage-head">
+  <h1>首启向导 · <em>精修原型</em> v2（基于现实装）</h1>
+  <p>结构不动（黑卡 + 下划线字段 + 单表单 + 测连通过原地变「开始使用」），六处收敛优化见底部明细表 · 数据=智谱开放平台真值 · 右上可切「测连成功」态</p>
+</div>
+
+<div class="st-sw">
+  <span class="cap-l">状态预览</span>
+  <button class="st-b on" id="bIdle" onclick="setSt(false)">配置中</button>
+  <button class="st-b" id="bOk" onclick="setSt(true)">测连成功</button>
+</div>
+
+<div class="win">
+  <div class="caption">
+    <img src="../ui/public/brand-64.png" alt="" />
+    <span class="t">Nanook</span>
+    <div class="win-btns"><span class="wb">─</span><span class="wb">▢</span><span class="wb">✕</span></div>
+  </div>
+  <div class="app" id="appMock">
+    <div class="glow"></div>
+    <div class="inner">
+      <div class="hero">
+        <img src="../ui/public/brand-512.png" alt="" draggable="false" />
+        <div class="nm">Nanook</div>
+        <div class="sl">AI 编程搭档 · 本地运行</div>
+        <div class="trust">
+          <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
+          密钥不出机器
+        </div>
+      </div>
+
+      <div class="card">
+        <!-- Row1：厂商 + 型号 同行（视觉节奏从 5 段压到 3 段） -->
+        <div class="crow">
+          <div class="fld pv">
+            <div class="lb">模型厂商</div>
+            <div class="inp">
+              <span class="ph-c"><span class="mc dot-z"></span>智谱开放平台</span>
+              <span class="arr">▾</span>
+            </div>
+          </div>
+          <div class="fld">
+            <div class="lb">模型</div>
+            <div class="inp mono">
+              <span class="ph-c">glm-5.3</span>
+              <span class="arr">▾</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row2：密钥（获取密钥挂在标签行右） -->
+        <div class="fld">
+          <div class="lb">
+            API 密钥
+            <a class="lk" href="#">获取密钥 <svg class="g-icon" style="width:1em;height:1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
+          </div>
+          <div class="inp mono"><span class="ph-c">sk-••••••••••••••••</span><span class="eye">👁</span></div>
+        </div>
+
+        <!-- Row3：接入点（常驻可见，说明挂在标签行右） -->
+        <div class="fld">
+          <div class="lb">
+            接入点 Base URL
+            <span class="hint">厂商预设已填好，仅自定义网关/中转时修改</span>
+          </div>
+          <div class="inp mono"><span class="ph-c">https://open.bigmodel.cn/api/paas/v4</span></div>
+        </div>
+
+        <!-- Row4：计费类型（chips → attached 分段） -->
+        <div class="fld">
+          <div class="lb">计费类型</div>
+          <div class="seg"><span class="on">按量付费</span><span>令牌套餐</span></div>
+        </div>
+
+        <button class="cta">
+          <span class="idle-mark" style="display:flex;align-items:center;gap:8px">
+            <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.706L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.706L3 16"/><path d="M3 21v-5h5"/></svg>
+            测试连接并开始
+          </span>
+          <span class="cta-ok-mark" style="align-items:center;gap:8px">
+            <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.8l4.7 4.7L19.5 6.8"/></svg>
+            开始使用
+          </span>
+        </button>
+
+        <div class="okline" id="okline">
+          <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.4 2.7 2.7 5-5.3"/></svg>
+          连接成功 <span class="lat">183ms</span>
+        </div>
+
+        <div class="foot">
+          <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/></svg>
+          密钥只存本机（~/.nanook）
+          <span class="sk fields-hide">先跳过，稍后在 设置 → 模型 配置</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <div class="n-tbl">
+    <table>
+      <tr><th>#</th><th>改动</th><th>为什么</th></tr>
+      <tr><td>1</td><td>厂商 + 型号 并为一行</td><td>视觉节奏从 5 段堆叠压到 3 行（字段行 / 密钥 / 接入点 / 计费），卡片高度约省 60px，扫视路径更短</td></tr>
+      <tr><td>2</td><td>计费类型 chips → 附着式分段（seg）</td><td>≤3 个互斥选项的分段控件语义更准（选中即切换接入点），不再是「一枚枚散 chip」</td></tr>
+      <tr><td>3</td><td>获取密钥 / 接入点说明 移入标签行右</td><td>辅助信息与字段标题同行，正文区只留输入本体；接入点说明不再单独占一行</td></tr>
+      <tr><td>4</td><td>成功反馈：薄文本行 → 绿底微染横幅</td><td>测连通过是本屏最重要的一次状态跃迁，薄行存在感不足；微染横幅一眼可辨且不抢 CTA</td></tr>
+      <tr><td>5</td><td>成功态光晕微亮 + 跳过链接隐藏</td><td>整屏对「已就绪」给出环境级回应；跳过在成功后无意义随之退场</td></tr>
+      <tr><td>6</td><td>卡 600→620 / hero 96→84 / 段距 14-16→13 / 标签 12→11px</td><td>整体密度向设置页靠拢半档；控件仍为下划线语言（F4 拍板保留）</td></tr>
+    </table>
+  </div>
+</div>
+<div class="foot-note"><b>边界</b>：交互与字段完全不变（自定义型号/回车测连/成功后按钮原地变「开始使用」）；控件规格仍为 F4 下划线语言；日间主题令牌映射不变；拍板即 1:1 落码。</div>
+
+<script>
+function setSt(ok) {
+  document.getElementById('appMock').classList.toggle('st-ok', ok)
+  document.getElementById('bIdle').classList.toggle('on', !ok)
+  document.getElementById('bOk').classList.toggle('on', ok)
+}
+</script>
+</body>
+</html>

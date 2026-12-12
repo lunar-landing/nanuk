@@ -77,7 +77,97 @@ pub async fn create_session(Json(body): Json<CreateSessionBody>) -> Response {
 }
 
 pub async fn list_sessions() -> Response {
-    ok_json(serde_json::to_value(chat::scan_sessions()).unwrap_or(json!([])))
+    // 默认视图隐藏两类：已归档会话；绑定到已归档项目的会话（随项目整体隐藏，恢复项目即回）
+    let archived_ws: std::collections::HashSet<String> = config::archived_workspace_paths()
+        .into_iter()
+        .map(|p| if cfg!(windows) { p.to_lowercase() } else { p })
+        .collect();
+    let list: Vec<chat::SessionInfo> = chat::scan_sessions()
+        .into_iter()
+        .filter(|s| {
+            if s.archived {
+                return false;
+            }
+            match &s.workspace {
+                Some(w) => !archived_ws.contains(&if cfg!(windows) { w.to_lowercase() } else { w.clone() }),
+                None => true,
+            }
+        })
+        .collect();
+    ok_json(serde_json::to_value(list).unwrap_or(json!([])))
+}
+
+/// 归档/恢复会话（POST /archive | /unarchive）：只动标记，数据保留
+pub async fn archive_session(AxPath(id): AxPath<String>) -> Response {
+    match chat::archive_free(&id, true) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn unarchive_session(AxPath(id): AxPath<String>) -> Response {
+    match chat::archive_free(&id, false) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+/// 归档总览（设置 → 归档页）：已归档项目（含随藏会话计数）+ 已归档会话
+pub async fn archived_list() -> Response {
+    let all = chat::scan_sessions();
+    let norm = |p: &str| if cfg!(windows) { p.to_lowercase() } else { p.to_string() };
+    let workspaces: Vec<Value> = config::archived_workspaces()
+        .into_iter()
+        .map(|r| {
+            let name = std::path::Path::new(&r.path)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| r.path.clone());
+            let session_count = all
+                .iter()
+                .filter(|s| s.workspace.as_deref().map(|w| norm(w) == norm(&r.path)).unwrap_or(false))
+                .count();
+            json!({
+                "path": r.path,
+                "name": name,
+                "exists": std::path::Path::new(&r.path).is_dir(),
+                "lastOpened": r.last_opened,
+                "archivedAt": r.archived_at,
+                "sessionCount": session_count,
+            })
+        })
+        .collect();
+    let sessions: Vec<&chat::SessionInfo> = all.iter().filter(|s| s.archived).collect();
+    ok_json(json!({
+        "workspaces": workspaces,
+        "sessions": serde_json::to_value(sessions).unwrap_or(json!([])),
+    }))
+}
+
+#[derive(Deserialize)]
+pub struct WorkspacePathBody {
+    pub path: String,
+}
+
+/// 归档/恢复项目（只改 workspaces.json 标记；项目目录与绑定会话数据不动）
+pub async fn archive_workspace(Json(body): Json<WorkspacePathBody>) -> Response {
+    if body.path.trim().is_empty() {
+        return bad("缺少项目路径");
+    }
+    match config::set_workspace_archived(&body.path, true) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+pub async fn unarchive_workspace(Json(body): Json<WorkspacePathBody>) -> Response {
+    if body.path.trim().is_empty() {
+        return bad("缺少项目路径");
+    }
+    match config::set_workspace_archived(&body.path, false) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
 }
 
 pub async fn get_session(AxPath(id): AxPath<String>) -> Response {
@@ -127,7 +217,13 @@ pub async fn bind_session(AxPath(id): AxPath<String>, Json(body): Json<BindBody>
         return busy("该会话流式进行中，禁止切换绑定");
     }
     match chat::bind_free(&id, body.workspace.as_deref(), body.create) {
-        Ok(s) => ok_json(json!({"success": true, "session": serde_json::to_value(s).unwrap_or(json!({}))})),
+        Ok(s) => {
+            // 绑定即打开：记入最近列表（已归档项目被重新绑定时隐式恢复，避免会话随项目隐藏却正在使用）
+            if let Some(w) = &s.workspace {
+                config::record_workspace(std::path::Path::new(w));
+            }
+            ok_json(json!({"success": true, "session": serde_json::to_value(s).unwrap_or(json!({}))}))
+        }
         Err(e) => internal(e),
     }
 }
@@ -260,7 +356,15 @@ pub async fn truncate_messages(AxPath(id): AxPath<String>, Json(body): Json<Trun
     }
     match chat::bucket().truncate_before_user(&id, body.user_index) {
         Ok(removed) => ok_json(json!({ "removed": removed })),
-        Err(e) => internal(e),
+        Err(e) => {
+            // 序号越界属客户端参数错误（400）；其余（会话 IO 等）保持 500
+            let msg = e.to_string();
+            if msg.starts_with("用户消息序号越界") {
+                bad(&msg)
+            } else {
+                internal(e)
+            }
+        }
     }
 }
 
@@ -578,6 +682,62 @@ pub async fn put_agent_md(Json(body): Json<AgentMdBody>) -> Response {
     ok_json(json!({"success": true, "message": "系统提示词已保存"}))
 }
 
+/// POST /api/providers/test 请求体：首启向导预配置测连（不读不写全局配置）
+#[derive(Deserialize)]
+pub struct TestProviderBody {
+    #[serde(default)]
+    pub provider: String,
+    #[serde(default, rename = "baseUrl")]
+    pub base_url: String,
+    #[serde(default, rename = "apiKey")]
+    pub api_key: String,
+    #[serde(default)]
+    pub model: String,
+}
+
+/// 首启向导测连：GET {baseUrl}/models 验证密钥与接入点连通性（OpenAI 兼容端点统一行为，
+/// 本地 Ollama 同样适用；浏览器直连厂商有 CORS，必须走引擎代理）。10s 超时，结果带延迟毫秒。
+pub async fn test_provider(Json(body): Json<TestProviderBody>) -> Response {
+    let start = std::time::Instant::now();
+    let base = body.base_url.trim().trim_end_matches('/').to_string();
+    if base.is_empty() {
+        return bad("接入点 Base URL 不能为空");
+    }
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => return bad(&format!("HTTP 客户端初始化失败：{e}")),
+    };
+    let mut req = client.get(format!("{base}/models"));
+    if !body.api_key.trim().is_empty() {
+        req = req.bearer_auth(body.api_key.trim());
+    }
+    match req.send().await {
+        Ok(resp) => {
+            let status = resp.status();
+            let code = status.as_u16();
+            // 耗时一律在响应落地后取值（预取会把失败路径算成 0）
+            let latency = start.elapsed().as_millis() as u64;
+            if status.is_success() {
+                ok_json(json!({"success": true, "ok": true, "latencyMs": latency}))
+            } else if code == 401 || code == 403 {
+                ok_json(json!({"success": true, "ok": false, "error": "密钥无效或无权限（401/403）", "latencyMs": latency}))
+            } else {
+                ok_json(json!({"success": true, "ok": false, "error": format!("接入点返回 HTTP {code}"), "latencyMs": latency}))
+            }
+        }
+        Err(e) => {
+            let mut msg = format!("{}", e);
+            if msg.len() > 160 {
+                msg.truncate(160);
+            }
+            ok_json(json!({"success": true, "ok": false, "error": format!("无法连接接入点：{msg}"), "latencyMs": start.elapsed().as_millis() as u64}))
+        }
+    }
+}
+
 pub async fn get_model() -> Response {
     let cfg = match config::Config::load() {
         Ok(c) => c,
@@ -606,19 +766,41 @@ pub async fn get_mcp() -> Response {
     ok_json(Value::Array(mcp))
 }
 
-/// 内置工具清单（对齐 ConfigController 硬编码 10 个：名称沿用 Java 展示名）
+/// 内置工具清单（对齐 ToolRegistry 实际装配面；禁用开关按 name 精确生效）
 pub async fn config_tools() -> Response {
     let tools = vec![
+        // file 七件套
         ("read", "读取文件内容，支持指定行范围", "file"),
         ("grep", "搜索文件内容，支持正则表达式匹配", "file"),
         ("glob", "搜索文件路径，支持glob模式匹配", "file"),
-        ("replace", "基于文本匹配替换文件内容", "file"),
+        ("edit", "基于文本匹配替换文件内容", "file"),
         ("write", "写入文件内容，支持覆盖、追加和插入", "file"),
-        ("delete_file", "删除工作区内的文件", "file"),
+        ("delete", "删除工作区内的文件", "file"),
         ("bash", "执行系统命令，包括git、npm等", "file"),
+        // network 三件
         ("web_fetch", "抓取网页内容并转为纯文本", "network"),
-        ("baidu_search", "使用百度进行网络搜索", "network"),
-        ("http", "发送HTTP请求", "network"),
+        ("web_search", "网络搜索（多引擎，auto 链式回退）", "network"),
+        ("http_request", "发送HTTP请求", "network"),
+        // 资料库
+        ("material_list", "列出资料库文章清单", "material"),
+        ("material_read", "读取资料库文章内容", "material"),
+        ("material_tree", "读取资料库目录树", "material"),
+        ("material_search", "全文检索资料库", "material"),
+        ("material_create_kb", "创建资料库知识库", "material"),
+        ("material_edit", "编辑资料库文章", "material"),
+        ("material_write", "写入资料库文章", "material"),
+        // 长期记忆
+        ("memory_save", "保存长期记忆", "memory"),
+        ("memory_update", "更新长期记忆", "memory"),
+        ("memory_forget", "删除长期记忆", "memory"),
+        ("memory_list", "列出长期记忆", "memory"),
+        // 反问
+        ("ask_user", "向用户发起反问", "ask"),
+        // 技能
+        ("skill_selector", "选择合适的技能", "skill"),
+        ("skill_loader", "加载技能详情", "skill"),
+        ("skill_script_runner", "运行技能脚本", "skill"),
+        ("skill_reference_reader", "读取技能参考文件", "skill"),
     ];
     let items: Vec<Value> = tools
         .into_iter()

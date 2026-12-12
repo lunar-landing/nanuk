@@ -1,5 +1,5 @@
 import { http } from './http'
-import type { ChatSession, ContextInfo, HistoryMessage, TokenStat } from '@/types'
+import type { ArchivedOverview, ChatSession, ContextInfo, HistoryMessage, TokenStat } from '@/types'
 
 export function listSessions(): Promise<ChatSession[]> {
   return http.get('/api/chat/sessions')
@@ -11,6 +11,21 @@ export function createSession(title?: string): Promise<ChatSession> {
 
 export function deleteSession(sessionId: string): Promise<{ success: boolean }> {
   return http.delete(`/api/chat/sessions/${encodeURIComponent(sessionId)}`)
+}
+
+/** 归档会话：数据保留，列表隐藏，设置 → 归档可恢复 */
+export function archiveSession(sessionId: string): Promise<{ success: boolean }> {
+  return http.post(`/api/chat/sessions/${encodeURIComponent(sessionId)}/archive`, {})
+}
+
+/** 恢复已归档会话 */
+export function unarchiveSession(sessionId: string): Promise<{ success: boolean }> {
+  return http.post(`/api/chat/sessions/${encodeURIComponent(sessionId)}/unarchive`, {})
+}
+
+/** 归档总览（设置 → 归档页）：已归档项目 + 已归档会话 */
+export function getArchivedOverview(): Promise<ArchivedOverview> {
+  return http.get('/api/chat/archived')
 }
 
 /** 重命名会话；title 传 null/空串恢复自动标题 */

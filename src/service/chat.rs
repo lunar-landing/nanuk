@@ -34,8 +34,18 @@ pub struct SessionInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workspace: Option<String>,
     pub locked: bool,
+    /// 归档标记（数据本体保留，列表默认隐藏，设置 → 归档可恢复）
+    pub archived: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<i64>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub messages: Vec<Value>,
+}
+
+/// 归档状态读取（标记文件唯一真值源）
+fn archive_state(session_id: &str) -> (bool, Option<i64>) {
+    let at = data_store::session_archived_at(session_id);
+    (at.is_some(), at)
 }
 
 pub struct ChatService {
@@ -392,6 +402,8 @@ impl ChatService {
             created_at: now_millis(),
             workspace: None,
             locked: false,
+            archived: false,
+            archived_at: None,
             messages: Vec::new(),
         }
     }
@@ -408,12 +420,15 @@ impl ChatService {
                     .unwrap_or_else(|| "会话".to_string())
             });
             let workspace = data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string());
+            let (archived, archived_at) = archive_state(&sid);
             out.push(SessionInfo {
                 id: sid,
                 title,
                 created_at,
                 workspace,
                 locked: !msgs.is_empty(),
+                archived,
+                archived_at,
                 messages: Vec::new(),
             });
         }
@@ -432,12 +447,15 @@ impl ChatService {
                 .map(|m| truncate_plain(&m.content, 20))
                 .unwrap_or_else(|| "会话".to_string())
         });
+        let (archived, archived_at) = archive_state(session_id);
         Ok(SessionInfo {
             id: session_id.to_string(),
             title,
             created_at: msgs.first().map(|m| m.created_at).unwrap_or(0),
             workspace: data_store::read_binding(session_id).map(|p| p.to_string_lossy().to_string()),
             locked: !msgs.is_empty(),
+            archived,
+            archived_at,
             messages: msgs.iter().map(message_to_value).collect(),
         })
     }
@@ -677,12 +695,15 @@ pub fn scan_sessions() -> Vec<SessionInfo> {
             .iter()
             .map(|m| serde_json::json!({"role": if m.is_user() { "user" } else { "assistant" }, "content": m.content}))
             .collect();
+        let archived_at = data_store::session_archived_at(&sid);
         out.push(SessionInfo {
             id: sid.clone(),
             title,
             created_at,
             workspace: data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string()),
             locked: !msgs.is_empty(),
+            archived: archived_at.is_some(),
+            archived_at,
             messages: preview,
         });
     }
@@ -707,12 +728,15 @@ pub fn session_info(session_id: &str) -> Result<SessionInfo> {
                 .map(|m| truncate_plain(&m.content, 20))
                 .unwrap_or_else(|| "会话".to_string())
         });
+    let (archived, archived_at) = archive_state(session_id);
     Ok(SessionInfo {
         id: session_id.to_string(),
         title,
         created_at: msgs.first().map(|m| m.created_at).unwrap_or(0),
         workspace: data_store::read_binding(session_id).map(|p| p.to_string_lossy().to_string()),
         locked: !msgs.is_empty(),
+        archived,
+        archived_at,
         messages: msgs.iter().map(message_to_value).collect(),
     })
 }
@@ -831,6 +855,14 @@ pub fn delete_free(session_id: &str) -> Result<()> {
     crate::service::attachment::clear_session(session_id);
     data_store::delete_session_artifacts(session_id);
     Ok(())
+}
+
+/// 归档/恢复会话：只写/清归档标记，历史、绑定、附件、派生沙箱全保留
+pub fn archive_free(session_id: &str, archived: bool) -> Result<()> {
+    if bucket().get_session_history(session_id).is_empty() && !data_store::session_dir(session_id).exists() {
+        return Err(anyhow!("会话不存在"));
+    }
+    data_store::set_session_archived(session_id, archived)
 }
 
 /// 当前激活实例（无则 None）

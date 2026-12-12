@@ -19,3 +19,13 @@ export function browse(path?: string): Promise<BrowseResult> {
 export function switchWorkspace(path: string, create = false): Promise<SwitchResult> {
   return http.post('/api/workspace/switch', { path, create })
 }
+
+/** 归档项目：从最近列表/侧栏分组隐藏，项目目录与绑定会话数据保留（设置 → 归档可恢复） */
+export function archiveWorkspace(path: string): Promise<{ success: boolean }> {
+  return http.post('/api/workspace/archive', { path })
+}
+
+/** 恢复已归档项目（其绑定会话随之回到侧栏） */
+export function unarchiveWorkspace(path: string): Promise<{ success: boolean }> {
+  return http.post('/api/workspace/unarchive', { path })
+}

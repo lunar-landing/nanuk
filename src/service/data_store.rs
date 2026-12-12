@@ -26,6 +26,27 @@ pub fn title_file(session_id: &str) -> PathBuf {
     session_dir(session_id).join("title.txt")
 }
 
+/// 归档标记文件（内容 = 归档时刻毫秒时间戳；存在即已归档，数据本体不动）
+pub fn archived_file(session_id: &str) -> PathBuf {
+    session_dir(session_id).join("archived")
+}
+
+/// 归档时刻（未归档 = None）
+pub fn session_archived_at(session_id: &str) -> Option<i64> {
+    fs::read_to_string(archived_file(session_id)).ok()?.trim().parse().ok()
+}
+
+/// 置/清归档标记（归档只写标记文件，历史/绑定/附件/派生沙箱全保留）
+pub fn set_session_archived(session_id: &str, archived: bool) -> Result<()> {
+    if archived {
+        fs::create_dir_all(session_dir(session_id))?;
+        crate::util::atomic_write(&archived_file(session_id), &crate::util::now_millis().to_string())?;
+    } else {
+        let _ = fs::remove_file(archived_file(session_id));
+    }
+    Ok(())
+}
+
 pub fn attachments_dir(session_id: &str) -> PathBuf {
     session_dir(session_id).join("files")
 }

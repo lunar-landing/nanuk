@@ -21,17 +21,13 @@ pub fn build_file_tools(root: &Path) -> Vec<Arc<dyn FunctionTool>> {
     ]
 }
 
-/// 网络工具装配（tavily 依赖环境变量 TAVILY_API_KEY）
+/// 网络工具装配（web_search 的 tavily 引擎依赖环境变量 TAVILY_API_KEY）
 pub fn build_net_tools() -> Vec<Arc<dyn FunctionTool>> {
     let tavily_key = std::env::var("TAVILY_API_KEY").unwrap_or_default();
     vec![
         Arc::new(net::WebFetchTool),
         Arc::new(net::HttpTool),
-        Arc::new(net::BaiduSearchTool),
-        Arc::new(net::BingSearchTool),
-        Arc::new(net::GoogleSearchTool),
-        Arc::new(net::DuckDuckGoSearchTool),
-        Arc::new(net::TavilySearchTool { api_key: tavily_key }),
+        Arc::new(net::WebSearchTool { api_key: tavily_key }),
     ]
 }
 use serde_json::{Map, Value};

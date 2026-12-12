@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nanook × Computer Use 交互机制 · 交互讲解</title>
+<style>
+  :root {
+    --bg: #0e1118;
+    --bg-panel: #161a24;
+    --bg-panel-2: #1b202e;
+    --bg-chip: #202636;
+    --line: rgba(255,255,255,.08);
+    --line-strong: rgba(255,255,255,.14);
+    --txt: #e8ecf4;
+    --txt-2: #9aa4b8;
+    --txt-3: #6b7488;
+    --green: #4aad80;
+    --green-2: #4ade80;
+    --blue: #5aa2ff;
+    --amber: #e8b84a;
+    --red: #e86a6a;
+    --purple: #a78bfa;
+    --radius: 12px;
+    --mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--txt);
+    font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.65;
+    padding: 40px 24px 80px;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+
+  /* ── hero ── */
+  .hero { text-align: center; margin-bottom: 34px; }
+  .hero h1 { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
+  .hero h1 em { font-style: normal; color: var(--green-2); }
+  .hero p { color: var(--txt-2); margin-top: 10px; font-size: 14.5px; }
+  .hero p b { color: var(--txt); font-weight: 600; }
+  .tag-row { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .tag { font-size: 12px; padding: 3px 12px; border: 1px solid var(--line-strong); border-radius: 99px; color: var(--txt-2); }
+  .tag.g { color: var(--green-2); border-color: rgba(74,173,128,.45); }
+
+  /* ── section shells ── */
+  .sec { margin-top: 34px; }
+  .sec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  .sec-head .no { font-family: var(--mono); color: var(--green-2); font-size: 13px; }
+  .sec-head h2 { font-size: 17px; font-weight: 700; }
+  .sec-head .hint { color: var(--txt-3); font-size: 12.5px; margin-left: auto; }
+
+  /* ── layer strip ── */
+  .layers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .layer {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    transition: all .25s ease;
+    position: relative;
+    overflow: hidden;
+    cursor: default;
+  }
+  .layer .badge { font-size: 11px; padding: 2px 9px; border-radius: 99px; font-weight: 600; letter-spacing: .5px; }
+  .badge.have { background: rgba(74,173,128,.14); color: var(--green-2); }
+  .badge.buy  { background: rgba(90,162,255,.14); color: var(--blue); }
+  .badge.glue { background: rgba(232,184,74,.14); color: var(--amber); }
+  .layer h3 { font-size: 15px; margin: 10px 0 4px; }
+  .layer .what { color: var(--txt-2); font-size: 12.8px; }
+  .layer .who { margin-top: 10px; font-family: var(--mono); font-size: 12px; color: var(--txt-3); }
+  .layer.active { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), 0 6px 24px rgba(74,173,128,.15); transform: translateY(-2px); }
+  .layer.l-decide.active { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), 0 6px 24px rgba(90,162,255,.15); }
+  .layer.l-act.active { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 6px 24px rgba(232,184,74,.15); }
+  .layer .dot { position: absolute; top: 16px; right: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); transition: background .2s; }
+  .layer.active .dot { background: var(--green-2); box-shadow: 0 0 8px var(--green-2); }
+  .layer.l-decide.active .dot { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+  .layer.l-act.active .dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  /* ── player stage ── */
+  .stage {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .stage-top {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 16px; border-bottom: 1px solid var(--line);
+    background: var(--bg-panel-2);
+  }
+  .stage-top .case { font-size: 13px; color: var(--txt-2); }
+  .stage-top .case b { color: var(--txt); }
+  .ctrls { margin-left: auto; display: flex; gap: 6px; }
+  .ctrls button {
+    background: var(--bg-chip); border: 1px solid var(--line-strong); color: var(--txt);
+    border-radius: 8px; padding: 5px 13px; font-size: 12.5px; cursor: pointer; font-family: inherit;
+    transition: all .15s;
+  }
+  .ctrls button:hover { border-color: var(--green); color: var(--green-2); }
+  .ctrls button:disabled { opacity: .35; cursor: default; border-color: var(--line-strong); color: var(--txt-3); }
+  .stage-body { display: grid; grid-template-columns: 1.25fr .95fr; min-height: 380px; }
+
+  /* narration */
+  .narr { padding: 18px 20px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+  .narr-meta { display: flex; gap: 8px; align-items: center; }
+  .actor { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 99px; letter-spacing: .5px; }
+  .actor.user    { background: rgba(167,139,250,.16); color: var(--purple); }
+  .actor.model   { background: rgba(90,162,255,.16);  color: var(--blue); }
+  .actor.glue    { background: rgba(232,184,74,.16);  color: var(--amber); }
+  .actor.lib     { background: rgba(74,222,128,.14);  color: var(--green-2); }
+  .actor.approve { background: rgba(232,106,106,.16); color: var(--red); }
+  .step-no { color: var(--txt-3); font-size: 12px; font-family: var(--mono); }
+  .narr-title { font-size: 15.5px; font-weight: 700; }
+  .narr-text { color: var(--txt-2); font-size: 13.2px; }
+  .narr-text code { font-family: var(--mono); font-size: 12px; background: var(--bg-chip); padding: 1px 6px; border-radius: 5px; color: var(--green-2); }
+  .codeblock {
+    background: #0b0e15; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: #b8c2d8;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .codeblock .k { color: var(--green-2); }
+  .codeblock .s { color: var(--amber); }
+  .codeblock .c { color: var(--txt-3); }
+
+  /* approval card */
+  .approve-card {
+    border: 1px solid rgba(232,106,106,.4); background: rgba(232,106,106,.06);
+    border-radius: 10px; padding: 12px 14px;
+    display: none;
+  }
+  .approve-card.show { display: block; animation: pop .25s ease; }
+  @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .approve-card .ac-title { font-size: 13px; font-weight: 700; color: var(--red); }
+  .approve-card .ac-body { font-size: 12.5px; color: var(--txt-2); margin-top: 4px; }
+  .approve-card .ac-btns { margin-top: 10px; display: flex; gap: 8px; }
+  .approve-card .ac-btns button {
+    font-family: inherit; font-size: 12.5px; border-radius: 7px; padding: 4px 16px; cursor: pointer; border: 1px solid var(--line-strong);
+  }
+  .ac-allow { background: rgba(74,173,128,.15); color: var(--green-2); border-color: rgba(74,173,128,.4); }
+  .ac-deny { background: transparent; color: var(--txt-2); }
+
+  /* mock screen */
+  .mock {
+    margin-top: auto; background: #262b33; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--line-strong); max-width: 320px;
+  }
+  .mock .m-bar { background: #323844; padding: 6px 12px; font-size: 11.5px; color: #cfd6e2; display: flex; align-items: center; gap: 6px; }
+  .mock .m-bar i { width: 9px; height: 9px; border-radius: 50%; background: #4a5262; display: inline-block; }
+  .mock .m-body { padding: 18px 16px 22px; font-size: 15px; color: #e5e9f0; min-height: 84px; }
+  .mock .m-title { transition: all .3s; }
+  .mock .m-title.bold { font-weight: 800; }
+
+  /* message pipeline */
+  .pipe { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; background: #12151d; }
+  .pipe-head { display: flex; align-items: baseline; gap: 8px; }
+  .pipe-head h4 { font-size: 13px; color: var(--txt-2); font-weight: 600; }
+  .pipe-head .tk { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--txt-3); }
+  .pipe-head .tk b { color: var(--amber); font-weight: 600; }
+  .msg-list { display: flex; flex-direction: column; gap: 5px; max-height: 320px; overflow-y: auto; padding-right: 4px; }
+  .msg {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg-chip); border: 1px solid var(--line);
+    border-radius: 8px; padding: 5px 10px; font-size: 12px;
+    animation: slidein .3s ease;
+  }
+  @keyframes slidein { from { transform: translateX(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .msg .r {
+    flex-shrink: 0; font-family: var(--mono); font-size: 10.5px; padding: 1px 7px; border-radius: 5px; font-weight: 700;
+  }
+  .r-sys  { background: rgba(154,164,184,.15); color: var(--txt-2); }
+  .r-user { background: rgba(167,139,250,.18); color: var(--purple); }
+  .r-asst { background: rgba(90,162,255,.18);  color: var(--blue); }
+  .r-tool { background: rgba(74,222,128,.15);  color: var(--green-2); }
+  .msg .m-txt { color: var(--txt-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg .m-cost { margin-left: auto; flex-shrink: 0; font-family: var(--mono); font-size: 10.5px; color: var(--txt-3); }
+  .msg.img .m-txt { color: var(--amber); }
+  .msg.tomb { opacity: .45; border-style: dashed; }
+  .msg.tomb .m-txt { text-decoration: line-through; }
+  .meter { height: 6px; background: var(--bg-chip); border-radius: 99px; overflow: hidden; margin-top: 2px; }
+  .meter i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--green), var(--amber)); transition: width .4s ease; }
+  .pipe-note { font-size: 11.5px; color: var(--txt-3); }
+
+  /* dual-track */
+  .tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .track {
+    background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px;
+  }
+  .track h3 { font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+  .track h3 .pill { font-size: 11px; padding: 2px 9px; border-radius: 99px; font-weight: 700; }
+  .pill.ok { background: rgba(74,173,128,.15); color: var(--green-2); }
+  .pill.warn { background: rgba(232,184,74,.15); color: var(--amber); }
+  .track p { color: var(--txt-2); font-size: 12.8px; margin-top: 8px; }
+  .track p code { font-family: var(--mono); font-size: 11.5px; color: var(--green-2); background: var(--bg-chip); padding: 1px 5px; border-radius: 4px; }
+
+  /* DPI demo */
+  .dpi-demo { margin-top: 12px; background: #0b0e15; border: 1px solid var(--line); border-radius: 10px; padding: 14px; position: relative; height: 150px; }
+  .dpi-scale { display: flex; gap: 6px; margin-top: 10px; }
+  .dpi-scale button {
+    font-family: inherit; font-size: 12px; padding: 3px 14px; border-radius: 7px; cursor: pointer;
+    background: var(--bg-chip); color: var(--txt-2); border: 1px solid var(--line-strong);
+  }
+  .dpi-scale button.on { color: var(--green-2); border-color: var(--green); }
+  .dpi-dot { position: absolute; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%); transition: all .4s ease; }
+  .dpi-dot.target { border: 2px solid var(--blue); background: rgba(90,162,255,.25); }
+  .dpi-dot.landed { border: 2px solid var(--red); background: rgba(232,106,106,.25); }
+  .dpi-dot::after { content: attr(data-label); position: absolute; top: 16px; left: 50%; transform: translateX(-50%); font-size: 10.5px; white-space: nowrap; font-family: var(--mono); }
+  .dpi-dot.target::after { color: var(--blue); }
+  .dpi-dot.landed::after { color: var(--red); }
+  .dpi-caption { font-size: 12px; color: var(--txt-2); margin-top: 8px; }
+  .dpi-caption b.good { color: var(--green-2); } .dpi-caption b.bad { color: var(--red); }
+
+  /* vendor cards */
+  .vendors { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .vendor {
+    background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; position: relative;
+  }
+  .vendor.reco { border-color: rgba(74,173,128,.5); }
+  .vendor .v-reco { position: absolute; top: -9px; right: 14px; font-size: 10.5px; background: var(--green); color: #08110c; font-weight: 700; padding: 1px 9px; border-radius: 99px; }
+  .vendor h3 { font-size: 14.5px; }
+  .vendor .v-sub { font-family: var(--mono); font-size: 11px; color: var(--txt-3); margin-top: 2px; }
+  .vendor ul { list-style: none; margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+  .vendor ul li { font-size: 12.3px; color: var(--txt-2); padding-left: 16px; position: relative; }
+  .vendor ul li::before { content: "·"; position: absolute; left: 4px; color: var(--txt-3); }
+  .vendor ul li.plus::before { content: "+"; color: var(--green-2); font-weight: 700; }
+  .vendor ul li.minus::before { content: "−"; color: var(--red); font-weight: 700; }
+
+  /* pipeline-changes list */
+  .changes { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 0; }
+  .chg { display: grid; grid-template-columns: 150px 1fr; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .chg:last-child { border-bottom: none; }
+  .chg .c-name { font-weight: 700; font-size: 13px; color: var(--txt); }
+  .chg .c-name .c-no { font-family: var(--mono); color: var(--green-2); font-size: 11px; display: block; }
+  .chg .c-desc { color: var(--txt-2); font-size: 12.8px; }
+  .chg .c-desc code { font-family: var(--mono); font-size: 11.5px; color: var(--green-2); background: var(--bg-chip); padding: 1px 5px; border-radius: 4px; }
+
+  .foot { margin-top: 40px; text-align: center; color: var(--txt-3); font-size: 12px; }
+  .foot a { color: var(--txt-2); }
+
+  @media (max-width: 900px) {
+    .layers, .tracks, .vendors { grid-template-columns: 1fr; }
+    .stage-body { grid-template-columns: 1fr; }
+    .narr { border-right: none; border-bottom: 1px solid var(--line); }
+    .chg { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <h1>Nanook × <em>Computer Use</em> 交互机制</h1>
+    <p>Computer Use 不是一个函数库，而是一个<b>"看截图 → 模型决策 → 执行动作 → 再看截图"的循环协议</b>。<br>
+       Nanook 的 ReAct 循环就是这个循环的成熟实现——决策层已有、执行层采购、中间只写胶水。</p>
+    <div class="tag-row">
+      <span class="tag g">决策层 · 已有（agent.rs）</span>
+      <span class="tag">执行层 · 采购（computer-use-rs）</span>
+      <span class="tag">胶水层 · 新写（~几百行）</span>
+    </div>
+  </div>
+
+  <!-- ═══ 1. 三层架构 ═══ -->
+  <div class="sec">
+    <div class="sec-head"><span class="no">01</span><h2>三层架构：每层都有着落</h2><span class="hint">播放下方走查时，当前层会亮起</span></div>
+    <div class="layers">
+      <div class="layer l-decide" id="layer-decide">
+        <span class="dot"></span>
+        <span class="badge have">已有 · 零新增</span>
+        <h3>决策层</h3>
+        <div class="what">ReAct 循环：流式聚合 tool_calls、串行执行、取消、重试、审批挂起、压缩</div>
+        <div class="who">src/agent.rs（1308 行）</div>
+      </div>
+      <div class="layer l-glue" id="layer-glue">
+        <span class="dot"></span>
+        <span class="badge glue">新写 · 胶水</span>
+        <h3>协议层</h3>
+        <div class="what">7 个工具的 JSON schema：get_app_state / click / type_text / press_key / scroll / drag / wait，注册进 ToolRegistry</div>
+        <div class="who">src/tools/computer.rs（新模块）</div>
+      </div>
+      <div class="layer l-act" id="layer-act">
+        <span class="dot"></span>
+        <span class="badge buy">采购 · 现成件</span>
+        <h3>执行层</h3>
+        <div class="what">读无障碍树 + 截屏 + 键鼠模拟。Windows UIA，零配置；单一 Computer 类型搞定看与动</div>
+        <div class="who">computer-use-rs（AgentOne 开源）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 2. 交互回路走查 ═══ -->
+  <div class="sec">
+    <div class="sec-head"><span class="no">02</span><h2>一次真实走查：把记事本标题加粗</h2><span class="hint">点播放或单步前进 · 右侧看消息管线怎么长</span></div>
+    <div class="stage">
+      <div class="stage-top">
+        <span class="case">案例：<b>"帮我把记事本里的标题加粗"</b>（逐次审批档）</span>
+        <div class="ctrls">
+          <button id="btn-reset">重置</button>
+          <button id="btn-prev">← 上一步</button>
+          <button id="btn-play">▶ 播放</button>
+          <button id="btn-next">下一步 →</button>
+        </div>
+      </div>
+      <div class="stage-body">
+        <div class="narr">
+          <div class="narr-meta">
+            <span class="actor" id="n-actor">用户</span>
+            <span class="step-no" id="n-no">0 / 0</span>
+          </div>
+          <div class="narr-title" id="n-title">按「播放」开始走查</div>
+          <div class="narr-text" id="n-text">整个走查演示智能体、胶水层、computer-use-rs 与你（审批人）四方的交互次序。</div>
+          <div class="codeblock" id="n-code" style="display:none"></div>
+          <div class="approve-card" id="n-approve">
+            <div class="ac-title" id="ac-title">⚠ 电脑操作审批</div>
+            <div class="ac-body" id="ac-body"></div>
+            <div class="ac-btns">
+              <button class="ac-allow" id="ac-allow">允许本次</button>
+              <button class="ac-deny" id="ac-deny">拒绝</button>
+            </div>
+          </div>
+          <div class="mock" id="mock">
+            <div class="m-bar"><i></i><i></i><i></i>&nbsp;记事本 — 无标题</div>
+            <div class="m-body"><div class="m-title" id="m-title">产品发布计划 V2</div></div>
+          </div>
+        </div>
+        <div class="pipe">
+          <div class="pipe-head">
+            <h4>模型可见消息管线（前缀缓存：只追加）</h4>
+            <span class="tk">≈ <b id="tk-num">0</b> tokens</span>
+          </div>
+          <div class="meter"><i id="tk-bar"></i></div>
+          <div class="msg-list" id="msg-list"></div>
+          <div class="pipe-note" id="pipe-note">每张截图按 ≈1500 tokens 计价；这就是 GUI 任务吃 token 的原因。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 3. 截图坍缩 ═══ -->
+  <div class="sec">
+    <div class="sec-head"><span class="no">03</span><h2>压缩规则：旧截图坍缩成占位符</h2>
+      <span class="hint"><button id="btn-collapse" style="font-family:inherit;font-size:12px;padding:3px 14px;border-radius:7px;cursor:pointer;background:var(--bg-chip);color:var(--txt-2);border:1px solid var(--line-strong)">模拟：长任务后触发压缩</button></span>
+    </div>
+    <p style="color:var(--txt-2);font-size:13px;margin-bottom:12px">
+      GUI 任务一步一图，20 步 ≈ 3 万 token。ContextManager 新增一条规则：<b style="color:var(--txt)">只保留最近 2~3 张截图</b>，
+      更早的坍缩成 <code style="font-family:var(--mono);color:var(--green-2)">[旧截图已省略]</code> 占位——这是 Anthropic 官方最佳实践的同款做法。
+      点上方按钮，看左侧管线里旧截图怎么被替换（虚线删除线 = 已坍缩）。
+    </p>
+  </div>
+
+  <!-- ═══ 4. 双轨寻址 ═══ -->
+  <div class="sec">
+    <div class="sec-head"><span class="no">04</span><h2>双轨寻址：element_id 优先，坐标兜底</h2></div>
+    <div class="tracks">
+      <div class="track">
+        <h3><span class="pill ok">主轨</span>按元素引用（无障碍树）</h3>
+        <p>记事本、浏览器、Office 这类正规应用都暴露 UIA 控件树。模型看到 <code>element_id: 7「标题文本」</code>，直接按引用点击——
+           <b style="color:var(--txt)">坐标由库内部换算</b>，DPI 缩放、窗口移动都不影响，点得准、还省 token（文本树比图片便宜得多）。</p>
+        <div class="codeblock" style="margin-top:10px">click({ app:"记事本", element_id: 7 })   <span class="c">// 精准命中</span></div>
+      </div>
+      <div class="track">
+        <h3><span class="pill warn">兜底轨</span>按像素坐标（画布类界面）</h3>
+        <p>画图板、游戏、自绘 UI 没有控件树，只能看截图报坐标。此时必须做 <b style="color:var(--txt)">DPI 换算</b>：截图是物理像素，
+           enigo 走逻辑坐标，150% 缩放下差 1.5 倍——不做换算，模型点 (823,412)，鼠标实际落在 (1235,618)。</p>
+        <div class="dpi-demo" id="dpi-demo">
+          <div class="dpi-dot target" id="dpi-target" style="left:44%;top:42%" data-label="模型想点 (823,412)"></div>
+          <div class="dpi-dot landed" id="dpi-landed" style="left:44%;top:42%;opacity:0" data-label="实际落点"></div>
+        </div>
+        <div class="dpi-scale">
+          <button data-s="1" class="on">100%</button>
+          <button data-s="1.5">150%</button>
+          <button data-s="2">200%</button>
+        </div>
+        <div class="dpi-caption" id="dpi-cap">100% 缩放：物理像素 = 逻辑坐标，两轨重合，<b class="good">点哪是哪</b>。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 5. 循环外新逻辑 ═══ -->
+  <div class="sec">
+    <div class="sec-head"><span class="no">05</span><h2>ReAct 循环要新增的五条规则</h2></div>
+    <div class="changes">
+      <div class="chg"><div class="c-name"><span class="c-no">RULE 1</span>工具结果带图</div>
+        <div class="c-desc">工具文本结果照旧，截图紧跟一条<b>带 image_url 的 user 消息</b>追加进历史——不破坏"历史只追加"的前缀缓存定律，对 OpenAI 兼容端点兼容性最好。</div></div>
+      <div class="chg"><div class="c-name"><span class="c-no">RULE 2</span>旧截图坍缩</div>
+        <div class="c-desc">ContextManager 认识图片（每张 ≈1500 tokens 估价），压缩时只保留最近 2~3 张，更早的变占位符。</div></div>
+      <div class="chg"><div class="c-name"><span class="c-no">RULE 3</span>落定延迟</div>
+        <div class="c-desc">键鼠动作后等 300~500ms 才允许下次截图（界面动画/焦点切换需要时间），防止模型拿着旧画面连环点错。</div></div>
+      <div class="chg"><div class="c-name"><span class="c-no">RULE 4</span>执行前审批</div>
+        <div class="c-desc">每个输入类动作（click/type/press_key）先过审批卡，复用现有挂起机制；拒绝作为观察文本喂回模型自纠。审批是客户端闸门，不消耗模型迭代。</div></div>
+      <div class="chg"><div class="c-name"><span class="c-no">RULE 5</span>元素索引保鲜</div>
+        <div class="c-desc">动作后的 UIA 元素索引会失效，系统提示词强制"每轮动作后重新 get_app_state 再决策"，防止拿过期索引点错。</div></div>
+    </div>
+  </div>
+
+  <!-- ═══ 6. 采购菜单 ═══ -->
+  <div class="sec">
+    <div class="sec-head"><span class="no">06</span><h2>执行层采购菜单</h2></div>
+    <div class="vendors">
+      <div class="vendor reco">
+        <span class="v-reco">推荐起点</span>
+        <h3>computer-use-rs</h3>
+        <div class="v-sub">Rust 库 · AgentOne · 2026-11 开源 · MIT/Apache-2.0</div>
+        <ul>
+          <li class="plus">单一 Computer 类型，看与动一个 crate 搞定</li>
+          <li class="plus">无障碍树 + 截图双视图，element_id 寻址</li>
+          <li class="plus">Windows 零配置；纯 Rust，零运行时</li>
+          <li class="minus">要写工具胶水层（无 MCP 形态）</li>
+          <li class="minus">很新（2026-11），成熟度需最小样例验证</li>
+        </ul>
+      </div>
+      <div class="vendor">
+        <h3>xcap + enigo 自组</h3>
+        <div class="v-sub">Rust 库 · 行业标准件 · 久经考验</div>
+        <ul>
+          <li class="plus">两件都是老将，文档全、坑都踩完了</li>
+          <li class="plus">oh-my-pi 同款底座（xcap·enigo·AX FFI）</li>
+          <li class="minus">只有像素坐标轨，无障碍树要自己接 UIA</li>
+          <li class="minus">DPI 换算自己做</li>
+        </ul>
+      </div>
+      <div class="vendor">
+        <h3>agent-desktop (Vercel)</h3>
+        <div class="v-sub">CLI + C 库 + stdio MCP · 10.5k star · Apache-2.0</div>
+        <ul>
+          <li class="plus">stdio MCP 形态，配置即用零胶水</li>
+          <li class="plus">默认无头（不抢鼠标不抢焦点）</li>
+          <li class="minus">治理粒度到不了逐动作审批卡</li>
+          <li class="minus">外挂进程，与权限体系整合浅</li>
+        </ul>
+      </div>
+    </div>
+    <p style="color:var(--txt-3);font-size:12px;margin-top:12px">
+      决策点：① 审批默认档（推荐逐次审批起步）② 截图是否单独批准（隐私，推荐首次批准+会话内记忆）③ v1 七件工具还是砍到四件最小验证。
+      开工前先花十分钟拉 computer-use-rs 跑最小样例（截一张图 + 150% 缩放下按元素点击），验过再定采购。
+    </p>
+  </div>
+
+  <div class="foot">Nanook · Computer Use 交互机制讲解 · 单文件交互图 · 2026-12</div>
+</div>
+
+<script>
+/* ───────── 走查脚本 ───────── */
+const layers = {
+  decide: document.getElementById('layer-decide'),
+  glue:   document.getElementById('layer-glue'),
+  act:    document.getElementById('layer-act'),
+};
+function lightLayer(name) {
+  Object.values(layers).forEach(l => l.classList.remove('active'));
+  if (name && layers[name]) layers[name].classList.add('active');
+}
+
+const actorMap = {
+  user: ['用户', 'user'], model: ['模型 · 决策层', 'model'],
+  glue: ['胶水层 · 工具执行', 'glue'], lib: ['computer-use-rs · 执行层', 'lib'],
+  approve: ['你 · 审批人', 'approve'],
+};
+
+const steps = [
+  { actor:'user', title:'用户下达任务', layer:null,
+    text:'「帮我把记事本里的标题加粗」。这句话进入普通聊天管线，和文件任务没有任何区别——电脑操作对模型来说只是多了几个可调用的工具。',
+    code:null, msgs:[], mockBold:false },
+  { actor:'model', title:'模型决定先"看"', layer:'decide',
+    text:'ReAct 循环把 7 个电脑工具混进常规工具清单发给模型。模型判断：动鼠标之前必须先观察界面，于是发起 <code>get_app_state</code>。',
+    code:'tool_call: get_app_state({ app: "记事本" })',
+    msgs:[ ['asst','tool_call · get_app_state', 80] ], mockBold:false },
+  { actor:'lib', title:'执行层返回"双视图"', layer:'act',
+    text:'computer-use-rs 读 Windows UIA 无障碍树 + 截屏 API，一次返回两个内容块：一个 <code>text</code> 块装控件树（每个可操作元素带 element_id），一个 <code>image</code> 块装截图。Windows 上这一步零配置。',
+    code:'→ text:    UI 树 · 12 个可操作元素\n           [7] "产品发布计划 V2" 文本\n           [9] 菜单栏 · [11] 编辑菜单 …\n→ image:   截图 1920×1080',
+    msgs:[ ['tool','tool result · UI 树文本', 600], ['user','截图 #1（image_url）', 1500] ], mockBold:false },
+  { actor:'model', title:'模型按元素引用发起点击', layer:'decide',
+    text:'模型看到控件树里 [7] 是标题文本，决定点击选中它。主轨寻址走 <code>element_id</code>，坐标换算由库内部处理——DPI 缩放、窗口在哪都不影响精准度。',
+    code:'tool_call: click({ app:"记事本", element_id: 7 })',
+    msgs:[ ['asst','tool_call · click(element_id:7)', 90] ], mockBold:false },
+  { actor:'approve', title:'审批卡拦截：你点"允许"', layer:'glue',
+    text:'输入类动作在执行前被胶水层拦截，弹审批卡。审批是客户端闸门——不消耗模型迭代；你点「允许」后动作放行，点「拒绝」则作为观察文本喂回模型自纠。放行后胶水层还会等 400ms 落定延迟（界面焦点切换需要时间），再回注结果。',
+    code:null, approve:true,
+    approveAllow:'已点击 记事本 · "产品发布计划 V2"（element_id: 7）',
+    msgs:[ ['tool','tool result · 已点击（审批通过）', 40] ], mockBold:false },
+  { actor:'model', title:'模型发起快捷键 Ctrl+B', layer:'decide',
+    text:'标题已选中，模型按常识选最短路径：直接按加粗快捷键，而不是去菜单里找"格式"。再次过审批卡。',
+    code:'tool_call: press_key({ key: "b", modifiers: ["ctrl"] })',
+    msgs:[ ['asst','tool_call · press_key(Ctrl+B)', 90], ['tool','tool result · 已按下（审批通过）', 40] ], mockBold:false },
+  { actor:'model', title:'模型要求再"看"一次验证', layer:'decide',
+    text:'循环纪律：动作后必须重新观察。第二次 get_app_state 拿到新控件树（标题元素状态变为粗体）+ 新截图——旧索引已失效，元素索引保鲜靠这一步。',
+    code:'tool_call: get_app_state({ app: "记事本" })',
+    msgs:[ ['asst','tool_call · get_app_state', 80], ['tool','tool result · UI 树（标题=粗体）', 620], ['user','截图 #2（已加粗）', 1500] ], mockBold:true },
+  { actor:'model', title:'无 tool_calls → 最终回答', layer:'decide',
+    text:'模型确认截图里标题已加粗，本轮不再发起工具调用——循环退出，文本透传为最终回答。整轮 7 条消息、4 次模型调用、2 张截图，耗 token ≈ 4 千。',
+    code:'answer: "已完成：记事本标题已加粗。"',
+    msgs:[ ['asst','answer · 已完成：标题已加粗。', 30] ], mockBold:true },
+];
+
+let cur = -1, playing = false, timer = null;
+const $ = id => document.getElementById(id);
+
+function render(i) {
+  const s = steps[i];
+  $('n-no').textContent = (i+1) + ' / ' + steps.length;
+  const [label, cls] = actorMap[s.actor];
+  const ac = $('n-actor'); ac.textContent = label; ac.className = 'actor ' + cls;
+  $('n-title').textContent = s.title;
+  $('n-text').innerHTML = s.text;
+  const cb = $('n-code');
+  if (s.code) { cb.style.display = 'block'; cb.innerHTML = s.code
+      .replace(/(tool_call|answer|→)/g,'<span class="k">$1</span>')
+      .replace(/("[^"]*")/g,'<span class="s">$1</span>')
+      .replace(/(\/\/[^\n]*)/g,'<span class="c">$1</span>'); }
+  else cb.style.display = 'none';
+  lightLayer(s.layer);
+  $('mock').style.display = s.actor === 'approve' ? 'none' : 'block';
+  $('m-title').classList.toggle('bold', !!s.mockBold);
+  $('btn-prev').disabled = i <= 0;
+  $('btn-next').disabled = i >= steps.length - 1;
+}
+
+function renderMsgs(upto) {
+  const list = $('msg-list'); list.innerHTML = '';
+  let tk = 320; // 系统提示词底价
+  const base = [['sys','系统提示词 + 34 个工具 schema', 320]];
+  const all = base.concat(steps.slice(0, upto+1).flatMap(s => s.msgs || []));
+  all.forEach(([r, t, cost]) => {
+    const d = document.createElement('div');
+    d.className = 'msg' + (t.includes('截图') ? ' img' : '');
+    d.innerHTML = '<span class="r r-'+r+'">'+r.toUpperCase()+'</span><span class="m-txt">'+t+'</span><span class="m-cost">≈'+cost+'</span>';
+    list.appendChild(d); tk += cost;
+  });
+  list.scrollTop = list.scrollHeight;
+  $('tk-num').textContent = tk.toLocaleString();
+  $('tk-bar').style.width = Math.min(100, tk / 8000 * 100) + '%';
+}
+
+function go(i) {
+  if (i < -1 || i >= steps.length) return;
+  cur = i;
+  if (i === -1) {
+    lightLayer(null); renderMsgs(-1);
+    $('n-no').textContent = '0 / ' + steps.length;
+    $('n-actor').textContent = '用户'; $('n-actor').className = 'actor user';
+    $('n-title').textContent = '按「播放」开始走查';
+    $('n-text').textContent = '整个走查演示智能体、胶水层、computer-use-rs 与你（审批人）四方的交互次序。';
+    $('n-code').style.display = 'none';
+    $('n-approve').classList.remove('show');
+    $('mock').style.display = 'block'; $('m-title').classList.remove('bold');
+    $('btn-prev').disabled = true; $('btn-next').disabled = false;
+    return;
+  }
+  render(i); renderMsgs(i);
+  const s = steps[i];
+  if (s.approve) {
+    $('ac-body').textContent = s.approveAllow;
+    $('n-approve').classList.add('show');
+    let done = false;
+    const finish = (allow) => {
+      if (done) return; done = true;
+      $('n-approve').classList.remove('show');
+      if (!allow) { $('n-text').innerHTML = '已拒绝——动作未执行，拒绝原因作为观察文本回注模型，模型会换一条路径（比如走菜单栏）再试。这里按「允许」继续走查。'; }
+    };
+    $('ac-allow').onclick = () => finish(true);
+    $('ac-deny').onclick = () => finish(false);
+    if (playing) setTimeout(() => finish(true), 900);
+  } else {
+    $('n-approve').classList.remove('show');
+  }
+}
+
+$('btn-next').onclick = () => { stopPlay(); go(cur + 1); };
+$('btn-prev').onclick = () => { stopPlay(); go(cur - 1); };
+$('btn-reset').onclick = () => { stopPlay(); go(-1); };
+$('btn-play').onclick = () => {
+  if (playing) { stopPlay(); return; }
+  playing = true; $('btn-play').textContent = '⏸ 暂停';
+  if (cur >= steps.length - 1) go(-1);
+  const tick = () => {
+    if (!playing) return;
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    go(cur + 1);
+    timer = setTimeout(tick, cur === 4 ? 1600 : 1500);
+  };
+  timer = setTimeout(tick, 400);
+};
+function stopPlay() { playing = false; clearTimeout(timer); $('btn-play').textContent = '▶ 播放'; }
+
+/* 截图坍缩模拟 */
+$('btn-collapse').onclick = () => {
+  const list = $('msg-list');
+  const imgs = [...list.querySelectorAll('.msg.img')];
+  const keep = 2;
+  if (imgs.length <= keep) {
+    $('pipe-note').textContent = '截图不足 ' + (keep+1) + ' 张（先播放走查积累几张），或已全部保留。';
+    return;
+  }
+  imgs.slice(0, -keep).forEach(m => {
+    m.classList.add('tomb');
+    m.querySelector('.m-txt').textContent = '[旧截图已省略]';
+    m.querySelector('.m-cost').textContent = '≈20';
+  });
+  renderTk();
+  $('pipe-note').textContent = '已坍缩 ' + (imgs.length - keep) + ' 张旧截图：只保留最近 ' + keep + ' 张，早前画面以占位符留在历史里（前缀结构不破坏）。长任务 token 从 3 万级压回 1 万级。';
+};
+
+/* token 重算（坍缩后） */
+function renderTk() {
+  let tk = 320;
+  document.querySelectorAll('#msg-list .msg').forEach(m => {
+    tk += parseInt((m.querySelector('.m-cost').textContent || '0').replace(/[≈,]/g,'')) || 0;
+  });
+  $('tk-num').textContent = tk.toLocaleString();
+  $('tk-bar').style.width = Math.min(100, tk / 8000 * 100) + '%';
+}
+
+/* ───────── DPI 演示 ───────── */
+const dpiTarget = $('dpi-target'), dpiLanded = $('dpi-landed'), dpiCap = $('dpi-cap');
+function setScale(s) {
+  document.querySelectorAll('.dpi-scale button').forEach(b => b.classList.toggle('on', +b.dataset.s === s));
+  if (s === 1) {
+    dpiLanded.style.opacity = 0;
+    dpiTarget.style.left = '44%'; dpiTarget.style.top = '42%';
+    dpiCap.innerHTML = '100% 缩放：物理像素 = 逻辑坐标，两轨重合，<b class="good">点哪是哪</b>。';
+  } else {
+    dpiLanded.style.opacity = 1;
+    dpiTarget.style.left = '44%'; dpiTarget.style.top = '42%';
+    dpiLanded.style.left = Math.min(92, 44 * s) + '%';
+    dpiLanded.style.top = Math.min(88, 42 * s) + '%';
+    dpiCap.innerHTML = s + '% 缩放：模型看截图报物理坐标 (823,412)，不换算直接交给 enigo 当逻辑坐标用，' +
+      '实际落点偏出 ' + s + ' 倍——<b class="bad">这就是必须做 DPI 换算的原因</b>。按元素引用（element_id）操作时坐标由库内部处理，不吃这个问题。';
+  }
+}
+document.querySelectorAll('.dpi-scale button').forEach(b => b.onclick = () => setScale(+b.dataset.s));
+
+go(-1);
+</script>
+</body>
+</html>

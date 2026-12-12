@@ -1,5 +1,5 @@
 //! 网络工具五件套（对齐 core/tool/impl/internet + search）：
-//! web_fetch / http_request / baidu_search / bing_search / google_search / duckduckgo_search / tavily_search。
+//! web_fetch / http_request / web_search（五引擎合一：baidu/bing/google/duckduckgo/tavily）。
 //! 搜索为免费 scraping（与 Java 同款策略：伪装 UA + 摘要正则）；tavily 走官方 API。
 
 use async_trait::async_trait;
@@ -287,39 +287,20 @@ async fn scrape_generic(query: &str, url: &str, max_results: usize, url_prefix: 
     hits
 }
 
-macro_rules! search_tool {
-    ($name:ident, $tool_name:literal, $desc:literal, $url:expr, $prefix:expr) => {
-        pub struct $name;
+// ───────────────────────── web_search（五引擎合一） ─────────────────────────
+//
+// 历史上是 baidu/bing/google/duckduckgo/tavily 五个独立工具，实际是同一份爬取代码换 URL 模板，
+// 白占 5 个 schema 名额。合并为单一 web_search：engine 参数显式选引擎；
+// 默认 auto 按引擎链回退（百度→必应→DuckDuckGo→谷歌，免代理优先；某引擎被反爬拦到空结果自动换下一个），
+// tavily 不进 auto 链（唯一要 API Key 的，只在显式指定时用，避免白耗配额）。
 
-        #[async_trait]
-        impl FunctionTool for $name {
-            fn name(&self) -> &str {
-                $tool_name
-            }
-            fn description(&self) -> &str {
-                $desc
-            }
-            fn parameters(&self) -> Vec<Parameter> {
-                vec![
-                    Parameter::new("query", "搜索查询语句", "string", true),
-                    Parameter::new("max_results", "返回结果数量，默认10", "number", false),
-                ]
-            }
-            fn is_read_only(&self) -> bool {
-                true
-            }
-            async fn execute(&self, args: &Map<String, Value>) -> String {
-                let Some(query) = arg_str(args, "query") else {
-                    return "错误：query 参数不能为空".into();
-                };
-                let max = arg_i64(args, "max_results").unwrap_or(10).clamp(1, 30) as usize;
-                let url = $url.replace("{q}", &urlencode(&query));
-                let hits = scrape_generic(&query, &url, max, $prefix).await;
-                hits_to_output(&query, &hits)
-            }
-        }
-    };
-}
+/// 抓取引擎列表（auto 回退顺序 = 国内直连优先）
+const SCRAPE_ENGINES: &[(&str, &str)] = &[
+    ("baidu", "https://www.baidu.com/s?wd={q}&rn=10"),
+    ("bing", "https://cn.bing.com/search?q={q}"),
+    ("duckduckgo", "https://html.duckduckgo.com/html/?q={q}"),
+    ("google", "https://www.google.com/search?q={q}&num=10"),
+];
 
 fn urlencode(s: &str) -> String {
     let mut out = String::new();
@@ -332,50 +313,73 @@ fn urlencode(s: &str) -> String {
     out
 }
 
-search_tool!(
-    BaiduSearchTool,
-    "baidu_search",
-    "使用百度进行网络搜索（免费，无需 API Key，国内可用）。返回搜索结果的标题、链接和摘要。",
-    "https://www.baidu.com/s?wd={q}&rn=10",
-    None::<&str>
-);
-search_tool!(
-    BingSearchTool,
-    "bing_search",
-    "使用必应进行网络搜索（免费，无需 API Key）。返回搜索结果的标题、链接和摘要。",
-    "https://cn.bing.com/search?q={q}",
-    None::<&str>
-);
-search_tool!(
-    GoogleSearchTool,
-    "google_search",
-    "使用谷歌进行网络搜索（免费 scraping，需代理环境）。返回搜索结果的标题、链接和摘要。",
-    "https://www.google.com/search?q={q}&num=10",
-    None::<&str>
-);
-search_tool!(
-    DuckDuckGoSearchTool,
-    "duckduckgo_search",
-    "使用 DuckDuckGo 进行网络搜索（免费，隐私优先，需代理环境）。返回搜索结果的标题、链接和摘要。",
-    "https://html.duckduckgo.com/html/?q={q}",
-    None::<&str>
-);
+async fn engine_scrape(engine: &str, query: &str, max: usize) -> Vec<SearchHit> {
+    let Some((_, tpl)) = SCRAPE_ENGINES.iter().find(|(n, _)| *n == engine) else {
+        return Vec::new();
+    };
+    let url = tpl.replace("{q}", &urlencode(query));
+    scrape_generic(query, &url, max, None::<&str>).await
+}
 
-pub struct TavilySearchTool {
+async fn engine_tavily(api_key: &str, query: &str, max: usize) -> Result<Vec<(String, String, String, f64)>, String> {
+    if api_key.is_empty() {
+        return Err("未配置 TAVILY_API_KEY，无法使用 tavily 引擎".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .unwrap_or_default();
+    let resp = client
+        .post("https://api.tavily.com/search")
+        .bearer_auth(api_key)
+        .json(&json!({"query": query, "max_results": max}))
+        .send()
+        .await;
+    match resp {
+        Ok(r) => match r.json::<Value>().await {
+            Ok(v) => {
+                let mut out = Vec::new();
+                if let Some(results) = v["results"].as_array() {
+                    for item in results {
+                        out.push((
+                            item["title"].as_str().unwrap_or_default().to_string(),
+                            item["url"].as_str().unwrap_or_default().to_string(),
+                            crate::util::truncate_plain(item["content"].as_str().unwrap_or_default(), 300),
+                            item["score"].as_f64().unwrap_or(0.0),
+                        ));
+                    }
+                }
+                Ok(out)
+            }
+            Err(e) => Err(format!("解析 Tavily 响应失败 - {}", e)),
+        },
+        Err(e) => Err(format!("Tavily 请求失败 - {}", e)),
+    }
+}
+
+pub struct WebSearchTool {
     pub api_key: String,
 }
 
 #[async_trait]
-impl FunctionTool for TavilySearchTool {
+impl FunctionTool for WebSearchTool {
     fn name(&self) -> &str {
-        "tavily_search"
+        "web_search"
     }
     fn description(&self) -> &str {
-        "使用 Tavily 进行网络搜索（官方 API，需 API Key，AI 优化摘要）。返回结果的标题、链接、内容与相关性得分。"
+        "网络搜索。默认 auto：按引擎链自动回退（百度→必应→DuckDuckGo→谷歌，某引擎无结果或被拦截时自动换下一个）；\
+         可用 engine 指定 baidu / bing / google / duckduckgo / tavily（tavily 需配置 API Key，结果带内容摘要与相关性得分）。\
+         返回结果的标题、链接和摘要。"
     }
     fn parameters(&self) -> Vec<Parameter> {
         vec![
             Parameter::new("query", "搜索查询语句", "string", true),
+            Parameter::new(
+                "engine",
+                "搜索引擎：auto（默认，链式回退）/ baidu / bing / google / duckduckgo / tavily（需 API Key）",
+                "string",
+                false,
+            ),
             Parameter::new("max_results", "返回结果数量，默认10", "number", false),
         ]
     }
@@ -383,44 +387,48 @@ impl FunctionTool for TavilySearchTool {
         true
     }
     async fn execute(&self, args: &Map<String, Value>) -> String {
-        if self.api_key.is_empty() {
-            return "错误：未配置 TAVILY_API_KEY，无法使用 tavily_search".into();
-        }
         let Some(query) = arg_str(args, "query") else {
             return "错误：query 参数不能为空".into();
         };
-        let max = arg_i64(args, "max_results").unwrap_or(10).clamp(1, 20);
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(15))
-            .build()
-            .unwrap_or_default();
-        let resp = client
-            .post("https://api.tavily.com/search")
-            .bearer_auth(&self.api_key)
-            .json(&json!({"query": query, "max_results": max}))
-            .send()
-            .await;
-        match resp {
-            Ok(r) => match r.json::<Value>().await {
-                Ok(v) => {
+        let max = arg_i64(args, "max_results").unwrap_or(10).clamp(1, 30) as usize;
+        let engine = arg_str(args, "engine").unwrap_or_else(|| "auto".into()).to_lowercase();
+        match engine.as_str() {
+            "baidu" | "bing" | "duckduckgo" | "google" => {
+                let hits = engine_scrape(&engine, &query, max).await;
+                hits_to_output(&query, &hits)
+            }
+            "tavily" => match engine_tavily(&self.api_key, &query, max.clamp(1, 20)).await {
+                Ok(rows) if rows.is_empty() => format!("未搜索到与「{}」相关的结果", query),
+                Ok(rows) => {
                     let mut sb = format!("「{}」的搜索结果:\n\n", query);
-                    if let Some(results) = v["results"].as_array() {
-                        for (i, item) in results.iter().enumerate() {
-                            sb.push_str(&format!(
-                                "{}. {}\n   链接: {}\n   内容: {}\n   得分: {}\n\n",
-                                i + 1,
-                                item["title"].as_str().unwrap_or_default(),
-                                item["url"].as_str().unwrap_or_default(),
-                                crate::util::truncate_plain(item["content"].as_str().unwrap_or_default(), 300),
-                                item["score"].as_f64().unwrap_or(0.0)
-                            ));
-                        }
+                    for (i, (title, url, content, score)) in rows.iter().enumerate() {
+                        sb.push_str(&format!("{}. {}\n   链接: {}\n   内容: {}\n   得分: {}\n\n", i + 1, title, url, content, score));
                     }
                     sb
                 }
-                Err(e) => format!("错误：解析 Tavily 响应失败 - {}", e),
+                Err(e) => format!("错误：{}", e),
             },
-            Err(e) => format!("错误：Tavily 请求失败 - {}", e),
+            // auto / 未知值：引擎链回退，首个有结果的引擎胜出
+            _ => {
+                let mut tried = Vec::new();
+                for (name, _) in SCRAPE_ENGINES {
+                    let hits = engine_scrape(name, &query, max).await;
+                    tried.push(*name);
+                    if !hits.is_empty() {
+                        let mut out = hits_to_output(&query, &hits);
+                        out = out.replacen(
+                            "的搜索结果",
+                            &format!("的搜索结果（引擎：{}，回退链：{}）", name, tried.join("→")),
+                            1,
+                        );
+                        return out;
+                    }
+                }
+                format!(
+                    "所有搜索引擎均未返回结果（已尝试：{}）。可能触发了反爬拦截，建议改用 web_fetch 抓取已知来源，或稍后重试。",
+                    tried.join(" → ")
+                )
+            }
         }
     }
 }

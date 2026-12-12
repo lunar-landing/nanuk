@@ -2,7 +2,7 @@
 //! 验证 streamable-http 全链路：initialize → tools/list → tools/call。
 #![allow(non_snake_case)]
 
-use qualia_code::mcp::{McpClient, McpTransport};
+use nanook::mcp::{McpClient, McpTransport};
 
 #[tokio::test]
 #[ignore]

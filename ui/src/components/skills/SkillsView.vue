@@ -654,7 +654,8 @@ function formatInstalls(n: number): string {
 .kv-body {
   flex: 1;
   overflow-y: auto;
-  padding: 18px 30px 40px;
+  /* 迁入设置页后左右内边距归零：与零边距页头（标题/搜索/分段）左缘对齐，外框间距由 settings-body 统一给 */
+  padding: 18px 0 24px;
 }
 .kv-grid {
   list-style: none;

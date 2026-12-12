@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>首启向导 · 精修版 · 交互原型 v2</title>
+<style>
+  :root {
+    --bg-app: #080a10;
+    --bg-hover: rgba(255,255,255,.04);
+    --bg-active: rgba(230,237,243,.10);
+    --border-color: rgba(255,255,255,.05);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --terminal-success: #7ee787;
+    --green: #4aad80;
+    --green-soft: rgba(74,173,128,.14);
+    --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #05070c;
+    color: var(--text-primary);
+    font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    line-height: 1.65;
+    padding: 30px clamp(14px, 4vw, 48px) 50px;
+  }
+  .stage-head { max-width: 1280px; margin: 0 auto 14px; }
+  .stage-head h1 { font-size: 16px; font-weight: 700; }
+  .stage-head h1 em { font-style: normal; color: var(--green); }
+  .stage-head p { color: var(--text-secondary); font-size: 12px; margin-top: 4px; }
+  .g-icon { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; width: 1.35em; height: 1.35em; }
+  .g-icon.spin { animation: gspin 1s linear infinite; }
+  @keyframes gspin { to { transform: rotate(360deg); } }
+
+  .win {
+    max-width: 1280px; margin: 0 auto;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0,0,0,.55), 0 10px 24px rgba(0,0,0,.38);
+  }
+  .caption { height: 40px; background: #12151c; display: flex; align-items: center; padding: 0 14px; gap: 9px; user-select: none; }
+  .caption img { width: 17px; height: 17px; border-radius: 4px; }
+  .caption .t { font-size: 12px; color: var(--text-secondary); }
+  .caption .win-btns { margin-left: auto; display: flex; gap: 6px; }
+  .caption .wb { width: 30px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 11px; border-radius: 6px; }
+
+  .app { position: relative; background: var(--bg-app); overflow: hidden; transition: filter .4s ease; }
+  .app.st-ok .glow::before { filter: brightness(1.18); }
+  .glow { position: absolute; inset: 0; pointer-events: none; }
+  .glow::before {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 62% 42% at 50% 16%, rgba(74,173,128,.14), transparent 70%),
+      radial-gradient(ellipse 44% 34% at 74% 74%, rgba(43,91,180,.10), transparent 70%);
+  }
+  .glow::after {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 56% 36% at 50% 20%, rgba(74,173,128,.10), transparent 72%);
+    animation: breathe 11s ease-in-out infinite alternate;
+  }
+  @keyframes breathe { from { opacity: .55; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .glow::after { animation: none; } }
+
+  .inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 0 24px 30px; }
+  .hero { text-align: center; padding-top: 50px; user-select: none; }
+  .hero img { width: 84px; height: 84px; border-radius: 19px; filter: drop-shadow(0 14px 36px rgba(0,0,0,.6)); }
+  .hero .nm { font-size: 23px; font-weight: 700; letter-spacing: 1px; margin-top: 13px; }
+  .hero .sl { font-size: 12px; color: var(--text-secondary); margin-top: 5px; }
+  .hero .trust {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 10px; font-size: 11px; color: var(--text-secondary);
+    border: 1px solid var(--border-color); background: rgba(255,255,255,.02);
+    border-radius: 16px; padding: 3px 12px;
+  }
+  .hero .trust .g-icon { color: var(--green); }
+
+  /* ===== 精修卡 ===== */
+  .card {
+    width: 620px; max-width: 100%;
+    margin-top: 24px;
+    background: #12151c;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 10px;
+    padding: 20px 22px 16px;
+    text-align: left;
+  }
+  .crow { display: flex; gap: 20px; }
+  .crow + .crow, .fld + .fld, .fld + .crow, .crow + .fld { margin-top: 13px; }
+  .fld { flex: 1; min-width: 0; }
+  .fld.pv { flex: 1; }
+  .fld.md { flex: 1; }
+  .fld.key-fld { flex: 1.35; }
+  .fld.bill-fld { flex: 1; }
+  .lb { font-size: 11px; color: var(--text-secondary); margin-bottom: 5px; display: flex; align-items: center; gap: 6px; }
+  .lb .lk { color: var(--green); font-size: 11px; text-decoration: none; margin-left: auto; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+  .lb .lk:hover { text-decoration: underline; }
+  .lb .hint { margin-left: auto; font-size: 10.5px; color: var(--text-muted); }
+  .inp {
+    width: 100%; background: none; border: none;
+    border-bottom: 1px solid rgba(255,255,255,.14);
+    padding: 7px 2px; font-size: 12.5px; color: var(--text-primary);
+    outline: none; transition: border-color .15s ease;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: inherit;
+  }
+  .inp.mono { font-family: var(--mono); font-size: 12px; }
+  input.inp { font-size: 12.5px; }
+  input.inp.mono { font-size: 12px; }
+  input.inp:disabled { opacity: .45; cursor: not-allowed; }
+  .inp:focus { border-bottom-color: rgba(230,237,243,.45); }
+  .inp .ph-c { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+  .inp.sel { cursor: pointer; }
+  .sv { color: var(--text-muted); display: flex; align-items: center; }
+  .mc { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot-z { background: linear-gradient(145deg,#2354e6,#5a8bff); }
+
+  /* custom-select 下拉（实心浮层） */
+  .custom-select { position: relative; }
+  .custom-select-dropdown {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+    background: #12151c; border: 1px solid var(--border-color);
+    border-radius: 8px; padding: 4px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 6px rgba(0,0,0,.3), 0 16px 40px rgba(0,0,0,.5);
+    z-index: 100;
+    display: flex; flex-direction: column; gap: 2px;
+    max-height: 250px; overflow-y: auto;
+  }
+  .custom-option {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 10px; border-radius: 6px;
+    font-size: 12px; color: var(--text-secondary);
+    cursor: pointer; transition: background .15s ease, color .15s ease; gap: 8px;
+  }
+  .custom-option:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .custom-option.active { color: var(--text-primary); background: var(--bg-active); }
+  .custom-option .ol { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .custom-option .mc { width: 9px; height: 9px; }
+  .custom-option .mono-sm { font-family: var(--mono); font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .custom-option.active .mono-sm { color: var(--text-primary); }
+  .opt-custom { border-top: 1px solid var(--border-color); margin-top: 2px; padding-top: 7px; }
+  .opt-custom .ol { color: var(--text-secondary); }
+  .opt-custom .g-icon { color: var(--text-muted); }
+  .ck-ico { color: #34d399; }
+  /* 自定义型号输入行：输入 + 右侧回拉钮 */
+  .md-custom { position: relative; display: flex; align-items: center; }
+  .md-custom input { flex: 1; padding-right: 30px; }
+  .md-custom .back {
+    position: absolute; right: 2px;
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; padding: 4px; display: flex; align-items: center;
+  }
+  .md-custom .back:hover { color: var(--text-secondary); }
+
+  /* 计费分段（与密钥同行时对齐下划线基线） */
+  .seg { display: inline-flex; border: 1px solid var(--border-color); border-radius: 7px; overflow: hidden; margin-top: 1px; }
+  .seg span {
+    font-size: 11px; color: var(--text-secondary);
+    padding: 6px 16px; cursor: pointer; background: none;
+    transition: color .15s ease, background .15s ease;
+    text-align: center;
+  }
+  .seg span + span { border-left: 1px solid var(--border-color); }
+  .seg span.on { color: var(--green); background: var(--green-soft); font-weight: 600; }
+
+  .cta {
+    width: 100%; margin-top: 16px;
+    padding: 10px 0;
+    background: var(--terminal-success); color: #0a130d;
+    border: none; border-radius: 7px;
+    font-size: 13px; font-weight: 600; font-family: inherit;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: filter .15s ease, opacity .15s ease;
+  }
+  .cta:hover:not(:disabled) { filter: brightness(1.05); }
+  .cta:disabled { opacity: .75; cursor: default; }
+  .okline {
+    margin-top: 12px;
+    display: none; align-items: center; gap: 8px;
+    background: var(--green-soft);
+    border: 1px solid rgba(74,173,128,.35);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px; color: var(--terminal-success);
+  }
+  .okline.show { display: flex; }
+  .okline.warn { background: rgba(217,164,65,.12); border-color: rgba(217,164,65,.35); color: var(--amber); }
+  .okline .lat { font-family: var(--mono); font-size: 11px; color: var(--text-secondary); }
+  .foot { margin-top: 12px; font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+  .foot .g-icon { color: var(--green); }
+  .foot .sk { margin-left: auto; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: none; font: inherit; padding: 0; }
+  .foot .sk:hover { color: var(--text-secondary); }
+
+  .end-toast {
+    position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+    display: none; align-items: center; gap: 8px;
+    background: #12151c; border: 1px solid rgba(74,173,128,.4);
+    border-radius: 10px; padding: 9px 18px; font-size: 12.5px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 16px 40px rgba(0,0,0,.5);
+    z-index: 200;
+  }
+  .end-toast.show { display: flex; }
+  .end-toast .g-icon { color: var(--terminal-success); }
+
+  .page-note { max-width: 1280px; margin: 16px auto 0; color: var(--text-muted); font-size: 11.5px; }
+  .page-note b { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+
+<div class="stage-head">
+  <h1>首启向导 · 精修版 · <em>交互原型 v2</em></h1>
+  <p>计费类型并入密钥同行 · 三行表单（厂商+型号 / 密钥+计费 / 接入点）· 细节统一品牌 SVG 图标 · 自定义型号可回拉预设 · Ollama 免密钥档 · 回车测连</p>
+</div>
+
+<div class="win">
+  <div class="caption">
+    <img src="../ui/public/brand-64.png" alt="" />
+    <span class="t">Nanook</span>
+    <div class="win-btns"><span class="wb">─</span><span class="wb">▢</span><span class="wb">✕</span></div>
+  </div>
+  <div class="app" id="appMock">
+    <div class="glow"></div>
+    <div class="end-toast" id="endToast">
+      <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.4 2.7 2.7 5-5.3"/></svg>
+      进入空会话欢迎态（原型终点）
+    </div>
+    <div class="inner">
+      <div class="hero">
+        <img src="../ui/public/brand-512.png" alt="" draggable="false" />
+        <div class="nm">Nanook</div>
+        <div class="sl">AI 编程搭档 · 本地运行</div>
+        <div class="trust">
+          <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
+          密钥不出机器
+        </div>
+      </div>
+
+      <div class="card">
+        <!-- Row1：厂商 + 型号 -->
+        <div class="crow">
+          <div class="fld pv">
+            <div class="lb">模型厂商</div>
+            <div class="custom-select" id="pv">
+              <div class="inp sel" id="pvTrig">
+                <span class="ph-c"><span class="mc" id="pvDot"></span><span id="pvText">智谱开放平台</span></span>
+                <span class="sv"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></span>
+              </div>
+              <div class="custom-select-dropdown" id="pvDrop" style="display:none"></div>
+            </div>
+          </div>
+          <div class="fld md">
+            <div class="lb">模型</div>
+            <div class="custom-select" id="md">
+              <div class="md-custom" id="mdCustom" style="display:none">
+                <input class="inp mono" id="mdInput" spellcheck="false" autocomplete="off" />
+                <button class="back" id="mdBack" title="回到预设列表">
+                  <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>
+                </button>
+              </div>
+              <div class="inp sel mono" id="mdTrig">
+                <span class="ph-c"><span class="mono-sm" id="mdText" style="font-size:12px;color:var(--text-primary)">glm-5.3</span></span>
+                <span class="sv"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></span>
+              </div>
+              <div class="custom-select-dropdown" id="mdDrop" style="display:none"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row2：密钥 + 计费类型 -->
+        <div class="crow">
+          <div class="fld key-fld">
+            <div class="lb">
+              API 密钥
+              <a class="lk" id="keyLink" target="_blank">获取密钥 <svg class="g-icon" style="width:1em;height:1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
+            </div>
+            <div style="position:relative">
+              <input class="inp mono" id="key" type="password" placeholder="sk-…" spellcheck="false" autocomplete="off" style="padding-right:34px" />
+              <span class="sv" id="eye" style="position:absolute;right:2px;top:50%;transform:translateY(-50%);cursor:pointer;padding:2px">
+                <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+              </span>
+            </div>
+          </div>
+          <div class="fld bill-fld">
+            <div class="lb">计费类型</div>
+            <div class="seg" id="seg"></div>
+          </div>
+        </div>
+
+        <!-- Row3：接入点 -->
+        <div class="fld">
+          <div class="lb">
+            接入点 Base URL
+            <span class="hint">厂商预设已填好，仅自定义网关/中转时修改</span>
+          </div>
+          <input class="inp mono" id="baseUrl" spellcheck="false" autocomplete="off" />
+        </div>
+
+        <button class="cta" id="cta">
+          <span style="display:flex;align-items:center;gap:8px">
+            <svg class="g-icon" id="ctaIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.706L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.706L3 16"/><path d="M3 21v-5h5"/></svg>
+            <span id="ctaText">测试连接并开始</span>
+          </span>
+        </button>
+
+        <div class="okline" id="okline">
+          <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.4 2.7 2.7 5-5.3"/></svg>
+          <span id="okText">连接成功</span> <span class="lat" id="okLat"></span>
+        </div>
+
+        <div class="foot">
+          <svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/></svg>
+          密钥只存本机（~/.nanook）
+          <button class="sk" id="skipBtn">先跳过，稍后在 设置 → 模型 配置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page-note"><b>交互清单</b>：三行表单（厂商+型号 / 密钥+计费 / 接入点）· 厂商下拉 11 家真数据 · 型号「自定义模型…」自动聚焦全选、右上 ▾ 可回拉预设 · Ollama 免密钥（密钥框禁用+眼睛隐藏）· 三输入框回车测连 · 计费分段切换接入点联动 · 测连（模拟恒成功）→ 绿横幅 + 按钮变「开始使用」 · 改动任意字段自动撤下成功横幅</div>
+
+<script>
+/* 真数据：ui MODEL_PRESETS 1:1（types 直用中文标签） */
+const PROVIDERS = {
+  dashscope:   { label: '阿里云百炼',    models: ['qwen3.7-plus','qwen-max-latest','qwen-plus-latest','qwen3-coder-plus'], types: ['按量付费'], url: { '按量付费': 'https://dashscope.aliyuncs.com/compatible-mode/v1' }, dot: 'linear-gradient(145deg,#615ced,#8a7cf0)', key: 'https://bailian.console.aliyun.com/?apiKey=1' },
+  deepseek:    { label: 'DeepSeek',      models: ['deepseek-chat','deepseek-reasoner'], types: ['按量付费'], url: { '按量付费': 'https://api.deepseek.com/v1' }, dot: 'linear-gradient(145deg,#2f6bff,#5c9bff)', key: 'https://platform.deepseek.com/apiKey' },
+  moonshot:    { label: '月之暗面 Kimi', models: ['kimi-k3.1-pro','kimi-k3.1-pro-highspeed','kimi-k3'], types: ['按量付费'], url: { '按量付费': 'https://api.moonshot.cn/v1' }, dot: 'linear-gradient(145deg,#4338ca,#818cf8)', key: 'https://platform.moonshot.cn/apiKeys' },
+  zhipu:       { label: '智谱开放平台',  models: ['glm-5.3','glm-4.6','glm-4.5','glm-4.5-air'], types: ['按量付费','令牌套餐'], url: { '按量付费': 'https://open.bigmodel.cn/api/paas/v4', '令牌套餐': 'https://open.bigmodel.cn/api/coding/paas/v4' }, dot: 'linear-gradient(145deg,#2354e6,#5a8bff)', key: 'https://open.bigmodel.cn/usercenter/apikeys' },
+  xiaomi:      { label: '小米MiMo',      models: ['MiMo'], types: ['按量付费','令牌套餐'], url: { '按量付费': 'https://api.xiaomimimo.com/v1', '令牌套餐': 'https://token-plan-cn.xiaomimimo.com/v1' }, dot: 'linear-gradient(145deg,#ff8a00,#ffb340)', key: 'https://xiaomimimo.com' },
+  volcengine:  { label: '火山方舟·豆包', models: ['doubao-seed-2-1-pro-260915','doubao-seed-2-1-pro-260628','doubao-seed-1-6','doubao-seed-1-6-thinking'], types: ['按量付费'], url: { '按量付费': 'https://ark.cn-beijing.volces.com/api/v3' }, dot: 'linear-gradient(145deg,#dc2626,#f87171)', key: 'https://console.volcengine.com/ark' },
+  siliconflow: { label: '硅基流动',      models: ['deepseek-ai/DeepSeek-V3.2','Qwen/Qwen3-235B-A22B','Qwen/Qwen3-32B','zai-org/GLM-4.6'], types: ['按量付费'], url: { '按量付费': 'https://api.siliconflow.cn/v1' }, dot: 'linear-gradient(145deg,#0d9488,#2dd4bf)', key: 'https://cloud.siliconflow.cn/account/ak' },
+  openai:      { label: 'OpenAI',        models: ['gpt-6.1-terra','gpt-6.1-sol','gpt-6-luna','gpt-5.1'], types: ['按量付费'], url: { '按量付费': 'https://api.openai.com/v1' }, dot: 'linear-gradient(145deg,#30333e,#5a5f70)', key: 'https://platform.openai.com/api-keys' },
+  gemini:      { label: 'Google Gemini', models: ['gemini-4-argon','gemini-4-carbon','gemini-4-hydrogen','gemini-3.8-flash'], types: ['按量付费','免费'], url: { '按量付费': 'https://generativelanguage.googleapis.com/v1beta/openai', '免费': 'https://generativelanguage.googleapis.com/v1beta/openai' }, dot: 'linear-gradient(145deg,#1e8e3e,#81c995)', key: 'https://aistudio.google.com/apikey' },
+  openrouter:  { label: 'OpenRouter',    models: ['openai/gpt-6-luna','anthropic/claude-opus-5.5','google/gemini-3.8-flash','moonshotai/kimi-k3'], types: ['按量付费'], url: { '按量付费': 'https://openrouter.ai/api/v1' }, dot: 'linear-gradient(145deg,#7c3aed,#c4b5fd)', key: 'https://openrouter.ai/settings/keys' },
+  ollama:      { label: '本地 Ollama',   models: ['qwen3','deepseek-r1','glm4','llama3.1'], types: ['免费'], url: { '免费': 'http://localhost:11434/v1' }, dot: 'linear-gradient(145deg,#4b5563,#9ca3af)', key: null },
+};
+
+const $ = (id) => document.getElementById(id)
+let cur = 'zhipu', curType = '按量付费', modelCustom = false, busy = false, saved = false
+
+const CHEV = '<svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>'
+const CK = '<svg class="g-icon ck-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.8l4.7 4.7L19.5 6.8"/></svg>'
+
+function keyless() { return PROVIDERS[cur].key === null }
+
+function applyVendor() {
+  const p = PROVIDERS[cur]
+  curType = p.types[0]
+  $('pvText').textContent = p.label
+  $('pvDot').style.background = p.dot
+  modelCustom = false
+  syncModelFace()
+  modelName = p.models[0]
+  $('baseUrl').value = p.url[curType] || ''
+  renderSeg()
+  const kl = $('keyLink')
+  if (p.key) { kl.style.display = ''; kl.href = p.key; $('key').disabled = false; $('key').placeholder = 'sk-…'; $('eye').style.display = '' }
+  else { kl.style.display = 'none'; $('key').disabled = true; $('key').value = ''; $('key').placeholder = '本地运行，无需密钥'; $('eye').style.display = 'none' }
+  hideOk()
+}
+
+let modelName = 'glm-5.3'
+function syncModelFace() {
+  $('mdCustom').style.display = modelCustom ? 'flex' : 'none'
+  $('mdTrig').style.display = modelCustom ? 'none' : 'flex'
+  if (modelCustom) $('mdInput').value = modelName
+  else $('mdText').textContent = modelName
+}
+
+function renderSeg() {
+  $('seg').innerHTML = PROVIDERS[cur].types.map(t =>
+    `<span class="${t === curType ? 'on' : ''}" data-t="${t}">${t}</span>`).join('')
+}
+$('seg').addEventListener('click', (e) => {
+  const s = e.target.closest('[data-t]')
+  if (!s) return
+  curType = s.dataset.t
+  renderSeg()
+  const p = PROVIDERS[cur]
+  $('baseUrl').value = p.url[curType] || p.url[p.types[0]] || ''
+  hideOk()
+})
+
+/* ===== 厂商下拉 ===== */
+function renderPvDrop() {
+  $('pvDrop').innerHTML = Object.entries(PROVIDERS).map(([id, p]) =>
+    `<div class="custom-option${id === cur ? ' active' : ''}" data-pv="${id}">
+       <span class="ol"><span class="mc" style="background:${p.dot}"></span><span>${p.label}</span></span>
+       <span class="sv" style="visibility:${id === cur ? 'visible' : 'hidden'}">${CK}</span>
+     </div>`).join('')
+}
+$('pvTrig').addEventListener('click', (e) => { e.stopPropagation(); renderPvDrop(); toggle('pvDrop') })
+$('pvDrop').addEventListener('click', (e) => {
+  const o = e.target.closest('[data-pv]')
+  if (!o) return
+  cur = o.dataset.pv
+  applyVendor()
+  close('pvDrop')
+})
+
+/* ===== 型号下拉（预设 + 自定义档互转） ===== */
+function renderMdDrop() {
+  const ms = PROVIDERS[cur].models
+  $('mdDrop').innerHTML = ms.map(m =>
+    `<div class="custom-option${m === modelName && !modelCustom ? ' active' : ''}" data-md="${m}">
+       <span class="ol"><span class="mono-sm">${m}</span></span>
+       <span class="sv" style="visibility:${m === modelName && !modelCustom ? 'visible' : 'hidden'}">${CK}</span>
+     </div>`).join('') +
+    `<div class="custom-option opt-custom" data-mdcustom="1">
+       <span class="ol"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/><path d="m14.5 5.5 4 4"/></svg><span>自定义模型…</span></span>
+     </div>`
+}
+$('mdTrig').addEventListener('click', (e) => { e.stopPropagation(); renderMdDrop(); toggle('mdDrop') })
+$('mdDrop').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-mdcustom]')
+  if (c) {
+    modelCustom = true
+    syncModelFace()
+    close('mdDrop')
+    $('mdInput').focus()
+    $('mdInput').select()
+    return
+  }
+  const o = e.target.closest('[data-md]')
+  if (!o) return
+  modelCustom = false
+  modelName = o.dataset.md
+  syncModelFace()
+  close('mdDrop')
+  hideOk()
+})
+/* 自定义档：右上 ▾ 回拉预设列表；Esc 也可 */
+$('mdBack').addEventListener('click', (e) => {
+  e.stopPropagation()
+  renderMdDrop()
+  toggle('mdDrop')
+})
+$('mdInput').addEventListener('input', () => { modelName = $('mdInput').value; hideOk() })
+$('mdInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { renderMdDrop(); toggle('mdDrop') } })
+
+/* ===== 下拉开关 + 外点收起 ===== */
+function toggle(id) {
+  const d = $(id)
+  d.style.display = d.style.display === 'none' ? 'flex' : 'none'
+}
+function close(id) { $(id).style.display = 'none' }
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#pv')) close('pvDrop')
+  if (!e.target.closest('#md')) close('mdDrop')
+})
+
+/* ===== 密钥显隐 ===== */
+$('eye').addEventListener('click', () => {
+  const k = $('key')
+  k.type = k.type === 'password' ? 'text' : 'password'
+})
+
+/* ===== 成功横幅：改动字段即撤下 ===== */
+function hideOk() {
+  if (saved) return // 已定稿（开始使用/跳过）后不再撤
+  $('okline').className = 'okline'
+}
+$('key').addEventListener('input', hideOk)
+$('baseUrl').addEventListener('input', hideOk)
+
+/* ===== 测连（模拟恒成功；真实实现走 POST /api/providers/test） ===== */
+$('cta').addEventListener('click', () => {
+  if (saved) { showToast(); return }
+  if (busy) return
+  busy = true
+  const ico = $('ctaIco')
+  ico.classList.add('spin')
+  $('cta').disabled = true
+  $('ctaText').textContent = '正在连接 ' + PROVIDERS[cur].label + ' …'
+  setTimeout(() => {
+    busy = false
+    saved = true
+    ico.classList.remove('spin')
+    ico.outerHTML = CK
+    $('cta').disabled = false
+    $('ctaText').textContent = '开始使用'
+    const ms = 160 + Math.floor(Math.random() * 220)
+    $('okText').textContent = '连接成功'
+    $('okLat').textContent = ms + 'ms'
+    $('okline').className = 'okline show'
+    $('appMock').classList.add('st-ok')
+    $('skipBtn').style.display = 'none'
+  }, 1400)
+})
+function showToast() {
+  $('endToast').className = 'end-toast show'
+  setTimeout(() => { $('endToast').className = 'end-toast' }, 2600)
+}
+$('skipBtn').addEventListener('click', () => {
+  saved = true
+  $('appMock').classList.add('st-ok')
+  $('skipBtn').style.display = 'none'
+  const ol = $('okline')
+  ol.className = 'okline show warn'
+  $('okText').textContent = '已跳过 · 设置 → 模型 随时可配'
+  $('okLat').textContent = ''
+  $('ctaText').textContent = '开始使用'
+  $('ctaIco').outerHTML = CK
+})
+
+/* ===== 回车测连（三个输入框） ===== */
+for (const id of ['key', 'mdInput', 'baseUrl']) {
+  $(id).addEventListener('keyup', (e) => { if (e.key === 'Enter') $('cta').click() })
+}
+
+applyVendor()
+</script>
+</body>
+</html>

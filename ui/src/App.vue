@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import SidebarArea from '@/components/SidebarArea.vue'
 import ChatArea from '@/components/ChatArea.vue'
 import ChatTerminal from '@/components/ChatTerminal.vue'
@@ -20,12 +21,15 @@ import { initTheme } from '@/composables/theme'
 import { initChatView, useChatView } from '@/composables/chatView'
 import { initSessionGroupMode } from '@/composables/sessionGroupMode'
 import { startNotifyOpenListener } from '@/utils/desktopNotify'
+import { startUpdateListener } from '@/utils/desktopUpdate'
+import OnboardingWizard from '@/components/OnboardingWizard.vue'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useConfigStore } from '@/stores/config'
 import { useSessionStore } from '@/stores/session'
 import { useSchedulesStore } from '@/stores/schedules'
 import { useSettingsStore } from '@/stores/settings'
 import { usePreviewStore } from '@/stores/preview'
+import { useUiStore } from '@/stores/ui'
 
 /** 设置模式：侧栏切菜单 + 会话区域渲染设置页（stores/settings.ts）；tab = 全局搜索技能项等 deep-link 目标页 */
 const settings = useSettingsStore()
@@ -40,11 +44,16 @@ const schedStore = useSchedulesStore()
 /** 聊天位文件预览：有签即占住聊天区位置（FileTabsView），签全关回到聊天 */
 const preview = usePreviewStore()
 
+/** 首启向导（品牌主视觉版）：模型未配置时全屏拉起；跳过落 sessionStorage 本会话不再弹 */
+const showOnboarding = ref(false)
+const { t } = useI18n()
+
 onMounted(async () => {
   initTheme()
   initChatView()
   initSessionGroupMode()
   startNotifyOpenListener() // 桌面壳：系统通知点击 → 拉起窗口跳对应会话
+  startUpdateListener() // 桌面壳：启动检查命中新版本 → toast 引导去 设置→关于
 
   const config = useConfigStore()
   const sessionStore = useSessionStore()
@@ -58,13 +67,28 @@ onMounted(async () => {
     if (first) sessionStore.switchTo(first.id)
   }
 
-  // 旧版 checkModelConfigured：模型未配置 → 自动进入设置模式引导
-  if (!config.modelReady) settings.show()
+  // 首启向导：模型未配置 → 品牌主视觉向导（本会话跳过则不再弹，直接落欢迎态）
+  if (!config.modelReady) {
+    if (sessionStorage.getItem('qualia.onboardSkip') !== '1') showOnboarding.value = true
+  }
 })
+
+function onOnboardDone() {
+  showOnboarding.value = false
+  useUiStore().toast('success', t('ob.doneToast'))
+}
+function onOnboardSkip() {
+  showOnboarding.value = false
+  sessionStorage.setItem('qualia.onboardSkip', '1')
+  useUiStore().toast('info', t('ob.skipToast'), 6000)
+}
 </script>
 
 <template>
   <div class="app">
+    <!-- 首启向导：模型未配置时全屏拉起（品牌主视觉版，跳过落 sessionStorage 本会话不再弹） -->
+    <OnboardingWizard v-if="showOnboarding" @done="onOnboardDone" @skip="onOnboardSkip" />
+
     <!-- 侧栏（会话库 ⇄ 设置菜单双模式 + 底部入口行）；设置 deep-link（全局搜索技能项 → 技能页）经 settings.show(tab) -->
     <SidebarArea />
 

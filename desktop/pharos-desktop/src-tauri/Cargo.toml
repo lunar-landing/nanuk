@@ -10,6 +10,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
+# 应用内在线更新：检查 Gitee 更新清单 → 下载签名安装包 → 静默升级（ed25519 验签在插件内）
+tauri-plugin-updater = "2"
+serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread"] }
 nanook = { path = "../../.." }
 

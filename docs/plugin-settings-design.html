@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>插件页界面设计 · Nanook 设置改版提案</title>
+<style>
+  :root {
+    --bg-app: #12151c;
+    --bg-panel: #171b24;
+    --bg-chip: #1e2330;
+    --bg-pop: #12151c;
+    --hair: rgba(255,255,255,.07);
+    --hair-strong: rgba(255,255,255,.12);
+    --txt: #e8ecf4;
+    --txt-2: #9aa4b8;
+    --txt-3: #626b7e;
+    --green: #4aad80;
+    --green-2: #4ade80;
+    --blue: #5aa2ff;
+    --amber: #e8b84a;
+    --red: #e86a6a;
+    --purple: #a78bfa;
+    --radius: 10px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #0b0d13;
+    color: var(--txt);
+    font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 22px 16px 60px;
+  }
+  .frame-note { max-width: 1120px; width: 100%; color: var(--txt-3); font-size: 12.5px; margin-bottom: 12px; display:flex; gap: 14px; flex-wrap: wrap; align-items: baseline; }
+  .frame-note b { color: var(--txt-2); font-weight: 600; }
+  .frame-note .tag { font-size: 11px; padding: 2px 10px; border: 1px solid var(--hair-strong); border-radius: 99px; }
+
+  /* ══ 应用壳：settings-view 整栏覆盖 ══ */
+  .app {
+    max-width: 1120px; width: 100%; height: 780px;
+    background: var(--bg-app);
+    border: 1px solid var(--hair-strong);
+    border-radius: 12px;
+    display: flex;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  /* 左侧设置菜单 */
+  .smenu {
+    width: 208px; flex-shrink: 0;
+    border-right: 1px solid var(--hair);
+    padding: 14px 10px;
+    display: flex; flex-direction: column; gap: 2px;
+    overflow-y: auto;
+  }
+  .smenu .back {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--txt-2); font-size: 13px;
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; margin-bottom: 8px;
+  }
+  .smenu .back:hover { background: var(--bg-chip); color: var(--txt); }
+  .sm-group { font-size: 11px; color: var(--txt-3); padding: 12px 10px 5px; letter-spacing: 1px; }
+  .sm-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 10px; border-radius: 8px;
+    color: var(--txt-2); font-size: 13px; cursor: pointer;
+    border: none; background: none; font-family: inherit; text-align: left; width: 100%;
+    transition: background .15s, color .15s;
+  }
+  .sm-item:hover { background: var(--bg-chip); color: var(--txt); }
+  .sm-item.on { background: rgba(74,173,128,.12); color: var(--green-2); }
+  .sm-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .sm-item .cnt { margin-left: auto; font-size: 11px; color: var(--txt-3); }
+
+  /* 右侧内容 */
+  .sbody { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .shead { padding: 20px 26px 14px; border-bottom: 1px solid var(--hair); }
+  .shead h1 { font-size: 20px; font-weight: 700; }
+  .shead p { color: var(--txt-2); font-size: 13px; margin-top: 4px; }
+  .scontent { flex: 1; overflow-y: auto; padding: 18px 26px 30px; }
+
+  /* ══ 插件页内容 ══ */
+  .pzone { margin-bottom: 24px; }
+  .pzone-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .pzone-head h2 { font-size: 14.5px; font-weight: 700; }
+  .pzone-head .zh-sub { color: var(--txt-3); font-size: 12px; }
+  .pzone-head .add-btn {
+    margin-left: auto; font-size: 12px; color: var(--green-2);
+    background: rgba(74,173,128,.1); border: 1px solid rgba(74,173,128,.3);
+    padding: 4px 14px; border-radius: 8px; cursor: pointer; font-family: inherit;
+  }
+
+  .pcard {
+    background: var(--bg-panel);
+    border: 1px solid var(--hair);
+    border-radius: var(--radius);
+    margin-bottom: 8px;
+    transition: border-color .15s;
+  }
+  .pcard:hover { border-color: var(--hair-strong); }
+  .pcard.off { opacity: .55; }
+  .prow { display: flex; align-items: center; gap: 13px; padding: 13px 16px; }
+  .pico {
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pico svg { width: 19px; height: 19px; }
+  .pico.mat  { background: rgba(90,162,255,.14); color: var(--blue); }
+  .pico.mem  { background: rgba(232,184,74,.14); color: var(--amber); }
+  .pico.skl  { background: rgba(167,139,250,.14); color: var(--purple); }
+  .pico.core { background: rgba(154,164,184,.12); color: var(--txt-2); }
+  .pico.mcp  { background: rgba(74,173,128,.13); color: var(--green-2); }
+  .pico.pkg  { background: var(--bg-chip); color: var(--txt-3); }
+  .pmain { flex: 1; min-width: 0; }
+  .pname { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .pname .chip {
+    font-size: 10.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px;
+    background: var(--bg-chip); color: var(--txt-2);
+  }
+  .pname .chip.builtin { background: rgba(74,173,128,.13); color: var(--green-2); }
+  .pname .chip.warn { background: rgba(232,106,106,.12); color: var(--red); }
+  .pdesc { font-size: 12px; color: var(--txt-3); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pactions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+  /* 开关 */
+  .sw {
+    width: 34px; height: 19px; border-radius: 99px; background: #2a3040;
+    position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; border: none;
+  }
+  .sw::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 15px; height: 15px; border-radius: 50%; background: #8b94a8;
+    transition: transform .2s, background .2s;
+  }
+  .sw.on { background: rgba(74,173,128,.35); }
+  .sw.on::after { transform: translateX(15px); background: var(--green-2); }
+
+  /* 详情按钮 + 展开 */
+  .detail-btn {
+    font-size: 12px; color: var(--txt-2); background: none; border: 1px solid var(--hair-strong);
+    padding: 4px 12px; border-radius: 7px; cursor: pointer; font-family: inherit;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .detail-btn:hover { color: var(--green-2); border-color: rgba(74,173,128,.4); }
+  .pexpand { display: none; border-top: 1px solid var(--hair); padding: 6px 16px 12px; }
+  .pexpand.show { display: block; }
+  .tool-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 10px; border-radius: 7px; font-size: 12.5px;
+  }
+  .tool-row:hover { background: var(--bg-chip); }
+  .tool-row .tname { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; color: var(--txt); width: 170px; flex-shrink: 0; }
+  .tool-row .tdesc { color: var(--txt-3); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tool-row.locked { opacity: .6; }
+  .lock-tag { font-size: 10px; color: var(--txt-3); border: 1px solid var(--hair-strong); padding: 0 7px; border-radius: 99px; }
+
+  /* 详情嵌入面板（技能/记忆视图简化版） */
+  .embed {
+    display: none; border-top: 1px solid var(--hair);
+    background: #10131a; border-radius: 0 0 var(--radius) var(--radius);
+    padding: 14px 16px 16px;
+  }
+  .embed.show { display: block; animation: fadein .2s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; } }
+  .embed-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .embed-head .et { font-size: 13px; font-weight: 700; }
+  .embed-head .esearch {
+    margin-left: auto; background: var(--bg-chip); border: 1px solid var(--hair);
+    border-radius: 7px; padding: 4px 12px; font-size: 12px; color: var(--txt-3); width: 180px;
+  }
+  .srow {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg-panel); border: 1px solid var(--hair);
+    border-radius: 8px; padding: 9px 12px; margin-bottom: 6px; font-size: 12.5px;
+  }
+  .srow .sic { width: 28px; height: 28px; border-radius: 7px; background: var(--bg-chip); display: flex; align-items: center; justify-content: center; color: var(--txt-2); font-size: 12px; flex-shrink: 0; }
+  .srow .sn { font-weight: 600; }
+  .srow .sd { color: var(--txt-3); font-size: 11.5px; }
+  .srow .sactions { margin-left: auto; display: flex; gap: 6px; }
+  .mini-btn { font-size: 11px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--hair-strong); background: none; color: var(--txt-2); cursor: pointer; font-family: inherit; }
+  .mini-btn.green { color: var(--green-2); border-color: rgba(74,173,128,.4); background: rgba(74,173,128,.1); }
+
+  /* MCP 卡 */
+  .mcp-meta { display: flex; gap: 6px; margin-top: 3px; }
+  .mcp-tag { font-size: 10px; padding: 1px 8px; border-radius: 99px; background: var(--bg-chip); color: var(--txt-2); }
+  .mcp-tag.t { color: var(--green-2); background: rgba(74,173,128,.1); }
+
+  /* 插件包空态 */
+  .pkg-empty {
+    border: 1px dashed var(--hair-strong); border-radius: var(--radius);
+    padding: 26px 20px; text-align: center; color: var(--txt-3); font-size: 12.5px;
+  }
+  .pkg-empty .big { font-size: 13px; color: var(--txt-2); margin-bottom: 4px; }
+  .pkg-empty .market-btn {
+    margin-top: 10px; font-size: 12px; color: var(--green-2);
+    background: rgba(74,173,128,.1); border: 1px solid rgba(74,173,128,.3);
+    padding: 5px 18px; border-radius: 8px; cursor: pointer; font-family: inherit;
+  }
+
+  /* 其他页签占位 */
+  .placeholder { color: var(--txt-3); font-size: 13px; padding: 40px 0; text-align: center; }
+
+  /* 标注 */
+  .anno {
+    position: relative; font-size: 11px; color: var(--amber);
+  }
+  .anno::before { content: "①"; }
+  .anno.b::before { content: "②"; }
+  .anno.c::before { content: "③"; }
+  .legend {
+    max-width: 1120px; width: 100%; margin-top: 16px;
+    background: var(--bg-panel); border: 1px solid var(--hair); border-radius: 10px;
+    padding: 14px 18px; font-size: 12.5px; color: var(--txt-2);
+  }
+  .legend b { color: var(--amber); font-weight: 700; }
+  .legend .l-row { display: flex; gap: 8px; margin-top: 4px; }
+  .legend .map { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; color: var(--txt-3); }
+</style>
+</head>
+<body>
+
+<div class="frame-note">
+  <b>插件页 · 界面设计稿</b>
+  <span class="tag">设置页签 10 → 7</span>
+  <span class="tag">可交互：开关 / 展开 / 详情嵌入</span>
+  <span class="tag">仿现役壳 · 夜间主题</span>
+</div>
+
+<div class="app">
+  <!-- 左侧设置菜单 -->
+  <nav class="smenu">
+    <div class="back">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
+      返回会话
+    </div>
+    <div class="sm-group">服务</div>
+    <button class="sm-item" onclick="goTab('models')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg>
+      模型
+    </button>
+    <button class="sm-item on" onclick="goTab('plugins')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 6 13.5h5.5L10 20.5 18 10h-5.5l1-6.5z"/></svg>
+      插件
+      <span class="cnt">4 类</span>
+    </button>
+    <button class="sm-item" onclick="goTab('system')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.3" cy="7.3" r="2.9"/><path d="M10.5 7.3h9.2M4.5 16.7h6.5"/><circle cx="16.7" cy="16.7" r="2.9"/></svg>
+      系统
+    </button>
+    <div class="sm-group">其他</div>
+    <button class="sm-item" onclick="goTab('notify')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      通知
+    </button>
+    <button class="sm-item" onclick="goTab('archive')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="4.5" rx="1.5"/><path d="M5 8.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><path d="M10 12h4"/></svg>
+      归档
+    </button>
+    <button class="sm-item" onclick="goTab('personalize')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c-4.8 0-8.6 3.5-8.6 7.9 0 4.5 3.6 7.6 8.2 7.6 1.3 0 2.2-.9 2.2-2 0-.7-.4-1.2-.8-1.7-.2-.3-.4-.6-.4-.9 0-.8.7-1.4 1.5-1.4h1.7c2.4 0 4.7-1.5 4.7-4.2 0-3.4-3.4-5.3-8.5-5.3z"/><path d="M8 8.2h.01M12 6.8h.01M16 8.2h.01M6.8 12h.01"/></svg>
+      个性
+    </button>
+    <button class="sm-item" onclick="goTab('about')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v4M12 8h.01"/></svg>
+      关于
+    </button>
+    <div class="sm-group" style="margin-top:auto; padding-top:20px">
+      <span class="anno">页签收拢：工具/技能/记忆/MCP 四项退役，入口全部并入「插件」</span>
+    </div>
+  </nav>
+
+  <!-- 右侧内容 -->
+  <div class="sbody">
+    <div class="shead" id="page-head">
+      <h1>插件</h1>
+      <p>给模型加能力的每一件东西——内置能力、连接器、插件包。关掉即整体移出模型的工具集。</p>
+    </div>
+    <div class="scontent" id="page-body">
+
+      <!-- ① 内置插件 -->
+      <div class="pzone">
+        <div class="pzone-head"><h2>内置</h2><span class="zh-sub">随应用发行的能力包</span></div>
+
+        <!-- 资料 -->
+        <div class="pcard" id="card-mat">
+          <div class="prow">
+            <div class="pico mat">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12M19.5 6v12M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8M4.5 18c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></svg>
+            </div>
+            <div class="pmain">
+              <div class="pname">资料库 <span class="chip builtin">内置</span><span class="chip">7 个工具</span></div>
+              <div class="pdesc">知识库的目录、检索与读写——会话里"查资料、存资料"背后的能力</div>
+            </div>
+            <div class="pactions">
+              <button class="detail-btn" onclick="jumpExternal('mat')">打开资料中心 ↗</button>
+              <button class="sw on" onclick="toggleSw(this, 'card-mat')"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 记忆 -->
+        <div class="pcard" id="card-mem">
+          <div class="prow">
+            <div class="pico mem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5 6 13.5h5.5L10 20.5 18 10h-5.5l1-6.5z"/></svg>
+            </div>
+            <div class="pmain">
+              <div class="pname">长期记忆 <span class="chip builtin">内置</span><span class="chip">4 个工具</span><span class="chip">3 条记忆</span></div>
+              <div class="pdesc">跨会话记住偏好与事实——"记住我喜欢简洁回答"背后的能力</div>
+            </div>
+            <div class="pactions">
+              <button class="detail-btn" onclick="toggleEmbed('embed-mem', this)">详情</button>
+              <button class="sw on" onclick="toggleSw(this, 'card-mem')"></button>
+            </div>
+          </div>
+          <div class="embed" id="embed-mem">
+            <div class="embed-head"><span class="et">长期记忆</span><span class="esearch">搜索记忆…</span></div>
+            <div class="srow"><div class="sic">★</div><div><div class="sn">回答风格偏好</div><div class="sd">用户喜欢连贯散文，不要列表堆叠</div></div><div class="sactions"><button class="mini-btn">编辑</button><button class="mini-btn">删除</button></div></div>
+            <div class="srow"><div class="sic">★</div><div><div class="sn">项目结构</div><div class="sd">qualia-rs = Rust 引擎 + ui/ (Vue 3) + desktop/ (Tauri)</div></div><div class="sactions"><button class="mini-btn">编辑</button><button class="mini-btn">删除</button></div></div>
+            <div class="srow"><div class="sic">★</div><div><div class="sn">验证习惯</div><div class="sd">改动后真重启 + curl 探活 + served hash 判新旧</div></div><div class="sactions"><button class="mini-btn">编辑</button><button class="mini-btn">删除</button></div></div>
+          </div>
+        </div>
+
+        <!-- 技能 -->
+        <div class="pcard" id="card-skl">
+          <div class="prow">
+            <div class="pico skl">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 0 0-4 4c0 1.4.7 2.6 1.8 3.3-.5 1.5-1.6 2.7-3 3.4 1.4.8 3.2.8 4.6.1A4 4 0 1 0 12 4z"/><circle cx="16.5" cy="8.5" r="1.2"/><path d="M4 19.5h16"/></svg>
+            </div>
+            <div class="pmain">
+              <div class="pname">技能 <span class="chip builtin">内置</span><span class="chip">4 个工具</span><span class="chip">已装 3 个</span></div>
+              <div class="pdesc">技能市场与加载器——未装技能时加载器自动移出模型工具集（现有机制不变）</div>
+            </div>
+            <div class="pactions">
+              <button class="detail-btn" onclick="toggleEmbed('embed-skl', this)">详情</button>
+              <button class="sw on" onclick="toggleSw(this, 'card-skl')"></button>
+            </div>
+          </div>
+          <div class="embed" id="embed-skl">
+            <div class="embed-head"><span class="et">技能</span><span class="esearch">搜索技能…</span><button class="mini-btn green">浏览市场</button></div>
+            <div class="srow"><div class="sic">ip</div><div><div class="sn">ip-as-logo</div><div class="sd">把任意 IP 形象做成多尺寸 logo 套件</div></div><div class="sactions"><button class="mini-btn">禁用</button><button class="mini-btn">卸载</button></div></div>
+            <div class="srow"><div class="sic">doc</div><div><div class="sn">gen-docx</div><div class="sd">从会话产出物生成 Word 文档</div></div><div class="sactions"><button class="mini-btn">禁用</button><button class="mini-btn">卸载</button></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 核心能力 -->
+      <div class="pzone">
+        <div class="pzone-head"><h2>核心</h2><span class="zh-sub">随引擎发行的基础能力，默认全开 <span class="anno b" title="">细粒度开关保留给 bash 这类危险项</span></span></div>
+
+        <div class="pcard">
+          <div class="prow">
+            <div class="pico core">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+            </div>
+            <div class="pmain">
+              <div class="pname">文件 <span class="chip">7 个工具</span></div>
+              <div class="pdesc">读写编辑搜索执行——工作区内的一切文件操作</div>
+            </div>
+            <div class="pactions">
+              <button class="detail-btn" onclick="toggleExpand('exp-file', this)">展开</button>
+              <span class="lock-tag" title="核心能力不可整组关闭">锁定</span>
+            </div>
+          </div>
+          <div class="pexpand" id="exp-file">
+            <div class="tool-row"><span class="tname">read</span><span class="tdesc">读取文件内容</span><span class="lock-tag">锁定</span></div>
+            <div class="tool-row"><span class="tname">write</span><span class="tdesc">写入文件</span><span class="lock-tag">锁定</span></div>
+            <div class="tool-row"><span class="tname">edit</span><span class="tdesc">编辑替换</span><span class="lock-tag">锁定</span></div>
+            <div class="tool-row"><span class="tname">glob</span><span class="tdesc">路径匹配</span><span class="lock-tag">锁定</span></div>
+            <div class="tool-row"><span class="tname">grep</span><span class="tdesc">内容检索</span><span class="lock-tag">锁定</span></div>
+            <div class="tool-row"><span class="tname">delete</span><span class="tdesc">删除文件</span><span class="lock-tag">锁定</span></div>
+            <div class="tool-row"><span class="tname">bash</span><span class="tdesc">执行命令（越界审批）</span><button class="sw on" onclick="event.stopPropagation(); this.classList.toggle('on')"></button></div>
+          </div>
+        </div>
+
+        <div class="pcard">
+          <div class="prow">
+            <div class="pico core">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.3 3.8 5.2 3.8 8.5s-1.3 6.2-3.8 8.5c-2.5-2.3-3.8-5.2-3.8-8.5s1.3-6.2 3.8-8.5z"/></svg>
+            </div>
+            <div class="pmain">
+              <div class="pname">网络 <span class="chip">3 个工具</span></div>
+              <div class="pdesc">抓取、搜索、HTTP——web_search 已是五引擎合一</div>
+            </div>
+            <div class="pactions">
+              <button class="detail-btn" onclick="toggleExpand('exp-net', this)">展开</button>
+              <span class="lock-tag">锁定</span>
+            </div>
+          </div>
+          <div class="pexpand" id="exp-net">
+            <div class="tool-row"><span class="tname">web_fetch</span><span class="tdesc">抓取网页转纯文本</span><span class="lock-tag">锁定</span></div>
+            <div class="tool-row"><span class="tname">web_search</span><span class="tdesc">多引擎搜索（auto 链式回退）</span><span class="lock-tag">锁定</span></div>
+            <div class="tool-row"><span class="tname">http_request</span><span class="tdesc">发送 HTTP 请求</span><span class="lock-tag">锁定</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ③ 连接器 -->
+      <div class="pzone">
+        <div class="pzone-head"><h2>连接器</h2><span class="zh-sub">MCP 服务器，每个是一条连接 <span class="anno c">原「MCP」页签整页并入</span></span><button class="add-btn">＋ 添加连接器</button></div>
+
+        <div class="pcard" id="card-mcp1">
+          <div class="prow">
+            <div class="pico mcp">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4" width="15" height="6.5" rx="2"/><rect x="4.5" y="13.5" width="15" height="6.5" rx="2"/><path d="M7.5 7.25h.01M7.5 16.75h.01"/></svg>
+            </div>
+            <div class="pmain">
+              <div class="pname">context7 <span class="chip">连接器</span></div>
+              <div class="mcp-meta"><span class="mcp-tag t">streamable-http</span><span class="mcp-tag">12 个工具</span><span class="mcp-tag">已连接</span></div>
+            </div>
+            <div class="pactions">
+              <button class="detail-btn">编辑</button>
+              <button class="sw on" onclick="toggleSw(this, 'card-mcp1')"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pcard off" id="card-mcp2">
+          <div class="prow">
+            <div class="pico mcp">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4" width="15" height="6.5" rx="2"/><rect x="4.5" y="13.5" width="15" height="6.5" rx="2"/><path d="M7.5 7.25h.01M7.5 16.75h.01"/></svg>
+            </div>
+            <div class="pmain">
+              <div class="pname">playwright <span class="chip">连接器</span></div>
+              <div class="mcp-meta"><span class="mcp-tag">stdio</span><span class="mcp-tag">25 个工具</span><span class="mcp-tag">已断开</span></div>
+            </div>
+            <div class="pactions">
+              <button class="detail-btn">编辑</button>
+              <button class="sw" onclick="toggleSw(this, 'card-mcp2')"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ④ 插件包 -->
+      <div class="pzone">
+        <div class="pzone-head"><h2>插件包</h2><span class="zh-sub">第三方声明式能力包（v1：清单 + MCP 连接 + 技能，不含任意可执行代码）</span></div>
+        <div class="pkg-empty">
+          <div class="big">还没有安装任何插件包</div>
+          插件包从市场或本地 .zip 安装，声明式装入——不带任意可执行代码
+          <div><button class="market-btn">浏览插件市场</button></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <b>①②③</b> 设计拍板点标注 · 本稿包含的默认口径：
+  <div class="l-row"><b>①</b> 页签 10→7：工具/技能/记忆/MCP 四页签退役并入「插件」；cmdk 旧 deep-link（tools/mcp/skills/memory）重定向到 plugins 锚点，外部入口不断链。</div>
+  <div class="l-row"><b>②</b> 核心能力锁定整组开关，只保留 bash 级细粒度；内置/连接器/插件包均可整组开关（关=整组工具移出模型工具集，复用现有 disabledTools 注入链）。</div>
+  <div class="l-row"><b>③</b> MCP 原页签的编辑/传输/工具清单语义原样平移成连接器卡；「技能」「记忆」的详情=在插件卡内嵌现有视图（本稿为简化示意，实现直接复用 SkillsView/MemoryView）。</div>
+  <div class="l-row"><b>默认值</b> 升级后全部插件默认开启、行为不变；术语「工具页」退役改叫「插件」；插件包区先空态占位，装载器随插件机制另行拍板。</div>
+</div>
+
+<script>
+function toggleSw(el, cardId) {
+  el.classList.toggle('on');
+  const card = document.getElementById(cardId);
+  if (card) card.classList.toggle('off', !el.classList.contains('on'));
+}
+function toggleExpand(id, btn) {
+  const el = document.getElementById(id);
+  const show = !el.classList.contains('show');
+  el.classList.toggle('show', show);
+  btn.textContent = show ? '收起' : '展开';
+}
+function toggleEmbed(id, btn) {
+  const el = document.getElementById(id);
+  const show = !el.classList.contains('show');
+  document.querySelectorAll('.embed').forEach(e => { if (e.id !== id) e.classList.remove('show'); });
+  el.classList.toggle('show', show);
+  btn.textContent = show ? '收起' : '详情';
+}
+function jumpExternal(which) {
+  const head = document.getElementById('page-head');
+  head.querySelector('p').textContent = '「打开资料中心」在实际实现中=关闭设置、切到主区资料中心视图（materials.openView），与现有资料入口同一通道。';
+}
+function goTab(tab) {
+  document.querySelectorAll('.sm-item').forEach(b => b.classList.remove('on'));
+  event.currentTarget.classList.add('on');
+  const body = document.getElementById('page-body');
+  const head = document.getElementById('page-head');
+  const names = { models: '模型', system: '系统', notify: '通知', archive: '归档', personalize: '个性', about: '关于' };
+  if (tab === 'plugins') {
+    location.reload();
+    return;
+  }
+  head.querySelector('h1').textContent = names[tab];
+  body.innerHTML = '<div class="placeholder">（' + names[tab] + ' 页签内容不变，本稿只设计「插件」页）</div>';
+}
+</script>
+</body>
+</html>

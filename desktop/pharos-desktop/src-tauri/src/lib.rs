@@ -79,7 +79,8 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![set_shell_theme, notify_task_complete, notify_diag])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![set_shell_theme, notify_task_complete, notify_diag, update_check, update_install])
         .setup(move |app| {
             // 未打包 exe 弹 Windows Toast 的身份登记（HKCU AUMID + DisplayName/IconUri），幂等
             #[cfg(windows)]
@@ -161,10 +162,84 @@ pub fn run() {
             // 第二实例唤醒监听（命名事件置位 → 显示主窗口）
             let _ = APP.set(app.handle().clone());
             spawn_show_event_thread();
+
+            // 启动后台检查更新：等页面加载稳了（3s）再查 Gitee 更新清单，
+            // 命中新版本推 nanook-update-available 事件，由 ui 弹提示（失败静默，不打扰启动）
+            let upd_app = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                if let Some(info) = run_update_check(&upd_app) {
+                    use tauri::Emitter;
+                    let _ = upd_app.emit("nanook-update-available", info);
+                }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("Nanook 桌面启动失败");
+}
+
+/// 检查更新（同步封装）：命中新版本返回元信息供事件推送；网络失败/端点不可达一律静默 None
+fn run_update_check(app: &tauri::AppHandle) -> Option<serde_json::Value> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().ok()?;
+    let update = tauri::async_runtime::block_on(updater.check()).ok()??;
+    Some(serde_json::json!({
+        "version": update.version,
+        "notes": update.body.unwrap_or_default(),
+        "currentVersion": update.current_version,
+    }))
+}
+
+/// 设置→关于「检查更新」：命中返回 {version, notes, currentVersion}，无更新返回 null
+#[tauri::command]
+async fn update_check(app: tauri::AppHandle) -> Result<Option<serde_json::Value>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| format!("更新组件不可用：{e}"))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|e| format!("检查更新失败：{e}"))?;
+    Ok(update.map(|u| {
+        serde_json::json!({
+            "version": u.version,
+            "notes": u.body.unwrap_or_default(),
+            "currentVersion": u.current_version,
+        })
+    }))
+}
+
+/// 下载并安装更新：NSIS 安装包静默升级（ed25519 验签由插件执行），
+/// 进度经 nanook-update-progress 事件推给 ui；完成后拉起新版本并退出旧进程
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater().map_err(|e| format!("更新组件不可用：{e}"))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|e| format!("检查更新失败：{e}"))?
+        .ok_or_else(|| "当前已是最新版本".to_string())?;
+    let progress_app = app.clone();
+    // on_chunk 回调给的是每段增量，这里累加成累计字节数再推事件（ui 直接算百分比）
+    let downloaded = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let d2 = downloaded.clone();
+    update
+        .download_and_install(
+            move |chunk, total| {
+                use tauri::Emitter;
+                let cur = d2.fetch_add(chunk as u64, std::sync::atomic::Ordering::Relaxed) + chunk as u64;
+                let _ = progress_app.emit(
+                    "nanook-update-progress",
+                    serde_json::json!({ "downloaded": cur, "total": total }),
+                );
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| format!("安装更新失败：{e}"))?;
+    app.restart();
+    Ok(())
 }
 
 /// ui 切换主题时同步外壳：DWM 深浅模式 + WebView 底色 + Win11 标题栏染色

@@ -22,6 +22,24 @@ export function updateConfig(patch: AppConfigPatch): Promise<SaveConfigResult> {
   return http.put('/api/config', patch)
 }
 
+/** 首启向导测连结果：ok=false 时 error 为可行动的失败原因（后端已译为人类可读文案） */
+export interface TestProviderResult {
+  success: boolean
+  ok: boolean
+  latencyMs?: number
+  error?: string
+}
+
+/** 预配置测连（POST /api/providers/test）：GET {baseUrl}/models 验证密钥与接入点，不读不写全局配置 */
+export function testProvider(body: {
+  provider: string
+  baseUrl: string
+  apiKey: string
+  model: string
+}): Promise<TestProviderResult> {
+  return http.post('/api/providers/test', body)
+}
+
 export function getCurrentModel(): Promise<CurrentModel> {
   return http.get('/api/config/model')
 }

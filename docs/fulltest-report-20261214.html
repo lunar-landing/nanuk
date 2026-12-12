@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nanook 全量回归 · 问题清单 · 2026-12-14</title>
+<style>
+  :root {
+    --bg: #0f1218;
+    --card: #12151c;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #e6edf3;
+    --text-2: #9aa4b2;
+    --text-3: #6b7686;
+    --green: #4aad80;
+    --green-soft: rgba(74, 173, 128, 0.14);
+    --amber: #e8a33d;
+    --amber-soft: rgba(232, 163, 61, 0.14);
+    --blue: #5c9bff;
+    --blue-soft: rgba(92, 155, 255, 0.13);
+    --red: #e5695e;
+    --mono: Consolas, "JetBrains Mono", "Courier New", monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.65;
+    padding: 48px 24px 64px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+
+  .hero { margin-bottom: 28px; }
+  .hero h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.5px; }
+  .hero .sub { color: var(--text-2); font-size: 13px; margin-top: 6px; }
+  .hero .sub b { color: var(--text); font-weight: 600; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin: 20px 0 36px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat .n { font-size: 18px; font-weight: 700; color: var(--green); font-family: var(--mono); }
+  .stat .n.warn { color: var(--amber); }
+  .stat .l { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+
+  h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 34px 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h2 .cnt {
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--mono);
+    color: var(--amber);
+    background: var(--amber-soft);
+    border-radius: 10px;
+    padding: 1px 9px;
+  }
+  h2 .cnt.obs { color: var(--text-2); background: rgba(255, 255, 255, 0.06); }
+
+  .issue {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px 14px;
+    margin-bottom: 12px;
+  }
+  .issue.p2 { border-left: 3px solid var(--amber); }
+  .issue.p3 { border-left: 3px solid var(--blue); }
+  .issue.obs { border-left: 3px solid var(--text-3); opacity: 0.92; }
+
+  .issue .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    font-family: var(--mono);
+    border-radius: 6px;
+    padding: 2px 9px;
+    flex-shrink: 0;
+  }
+  .badge.p2 { color: var(--amber); background: var(--amber-soft); }
+  .badge.p3 { color: var(--blue); background: var(--blue-soft); }
+  .badge.obs { color: var(--text-2); background: rgba(255, 255, 255, 0.06); }
+  .issue .title { font-size: 14.5px; font-weight: 700; }
+  .issue .state {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-3);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 2px 10px;
+    flex-shrink: 0;
+  }
+  .issue dl { margin-top: 10px; display: grid; grid-template-columns: 64px 1fr; row-gap: 6px; column-gap: 12px; }
+  .issue dt { font-size: 12px; color: var(--text-3); flex-shrink: 0; padding-top: 1px; }
+  .issue dd { font-size: 13px; color: var(--text-2); min-width: 0; }
+  .issue dd b { color: var(--text); font-weight: 600; }
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: rgba(255, 255, 255, 0.055);
+    border-radius: 4px;
+    padding: 1px 6px;
+    color: var(--text);
+    word-break: break-all;
+  }
+  .issue dd.fix { color: var(--text); }
+  .issue dd.fix::before { content: "→ "; color: var(--green); font-weight: 700; }
+
+  .baseline {
+    margin-top: 36px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .baseline b { color: var(--green); font-weight: 600; }
+  .baseline .row { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+  .baseline .k { color: var(--text-3); flex-shrink: 0; width: 88px; }
+
+  .cta-note {
+    margin-top: 16px;
+    font-size: 12.5px;
+    color: var(--text-3);
+    text-align: center;
+  }
+  .cta-note code { color: var(--green); background: var(--green-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <h1>Nanook 全量回归 · 问题清单</h1>
+    <div class="sub">2026-12-14 · 授权指令「对所有功能进行全面测试」 · 测试版本 <b>v0.3.0</b>（构建 <b>index-5p3StBh-</b>）· 核心功能全绿，确认缺陷 <b>4</b> 项，低危观察 <b>4</b> 项</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="n">56</div><div class="l">API 断言矩阵<br>46 直接过 + 10 验尸定性</div></div>
+    <div class="stat"><div class="n">14/14</div><div class="l">真 LLM E2E<br>9090 实例·会话建自删</div></div>
+    <div class="stat"><div class="n">4/4</div><div class="l">四形态<br>serve·CLI·TUI·桌面</div></div>
+    <div class="stat"><div class="n warn">1/1</div><div class="l">lib 单测<br>集成套件断链(缺陷#1)</div></div>
+    <div class="stat"><div class="n warn">620</div><div class="l">i18n 键<br>死键 1(缺陷#4)</div></div>
+  </div>
+
+  <h2>确认缺陷 <span class="cnt" style="color:var(--green);background:var(--green-soft)">4 项 · 已全修复</span></h2>
+
+  <div class="issue p2">
+    <div class="head">
+      <span class="badge p2">P2-1</span>
+      <span class="title">测试套件断链：引旧 crate 名 qualia_code</span>
+      <span class="state" style="color:var(--green);border-style:solid;border-color:rgba(74,173,128,0.4);background:var(--green-soft)">已修复 · net_smoke 顺改五合一口径</span>
+    </div>
+    <dl>
+      <dt>位置</dt><dd><code>tests/bash_smoke.rs · net_smoke.rs · skills_probe.rs · mcp_client_test.rs · golden_parse.rs</code></dd>
+      <dt>症状</dt><dd>5 个集成测试文件仍引用改名前 crate 名 <code>qualia_code</code>，<code>cargo test</code> 整套集成测试编译不过（E0433，共 13 个测试函数无法运行）；12-08 首次发现，至今仍在。另 dev 档编译踩 dlltool 缺 as.exe 工具链坑（环境问题，与代码无关）。</dd>
+      <dt>修复</dt><dd class="fix">5 文件 <code>qualia_code</code> → <code>nanook</code>，回归 = cargo test 全绿。</dd>
+    </dl>
+  </div>
+
+  <div class="issue p3">
+    <div class="head">
+      <span class="badge p3">P3-2</span>
+      <span class="title">未知 API 路径落 SPA 回退，返回 200 + HTML</span>
+      <span class="state" style="color:var(--green);border-style:solid;border-color:rgba(74,173,128,0.4);background:var(--green-soft)">已修复 · api 前缀 404 JSON</span>
+    </div>
+    <dl>
+      <dt>位置</dt><dd><code>src/server/mod.rs:60</code> <code>serve_static</code></dd>
+      <dt>症状</dt><dd><code>GET /api/任意错误路径</code> 命中静态兜底路由，返回 <b>200 + index.html</b> 而非 404；前端调错接口拿到 HTML，报错被吞成解析失败。</dd>
+      <dt>修复</dt><dd class="fix"><code>serve_static</code> 对 <code>api/</code> 前缀直接回 404 JSON。</dd>
+    </dl>
+  </div>
+
+  <div class="issue p3">
+    <div class="head">
+      <span class="badge p3">P3-3</span>
+      <span class="title">truncate 越界返回 HTTP 500（应为 400）</span>
+      <span class="state" style="color:var(--green);border-style:solid;border-color:rgba(74,173,128,0.4);background:var(--green-soft)">已修复 · 越界 400·IO 仍 500</span>
+    </div>
+    <dl>
+      <dt>位置</dt><dd><code>src/server/api.rs</code> <code>truncate_messages</code></dd>
+      <dt>症状</dt><dd>空会话或用户消息序号越界时回 <b>500</b>（响应文案「用户消息序号越界（共 0 条）」本身清晰）——客户端参数错误属 400 语义，500 会污染错误监控。</dd>
+      <dt>修复</dt><dd class="fix">该分支 <code>internal()</code> 改 <code>bad()</code>，回归 = 越界请求回 400。</dd>
+    </dl>
+  </div>
+
+  <div class="issue p3">
+    <div class="head">
+      <span class="badge p3">P3-4</span>
+      <span class="title">i18n 死键 changes.read，审批卡渲染裸键名</span>
+      <span class="state" style="color:var(--green);border-style:solid;border-color:rgba(74,173,128,0.4);background:var(--green-soft)">已修复 · zh/en 补键·死键清零</span>
+    </div>
+    <dl>
+      <dt>位置</dt><dd><code>ui/src/components/ChatTerminal.vue:727</code> · <code>MessageItem.vue:399</code>；缺定义处 <code>ui/src/i18n/zh-CN.ts</code> + <code>en.ts</code> 的 <code>changes</code> 节</dd>
+      <dt>症状</dt><dd>审批卡只读操作分支 <code>t('changes.read')</code> 在 zh-CN / en 均无定义（只有 write/edit/delete），界面会把裸键名 <b>changes.read</b> 渲染给用户。</dd>
+      <dt>修复</dt><dd class="fix">zh-CN 衞 <code>read: '读取'</code>，en 衞 <code>read: 'Read'</code>。</dd>
+    </dl>
+  </div>
+
+  <h2>低危观察项 <span class="cnt obs">4 项 · 报备</span></h2>
+
+  <div class="issue obs">
+    <div class="head"><span class="badge obs">OBS-1</span><span class="title">幽灵会话容忍</span><span class="state">设计衍生·暂不动</span></div>
+    <dl>
+      <dt>说明</dt><dd>会话为懒持久化（create 不落盘，首条消息才落盘进列表）；未落盘的空会话调 archive / unarchive / delete 全部返回成功，不校验存在性。</dd>
+    </dl>
+  </div>
+
+  <div class="issue obs">
+    <div class="head"><span class="badge obs">OBS-2</span><span class="title">multipart 拒绝时连接重置</span><span class="state">健壮性·暂不动</span></div>
+    <dl>
+      <dt>说明</dt><dd>附件上传缺 sessionId 回 400 前未排干请求体，部分客户端表现为 ECONNRESET 而非读到 400（浏览器 FormData 正常路径不受影响）。</dd>
+    </dl>
+  </div>
+
+  <div class="issue obs">
+    <div class="head"><span class="badge obs">OBS-3</span><span class="title">未配置模型时聊天回「收到」占位</span><span class="state">产品行为·待拍板</span></div>
+    <dl>
+      <dt>说明</dt><dd>无密钥实例的聊天流正常收尾并回答「收到」，而非明确报「未配置模型」；是否改为显式提示待拍板。</dd>
+    </dl>
+  </div>
+
+  <div class="issue obs">
+    <div class="head"><span class="badge obs">OBS-4</span><span class="title">cron 仅支持 6 段 Spring 方言</span><span class="state">设计内·待拍板</span></div>
+    <dl>
+      <dt>说明</dt><dd>手填 5 段 Unix 式 cron（如 <code>0 12 * * *</code>）被拒，6 段（含秒）通过；UI 生成端一致、报错文案清晰，是否兼容 5 段待拍板。</dd>
+    </dl>
+  </div>
+
+  <div class="baseline">
+    <div class="row"><span class="k">测试残留</span><span><b>0</b>（真实实例 76 会话全为用户数据；E2E 会话建自删全链核验）</span></div>
+    <div class="row"><span class="k">进程基线</span><span>serve <b>53272:9090</b>（测试全程未动）· 桌面 <b>48396:7520</b>（已恢复，伺服新构建 index-5p3StBh-）</span></div>
+    <div class="row"><span class="k">环境清理</span><span>隔离探针实例、临时家目录、测试脚本目录全部已删</span></div>
+    <div class="row"><span class="k">定性方法</span><span>10 个矩阵 FAIL 逐项源码验尸：6 项为脚本契约误判（懒持久化 / cron 方言 / query 契约 / 图片回显 / breakdown 可选 / config files 需 path），4 项落入缺陷清单</span></div>
+  </div>
+
+  <div class="cta-note">批复编号即修（如 <code>修 1、4</code> / <code>全修</code>），落地后逐项回归并回报。</div>
+
+</div>
+</body>
+</html>

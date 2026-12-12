@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { getWorkspaceInfo } from '@/api/workspace'
+import { archiveWorkspace as apiArchiveWs, getWorkspaceInfo, unarchiveWorkspace as apiUnarchiveWs } from '@/api/workspace'
 import { listWorkspaceFiles } from '@/api/config'
 import { pathBaseName } from '@/utils/format'
 import { usePreviewStore } from '@/stores/preview'
@@ -40,6 +40,18 @@ export const useWorkspaceStore = defineStore('workspace', {
       this.recent = info.recent
       this.streaming = info.streaming
       return info
+    },
+
+    /** 归档项目：最近列表即时摘除；绑定会话的侧栏隐藏由 session store reloadAndPrune 同步 */
+    async archiveWorkspace(path: string) {
+      await apiArchiveWs(path)
+      await this.refresh()
+    },
+
+    /** 恢复已归档项目（设置 → 归档页）：回到最近列表 */
+    async restoreWorkspace(path: string) {
+      await apiUnarchiveWs(path)
+      await this.refresh()
     },
 
     /**

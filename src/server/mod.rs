@@ -60,6 +60,10 @@ async fn serve_index() -> Response {
 async fn serve_static(axum::extract::Path(path): axum::extract::Path<String>) -> Response {
     // 防穿越
     let rel = path.replace('\\', "/");
+    // API 前缀不回退 index：未知接口路径保持 404 语义（前端拿 HTML 当 JSON 解析会吞掉真实错误）
+    if rel == "api" || rel.starts_with("api/") {
+        return error_response(StatusCode::NOT_FOUND, "接口不存在", "NOT_FOUND");
+    }
     if rel.split('/').any(|s| s == "..") {
         return (StatusCode::BAD_REQUEST, "bad path").into_response();
     }
@@ -95,6 +99,9 @@ pub fn build_router() -> Router {
         .route("/api/chat/sessions/{id}/messages", get(api::get_messages))
         .route("/api/chat/sessions/{id}/bind", post(api::bind_session))
         .route("/api/chat/sessions/{id}/title", put(api::rename_session))
+        .route("/api/chat/sessions/{id}/archive", post(api::archive_session))
+        .route("/api/chat/sessions/{id}/unarchive", post(api::unarchive_session))
+        .route("/api/chat/archived", get(api::archived_list))
         .route("/api/chat/context", get(api::chat_context))
         .route("/api/chat/stats/tokens", get(api::chat_token_stats))
         .route("/api/chat/tools", get(api::chat_tools))
@@ -105,6 +112,7 @@ pub fn build_router() -> Router {
         .route("/api/chat/interact", post(api::chat_interact))
         // config
         .route("/api/config", get(api::get_config).put(api::put_config))
+        .route("/api/providers/test", post(api::test_provider))
         .route("/api/config/agent-md", get(api::get_agent_md).put(api::put_agent_md))
         .route("/api/config/model", get(api::get_model))
         .route("/api/config/mcp", get(api::get_mcp))
@@ -125,6 +133,8 @@ pub fn build_router() -> Router {
         .route("/api/workspace", get(api::workspace_info))
         .route("/api/workspace/browse", get(api::workspace_browse))
         .route("/api/workspace/switch", post(api::workspace_switch))
+        .route("/api/workspace/archive", post(api::archive_workspace))
+        .route("/api/workspace/unarchive", post(api::unarchive_workspace))
         // attachments
         .route("/api/attachments", post(api::upload_attachment))
         .route("/api/attachments/{sid}/file/{filename}", get(api::attachment_file))

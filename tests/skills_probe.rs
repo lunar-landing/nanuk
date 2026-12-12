@@ -21,7 +21,7 @@ async fn 技能_加载与脚本执行_全链路() {
     std::fs::write(dir.join("references").join("guide.md"), "探针附属文档内容").unwrap();
 
     // loader：临时技能目录需在全局 skills 根之下（loader 只扫全局目录），改用全局目录注入探针子目录
-    let skills_root = qualia_code::config::global_skills_dir();
+    let skills_root = nanook::config::global_skills_dir();
     std::fs::create_dir_all(&skills_root).unwrap();
     let probe = skills_root.join("__probe_skill__");
     let _ = std::fs::remove_dir_all(&probe);
@@ -39,7 +39,7 @@ async fn 技能_加载与脚本执行_全链路() {
     .unwrap();
     std::fs::write(probe.join("references").join("guide.md"), "探针附属文档内容").unwrap();
 
-    let skills = qualia_code::service::skills::load_all();
+    let skills = nanook::service::skills::load_all();
     let s = skills.iter().find(|s| s.name == "探针技能").expect("探针技能应被加载");
     assert_eq!(s.description, "探针技能，验证后即删", "frontmatter description 解析");
     assert!(s.content.contains("探针正文"));
@@ -48,7 +48,7 @@ async fn 技能_加载与脚本执行_全链路() {
     assert!(s.scripts[0].name.starts_with("script_探针技能_hello") || s.scripts[0].name.contains("hello"));
 
     // script-runner 真执行（node 引擎 + stdin JSON）
-    let runner = qualia_code::service::skills::SkillScriptRunnerTool { skills: skills.clone() };
+    let runner = nanook::service::skills::SkillScriptRunnerTool { skills: skills.clone() };
     let mut args = serde_json::Map::new();
     args.insert("skill".into(), json!("探针技能"));
     args.insert("script".into(), json!(s.scripts[0].name.clone()));
@@ -62,4 +62,4 @@ async fn 技能_加载与脚本执行_全链路() {
     println!("技能全链路验证通过");
 }
 
-use qualia_code::tools::FunctionTool;
+use nanook::tools::FunctionTool;

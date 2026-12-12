@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getAgentMd, getConfig, listTools, saveAgentMd } from '@/api/config'
 import { renderMarkdown } from '@/utils/markdown'
@@ -8,8 +8,10 @@ import { useTheme } from '@/composables/theme'
 import { useChatView } from '@/composables/chatView'
 import { useSessionGroupMode } from '@/composables/sessionGroupMode'
 import { setLocale } from '@/i18n'
+import { checkUpdate, installUpdate, isDesktopShell, type UpdateMeta } from '@/utils/desktopUpdate'
 import SkillsView from '@/components/skills/SkillsView.vue'
 import MemoryView from '@/components/memory/MemoryView.vue'
+import ArchiveView from '@/components/archive/ArchiveView.vue'
 import type { AppConfigPatch, ModelConfig, ModelType, McpTransport, ToolInfo } from '@/types'
 import { NAV_GROUPS, SETTINGS_TABS, useSettingsStore, type SettingsTabId } from '@/stores/settings'
 import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notifyPrefs'
@@ -80,6 +82,59 @@ const CATEGORY_LABELS: Record<string, string> = {
 /** 产品版本（与根 pom.xml <revision> 保持同步；纯静态展示，后端暂无版本接口） */
 const APP_VERSION = '0.3.0'
 
+// ===== 在线更新（仅桌面壳）：检查 → 展示新版本 → 下载安装（NSIS 静默升级 + 自动重启） =====
+const updSupported = isDesktopShell()
+const upd = ref({
+  phase: 'idle' as 'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | 'error',
+  meta: null as UpdateMeta | null,
+  pct: null as number | null,
+  busy: false,
+  err: '',
+})
+/** 更新卡片副标题：按状态机取文案 */
+const updSub = computed(() => {
+  const s = upd.value
+  if (s.phase === 'checking') return t('settings.updateChecking')
+  if (s.phase === 'uptodate') return t('settings.updateLatest')
+  if (s.phase === 'available') return t('settings.updateAvailable', { v: s.meta?.version ?? '' })
+  if (s.phase === 'downloading') {
+    return s.pct !== null ? t('settings.updateDownloadingPct', { p: s.pct }) : t('settings.updateDownloading')
+  }
+  if (s.phase === 'error') return s.err || t('settings.updateCheckFail')
+  return t('settings.updateIdle')
+})
+async function onCheckUpdate() {
+  if (upd.value.busy) return
+  upd.value.busy = true
+  upd.value.phase = 'checking'
+  upd.value.err = ''
+  try {
+    const meta = await checkUpdate()
+    upd.value.meta = meta
+    upd.value.phase = meta ? 'available' : 'uptodate'
+  } catch (e) {
+    upd.value.phase = 'error'
+    upd.value.err = String((e as Error)?.message ?? e).replace(/^.*：/, '')
+  } finally {
+    upd.value.busy = false
+  }
+}
+async function onInstallUpdate() {
+  if (upd.value.busy) return
+  upd.value.busy = true
+  upd.value.phase = 'downloading'
+  upd.value.pct = null
+  try {
+    // 成功 = 新版本已拉起、旧进程被替换（正常情况下页面随进程消亡，走不到 catch）
+    await installUpdate((pct) => { upd.value.pct = pct })
+  } catch (e) {
+    upd.value.phase = 'error'
+    upd.value.err = String((e as Error)?.message ?? e).replace(/^.*：/, '')
+  } finally {
+    upd.value.busy = false
+  }
+}
+
 // Tab 定义与侧栏设置菜单共享（stores/settings.ts 的 SETTINGS_TABS）
 const TABS = SETTINGS_TABS
 type TabId = SettingsTabId
@@ -145,7 +200,9 @@ function cancelAgentMdEdit() {
   agentMdEditing.value = false
 }
 
-onMounted(async () => {
+/** 拉取配置到本地状态（onMounted 首次 + 每次打开设置页时重读——
+ *  首启向导在挂载之后才写入模型配置，只靠 onMounted 会读到空列表） */
+async function loadConfig() {
   try {
     const cfg = await getConfig()
     models.value = (cfg.models ?? []).map((m) => ({
@@ -182,14 +239,29 @@ onMounted(async () => {
   try {
     tools.value = await listTools()
   } catch { /* 忽略 */ }
-  try {
-    const md = await getAgentMd()
-    agentMdExists.value = md.exists
-    agentMdDefault.value = md.defaultPrompt
-    agentMd.value = md.exists ? md.content : md.defaultPrompt
-    agentMdSaved.value = agentMd.value
-  } catch { /* 忽略 */ }
+}
+
+onMounted(() => {
+  void loadConfig()
+  // 系统提示词为独立接口，随首次挂载拉一次
+  void (async () => {
+    try {
+      const md = await getAgentMd()
+      agentMdExists.value = md.exists
+      agentMdDefault.value = md.defaultPrompt
+      agentMd.value = md.exists ? md.content : md.defaultPrompt
+      agentMdSaved.value = agentMd.value
+    } catch { /* 忽略 */ }
+  })()
 })
+
+// 设置页整栏常驻挂载：每次打开都重读配置（否则首启向导写入的模型在列表里不可见）
+watch(
+  () => settings.open,
+  (v) => {
+    if (v) void loadConfig()
+  },
+)
 
 /** 保存系统提示词（空内容 = 删除文件回退默认） */
 async function saveAgentMdNow(content = agentMd.value) {
@@ -461,7 +533,7 @@ function setNotifyStay(stay: NotifyStay) {
 /** 内容区节标题行（标题 + 动态副标题） */
 const secMeta = computed(() => {
   // 关于页/个性页/通知页为纯本地内容，技能/记忆页自拉数据，均不受配置加载状态影响，始终可看
-  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'notify' && (loading.value || loadError.value)) return null
+  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'archive' && activeTab.value !== 'notify' && (loading.value || loadError.value)) return null
   switch (activeTab.value) {
     case 'models': {
       const d = models.value[defaultIndex.value]?.name || models.value[defaultIndex.value]?.model || '—'
@@ -479,6 +551,8 @@ const secMeta = computed(() => {
       return null // SkillsView 自带页头（标题/计数/重扫/分段/搜索），不重复出节标题
     case 'memory':
       return null // MemoryView 自带页头（标题/统计/分段/图例/添加），不重复出节标题
+    case 'archive':
+      return null // ArchiveView 自带页头（标题/计数/副标题），不重复出节标题
     case 'app':
       return { title: t('settings.tabApp'), sub: t('settings.secAppSub') }
     case 'personalize':
@@ -707,6 +781,26 @@ onUnmounted(() => {
                 </div>
                 <div class="about-slogan">{{ t('switcher.brandSlogan') }}</div>
                 <p class="about-desc">{{ t('settings.aboutDesc') }}</p>
+              </div>
+              <!-- 更新卡片：仅桌面壳渲染（装包版走在线升级；serve 浏览器无升级通道，手动换安装包） -->
+              <div v-if="updSupported" class="pref-card about-update">
+                <div class="pref-info">
+                  <span class="pref-title"><GIcon name="download" />{{ t('settings.updateTitle') }}</span>
+                  <span class="pref-desc">{{ updSub }}</span>
+                  <span v-if="upd.phase === 'available' && upd.meta?.notes" class="pref-desc au-notes">{{ upd.meta.notes }}</span>
+                </div>
+                <button
+                  v-if="upd.phase === 'available'"
+                  class="au-btn primary"
+                  :disabled="upd.busy"
+                  @click="onInstallUpdate"
+                >{{ upd.busy ? t('settings.updateInstalling') : t('settings.updateInstall') }}</button>
+                <button v-else class="au-btn" :disabled="upd.busy" @click="onCheckUpdate">
+                  {{ upd.busy ? t('settings.updateCheckingBtn') : t('settings.updateCheck') }}
+                </button>
+              </div>
+              <div v-if="updSupported && upd.phase === 'downloading' && upd.pct !== null" class="au-bar">
+                <div class="au-bar-fill" :style="{ width: upd.pct + '%' }"></div>
               </div>
               <div class="about-foot">{{ t('settings.aboutCopyright') }}</div>
             </template>
@@ -979,6 +1073,11 @@ onUnmounted(() => {
             <!-- 记忆 Tab：原侧栏整栏视图迁入（列表/图谱凹槽分段切换，自带页头） -->
             <template v-else-if="activeTab === 'memory'">
               <MemoryView />
+            </template>
+
+            <!-- 归档 Tab：已归档项目/会话的恢复入口（自带页头，挂载即拉数据） -->
+            <template v-else-if="activeTab === 'archive'">
+              <ArchiveView />
             </template>
 
             <!-- 工具 Tab：双列卡片网格，整卡可点切换 -->
@@ -2782,5 +2881,63 @@ body.light-theme .about-logo {
     text-align: center;
     font-size: 11px;
     color: var(--text-muted);
+}
+
+/* ===== 更新卡片（关于页）：居中窄栏对齐 about-hero；按钮/进度条走绿点缀（与反问卡同源） ===== */
+.about-update {
+    max-width: 430px;
+    margin: 16px auto 0;
+}
+
+.au-notes {
+    word-break: break-word;
+}
+
+.au-btn {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: 7px;
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.au-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+}
+
+.au-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.au-btn.primary {
+    background: var(--terminal-success, #4aad80);
+    border-color: transparent;
+    color: #0a130d;
+    font-weight: 600;
+}
+
+.au-btn.primary:hover:not(:disabled) {
+    background: #3f9e73;
+}
+
+.au-bar {
+    max-width: 430px;
+    height: 4px;
+    margin: 10px auto 0;
+    border-radius: 2px;
+    background: var(--border-color);
+    overflow: hidden;
+}
+
+.au-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--terminal-success, #4aad80);
+    transition: width 0.2s ease;
 }
 </style>

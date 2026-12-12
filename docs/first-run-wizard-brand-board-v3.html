@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nanook 首次运行向导 · 品牌主视觉变体板 v3（D1–D5）</title>
+<style>
+  :root {
+    --bg: #05070c;
+    --panel: #12151c;
+    --panel-2: #0d1017;
+    --line: rgba(255,255,255,.08);
+    --tx: #e4e9f2;
+    --tx-2: #8f97ae;
+    --tx-3: #4f566b;
+    --green: #4aad80;
+    --green-soft: rgba(74,173,128,.14);
+    --amber: #d9a441;
+    --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--tx);
+    font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 36px clamp(16px, 4vw, 56px) 70px;
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+  .bh { margin-bottom: 22px; }
+  .bh h1 { font-size: 19px; }
+  .bh h1 em { font-style: normal; color: var(--green); }
+  .bh .crumbs { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+  .crumbs span { border: 1px solid var(--line); border-radius: 20px; padding: 3px 12px; color: var(--tx-2); background: var(--panel-2); }
+  .crumbs .cur { color: var(--green); border-color: rgba(74,173,128,.45); background: var(--green-soft); font-weight: 600; }
+
+  .concept { margin-bottom: 38px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel-2); }
+  .ch { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .ch .letter { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--green); border: 1px solid rgba(74,173,128,.4); background: var(--green-soft); border-radius: 8px; padding: 2px 10px; }
+  .ch h2 { font-size: 14.5px; }
+  .ch .axis { font-size: 11.5px; color: var(--tx-2); }
+  .ch .axis b { color: var(--amber); font-weight: 600; }
+  .ch .rec { margin-left: auto; font-size: 11px; color: var(--green); border: 1px dashed rgba(74,173,128,.45); border-radius: 6px; padding: 2px 10px; }
+  .cs { padding: 24px 18px 26px; display: flex; justify-content: center; }
+  .why { padding: 0 20px 17px; color: var(--tx-2); font-size: 12.5px; max-width: 980px; }
+  .why b { color: var(--tx); font-weight: 600; }
+  .why .cost { color: var(--amber); }
+
+  /* 现役令牌 mock 基座 */
+  .mock {
+    --bg-app: #080a10;
+    --bg-input: rgba(255,255,255,.03);
+    --bg-hover: rgba(255,255,255,.04);
+    --bg-active: rgba(230,237,243,.10);
+    --border-color: rgba(255,255,255,.05);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --terminal-success: #7ee787;
+    width: 100%; max-width: 900px;
+    background: var(--bg-app);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .cap { height: 34px; background: #12151c; display: flex; align-items: center; padding: 0 12px; gap: 8px; position: relative; z-index: 5; }
+  .cap img { width: 15px; height: 15px; border-radius: 4px; }
+  .cap .t { font-size: 11px; color: var(--tx-2); }
+  .cap .w { margin-left: auto; display: flex; gap: 14px; color: var(--tx-3); font-size: 10px; }
+  .g-icon { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; width: 1.35em; height: 1.35em; }
+
+  /* 通用配置卡内件（真数据） */
+  .cfg { background: rgba(18,21,28,.9); border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px; }
+  .cfg .cs-row { display: flex; gap: 8px; }
+  .cfg .f {
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    font-family: var(--mono);
+    min-width: 0;
+  }
+  .cfg .f.sel { display: flex; justify-content: space-between; align-items: center; font-family: inherit; cursor: pointer; flex: .8; }
+  .cfg .f.sel span:last-child { color: var(--text-muted); }
+  .cfg .go {
+    background: var(--green); color: #0a130d;
+    border: none; border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 11.5px; font-weight: 600; font-family: inherit;
+    cursor: pointer; white-space: nowrap;
+  }
+  .cfg .hint { margin-top: 9px; font-size: 10.5px; color: var(--text-muted); display: flex; gap: 6px; align-items: center; }
+  .cfg .hint .g-icon { color: var(--green); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* ══════════ D1 · 极夜极光 ══════════ */
+  .d1 { position: relative; height: 430px; }
+  .d1 svg.sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .au { animation: auDrift 9s ease-in-out infinite alternate; }
+  .au.b { animation-duration: 13s; animation-delay: -4s; }
+  @keyframes auDrift { from { transform: translateX(-18px); opacity: .75; } to { transform: translateX(18px); opacity: 1; } }
+  .d1 .ridge { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; }
+  .d1 .bear { position: absolute; left: 11%; bottom: 88px; width: 96px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.7)); }
+  .d1 .tag { position: absolute; left: 32px; top: 66px; }
+  .d1 .tag h3 { font-size: 21px; font-weight: 700; letter-spacing: .5px; }
+  .d1 .tag p { font-size: 12px; color: var(--text-secondary); margin-top: 6px; max-width: 300px; }
+  .d1 .cfg { position: absolute; right: 30px; bottom: 96px; width: 330px; backdrop-filter: blur(10px); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+
+  /* ══════════ D2 · 巨熊字标 ══════════ */
+  .d2 { position: relative; height: 430px; text-align: center; overflow: hidden; }
+  .d2 .wm {
+    position: absolute; left: 50%; top: 30px; transform: translateX(-50%);
+    font-family: var(--mono); font-weight: 700; font-size: 128px; letter-spacing: 18px;
+    color: rgba(228,233,242,.035); white-space: nowrap; user-select: none;
+  }
+  .d2 .core { position: relative; padding-top: 64px; }
+  .d2 .ring {
+    width: 132px; height: 132px; margin: 0 auto;
+    border-radius: 30px;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 30%, rgba(74,173,128,.16), rgba(74,173,128,.04) 70%);
+    box-shadow: 0 0 0 1px rgba(74,173,128,.28), 0 0 44px rgba(74,173,128,.16), 0 18px 44px rgba(0,0,0,.6);
+  }
+  .d2 .ring img { width: 92px; height: 92px; }
+  .d2 .nm { font-size: 24px; font-weight: 700; margin-top: 16px; letter-spacing: 1px; }
+  .d2 .sl { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .d2 .cfg { width: 430px; margin: 20px auto 0; text-align: left; }
+
+  /* ══════════ D3 · 图腾徽记 ══════════ */
+  .d3 { position: relative; height: 430px; text-align: center; }
+  .d3 .strip { position: absolute; left: 0; right: 0; height: 8px; opacity: .5; }
+  .d3 .strip.top { top: 14px; } .d3 .strip.bot { bottom: 14px; }
+  .d3 .emblem {
+    width: 168px; height: 168px; margin: 52px auto 0;
+    border-radius: 50%;
+    background: #12151c;
+    border: 1px solid rgba(74,173,128,.4);
+    outline: 1px dashed rgba(74,173,128,.28);
+    outline-offset: 9px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .d3 .bear-g {
+    width: 104px; height: 104px;
+    background: var(--green);
+    -webkit-mask: url('../ui/public/brand-512.png') center/contain no-repeat;
+    mask: url('../ui/public/brand-512.png') center/contain no-repeat;
+  }
+  .d3 .tt { margin-top: 20px; font-family: var(--mono); font-size: 11px; letter-spacing: 6px; color: var(--text-secondary); }
+  .d3 .tt b { color: var(--tx); font-weight: 700; }
+  .d3 .cfg {
+    width: 470px; margin: 18px auto 0; text-align: left;
+    background: none; border: 1px solid var(--border-color); border-radius: 8px;
+    box-shadow: none;
+  }
+
+  /* ══════════ D4 · 终端极地（D×C 杂交） ══════════ */
+  .d4 { height: 430px; display: flex; align-items: center; justify-content: center; padding: 30px 0; }
+  .d4 .term {
+    width: 640px;
+    background: #0a0d12;
+    border: 1px solid rgba(74,173,128,.3);
+    border-radius: 8px;
+    overflow: hidden;
+    font-family: var(--mono);
+    box-shadow: 0 0 32px rgba(74,173,128,.08), 0 18px 44px rgba(0,0,0,.55);
+    position: relative;
+  }
+  .d4 .term::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 3px);
+  }
+  .d4 .tb { padding: 7px 14px; font-size: 11px; color: #4ade80; border-bottom: 1px solid rgba(74,173,128,.22); display: flex; justify-content: space-between; }
+  .d4 .tt { padding: 20px 24px 22px; white-space: pre; font-size: 12px; line-height: 1.85; color: #9fdcb4; }
+  .d4 .tt .aur { color: #4ade80; opacity: .85; letter-spacing: 2px; }
+  .d4 .tt .dim { color: rgba(159,220,180,.45); }
+  .d4 .bearp { display: inline-block; width: 88px; height: 88px; vertical-align: middle; filter: brightness(0) invert(1) drop-shadow(0 0 14px rgba(74,222,128,.5)); margin-right: 22px; }
+  .d4 .hi { display: flex; align-items: center; }
+  .d4 .q { color: #e4e9f2; }
+  .d4 .caret { display: inline-block; width: 7px; height: 13px; background: #4ade80; vertical-align: -2px; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .d4 .inrow { display: flex; gap: 8px; margin-top: 10px; }
+  .d4 .inrow .f { flex: 1; background: rgba(74,222,128,.06); border: 1px solid rgba(74,173,128,.35); border-radius: 5px; padding: 6px 9px; font-size: 11.5px; color: #d9fbe6; font-family: var(--mono); }
+  .d4 .inrow .go { background: #4ade80; color: #04120a; border: none; border-radius: 5px; padding: 6px 14px; font-size: 11.5px; font-weight: 700; font-family: var(--mono); cursor: pointer; }
+
+  /* ══════════ D5 · 雪夜暖窗 ══════════ */
+  .d5 { position: relative; height: 430px; overflow: hidden; }
+  .d5 .snow { position: absolute; inset: 0; }
+  .d5 .flake {
+    position: absolute; top: -8px; width: 3px; height: 3px; border-radius: 50%;
+    background: rgba(228,233,242,.55);
+    animation: fall linear infinite;
+  }
+  @keyframes fall { to { transform: translateY(460px); } }
+  .d5 .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 110px; background: linear-gradient(180deg, rgba(20,26,36,0), #0b0f16 60%); }
+  .d5 .mid { position: relative; text-align: center; padding-top: 56px; }
+  .d5 .tag { font-size: 15px; color: var(--text-secondary); }
+  .d5 .tag b { color: var(--amber); font-weight: 600; }
+  .d5 .cfg {
+    width: 400px; margin: 22px auto 0; text-align: left;
+    border-color: rgba(217,164,65,.4);
+    box-shadow: 0 0 0 1px rgba(217,164,65,.12), 0 0 36px rgba(217,164,65,.14), 0 18px 44px rgba(0,0,0,.55);
+  }
+  .d5 .cfg .hd { display: flex; align-items: center; gap: 9px; margin-bottom: 11px; }
+  .d5 .cfg .hd img { width: 26px; height: 26px; border-radius: 7px; }
+  .d5 .cfg .hd .t1 { font-size: 12.5px; font-weight: 600; }
+  .d5 .cfg .hd .t2 { font-size: 10.5px; color: var(--text-muted); }
+
+  /* ===== 板尾 ===== */
+  .axis-tbl { margin-top: 4px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .axis-tbl table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .axis-tbl th { text-align: left; padding: 9px 14px; background: var(--panel); color: var(--tx-2); font-weight: 600; font-size: 11.5px; border-bottom: 1px solid var(--line); }
+  .axis-tbl td { padding: 9px 14px; border-bottom: 1px solid var(--line); color: var(--tx-2); vertical-align: top; }
+  .axis-tbl tr:last-child td { border-bottom: none; }
+  .axis-tbl td:first-child { color: var(--tx); font-weight: 600; white-space: nowrap; }
+  .axis-tbl .rec { color: var(--green); font-weight: 600; }
+  .verdict { margin-top: 16px; border: 1px dashed rgba(74,173,128,.45); background: var(--green-soft); border-radius: 10px; padding: 12px 18px; font-size: 12.5px; color: var(--tx-2); }
+  .verdict b { color: var(--green); }
+</style>
+</head>
+<body>
+
+<div class="bh">
+  <h1>首次运行向导 · <em>品牌主视觉</em>变体板 v3</h1>
+  <div class="crumbs">
+    <span>v1 三步卡片向导（存档）</span>
+    <span>v2 方向板：A 单页 / B 对话 / C 终端 / D 品牌主视觉</span>
+    <span class="cur">D 方向内变体 D1–D5 · 本板</span>
+  </div>
+</div>
+
+<!-- ══════════ D1 · 极夜极光 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">D1</span>
+    <h2>极夜极光</h2>
+    <span class="axis">轴 = <b>氛围题材</b>：极光 + 雪原 + 山脊熊影，全屏场景沉浸</span>
+    <span class="rec">推荐</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="d1">
+        <svg class="sky" viewBox="0 0 900 430" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#060a14"/><stop offset=".55" stop-color="#080d18"/><stop offset="1" stop-color="#0a101c"/>
+            </linearGradient>
+            <filter id="blur1"><feGaussianBlur stdDeviation="7"/></filter>
+            <filter id="blur2"><feGaussianBlur stdDeviation="4"/></filter>
+          </defs>
+          <rect width="900" height="430" fill="url(#sky)"/>
+          <g fill="#e4e9f2"><circle cx="120" cy="52" r="1"/><circle cx="240" cy="36" r="1.2" opacity=".7"/><circle cx="392" cy="70" r="1"/><circle cx="520" cy="40" r="1.4" opacity=".8"/><circle cx="648" cy="60" r="1"/><circle cx="760" cy="34" r="1.2" opacity=".6"/><circle cx="830" cy="76" r="1"/><circle cx="70" cy="120" r="1" opacity=".5"/><circle cx="580" cy="110" r="1" opacity=".6"/><circle cx="700" cy="130" r="1.2" opacity=".5"/></g>
+          <g class="au" filter="url(#blur1)" opacity=".8">
+            <path d="M-40 120 C 160 40, 300 150, 470 90 S 780 30, 940 110 L 940 40 C 760 -30, 520 10, 380 50 S 120 60, -40 70 Z" fill="rgba(74,222,128,.20)"/>
+          </g>
+          <g class="au b" filter="url(#blur2)" opacity=".55">
+            <path d="M-40 180 C 140 110, 330 200, 520 140 S 800 90, 940 160 L 940 120 C 770 60, 540 100, 400 130 S 130 130, -40 150 Z" fill="rgba(74,173,128,.22)"/>
+          </g>
+          <path d="M0 360 L90 322 L180 344 L290 306 L400 336 L520 312 L640 340 L760 316 L900 348 L900 430 L0 430 Z" fill="#101624"/>
+          <path d="M0 392 L120 366 L250 388 L400 362 L560 386 L720 364 L900 390 L900 430 L0 430 Z" fill="#0c111b"/>
+        </svg>
+        <img class="bear" src="../ui/public/brand-512.png" alt="" />
+        <div class="tag">
+          <h3>极夜里，先接上光。</h3>
+          <p>本地运行的 AI 编程搭档。接好一个模型，随时开工。</p>
+        </div>
+        <div class="cfg">
+          <div class="cs-row">
+            <div class="f sel"><span>DeepSeek</span><span>▾</span></div>
+            <div class="f" style="flex:1.3">sk-••••••••••••••••</div>
+            <button class="go">测连并开始</button>
+          </div>
+          <div class="hint"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8h.01"/></svg>密钥只存本机 · 获取密钥 ↗</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="why"><b>构成</b>：北极熊的栖息地即品牌叙事——极光用品牌绿系（#4ade80/#4aad80）慢速漂移（环境动效，可随系统减动效关闭），双层雪脊压底，熊立在山脊左侧，配置卡右侧悬浮。<b>与向导的关系</b>：场景只此一层，配置动作就在画内完成，测连通过即极光微亮（可选彩蛋）。<span class="cost">代价</span>：SVG 场景是一次性手工资产，日后换 logo/配色需要同步改画；小屏（&lt;900px）需要降级布局。</div>
+</div>
+
+<!-- ══════════ D2 · 巨熊字标 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">D2</span>
+    <h2>巨熊字标</h2>
+    <span class="axis">轴 = <b>构图</b>：字体排印主导，巨型水印 NANOOK 垫底</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="d2">
+        <div class="wm">NANOOK</div>
+        <div class="core">
+          <div class="ring"><img src="../ui/public/brand-512.png" alt="" /></div>
+          <div class="nm">Nanook</div>
+          <div class="sl">AI 编程搭档 · 本地运行</div>
+          <div class="cfg">
+            <div class="cs-row">
+              <div class="f sel"><span>DeepSeek</span><span>▾</span></div>
+              <div class="f" style="flex:1.3">sk-••••••••••••••••</div>
+              <button class="go">测连并开始</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="why"><b>构成</b>：海报式对称构图——背景一层 128px 字距拉开的水印字标（3.5% 白，视觉在「有」与「没有」之间），中央熊标带绿色微光环，信息层级三段：标 / 名 / 卡。全部用现役色板，无新资产，实现最省。<span class="cost">代价</span>：观感偏「静态海报」，记忆点靠排版功力而非画面；与 D1 相比情感浓度低一档。</div>
+</div>
+
+<!-- ══════════ D3 · 图腾徽记 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">D3</span>
+    <h2>图腾徽记</h2>
+    <span class="axis">轴 = <b>图形语言</b>：纯平涂剪影 + 几何纹样，零渐变零发光</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="d3">
+        <svg class="strip top" width="100%" height="8" preserveAspectRatio="none"><pattern id="pt" width="24" height="8" patternUnits="userSpaceOnUse"><path d="M0 8 L12 0 L24 8" fill="none" stroke="rgba(74,173,128,.5)" stroke-width="1.4"/></pattern><rect width="100%" height="8" fill="url(#pt)"/></svg>
+        <div class="emblem"><div class="bear-g"></div></div>
+        <div class="tt"><b>NANOOK</b> · 86°N</div>
+        <div class="cfg">
+          <div class="cs-row">
+            <div class="f sel"><span>DeepSeek</span><span>▾</span></div>
+            <div class="f" style="flex:1.3">sk-••••••••••••••••</div>
+            <button class="go">测连并开始</button>
+          </div>
+        </div>
+        <svg class="strip bot" width="100%" height="8" preserveAspectRatio="none"><pattern id="pb" width="24" height="8" patternUnits="userSpaceOnUse"><path d="M0 0 L12 8 L24 0" fill="none" stroke="rgba(74,173,128,.5)" stroke-width="1.4"/></pattern><rect width="100%" height="8" fill="url(#pb)"/></svg>
+      </div>
+    </div>
+  </div>
+  <div class="why"><b>构成</b>：熊以纯色剪影（真 logo PNG 做蒙版填色）居中在圆徽里，外圈虚线环 + 上下几何山形纹样条，「86°N」纬度彩蛋收尾。零渐变、零发光、零 blur——硬核平涂口径，和站内「安静语言」温差最小。<span class="cost">代价</span>：徽记式构图的仪式感靠克制撑着，第一眼的冲击力低于 D1/D4；纹样条纯属装饰，实现时可砍。</div>
+</div>
+
+<!-- ══════════ D4 · 终端极地 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">D4</span>
+    <h2>终端极地</h2>
+    <span class="axis">轴 = <b>杂交</b>：D 的门面 × C 的终端语言（磷光绿 + 扫描线）</span>
+    <span class="rec">次推</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="d4">
+        <div class="term">
+          <div class="tb"><span>nanook — welcome</span><span>tty1 · 本地</span></div>
+          <div class="tt"><span class="aur">░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░▒▓▒░</span>
+<span class="aur">▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░▒▓█▓▒░</span>
+
+<span class="hi"><img class="bearp" src="../ui/public/brand-512.png" alt="" /><span class="q">NANOOK v0.3.0</span>
+<span class="dim">  本地运行 · 密钥不出机器</span></span>
+
+<span class="q">? 接入模型:</span> DeepSeek / deepseek-chat
+<span class="q">? API 密钥:</span> <span class="caret"></span>
+
+<span class="dim">→ 密钥贴入下方输入框，回车测连</span></div>
+          <div style="padding:0 24px 22px">
+            <div class="inrow">
+              <span class="f">sk-••••••••••••••••</span>
+              <button class="go">测连 ▸</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="why"><b>构成</b>：把品牌 hero 装进 CRT——熊标反白成磷光剪影 + 绿色辉光，aurora 用字符画 `░▒▓` 波段呈现，扫描线整屏覆盖，输入框也是终端内嵌件，光标闪烁是唯一动效。硬核终端偏好与品牌门面在同一个画面里兑现，且和 C 向导（v2 板）共享同一套视觉词表。<span class="cost">代价</span>：磷光绿 #4ade80 与站内 #4aad80 家族同源但更亮，需要在 token 层声明为「欢迎页限定档」；扫描线对低分屏可能起摩尔纹，实装时要留强度旋钮。</div>
+</div>
+
+<!-- ══════════ D5 · 雪夜暖窗 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">D5</span>
+    <h2>雪夜暖窗</h2>
+    <span class="axis">轴 = <b>情感叙事</b>：漫雪场景，配置卡本身是那扇亮灯的窗</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="d5">
+        <div class="snow">
+          <span class="flake" style="left:8%;animation-duration:9s;animation-delay:-2s"></span>
+          <span class="flake" style="left:19%;animation-duration:12s;animation-delay:-6s;opacity:.6"></span>
+          <span class="flake" style="left:31%;animation-duration:10s;animation-delay:-1s;opacity:.8"></span>
+          <span class="flake" style="left:44%;animation-duration:13s;animation-delay:-8s"></span>
+          <span class="flake" style="left:57%;animation-duration:9.5s;animation-delay:-4s;opacity:.5"></span>
+          <span class="flake" style="left:68%;animation-duration:11s;animation-delay:-7s"></span>
+          <span class="flake" style="left:80%;animation-duration:12.5s;animation-delay:-3s;opacity:.7"></span>
+          <span class="flake" style="left:92%;animation-duration:10.5s;animation-delay:-5s"></span>
+        </div>
+        <div class="mid">
+          <div class="tag">雪落了整夜。<b>这扇窗，是亮着的。</b></div>
+          <div class="cfg">
+            <div class="hd">
+              <img src="../ui/public/brand-64.png" alt="" />
+              <div><div class="t1">Nanook 已就位</div><div class="t2">接一个模型，开始今晚的工作</div></div>
+            </div>
+            <div class="cs-row">
+              <div class="f sel"><span>DeepSeek</span><span>▾</span></div>
+              <div class="f" style="flex:1.3">sk-••••••••••••••••</div>
+              <button class="go">测连并开始</button>
+            </div>
+          </div>
+        </div>
+        <div class="ground"></div>
+      </div>
+    </div>
+  </div>
+  <div class="why"><b>构成</b>：唯一的暖色叙事变体——琥珀色只用在「窗」的轮廓光上（现役 #d9a441 警示色挪作暖光，语义重载需声明），配置卡即窗：熊探出头打招呼，漫雪 8 粒慢速下落（环境动效）。<b>一句话卖点</b>：把「首次配置」从任务变成被接待。<span class="cost">代价</span>：暖光 + 拟人语句的情感浓度全板最高，恰也是最挑场合——对工具型用户可能偏「软」；琥珀重载警示色语义，token 层要单开暖光档。</div>
+</div>
+
+<!-- ══════════ 板尾 ══════════ -->
+<div class="axis-tbl">
+  <table>
+    <tr><th>变体</th><th>主视觉题材</th><th>构图</th><th>氛围</th><th>与现役语言温差</th><th>新资产成本</th></tr>
+    <tr><td class="rec">D1 极夜极光 · 推荐</td><td>极光雪原场景画</td><td>左标语 + 右悬浮卡</td><td>深空冷绿 · 环境动效</td><td>中（场景画一次性出戏）</td><td>SVG 场景 1 幅（手工）</td></tr>
+    <tr><td>D2 巨熊字标</td><td>水印字标 + 光环熊标</td><td>海报对称</td><td>安静克制</td><td class="rec">最小（零新语言）</td><td class="rec">零（纯 token 排印）</td></tr>
+    <tr><td>D3 图腾徽记</td><td>剪影圆徽 + 几何纹样</td><td>徽章居中</td><td>硬核平涂</td><td>小</td><td>小（纹样条可砍）</td></tr>
+    <tr><td>D4 终端极地 · 次推</td><td>CRT 磷光熊 + 字符极光</td><td>终端窗居中</td><td>磷光硬核</td><td>大（新视觉词表）</td><td>小（滤镜+字符画）</td></tr>
+    <tr><td>D5 雪夜暖窗</td><td>漫雪 + 暖窗叙事</td><td>卡即窗 · 居中偏下</td><td>全板唯一暖色</td><td>大（琥珀重载）</td><td>小（雪粒 CSS）</td></tr>
+  </table>
+</div>
+<div class="verdict">
+  推荐 <b>D1 极夜极光</b>：品牌主视觉里「门面感」与「产品语言延续」的平衡点——极光雪原是北极熊的本命场景，色板不出绿家族，动效属环境级（可随系统减动效静默）；<b>D4 终端极地</b>次推（硬核终端偏好 + 与 C 向导共享词表），<b>D2</b> 是零成本保底。变体可杂交：D1 的场景画里可以把配置卡换成 D4 的终端件。拍板编号即定实现规格。
+</div>
+
+</body>
+</html>

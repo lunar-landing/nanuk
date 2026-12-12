@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>首启向导 · 样式对照板 v1（S1–S4）</title>
+<style>
+  :root {
+    --bg: #05070c;
+    --panel: #12151c;
+    --panel-2: #0d1017;
+    --line: rgba(255,255,255,.08);
+    --tx: #e4e9f2;
+    --tx-2: #8f97ae;
+    --tx-3: #4f566b;
+    --green: #4aad80;
+    --green-soft: rgba(74,173,128,.14);
+    --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--tx);
+    font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 36px clamp(16px, 4vw, 56px) 70px;
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+  .bh { margin-bottom: 22px; }
+  .bh h1 { font-size: 19px; }
+  .bh h1 em { font-style: normal; color: var(--green); }
+  .bh .crumbs { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+  .crumbs span { border: 1px solid var(--line); border-radius: 20px; padding: 3px 12px; color: var(--tx-2); background: var(--panel-2); }
+  .crumbs .base { text-decoration: line-through; text-decoration-color: rgba(229,105,94,.55); color: var(--tx-3); }
+
+  .concept { margin-bottom: 36px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel-2); }
+  .ch { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 13px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .ch .letter { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--green); border: 1px solid rgba(74,173,128,.4); background: var(--green-soft); border-radius: 8px; padding: 2px 10px; }
+  .ch h2 { font-size: 14px; }
+  .ch .axis { font-size: 11.5px; color: var(--tx-2); }
+  .ch .axis b { color: var(--amber); font-weight: 600; }
+  .ch .rec { margin-left: auto; font-size: 11px; color: var(--green); border: 1px dashed rgba(74,173,128,.45); border-radius: 6px; padding: 2px 10px; }
+  .cs { padding: 22px 16px 24px; display: flex; justify-content: center; }
+  .why { padding: 0 20px 16px; color: var(--tx-2); font-size: 12.5px; max-width: 980px; }
+  .why b { color: var(--tx); font-weight: 600; }
+
+  /* ===== mock 基座：现役令牌真值 ===== */
+  .mock {
+    --bg-app: #080a10;
+    --bg-input: rgba(255,255,255,.03);
+    --bg-hover: rgba(255,255,255,.04);
+    --bg-active: rgba(230,237,243,.10);
+    --border-color: rgba(255,255,255,.05);
+    --text-primary: #e4e9f2;
+    --text-secondary: #8f97ae;
+    --text-muted: #4f566b;
+    --terminal-success: #7ee787;
+    width: 100%; max-width: 880px;
+    background: var(--bg-app);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .cap { height: 34px; background: #12151c; display: flex; align-items: center; padding: 0 12px; gap: 8px; }
+  .cap img { width: 15px; height: 15px; border-radius: 4px; }
+  .cap .t { font-size: 11px; color: var(--tx-2); }
+  .cap .w { margin-left: auto; display: flex; gap: 14px; color: var(--tx-3); font-size: 10px; }
+  .g-icon { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; width: 1.35em; height: 1.35em; }
+
+  /* 现役控件口径（与设置页同源） */
+  .inp {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    font-family: var(--mono);
+    outline: none;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .inp.sel { cursor: pointer; font-family: inherit; }
+  .lb { font-size: 11px; color: var(--text-secondary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .lb .lk { color: var(--green); font-size: 11px; margin-left: auto; }
+  .mc { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot-z { background: linear-gradient(145deg,#2354e6,#5a8bff); }
+  .chip {
+    font-size: 11px; color: var(--text-secondary);
+    border: 1px solid var(--border-color); background: var(--bg-input);
+    padding: 4px 12px; border-radius: 7px; cursor: pointer;
+  }
+  .chip.on { color: var(--green); border-color: rgba(74,173,128,.4); background: var(--green-soft); font-weight: 600; }
+  .adv { font-size: 11px; color: var(--text-muted); margin-top: 12px; }
+  .cta {
+    width: 100%; margin-top: 14px;
+    padding: 9px 0;
+    background: var(--terminal-success); color: #0a130d;
+    border: none; border-radius: 7px;
+    font-size: 12.5px; font-weight: 600; font-family: inherit;
+    cursor: pointer;
+  }
+  .foot { margin-top: 10px; font-size: 10.5px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+  .foot .g-icon { color: var(--green); }
+  .foot .sk { margin-left: auto; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ===== S1 现役精修 ===== */
+  .s1 .app { padding: 40px 0 36px; display: flex; flex-direction: column; align-items: center; }
+  .s1 .hero { text-align: center; user-select: none; }
+  .s1 .hero img { width: 64px; height: 64px; border-radius: 15px; }
+  .s1 .hero .nm { font-size: 19px; font-weight: 700; margin-top: 10px; }
+  .s1 .hero .sl { font-size: 11.5px; color: var(--text-secondary); margin-top: 3px; }
+  .s1 .hero .trust {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 8px; font-size: 10.5px; color: var(--text-secondary);
+    border: 1px solid var(--border-color); border-radius: 16px; padding: 2px 10px;
+  }
+  .s1 .card {
+    width: 520px; margin-top: 20px;
+    background: #12151c;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .s1 .row { display: flex; gap: 10px; }
+  .s1 .row + .row, .s1 .fld + .fld, .s1 .fld + .row { margin-top: 12px; }
+  .s1 .fld { flex: 1; min-width: 0; }
+  .s1 .fld.m { flex: 1.3; }
+
+  /* ===== S2 安装器分栏 ===== */
+  .s2 .split { display: flex; height: 460px; }
+  .s2 .left {
+    width: 264px; flex-shrink: 0;
+    background: #0d1119;
+    border-right: 1px solid var(--border-color);
+    padding: 44px 26px;
+  }
+  .s2 .left img { width: 58px; height: 58px; border-radius: 14px; }
+  .s2 .left .nm { font-size: 19px; font-weight: 700; margin-top: 12px; }
+  .s2 .left .sl { font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+  .s2 .feat { margin-top: 26px; display: flex; flex-direction: column; gap: 12px; }
+  .s2 .ft { display: flex; gap: 8px; font-size: 11px; color: var(--text-secondary); align-items: flex-start; }
+  .s2 .ft .g-icon { color: var(--green); margin-top: 2px; }
+  .s2 .right { flex: 1; padding: 34px 30px; }
+  .s2 .fld + .fld, .s2 .row + .row, .s2 .fld + .row { margin-top: 13px; }
+  .s2 .row { display: flex; gap: 10px; }
+  .s2 .fld { flex: 1; min-width: 0; }
+  .s2 .fld.m { flex: 1.3; }
+
+  /* ===== S3 静音平涂 ===== */
+  .s3 .app3 { padding: 60px 0; display: flex; justify-content: center; }
+  .s3 .card {
+    width: 480px;
+    background: #12151c;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .s3 .hd { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
+  .s3 .hd img { width: 26px; height: 26px; border-radius: 7px; }
+  .s3 .hd .t1 { font-size: 13px; font-weight: 700; }
+  .s3 .hd .t2 { font-size: 10px; color: var(--text-muted); }
+  .s3 .hd .trust { margin-left: auto; font-size: 10px; color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 14px; padding: 2px 9px; }
+  .s3 .fld + .fld, .s3 .row + .row, .s3 .fld + .row { margin-top: 11px; }
+  .s3 .row { display: flex; gap: 10px; }
+  .s3 .fld { flex: 1; min-width: 0; }
+  .s3 .fld.m { flex: 1.3; }
+
+  /* ===== S4 光晕大字 ===== */
+  .s4 { position: relative; }
+  .s4 .app4 { position: relative; padding: 52px 0 40px; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+  .s4 .app4::before {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 62% 42% at 50% 12%, rgba(74,173,128,.15), transparent 70%),
+      radial-gradient(ellipse 44% 34% at 76% 78%, rgba(43,91,180,.10), transparent 70%);
+  }
+  .s4 .hero { position: relative; text-align: center; user-select: none; }
+  .s4 .hero img { width: 104px; height: 104px; border-radius: 24px; filter: drop-shadow(0 14px 36px rgba(0,0,0,.6)); }
+  .s4 .hero .nm { font-size: 30px; font-weight: 700; letter-spacing: 1.5px; margin-top: 18px; }
+  .s4 .hero .sl { font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+  .s4 .card {
+    position: relative;
+    width: 600px; margin-top: 30px;
+    background: rgba(18,21,28,.88);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 14px;
+    padding: 22px 24px 18px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 2px 6px rgba(0,0,0,.3), 0 16px 40px rgba(0,0,0,.5);
+  }
+  .s4 .fld + .fld, .s4 .row + .row, .s4 .fld + .row { margin-top: 17px; }
+  .s4 .row { display: flex; gap: 12px; }
+  .s4 .fld { flex: 1; min-width: 0; }
+  .s4 .fld.m { flex: 1.3; }
+  .s4 .inp { padding: 10px 12px; font-size: 12.5px; border-radius: 8px; }
+  .s4 .inp.sel { font-size: 12.5px; }
+  .s4 .lb { font-size: 11.5px; }
+  .s4 .cta { padding: 11px 0; font-size: 13.5px; }
+
+  /* ===== 板尾 ===== */
+  .axis-tbl { margin-top: 4px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .axis-tbl table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .axis-tbl th { text-align: left; padding: 9px 14px; background: var(--panel); color: var(--tx-2); font-weight: 600; font-size: 11.5px; border-bottom: 1px solid var(--line); }
+  .axis-tbl td { padding: 9px 14px; border-bottom: 1px solid var(--line); color: var(--tx-2); vertical-align: top; }
+  .axis-tbl tr:last-child td { border-bottom: none; }
+  .axis-tbl td:first-child { color: var(--tx); font-weight: 600; white-space: nowrap; }
+  .axis-tbl .rec { color: var(--green); font-weight: 600; }
+  .verdict { margin-top: 16px; border: 1px dashed rgba(74,173,128,.45); background: var(--green-soft); border-radius: 10px; padding: 12px 18px; font-size: 12.5px; color: var(--tx-2); }
+  .verdict b { color: var(--green); }
+</style>
+</head>
+<body>
+
+<div class="bh">
+  <h1>首启向导 · <em>样式对照板</em> v1</h1>
+  <div class="crumbs">
+    <span class="base">基线：现实装（玻璃卡 600px · 密度/观感被否）</span>
+    <span>S1 现役精修 · 推荐</span><span>S2 安装器分栏</span><span>S3 静音平涂</span><span>S4 光晕大字</span>
+  </div>
+  <div class="crumbs" style="margin-top:6px">
+    <span>四案内容一致：智谱开放平台 · glm-5.3 · 按量付费/令牌套餐 · 测连通过后主按钮变「开始使用」</span>
+  </div>
+</div>
+
+<!-- ══════════ S1 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">S1</span>
+    <h2>现役精修</h2>
+    <span class="axis">轴 = <b>产品语言</b>：密度/控件/圆角全部对齐设置页，卡改实心发丝线</span>
+    <span class="rec">推荐</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="s1"><div class="app">
+        <div class="hero">
+          <img src="../ui/public/brand-512.png" alt="" />
+          <div class="nm">Nanook</div>
+          <div class="sl">AI 编程搭档 · 本地运行</div>
+          <div class="trust"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>密钥不出机器</div>
+        </div>
+        <div class="card">
+          <div class="fld">
+            <div class="lb">模型厂商</div>
+            <div class="inp sel"><span style="display:flex;align-items:center;gap:8px"><span class="mc dot-z"></span>智谱开放平台</span><span style="color:var(--text-muted)">▾</span></div>
+          </div>
+          <div class="fld">
+            <div class="lb">API 密钥 <span class="lk">获取密钥 ↗</span></div>
+            <div class="inp">sk-••••••••••••••••<span style="color:var(--text-muted)">👁</span></div>
+          </div>
+          <div class="row">
+            <div class="fld m">
+              <div class="lb">模型</div>
+              <div class="inp sel"><span>glm-5.3</span><span style="color:var(--text-muted)">▾</span></div>
+            </div>
+            <div class="fld">
+              <div class="lb">计费类型</div>
+              <div style="display:flex;gap:6px"><span class="chip on">按量付费</span><span class="chip">令牌套餐</span></div>
+            </div>
+          </div>
+          <div class="adv">▸ 高级：接入点 Base URL（预设已填好）</div>
+          <button class="cta">测试连接并开始</button>
+          <div class="foot"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/></svg>密钥只存本机（~/.nanook）<span class="sk">先跳过，稍后在 设置 → 模型 配置</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+  <div class="why"><b>改了什么</b>：玻璃卡 → <b>实心 #12151c + 发丝线</b>（cmdk 实心口径，内容密集浮层不透）；控件全部降到设置页规格（输入框 7px 内距/11.5px、7px 圆角族、标签 11px）；卡宽收到 520px，段距 12px；logo 缩到 64px。<b>为什么</b>：向导是一张「配置表单」，配置表单就该长得像设置页——同一支笔，进入主界面后零违和。</div>
+</div>
+
+<!-- ══════════ S2 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">S2</span>
+    <h2>安装器分栏</h2>
+    <span class="axis">轴 = <b>构图</b>：左叙事右表单，品牌区永驻左侧</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="s2"><div class="split">
+        <div class="left">
+          <img src="../ui/public/brand-512.png" alt="" />
+          <div class="nm">Nanook</div>
+          <div class="sl">AI 编程搭档 · 本地运行</div>
+          <div class="feat">
+            <div class="ft"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg>11 家厂商 · 预设接入点开箱即用</div>
+            <div class="ft"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>密钥只存本机，不出机器</div>
+            <div class="ft"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5 6 13.5h5.5L10 20.5 18 10h-5.5l1-6.5z"/></svg>配置一次，Web / 桌面 / TUI 全形态生效</div>
+          </div>
+        </div>
+        <div class="right">
+          <div class="fld">
+            <div class="lb">模型厂商</div>
+            <div class="inp sel"><span style="display:flex;align-items:center;gap:8px"><span class="mc dot-z"></span>智谱开放平台</span><span style="color:var(--text-muted)">▾</span></div>
+          </div>
+          <div class="fld">
+            <div class="lb">API 密钥 <span class="lk">获取密钥 ↗</span></div>
+            <div class="inp">sk-••••••••••••••••</div>
+          </div>
+          <div class="row">
+            <div class="fld m">
+              <div class="lb">模型</div>
+              <div class="inp sel"><span>glm-5.3</span><span style="color:var(--text-muted)">▾</span></div>
+            </div>
+            <div class="fld">
+              <div class="lb">计费类型</div>
+              <div style="display:flex;gap:6px"><span class="chip on">按量付费</span><span class="chip">令牌套餐</span></div>
+            </div>
+          </div>
+          <div class="adv">▸ 高级：接入点 Base URL（预设已填好）</div>
+          <button class="cta">测试连接并开始</button>
+          <div class="foot"><span class="sk">先跳过，稍后在 设置 → 模型 配置</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+  <div class="why"><b>改了什么</b>：hero 不再压在表单头顶，改<b>左侧竖排品牌栏</b>（logo + 标语 + 三条特性），右侧整列表单通到卡底——现代安装器（VS Code / 安装向导）的经典构图。<b>为什么</b>：表单宽裕、品牌叙事有独立空间，首屏信息层级最清楚；<span style="color:var(--amber)">代价</span>：窄窗口（&lt;900px）需要降级为上下堆叠。</div>
+</div>
+
+<!-- ══════════ S3 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">S3</span>
+    <h2>静音平涂</h2>
+    <span class="axis">轴 = <b>克制</b>：去掉 hero 大舞台，一张卡就是全部</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="s3"><div class="app3">
+        <div class="card">
+          <div class="hd">
+            <img src="../ui/public/brand-64.png" alt="" />
+            <div><div class="t1">接入模型</div><div class="t2">Nanook · 首次运行</div></div>
+            <span class="trust">密钥不出机器</span>
+          </div>
+          <div class="fld">
+            <div class="lb">模型厂商</div>
+            <div class="inp sel"><span style="display:flex;align-items:center;gap:8px"><span class="mc dot-z"></span>智谱开放平台</span><span style="color:var(--text-muted)">▾</span></div>
+          </div>
+          <div class="fld">
+            <div class="lb">API 密钥 <span class="lk">获取密钥 ↗</span></div>
+            <div class="inp">sk-••••••••••••••••</div>
+          </div>
+          <div class="row">
+            <div class="fld m">
+              <div class="lb">模型</div>
+              <div class="inp sel"><span>glm-5.3</span><span style="color:var(--text-muted)">▾</span></div>
+            </div>
+            <div class="fld">
+              <div class="lb">计费类型</div>
+              <div style="display:flex;gap:6px"><span class="chip on">按量付费</span><span class="chip">令牌套餐</span></div>
+            </div>
+          </div>
+          <div class="adv">▸ 高级：接入点 Base URL（预设已填好）</div>
+          <button class="cta">测试连接并开始</button>
+          <div class="foot"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/></svg>密钥只存本机（~/.nanook）<span class="sk">先跳过</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+  <div class="why"><b>改了什么</b>：光晕、大 logo、标语全部撤场——只剩一张居中卡，卡头一行（小 logo + 「接入模型 · 首次运行」+ 信任徽章）。<b>为什么</b>：最安静的一档，和主界面「安静平涂」口径温差最小；<span style="color:var(--amber)">代价</span>：第一眼的品牌亮相感最弱，D 方向「门面情感」的初衷让位给克制。</div>
+</div>
+
+<!-- ══════════ S4 ══════════ -->
+<div class="concept">
+  <div class="ch">
+    <span class="letter">S4</span>
+    <h2>光晕大字</h2>
+    <span class="axis">轴 = <b>松弛</b>：保留深空光晕舞台，控件整体升一档</span>
+  </div>
+  <div class="cs">
+    <div class="mock">
+      <div class="cap"><img src="../ui/public/brand-64.png" alt="" /><span class="t">Nanook</span><span class="w"><span>─</span><span>▢</span><span>✕</span></span></div>
+      <div class="s4"><div class="app4">
+        <div class="hero">
+          <img src="../ui/public/brand-512.png" alt="" />
+          <div class="nm">Nanook</div>
+          <div class="sl">AI 编程搭档 · 本地运行</div>
+        </div>
+        <div class="card">
+          <div class="fld">
+            <div class="lb">模型厂商</div>
+            <div class="inp sel"><span style="display:flex;align-items:center;gap:8px"><span class="mc dot-z"></span>智谱开放平台</span><span style="color:var(--text-muted)">▾</span></div>
+          </div>
+          <div class="fld">
+            <div class="lb">API 密钥 <span class="lk">获取密钥 ↗</span></div>
+            <div class="inp">sk-••••••••••••••••</div>
+          </div>
+          <div class="row">
+            <div class="fld m">
+              <div class="lb">模型</div>
+              <div class="inp sel"><span>glm-5.3</span><span style="color:var(--text-muted)">▾</span></div>
+            </div>
+            <div class="fld">
+              <div class="lb">计费类型</div>
+              <div style="display:flex;gap:6px"><span class="chip on">按量付费</span><span class="chip">令牌套餐</span></div>
+            </div>
+          </div>
+          <div class="adv">▸ 高级：接入点 Base URL（预设已填好）</div>
+          <button class="cta">测试连接并开始</button>
+          <div class="foot"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 4.5 6.5v5c0 4.4 3.1 8.3 7.5 9.5 4.4-1.2 7.5-5.1 7.5-9.5v-5L12 3.5z"/></svg>密钥只存本机（~/.nanook）<span class="sk">先跳过，稍后在 设置 → 模型 配置</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+  <div class="why"><b>改了什么</b>：结构同基线，但整体升档——logo 104px / 标题 30px、卡 600px、输入框 10px 内距 12.5px 字、段距 17px、光晕更饱满。<b>为什么</b>：如果「不好看」的感受来自<b>局促</b>而非玻璃卡本身，这档给足呼吸感；<span style="color:var(--amber)">代价</span>：控件大于设置页规格，进设置页会有「变小了」的回落感。</div>
+</div>
+
+<!-- ══════════ 板尾 ══════════ -->
+<div class="axis-tbl">
+  <table>
+    <tr><th>案</th><th>卡材质</th><th>品牌区</th><th>控件规格</th><th>与主界面温差</th></tr>
+    <tr><td class="rec">S1 现役精修 · 推荐</td><td>实心 #12151c + 发丝线</td><td>紧凑 hero（64px）</td><td class="rec">= 设置页（11.5px/7px 圆角）</td><td class="rec">最小</td></tr>
+    <tr><td>S2 安装器分栏</td><td>左栏平涂分色</td><td>左侧永驻竖排</td><td>= 设置页</td><td>小</td></tr>
+    <tr><td>S3 静音平涂</td><td>实心 + 发丝线</td><td>卡头一行（26px）</td><td>= 设置页</td><td>最小（无舞台）</td></tr>
+    <tr><td>S4 光晕大字</td><td>玻璃卡保留</td><td>大舞台（104px）</td><td>大于设置页一档</td><td>中</td></tr>
+  </table>
+</div>
+<div class="verdict">
+  推荐 <b>S1 现役精修</b>：向导本质是一张配置表单，密度、控件、圆角全部沿用设置页同源规格，实心卡 + 发丝线替代玻璃——首屏到主界面零违和，且这是四案里唯一「不引入新视觉语言」的选项。若你想保留门面感选 <b>S2</b>（分栏让品牌和表单各得其所）；<b>S4</b> 是「只是嫌挤」的对症案；<b>S3</b> 是极简保底。拍字母即 1:1 落地；可杂交（如 S1 控件 + S2 分栏）。
+</div>
+
+</body>
+</html>

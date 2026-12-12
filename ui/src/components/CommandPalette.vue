@@ -87,6 +87,7 @@ const groups = computed(() => {
         { tab: 'skills', icon: 'fas fa-brain' },
         { tab: 'memory', icon: 'fas fa-lightbulb' },
         { tab: 'app', icon: 'fas fa-gears' },
+        { tab: 'archive', icon: 'fas fa-box-archive' },
         { tab: 'personalize', icon: 'fas fa-palette' },
         { tab: 'about', icon: 'fas fa-circle-info' },
       ] as { tab: string; icon: string }[]

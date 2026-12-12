@@ -5,6 +5,7 @@ import { useSessionStore, DEFAULT_SESSION_TITLE } from '@/stores/session'
 import { useChatStore } from '@/stores/chat'
 import { useSchedulesStore } from '@/stores/schedules'
 import { useUiStore } from '@/stores/ui'
+import { useWorkspaceStore } from '@/stores/workspace'
 import { sessionRowTime } from '@/utils/format'
 import { exportSessionMarkdown } from '@/utils/exportMd'
 import { useSessionGroupMode } from '@/composables/sessionGroupMode'
@@ -145,17 +146,30 @@ const rows = computed<Row[]>(() => {
 /** 刷新新增行：session.refreshSessions 记录的 freshIds（软色落位动画的消费端） */
 const freshSet = computed(() => new Set(sessionStore.freshIds))
 
-// ===== 右键菜单（重命名 / 删除） =====
-const menu = ref({ open: false, x: 0, y: 0, sid: '' })
+// ===== 右键菜单（会话：重命名/导出/归档/删除；工作区组头：归档项目） =====
+const menu = ref({ open: false, x: 0, y: 0, sid: '', kind: 'session' as 'session' | 'workspace', wsPath: '', wsLabel: '' })
 
-function openMenu(e: MouseEvent, sid: string) {
-  e.preventDefault()
-  const mw = 150, mh = 112
+function placeMenu(e: MouseEvent, mh: number) {
+  const mw = 160
   let x = e.clientX
   let y = e.clientY
   if (x + mw > window.innerWidth) x = window.innerWidth - mw - 8
   if (y + mh > window.innerHeight) y = window.innerHeight - mh - 8
-  menu.value = { open: true, x, y, sid }
+  return { x, y }
+}
+
+function openMenu(e: MouseEvent, sid: string) {
+  e.preventDefault()
+  const { x, y } = placeMenu(e, 150)
+  menu.value = { open: true, x, y, sid, kind: 'session', wsPath: '', wsLabel: '' }
+}
+
+/** 工作区组头右键（编码模式，未绑定组除外）：归档整个项目 */
+function openWsMenu(e: MouseEvent, gkey: string | undefined, label: string) {
+  if (!gkey || gkey === 'none') return
+  e.preventDefault()
+  const { x, y } = placeMenu(e, 46)
+  menu.value = { open: true, x, y, sid: '', kind: 'workspace', wsPath: gkey, wsLabel: label }
 }
 
 function closeMenu() {
@@ -164,12 +178,17 @@ function closeMenu() {
 }
 
 function onMenuAction(act: string) {
-  const sid = menu.value.sid
+  const { sid, kind, wsPath, wsLabel } = menu.value
   closeMenu()
+  if (kind === 'workspace') {
+    if (act === 'archiveWs') void archiveWorkspace(wsPath, wsLabel)
+    return
+  }
   if (!sid) return
   if (act === 'rename') startRename(sid)
   if (act === 'delete') removeSession(sid)
   if (act === 'export') exportSession(sid)
+  if (act === 'archive') archiveSession(sid)
 }
 
 /** 导出会话为 Markdown（右键菜单）：内容来自服务端历史，Blob 下载 */
@@ -191,6 +210,32 @@ async function removeSession(sid: string) {
   })
   if (!ok) return
   void sessionStore.removeSession(sid)
+}
+
+/** 归档会话：非破坏式，免确认，toast 指路恢复入口 */
+async function archiveSession(sid: string) {
+  try {
+    await sessionStore.archiveSession(sid)
+    useUiStore().success(t('conversation.archivedToast'))
+  } catch (e) {
+    useUiStore().error(e instanceof Error ? e.message : String(e))
+  }
+}
+
+/** 归档项目：影响整组会话，给一次非危险确认；数据保留，设置 → 归档可恢复 */
+async function archiveWorkspace(path: string, label: string) {
+  const ok = await useUiStore().confirm({
+    title: t('conversation.archiveProjectConfirm', { name: label }),
+    confirmText: t('conversation.archive'),
+  })
+  if (!ok) return
+  try {
+    await useWorkspaceStore().archiveWorkspace(path)
+    await sessionStore.reloadAndPrune()
+    useUiStore().success(t('conversation.projectArchivedToast', { name: label }))
+  } catch (e) {
+    useUiStore().error(e instanceof Error ? e.message : String(e))
+  }
 }
 
 // ===== 行内重命名（Enter/失焦提交，Esc 取消，最长 50 字符） =====
@@ -259,6 +304,7 @@ onBeforeUnmount(() => {
           :class="{ folded: row.folded, foldable: groupMode === 'workspace' }"
           :title="row.tip"
           @click="toggleFold(row.gkey)"
+          @contextmenu="groupMode === 'workspace' && openWsMenu($event, row.gkey, row.label)"
         >
           <svg v-if="groupMode === 'workspace'" class="fg-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
           <span class="cg-name">{{ row.label }}</span>
@@ -299,9 +345,15 @@ onBeforeUnmount(() => {
 
   <Teleport to="body">
     <div v-show="menu.open" class="session-menu open" :style="{ left: menu.x + 'px', top: menu.y + 'px' }">
-      <button @click.stop="onMenuAction('rename')"><GIcon name="pen" />{{ t('common.rename') }}</button>
-      <button @click.stop="onMenuAction('export')"><GIcon name="download" />{{ t('conversation.export') }}</button>
-      <button class="danger" @click.stop="onMenuAction('delete')"><GIcon name="trash" />{{ t('common.delete') }}</button>
+      <template v-if="menu.kind === 'workspace'">
+        <button @click.stop="onMenuAction('archiveWs')"><GIcon name="archive" />{{ t('conversation.archiveProject') }}</button>
+      </template>
+      <template v-else>
+        <button @click.stop="onMenuAction('rename')"><GIcon name="pen" />{{ t('common.rename') }}</button>
+        <button @click.stop="onMenuAction('export')"><GIcon name="download" />{{ t('conversation.export') }}</button>
+        <button @click.stop="onMenuAction('archive')"><GIcon name="archive" />{{ t('conversation.archive') }}</button>
+        <button class="danger" @click.stop="onMenuAction('delete')"><GIcon name="trash" />{{ t('common.delete') }}</button>
+      </template>
     </div>
   </Teleport>
 </template>

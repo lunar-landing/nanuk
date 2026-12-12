@@ -1,10 +1,12 @@
 import { defineStore } from 'pinia'
 import {
+  archiveSession as apiArchive,
   bindSession as apiBind,
   createSession as apiCreate,
   deleteSession as apiDelete,
   listSessions,
   renameSession as apiRename,
+  unarchiveSession as apiUnarchive,
 } from '@/api/chat'
 import { useChatStore } from '@/stores/chat'
 import { useMaterialsStore } from '@/stores/materials'
@@ -134,6 +136,38 @@ export const useSessionStore = defineStore('session', {
       if (idx >= 0) this.sessions.splice(idx, 1)
       if (this.currentSessionId === sessionId) this.currentSessionId = null
       useChatStore().clearSession(sessionId)
+    },
+
+    /** 归档会话（非破坏式删除）：后端只写标记，本地从列表摘除；当前会话被归档则回欢迎态 */
+    async archiveSession(sessionId: string) {
+      await apiArchive(sessionId)
+      const idx = this.sessions.findIndex((s) => s.id === sessionId)
+      if (idx >= 0) this.sessions.splice(idx, 1)
+      if (this.currentSessionId === sessionId) {
+        this.currentSessionId = null
+        useWorkspaceStore().applySessionWorkspace(null)
+      }
+      useChatStore().clearSession(sessionId)
+    },
+
+    /** 恢复已归档会话（设置 → 归档页）：清标记后重拉列表 */
+    async restoreSession(sessionId: string) {
+      await apiUnarchive(sessionId)
+      await this.loadSessions()
+    },
+
+    /**
+     * 可见性变更后的列表同步（项目归档/恢复后调用）：重拉列表；
+     * 当前会话若已不在列表（随项目被归档隐藏），回欢迎态并清会话域缓存。
+     */
+    async reloadAndPrune() {
+      await this.loadSessions()
+      if (this.currentSessionId && !this.sessions.some((s) => s.id === this.currentSessionId)) {
+        const old = this.currentSessionId
+        this.currentSessionId = null
+        useChatStore().clearSession(old)
+        useWorkspaceStore().applySessionWorkspace(null)
+      }
     },
 
     /** 空标题/null 恢复自动标题：重拉列表取后端生成的标题 */

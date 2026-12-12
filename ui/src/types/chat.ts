@@ -74,6 +74,27 @@ export interface ChatSession {
   workspace?: string | null
   /** 工作区锁定：已绑定且已有对话，后端拒绝换绑/解绑（后端计算回传） */
   locked?: boolean
+  /** 已归档：数据保留，列表默认隐藏，设置 → 归档可恢复 */
+  archived?: boolean
+  /** 归档时刻（毫秒时间戳；未归档缺省） */
+  archivedAt?: number
+}
+
+/** 归档总览里的项目条目（GET /api/chat/archived） */
+export interface ArchivedWorkspace {
+  path: string
+  name: string
+  exists: boolean
+  lastOpened?: string
+  archivedAt?: string
+  /** 绑定到该项目的会话数（随项目整体隐藏，恢复项目即回） */
+  sessionCount: number
+}
+
+/** GET /api/chat/archived 响应（设置 → 归档页） */
+export interface ArchivedOverview {
+  workspaces: ArchivedWorkspace[]
+  sessions: ChatSession[]
 }
 
 /** 历史消息内附件引用（core 层 Attachment record 序列化） */

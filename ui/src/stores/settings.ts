@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { useMaterialsStore } from '@/stores/materials'
 import { useSchedulesStore } from '@/stores/schedules'
 
-export type SettingsTabId = 'models' | 'mcp' | 'tools' | 'skills' | 'memory' | 'app' | 'notify' | 'personalize' | 'about'
+export type SettingsTabId = 'models' | 'mcp' | 'tools' | 'skills' | 'memory' | 'app' | 'notify' | 'archive' | 'personalize' | 'about'
 
 /** 设置页 Tab 定义：侧栏设置菜单与设置页共用（icon = GIcon 名，label = i18n key） */
 export const SETTINGS_TABS = [
@@ -13,6 +13,7 @@ export const SETTINGS_TABS = [
   { id: 'memory', icon: 'database', label: 'settings.tabMemory' },
   { id: 'app', icon: 'settings', label: 'settings.tabApp' },
   { id: 'notify', icon: 'bell', label: 'settings.tabNotify' },
+  { id: 'archive', icon: 'archive', label: 'settings.tabArchive' },
   { id: 'personalize', icon: 'palette', label: 'settings.tabPersonalize' },
   { id: 'about', icon: 'circle-info', label: 'settings.tabAbout' },
 ] as const
@@ -21,7 +22,7 @@ export const SETTINGS_TABS = [
 export const NAV_GROUPS = [
   { key: 'svc', label: 'settings.groupService', items: ['models', 'mcp', 'app'] },
   { key: 'ext', label: 'settings.groupExtend', items: ['tools', 'skills', 'memory'] },
-  { key: 'misc', label: 'settings.groupMisc', items: ['notify', 'personalize', 'about'] },
+  { key: 'misc', label: 'settings.groupMisc', items: ['notify', 'archive', 'personalize', 'about'] },
 ] as const
 
 /**
