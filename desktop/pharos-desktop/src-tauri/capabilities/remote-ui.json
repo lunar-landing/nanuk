@@ -1,11 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "remote-ui",
-  "description": "内嵌 ui 服务页（http://127.0.0.1:*）的 IPC 访问：允许调用自定义命令（set_shell_theme 主题同步 / notify_task_complete 任务完成系统通知）",
-  "windows": ["main"],
+  "description": "内嵌 ui 服务页（http://127.0.0.1:*）的 IPC 访问：允许调用自定义命令（set_shell_theme 主题同步 / notify_task_complete 任务完成系统通知 / pet_cmd 桌面宠物控制）",
+  "windows": ["main", "pet"],
   "local": false,
   "remote": {
     "urls": ["http://127.0.0.1:*", "http://localhost:*"]
   },
-  "permissions": ["core:default", "allow-set-shell-theme", "allow-notify-task-complete", "allow-notify-diag", "allow-update-check", "allow-update-install"]
+  "permissions": ["core:default", "allow-set-shell-theme", "allow-notify-task-complete", "allow-notify-diag", "allow-update-check", "allow-update-install", "allow-pet-cmd"]
 }

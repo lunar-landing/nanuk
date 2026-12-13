@@ -80,7 +80,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![set_shell_theme, notify_task_complete, notify_diag, update_check, update_install])
+        .invoke_handler(tauri::generate_handler![set_shell_theme, notify_task_complete, notify_diag, update_check, update_install, pet_cmd])
         .setup(move |app| {
             // 未打包 exe 弹 Windows Toast 的身份登记（HKCU AUMID + DisplayName/IconUri），幂等
             #[cfg(windows)]
@@ -158,6 +158,35 @@ pub fn run() {
                     }
                 }
             });
+
+            // 桌面宠物：透明置顶无边框小窗（可拖动，多气泡任务卡；位置记忆 ~/.nanook/pet-pos.json）
+            let pet_url: tauri::Url = format!("{}/pet.html", base).parse().expect("pet 地址解析失败");
+            let pet_win = tauri::WebviewWindowBuilder::new(app, "pet", tauri::WebviewUrl::External(pet_url))
+                .title("Nanook Pet")
+                .transparent(true)
+                .decorations(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .shadow(false)
+                .focused(false)
+                .inner_size(360.0, 240.0)
+                .build()?;
+            apply_pet_config(&pet_win);
+            restore_pet_position(app.handle(), &pet_win);
+            {
+                let pw = pet_win.clone();
+                let last_save = std::cell::Cell::new(std::time::Instant::now() - std::time::Duration::from_secs(2));
+                pet_win.on_window_event(move |event| {
+                    // 拖动结束/移动后记忆位置（防抖 1s：拖动中高频 Moved 不落盘）
+                    if let tauri::WindowEvent::Moved(_) = event {
+                        if last_save.get().elapsed() >= std::time::Duration::from_secs(1) {
+                            last_save.set(std::time::Instant::now());
+                            save_pet_position(&pw);
+                        }
+                    }
+                });
+            }
 
             // 第二实例唤醒监听（命名事件置位 → 显示主窗口）
             let _ = APP.set(app.handle().clone());
@@ -376,6 +405,132 @@ fn show_task_toast(
     toast.show().map_err(|e| e.to_string())?;
     toast_event(ts, "show() ok");
     Ok(())
+}
+
+/// 宠物拖拽抓取偏移（cursor − 窗口左上，物理像素）：grab 时记、move 时用、release 清
+static PET_GRAB: OnceLock<std::sync::Mutex<Option<(i32, i32)>>> = OnceLock::new();
+
+fn pet_grab() -> &'static std::sync::Mutex<Option<(i32, i32)>> {
+    PET_GRAB.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+/// 宠物窗控制命令（设置页 / pet.html 调用）：
+/// apply=按配置应用显隐 / show / hide / grab|move|release=手动拖拽三段（位移用真实
+/// OS 光标在 Rust 侧计算） / fit=按气泡数调窗口高度（宽恒 360） / reset=回默认右下角
+#[tauri::command]
+fn pet_cmd(app: tauri::AppHandle, action: String, height: Option<f64>) -> Result<serde_json::Value, String> {
+    use tauri::Manager;
+    let win = app.get_webview_window("pet").ok_or("宠物窗口不存在")?;
+    match action.as_str() {
+        "apply" => apply_pet_config(&win),
+        "show" => {
+            let _ = win.show();
+        }
+        "hide" => {
+            let _ = win.hide();
+        }
+        "grab" => {
+            let cur = win.cursor_position().map_err(|e| e.to_string())?;
+            let wp = win.outer_position().map_err(|e| e.to_string())?;
+            *pet_grab().lock().unwrap() = Some((cur.x as i32 - wp.x, cur.y as i32 - wp.y));
+        }
+        "move" => {
+            let g = *pet_grab().lock().unwrap();
+            if let Some((gx, gy)) = g {
+                let cur = win.cursor_position().map_err(|e| e.to_string())?;
+                let _ = win.set_position(tauri::PhysicalPosition::new(cur.x as i32 - gx, cur.y as i32 - gy));
+            }
+        }
+        "release" => {
+            *pet_grab().lock().unwrap() = None;
+            save_pet_position(&win);
+        }
+        "fit" => {
+            let h = height.unwrap_or(240.0).clamp(180.0, 460.0);
+            let _ = win.set_size(tauri::LogicalSize::new(360.0, h));
+        }
+        "open_main" => {
+            restore_main_window(&app);
+        }
+        "open_settings" => {
+            use tauri::Emitter;
+            restore_main_window(&app);
+            let _ = app.emit("nanook-open-pet-settings", ());
+        }
+        "reset" => {
+            let scale = win.scale_factor().unwrap_or(1.0);
+            if let Some((x, y)) = default_pet_position(&app, scale) {
+                let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+                save_pet_position(&win);
+            }
+        }
+        _ => return Err(format!("未知动作: {action}")),
+    }
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+/// 读取宠物配置（未配置回退默认：开启·中号·全透明度·气泡开）
+fn pet_config() -> nanook::config::PetConfig {
+    match nanook::config::Config::load() {
+        Ok(c) => {
+            eprintln!("[pet] config loaded, pet={:?}", c.pet);
+            c.pet.unwrap_or_default()
+        }
+        Err(e) => {
+            eprintln!("[pet] config load FAILED: {e}");
+            nanook::config::PetConfig::default()
+        }
+    }
+}
+
+/// 按配置应用宠物窗属性（显隐；尺寸由 pet.html 按任务数经 fit 动作管理）
+fn apply_pet_config(win: &tauri::WebviewWindow) {
+    let pet = pet_config();
+    let r = if pet.enabled { win.show() } else { win.hide() };
+    eprintln!("[pet] apply enabled={} win={:?}", pet.enabled, r);
+}
+
+/// 宠物窗位置记忆文件（物理像素坐标，随桌面壳同目录 ~/.nanook/）
+fn pet_pos_file() -> std::path::PathBuf {
+    nanook::config::global_config_dir().join("pet-pos.json")
+}
+
+/// 默认落位：主屏右下角（托盘一侧），物理像素
+fn default_pet_position(app: &tauri::AppHandle, scale: f64) -> Option<(i32, i32)> {
+    let mon = app.primary_monitor().ok()??;
+    let size = mon.size();
+    let w = 180.0 * scale;
+    let h = 214.0 * scale;
+    let x = (size.width as f64 - w - 24.0 * scale).max(0.0);
+    let y = (size.height as f64 - h - 90.0 * scale).max(0.0);
+    Some((x as i32, y as i32))
+}
+
+/// 恢复位置：有记忆用记忆，否则落默认右下角
+fn restore_pet_position(app: &tauri::AppHandle, win: &tauri::WebviewWindow) {
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let saved = std::fs::read_to_string(pet_pos_file())
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| Some((v["x"].as_i64()?, v["y"].as_i64()?)));
+    match saved {
+        Some((x, y)) => {
+            let _ = win.set_position(tauri::PhysicalPosition::new(x as i32, y as i32));
+        }
+        None => {
+            if let Some((x, y)) = default_pet_position(app, scale) {
+                let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+            }
+        }
+    }
+}
+
+fn save_pet_position(win: &tauri::WebviewWindow) {
+    if let Ok(pos) = win.outer_position() {
+        let dir = nanook::config::global_config_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(pet_pos_file(), format!(r#"{{"x":{},"y":{}}}"#, pos.x, pos.y));
+    }
 }
 
 /// 唤回主窗口（托盘点击 / 菜单「打开」/ 通知点击 / 第二实例唤醒共用）：

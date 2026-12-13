@@ -357,6 +357,12 @@
           "markdownDescription": "Enables the notify_task_complete command without any pre-configured scope."
         },
         {
+          "description": "Enables the pet_cmd command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pet-cmd",
+          "markdownDescription": "Enables the pet_cmd command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_shell_theme command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-shell-theme",
@@ -385,6 +391,12 @@
           "type": "string",
           "const": "deny-notify-task-complete",
           "markdownDescription": "Denies the notify_task_complete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pet_cmd command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pet-cmd",
+          "markdownDescription": "Denies the pet_cmd command without any pre-configured scope."
         },
         {
           "description": "Denies the set_shell_theme command without any pre-configured scope.",

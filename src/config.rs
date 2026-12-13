@@ -118,6 +118,29 @@ fn default_true() -> bool {
     true
 }
 
+/// 桌面宠物配置（桌面壳 pet 窗读取；缺省 = 开启·中号·全透明度·气泡开·牛哞形象）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PetConfig {
+    /// 宠物窗显隐总开关
+    pub enabled: bool,
+    /// 尺寸档：small | medium | large
+    pub size: String,
+    /// 窗口不透明度（0.4~1.0）
+    pub opacity: f32,
+    /// 顶部任务气泡
+    pub bubble: bool,
+    /// 宠物形象：niumou 牛哞（默认）| bear 经典白熊
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub character: Option<String>,
+}
+
+impl Default for PetConfig {
+    fn default() -> Self {
+        Self { enabled: true, size: "medium".into(), opacity: 1.0, bubble: true, character: None }
+    }
+}
+
 /// 主配置（对齐 CodeAgentConfig 字段面）
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -139,6 +162,9 @@ pub struct Config {
     /// ReAct 循环最大迭代数（缺省 = 100；camelCase 序列化为 maxIterations）
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_iterations: Option<u32>,
+    /// 桌面宠物（缺省 = None，壳层按 PetConfig::default 处理）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pet: Option<PetConfig>,
 }
 
 impl Config {
@@ -430,6 +456,7 @@ pub fn build_init_config(provider: &str, api_key: &str, model: &str, base_url: &
         derived_workspace_dir: None,
         workspace_path: None,
         max_iterations: None,
+        pet: None,
     }
 }
 

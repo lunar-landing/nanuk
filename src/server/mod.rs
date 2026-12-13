@@ -107,6 +107,7 @@ pub fn build_router() -> Router {
         .route("/api/chat/tools", get(api::chat_tools))
         .route("/api/chat/stream", get(api::stream_get).post(api::stream_post))
         .route("/api/chat/stop", post(api::chat_stop))
+        .route("/api/chat/busy", get(api::chat_busy))
         .route("/api/chat/sessions/{id}/truncate", post(api::truncate_messages))
         .route("/api/config/files/exists", post(api::files_exist))
         .route("/api/chat/interact", post(api::chat_interact))
@@ -185,17 +186,29 @@ pub async fn start(workspace: Option<std::path::PathBuf>, port: u16) -> Result<(
 // ───────────────────────── SSE 组装 ─────────────────────────
 
 /// 将 agent 流帧转为 SSE 事件流（契约核心：data:<JSON>\n\n、[DONE]、发生错误:）
+/// side effect：每帧喂宠物气泡实时缓冲（思考/回答尾部，按会话隔离）
 pub fn frames_to_sse(
     rx: tokio::sync::mpsc::UnboundedReceiver<crate::agent::StreamFrame>,
+    sid: String,
 ) -> Sse<impl futures::Stream<Item = Result<Event, Infallible>>> {
     let stream = tokio_stream::wrappers::UnboundedReceiverStream::new(rx);
-    let mapped = stream.flat_map(|frame| {
+    let mapped = stream.flat_map(move |frame| {
         let events: Vec<Result<Event, Infallible>> = match frame {
             crate::agent::StreamFrame::Frame(r) => {
+                if r.response_type == "answer_delta" {
+                    if let Some(a) = &r.answer {
+                        crate::service::live_push(&sid, "answer", a);
+                    }
+                } else if r.response_type == "reasoning_delta" {
+                    if let Some(rc) = &r.reasoning_content {
+                        crate::service::live_push(&sid, "reasoning", rc);
+                    }
+                }
                 let payload = serde_json::to_string(&r).unwrap_or_default();
                 vec![Ok(Event::default().data(payload))]
             }
             crate::agent::StreamFrame::Fatal(msg) => {
+                crate::service::live_clear(&sid);
                 vec![
                     Ok(Event::default().data(format!("发生错误: {}", msg))),
                     Ok(Event::default().data("[DONE]")),

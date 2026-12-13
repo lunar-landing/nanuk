@@ -127,14 +127,14 @@ export async function openChangedFilePreview(path: string, steps: AgentStep[] | 
   if (htmlLike || mdLike) {
     const fromSteps = steps ? stepHtmlContent(steps, path) : null
     if (fromSteps != null) {
-      browser.openHtml(mdLike ? buildMarkdownPage(fromSteps, useTheme().isLight.value) : fromSteps, baseName(path))
+      browser.openHtml(mdLike ? buildMarkdownPage(fromSteps, useTheme().isLight.value) : fromSteps, baseName(path), path)
       return
     }
     try {
       const res = await readFileContent(path, sid)
       if (res.type === 'text') {
         const content = String(res.content ?? '')
-        browser.openHtml(mdLike ? buildMarkdownPage(content, useTheme().isLight.value) : content, baseName(path))
+        browser.openHtml(mdLike ? buildMarkdownPage(content, useTheme().isLight.value) : content, baseName(path), path)
         return
       }
     } catch {

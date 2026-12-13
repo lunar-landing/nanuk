@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>宠物形象·牛哞设计 v1</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #12151c; --panel2: #161a23; --line: rgba(255,255,255,0.08);
+    --txt: #e6edf3; --sub: #9aa4b2; --dim: #6b7686;
+    --green: #7ee787; --gold: #ffd76a; --red: #f87171;
+    --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt);
+    font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.7; padding: 36px 44px 80px; }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  header h1 { font-size: 22px; margin: 0 0 6px; }
+  header .meta { color: var(--dim); font-size: 12.5px; font-family: var(--mono); }
+  header .meta b { color: var(--green); font-weight: 600; }
+  .lead { color: var(--sub); margin: 14px 0 30px; max-width: 940px; }
+  .lead b { color: var(--txt); }
+  h2 { font-size: 15px; margin: 40px 0 14px; display: flex; align-items: center; gap: 10px; }
+  h2::before { content: ""; width: 3px; height: 15px; background: var(--green); border-radius: 2px; }
+  h2 .n { color: var(--dim); font-size: 12px; font-family: var(--mono); font-weight: 400; }
+
+  /* 资源卡 */
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .res { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; text-align: center; }
+  .res .st { height: 150px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
+    background: radial-gradient(120% 90% at 50% 110%, rgba(126,231,135,0.05), transparent 55%), #0d1017; }
+  .res img { height: 128px; image-rendering: auto; }
+  .res .cap { padding: 8px 6px 10px; border-top: 1px solid var(--line); }
+  .res .cap .nm { font-size: 12.5px; font-weight: 600; }
+  .res .cap .ds { font-size: 10.5px; color: var(--dim); font-family: var(--mono); }
+
+  /* 映射表 */
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 9px 14px; text-align: left; vertical-align: middle; }
+  th { color: var(--sub); font-weight: 500; background: var(--panel2); white-space: nowrap; font-size: 12.5px; }
+  td .mono, .mono { font-family: var(--mono); font-size: 12px; color: var(--sub); }
+  td img { height: 64px; vertical-align: middle; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 20px; font-size: 11px; font-family: var(--mono); }
+  .tag.core { color: var(--green); border: 1px solid rgba(126,231,135,0.35); }
+  .tag.ext { color: var(--dim); border: 1px solid var(--line); }
+
+  /* 组合样机 */
+  .mock-row { display: flex; gap: 18px; align-items: stretch; }
+  .mock { flex: 1; background:
+      radial-gradient(120% 90% at 50% 110%, rgba(126,231,135,0.06), transparent 55%),
+      linear-gradient(180deg, #0d1017, #090b10);
+    border: 1px solid var(--line); border-radius: 14px; padding: 22px 20px 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 480px; position: relative; overflow: hidden; }
+  .mock .cap { position: absolute; top: 10px; left: 14px; font-size: 10.5px; font-family: var(--mono); color: rgba(154,164,178,0.8); }
+  /* 气泡：pet.html 现役样式复刻 */
+  #bubbles { width: 330px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { display: flex; align-items: stretch; background: rgba(18,21,28,0.92);
+    border: 1px solid rgba(255,255,255,0.10); border-radius: 11px; overflow: hidden; position: relative;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.35); }
+  .bubble.done { border-color: rgba(126,231,135,0.35); }
+  .b-msg { flex: 1; min-width: 0; padding: 8px 8px 9px 13px; font-size: 12px; line-height: 1.5; color: #e6edf3;
+    display: flex; flex-direction: column; gap: 3px; }
+  .t-tag { font-size: 9.5px; color: #6b7686; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .l { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .l .lv { flex: 1; min-width: 0; overflow: hidden; color: #9aa4b2; white-space: nowrap; text-overflow: ellipsis; }
+  .l-ans .lv { color: #e6edf3; white-space: nowrap; text-overflow: ellipsis; }
+  .caret { display: inline-block; width: 5px; height: 11px; background: #7ee787; animation: blink 0.9s steps(2) infinite; flex-shrink: 0; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .b-side { width: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .b-stop { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    background: #f87171; border: none; border-radius: 8px; color: #fff; }
+  .b-stop svg { width: 16px; height: 16px; }
+  .b-check { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    color: #7ee787; background: rgba(126,231,135,0.12); border-radius: 8px; }
+  .b-check svg { width: 14px; height: 14px; }
+  #cow { height: 118px; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.45)); }
+  /* 状态按钮 */
+  .ctrl { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .sbtn { padding: 5px 14px; font-size: 12px; cursor: pointer; border-radius: 7px; font-family: inherit;
+    background: var(--panel2); color: var(--sub); border: 1px solid var(--line); }
+  .sbtn:hover { color: var(--txt); border-color: rgba(255,255,255,0.2); }
+  .sbtn.on { color: #0b0e14; background: var(--green); border-color: var(--green); font-weight: 600; }
+  .sp { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; animation: pop 0.85s ease-out forwards; z-index: 5; }
+  @keyframes pop { from { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+    to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.25); opacity: 0; } }
+
+  .notes li { color: var(--sub); margin: 5px 0; }
+  .notes li b { color: var(--txt); }
+  .license { background: rgba(255,215,106,0.06); border: 1px solid rgba(255,215,106,0.35); border-radius: 12px; padding: 14px 18px; margin-top: 14px; }
+  .license b { color: var(--gold); }
+  .license p { color: var(--sub); margin: 6px 0 0; font-size: 13px; }
+  .decide { background: var(--panel); border: 1px solid rgba(126,231,135,0.3); border-radius: 12px; padding: 16px 20px; margin-top: 14px; }
+  .decide b { color: var(--green); }
+  .decide li { color: var(--sub); margin: 4px 0; }
+  @media (max-width: 1000px) { .grid { grid-template-columns: repeat(3, 1fr); } .mock-row { flex-direction: column; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>宠物形象·牛哞 <span style="color:var(--dim);font-weight:400">v1</span></h1>
+    <div class="meta">living doc · docs/pet-niumou-design-v1.html · 资源来源 <b>codexpet.top / legeling·awesome-codex-pet</b> · 作者 jarvis-2</div>
+  </header>
+  <p class="lead">
+    按指引用 <b>牛哞</b>（严肃脸黑白奶牛，"擅长思考、托腮、坐卧和打招呼"）替换现役 logo 熊头。
+    资源为<b>成套逐帧动画 webp</b>（每状态 4-8 帧循环），WebView2 <span class="mono">&lt;img&gt;</span> 原生播放——
+    上轮四态 CSS 动画方案（呼吸/摇摆/抖动/蹦跳）对熊手绘有效，对牛哞<b>直接弃用</b>：官方逐帧动画比 CSS 变形生动一个量级。
+    气泡侧维持现役多气泡三行实时区<b>完全不动</b>，只换身子。
+  </p>
+
+  <!-- ================= 资源盘点 ================= -->
+  <h2>资源盘点 <span class="n">6 个已取用状态 · 均为循环动画实动播放 · 另有 running×3 / look×2 桌面溜达类未取用</span></h2>
+  <div class="grid">
+    <div class="res"><div class="st"><img src="niumou-assets/idle.webp" alt=""></div><div class="cap"><div class="nm">idle 待机</div><div class="ds">6 帧 · 82KB</div></div></div>
+    <div class="res"><div class="st"><img src="niumou-assets/waiting.webp" alt=""></div><div class="cap"><div class="nm">waiting 坐地仰眼</div><div class="ds">6 帧 · 102KB</div></div></div>
+    <div class="res"><div class="st"><img src="niumou-assets/review.webp" alt=""></div><div class="cap"><div class="nm">review 抱臂皱眉</div><div class="ds">5 帧 · 77KB</div></div></div>
+    <div class="res"><div class="st"><img src="niumou-assets/jumping.webp" alt=""></div><div class="cap"><div class="nm">jumping 严肃地蹦</div><div class="ds">5 帧 · 66KB</div></div></div>
+    <div class="res"><div class="st"><img src="niumou-assets/failed.webp" alt=""></div><div class="cap"><div class="nm">failed 蔫了</div><div class="ds">8 帧 · 108KB</div></div></div>
+    <div class="res"><div class="st"><img src="niumou-assets/waving.webp" alt=""></div><div class="cap"><div class="nm">waving 打招呼</div><div class="ds">4 帧 · 58KB</div></div></div>
+  </div>
+
+  <!-- ================= 状态映射 ================= -->
+  <h2>状态映射 <span class="n">我们的任务生命周期 → 牛哞官方动画</span></h2>
+  <table>
+    <tr><th style="width:120px">宠物状态</th><th style="width:100px">触发条件</th><th style="width:190px">牛哞动画</th><th>选它的理由</th><th style="width:80px">性质</th></tr>
+    <tr><td><b>空闲</b></td><td class="mono">无在场任务</td><td><img src="niumou-assets/idle.webp" alt=""> idle</td><td>站立待机，严肃脸看世界——本职待命态</td><td><span class="tag core">核心</span></td></tr>
+    <tr><td><b>思考</b></td><td class="mono">流式中 answerTail 空</td><td><img src="niumou-assets/waiting.webp" alt=""> waiting</td><td>坐地仰眼看天——官方描述的"思考、托腮、坐卧"，想事情的神态最贴</td><td><span class="tag core">核心</span></td></tr>
+    <tr><td><b>回答</b></td><td class="mono">answerTail 有内容</td><td><img src="niumou-assets/review.webp" alt=""> review</td><td>抱臂皱眉——认真干活的紧张感，正文输出中</td><td><span class="tag core">核心</span></td></tr>
+    <tr><td><b>完成</b></td><td class="mono">流结束瞬间（一次性）</td><td><img src="niumou-assets/jumping.webp" alt=""> jumping</td><td>严肃脸原地蹦——反差萌庆祝；播一轮后回判定态，可叠礼花</td><td><span class="tag core">核心</span></td></tr>
+    <tr><td><b>停止/出错</b></td><td class="mono">手动停止 或 流失败</td><td><img src="niumou-assets/failed.webp" alt=""> failed</td><td>闭眼蔫头——被打断/失败的表情语言现成</td><td><span class="tag core">核心</span></td></tr>
+    <tr><td><b>打招呼</b></td><td class="mono">宠物启动 / 单击牛哞拉起主窗</td><td><img src="niumou-assets/waving.webp" alt=""> waving</td><td>官方打招呼动画，按一下挥一下，一次性播完回 idle</td><td><span class="tag ext">加分</span></td></tr>
+    <tr><td>空闲变体（挂起）</td><td class="mono">空闲超 N 分钟</td><td class="mono">running / look 系列</td><td>桌面溜达、东张西望——本次不取用，后续可作彩蛋</td><td><span class="tag ext">备用</span></td></tr>
+  </table>
+
+  <!-- ================= 组合样机 ================= -->
+  <h2>组合样机 <span class="n">气泡侧 = pet.html 现役样式复刻 · 点按钮切状态看牛哞实动</span></h2>
+  <div class="mock-row">
+    <div class="mock">
+      <span class="cap">工作态样机：1 个流式中任务 + 1 个完成卡</span>
+      <div id="bubbles">
+        <div class="bubble">
+          <div class="b-msg">
+            <span class="t-tag">重构 serve_static 静态伺服</span>
+            <div class="l l-in"><span class="lv">看看 404 现在返回什么…</span></div>
+            <div class="l l-think"><span class="lv">先查 serve_static 的路由匹配顺</span><span class="caret"></span></div>
+            <div class="l l-ans"><span class="lv">已在 api 前缀分流，返回 JSON 404…</span></div>
+          </div>
+          <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+        </div>
+        <div class="bubble done">
+          <div class="b-msg">
+            <span class="t-tag">修 i18n 死键 changes.read</span>
+            <div class="l l-in"><span class="lv">审批卡上裸键名读不了</span></div>
+            <div class="l l-ans"><span class="lv">zh 补「读取」/ en 补 Read，复扫死键 0。</span></div>
+          </div>
+          <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+        </div>
+      </div>
+      <img id="cow" src="niumou-assets/review.webp" alt="牛哞">
+      <div class="ctrl">
+        <button class="sbtn on" data-st="idle">空闲</button>
+        <button class="sbtn" data-st="waiting">思考</button>
+        <button class="sbtn" data-st="review">回答</button>
+        <button class="sbtn" data-st="jumping">完成</button>
+        <button class="sbtn" data-st="failed">停止/出错</button>
+        <button class="sbtn" data-st="waving">打招呼</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 落地说明 ================= -->
+  <h2>落地说明 <span class="n">pet.html 单文件 + 6 个静态资源 · Rust/壳层零改动</span></h2>
+  <ul class="notes">
+    <li><b>资源落位</b>：6 个 webp（共约 493KB）→ <span class="mono">ui/public/pet/niumou/</span>，构建时随 dist 打包，桌面内嵌 server 直接伺服。</li>
+    <li><b>切换机制</b>：状态机把 class 判定改为 <span class="mono">img.src</span> 换源（动图自动重头循环）；启动时 6 张全部 <span class="mono">new Image()</span> 预载，防首次切换白闪。</li>
+    <li><b>尺寸适配</b>：牛哞画布约 192×208，宠物窗内显示高 118px（现役熊 88px 略放大）；气泡 fit 公式微调（170+n×120 → 200+n×120），坐姿态统一按容器底部对齐无跳动。</li>
+    <li><b>礼花保留</b>：完成态在 jumping 上叠 8 粒礼花（复用现役庆祝粒子），蹦 + 礼花双份仪式感。</li>
+    <li><b>打招呼接线</b>：单击牛哞 = 现役 open_main 逻辑不变，追加播一轮 waving 再回判定态；宠物窗口启动时也播一轮。</li>
+    <li><b>白熊方案处置</b>：SVG 白熊板（pet-bear-character-v1）暂存档不删；后续可在设置页做「形象：白熊 / 牛哞」切换（本次不做）。</li>
+  </ul>
+  <div class="license">
+    <b>⚠️ 授权提示（需拍板）</b>
+    <p>官方仓库对牛哞的许可声明原文：<span class="mono">"Unknown license; public Codex Pets upload; no explicit repository redistribution license was provided."</span>——作者 jarvis-2 未声明任何再分发协议。<b>本机自用无碍</b>；但 Nanook 安装包分发给他人时随包携带此形象存在版权风险。可选：a) 自担风险直接随包分发；b) 先本机用，分发版默认换回白熊；c) 尝试联系作者补授权。默认不动即 a)。</p>
+  </div>
+  <div class="decide">
+    <b>拍板点（12-15 已全部落地 ✓）：</b>
+    <ul style="margin:8px 0 0;padding-left:20px">
+      <li>① 状态映射照案落地：思考=waiting / 回答=review / 完成=jumping+礼花 / 停止=failed / 启动·单击=waving ✓</li>
+      <li>② 显示高 118px，fit 公式改 200+n×120 ✓</li>
+      <li>③ 授权按 a) 自担随包分发（用户拍板）✓ · 设置页宠物 tab 新增「宠物」形象选项（牛哞（默认）/ 经典白熊），config.pet.character 持久化，pet.html 10s 轮询即时换装 ✓</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  // ===== 样机状态切换 =====
+  const cow = document.getElementById('cow')
+  const mock = document.querySelector('.mock')
+  let busyTimer = null
+  const PRE = {}
+  for (const s of ['idle', 'waiting', 'review', 'jumping', 'failed', 'waving']) {
+    PRE[s] = new Image(); PRE[s].src = 'niumou-assets/' + s + '.webp'
+  }
+  document.querySelectorAll('.sbtn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sbtn').forEach((b) => b.classList.remove('on'))
+      btn.classList.add('on')
+      const st = btn.dataset.st
+      cow.src = PRE[st].src
+      clearTimeout(busyTimer)
+      // 一次性态（完成/打招呼）播一轮自动回空闲（估 2.5s，官方每帧约 0.35s）
+      if (st === 'jumping' || st === 'waving') {
+        if (st === 'jumping') burst()
+        busyTimer = setTimeout(() => { cow.src = PRE.idle.src; setOn('idle') }, 2500)
+      }
+    })
+  })
+  function setOn(st) {
+    document.querySelectorAll('.sbtn').forEach((b) => b.classList.toggle('on', b.dataset.st === st))
+  }
+  function burst() {
+    const colors = ['#ffd76a', '#7ee787', '#79c0ff', '#ffd76a', '#7ee787', '#f87171', '#ffd76a', '#79c0ff']
+    for (let i = 0; i < 8; i++) {
+      const sp = document.createElement('div')
+      sp.className = 'sp'
+      const ang = (i / 8) * Math.PI * 2 + Math.random() * 0.5
+      const dist = 55 + Math.random() * 26
+      sp.style.setProperty('--dx', Math.cos(ang) * dist + 'px')
+      sp.style.setProperty('--dy', (Math.sin(ang) * dist - 18) + 'px')
+      sp.style.background = colors[i]
+      sp.style.left = '50%'
+      sp.style.top = (mock.offsetHeight - 80) + 'px'
+      mock.appendChild(sp)
+      setTimeout(() => sp.remove(), 900)
+    }
+  }
+</script>
+</body>
+</html>

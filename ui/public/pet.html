@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Nanook Pet</title>
+<style>
+  /* 透明宠物窗：底部宠物形象 + 上方多气泡堆叠（每并行任务一卡，零闪烁=卡片常驻只改文本）。
+     形象：牛哞（默认，官方逐帧动图 webp，按任务状态换 src）/ 经典白熊（legacy，CSS 呼吸）。
+     左区三行实时区：输入 / 思考 / 回答（busy 端点逐帧尾部）。
+     整页可拖（mousedown→pet_cmd grab/move/release），双击气泡临时收起。 */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  body {
+    font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding-bottom: 6px;
+  }
+  /* ===== 气泡堆叠列 ===== */
+  #bubbles {
+    width: 340px; margin-bottom: 8px;
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  }
+  .bubble {
+    display: flex; align-items: stretch;
+    background: rgba(18, 21, 28, 0.92);
+    backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 11px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    animation: settle 0.3s ease-out;
+    position: relative;
+    overflow: hidden;
+  }
+  @keyframes settle { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+  .bubble.done { border-color: rgba(126, 231, 135, 0.35); }
+  .bubble.fade { opacity: 0; transition: opacity 0.45s ease; }
+  .b-msg {
+    flex: 1; min-width: 0; min-height: 96px; padding: 8px 8px 9px 13px;
+    font-size: 12px; line-height: 1.5; color: #e6edf3;
+    display: flex; flex-direction: column; gap: 3px;
+    overflow: hidden;
+  }
+  .b-msg .t-tag { display: block; font-size: 9.5px; color: #6b7686; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 三行实时区：标签 + 值（单行省略） */
+  .l { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .l .lv { flex: 1; min-width: 0; overflow: hidden; }
+  .l-in .lv, .l-think .lv { white-space: nowrap; text-overflow: ellipsis; }
+  .l-ans .lv { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.55; }
+  .l-in .lv { color: #9aa4b2; }
+  .l-think .lv { color: #9aa4b2; }
+  .l-ans .lv { color: #e6edf3; }
+  .caret { display: inline-block; width: 5px; height: 11px; background: #7ee787; vertical-align: -1px; animation: blink 0.9s steps(2) infinite; flex-shrink: 0; }
+  @keyframes blink { 50% { opacity: 0; } }
+  /* 完成态：边框透绿 + 全部行收绿 */
+  .bubble.done { border-color: rgba(126, 231, 135, 0.35); }
+  .bubble.done .b-msg { min-height: 40px; }
+  .done-line { color: #7ee787; font-weight: 600; }
+  .bubble.fade { opacity: 0; transition: opacity 0.45s ease; }
+  /* ===== 右柱：圆角正方形停止钮 / 绿勾圆片 ===== */
+  .b-side {
+    width: 44px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .b-stop {
+    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    background: #f87171; border: none; cursor: pointer;
+    border-radius: 8px; color: #fff; padding: 0;
+    box-shadow: 0 3px 10px rgba(248, 113, 113, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  }
+  .b-stop:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 5px 14px rgba(248, 113, 113, 0.45); }
+  .b-stop:active { transform: translateY(0); filter: brightness(0.95); }
+  .b-stop svg { width: 16px; height: 16px; }
+  .b-check { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: #7ee787; background: rgba(126, 231, 135, 0.12); border-radius: 8px; }
+  .b-check svg { width: 14px; height: 14px; }
+  /* 尾巴：只有贴宠物形象的最下面一张卡带 */
+  .bubble.has-tail .b-tail { display: block; }
+  .b-tail {
+    display: none; position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg);
+    width: 9px; height: 9px; background: rgba(18, 21, 28, 0.92);
+    border-right: 1px solid rgba(255, 255, 255, 0.10); border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  /* ===== 宠物形象 =====
+     牛哞（默认）：官方逐帧动图 webp，height 118px 自适应宽，无 CSS 动画（帧动画自带）；
+     经典白熊（character=bear）：88px 圆角方 + CSS 呼吸浮动。 */
+  #bear {
+    height: 118px; width: auto; display: block;
+    cursor: grab; -webkit-user-drag: none;
+    filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.45));
+  }
+  #bear.char-bear {
+    width: 88px; height: 88px; border-radius: 21px;
+    animation: bob 3.4s ease-in-out infinite;
+  }
+  #bear.char-bear.working { animation: bob 1.5s ease-in-out infinite; }
+  #bear:active { cursor: grabbing; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @media (prefers-reduced-motion: reduce) { #bear.char-bear { animation: none; } }
+  /* 庆祝礼花粒子 */
+  .sp { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; z-index: 5; animation: pop 0.85s ease-out forwards; }
+  @keyframes pop {
+    from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.25); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+  <div id="bubbles"></div>
+  <img id="bear" src="/pet/niumou/idle.webp" alt="pet" draggable="false" />
+<script>
+  /** 桌面宠物页 v4（牛哞默认形象 · 任务状态机 · 多气泡并行实时打印 · 零闪烁）：
+   *  数据源 = 同源 /api/chat/busy → {busy, tasks:[{sessionId,title,userInput,reasoningTail,answerTail}]}，
+   *  每个流式会话一张独立气泡（新任务置顶），卡片 DOM 常驻、每帧只改三行文本节点；
+   *  形象引擎：/api/config 的 pet.character 决定形象（niumou=默认牛哞 / bear=经典白熊），
+   *  牛哞按能量态换 src：idle 待机 / waiting 仰眼思考 / review 抱臂输出，
+   *  一次性动画：done 严肃地蹦+礼花 / fail 停止蔫一下 / greet 启动·单击打招呼（播完回判定态）；
+   *  ✕ 圆角方钮 = POST /api/chat/stop 停止该会话 → 本卡绿勾常驻，点击完成卡才隐去；
+   *  气泡数变化 → pet_cmd fit 调整窗口高度；拖拽走 pet_cmd grab/move/release。 */
+  const tauri = () => window.__TAURI__ ?? window.__TAURI_INTERNALS__
+  const invoker = () => { const t = tauri(); return t?.core?.invoke ?? t?.invoke }
+  const bubblesEl = document.getElementById('bubbles')
+  const bearEl = document.getElementById('bear')
+  let dragging = false
+  let lastMove = 0
+
+  let tasks = []     // { sid, title, userIn, think, ans, done, hidden, el, vIn, vThink, vAns, sideEl, caretEl }
+  let cfgBubble = true   // config.pet.bubble（设置页「显示任务气泡」）
+  let userHidden = false // 用户临时收起（双击/右键菜单），新任务到达自动恢复
+  let lastSig = ''
+
+  // ===== 形象引擎：牛哞（默认）/ 经典白熊（legacy） =====
+  const NIU = {
+    idle: '/pet/niumou/idle.webp',
+    think: '/pet/niumou/waiting.webp',
+    ans: '/pet/niumou/review.webp',
+    done: '/pet/niumou/jumping.webp',
+    fail: '/pet/niumou/failed.webp',
+    greet: '/pet/niumou/waving.webp',
+  }
+  for (const k in NIU) { const im = new Image(); im.src = NIU[k] } // 预载防首切白闪
+  let character = 'niumou'      // 默认牛哞；config.pet.character === 'bear' 时切经典白熊
+  let oneShot = null            // { src, until } 一次性动画进行中（完成/打招呼/失败）
+
+  function loadCharacter() {
+    fetch('/api/config').then((r) => r.json()).then((cfg) => {
+      const prev = character
+      character = cfg?.pet?.character === 'bear' ? 'bear' : 'niumou'
+      cfgBubble = cfg?.pet?.bubble !== false
+      syncBubbleVisible()
+      if (character !== prev) applyFit()
+      applyLook()
+    }).catch(() => {})
+  }
+  setInterval(loadCharacter, 10000)
+
+  function playOneShot(kind) {
+    if (character !== 'niumou') return
+    oneShot = { src: NIU[kind], until: performance.now() + 2500 }
+    if (kind === 'done') burst()
+    applyLook()
+  }
+
+  /** 每帧应用形象外观：一次性动画 > 能量态（回答>思考>空闲）；bear 形象走 working 类 */
+  function applyLook() {
+    if (character === 'bear') {
+      bearEl.classList.add('char-bear')
+      if (!bearEl.src.endsWith('/brand-512.png')) bearEl.src = '/brand-512.png'
+      const n = tasks.filter((t) => !t.hidden && !t.done).length
+      bearEl.classList.toggle('working', n > 0)
+      return
+    }
+    bearEl.classList.remove('char-bear', 'working')
+    if (oneShot) {
+      if (performance.now() < oneShot.until) { bearEl.src = oneShot.src; return }
+      oneShot = null
+    }
+    const run = tasks.filter((t) => !t.hidden && !t.done)
+    bearEl.src = run.some((t) => t.ans) ? NIU.ans : run.length ? NIU.think : NIU.idle
+  }
+
+  /** 庆祝礼花：8 粒金/绿/蓝粒子从形象中心迸发 */
+  function burst() {
+    const rect = bearEl.getBoundingClientRect()
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height * 0.4
+    const colors = ['#ffd76a', '#7ee787', '#79c0ff', '#ffd76a', '#7ee787', '#f87171', '#ffd76a', '#79c0ff']
+    for (let i = 0; i < 8; i++) {
+      const sp = document.createElement('div')
+      sp.className = 'sp'
+      const ang = (i / 8) * Math.PI * 2 + Math.random() * 0.5
+      const dist = 52 + Math.random() * 26
+      sp.style.setProperty('--dx', Math.cos(ang) * dist + 'px')
+      sp.style.setProperty('--dy', (Math.sin(ang) * dist - 18) + 'px')
+      sp.style.left = cx + 'px'
+      sp.style.top = cy + 'px'
+      sp.style.background = colors[i]
+      document.body.appendChild(sp)
+      setTimeout(() => sp.remove(), 900)
+    }
+  }
+
+  const STOP_SVG = '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>'
+  const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>'
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+
+  /** 建卡（一次性）：卡片常驻；三行文本节点引用存回任务对象 */
+  function makeCard(t) {
+    const card = document.createElement('div')
+    card.className = 'bubble'
+    card.innerHTML =
+      '<div class="b-msg">' +
+        '<span class="t-tag">' + esc(t.title) + '</span>' +
+        '<div class="l l-in"><span class="lv v-in"></span></div>' +
+        '<div class="l l-think"><span class="lv v-think"></span><span class="caret"></span></div>' +
+        '<div class="l l-ans" style="display:none"><span class="lv v-ans"></span></div>' +
+      '</div>' +
+      '<div class="b-side"><button class="b-stop" data-sid="' + esc(t.sid) + '" title="停止该任务">' + STOP_SVG + '</button></div>' +
+      '<div class="b-tail"></div>'
+    t.vIn = card.querySelector('.v-in')
+    t.vThink = card.querySelector('.v-think')
+    t.vAns = card.querySelector('.v-ans')
+    t.sideEl = card.querySelector('.b-side')
+    t.caretEl = card.querySelector('.caret')
+    t.thinkLine = card.querySelector('.l-think')
+    t.ansLine = card.querySelector('.l-ans')
+    return card
+  }
+
+  /** 重排：服务端顺序挂载（新会话靠前=置顶）；只有最下面一张带尾巴 */
+  function reorder() {
+    const list = tasks.filter((t) => !t.hidden)
+    list.forEach((t) => bubblesEl.appendChild(t.el))
+    const els = [...bubblesEl.children]
+    els.forEach((el, i) => el.classList.toggle('has-tail', i === els.length - 1))
+  }
+
+  function fitWindow(n) {
+    const iv = invoker()
+    if (iv) iv('pet_cmd', { action: 'fit', height: 200 + n * 120 }).catch(() => {})
+  }
+
+  function syncBubbleVisible() {
+    bubblesEl.style.display = cfgBubble && !userHidden ? 'flex' : 'none'
+  }
+
+  function applyFit() {
+    const n = tasks.filter((t) => !t.hidden).length // 含完成卡，防窗口缩高截断
+    fitWindow(n)
+  }
+
+  /** 单帧同步：busy 任务数组 → 卡片差分（新增/完成/隐藏/文本刷新），光标挂活动行尾 */
+  function syncCards(list) {
+    // 新会话建卡（置顶）；同会话旧完成卡（第二消息重启流）先清再建
+    for (const srv of list) {
+      const staleIdx = tasks.findIndex((x) => x.sid === srv.sessionId && (x.done || x.hidden))
+      if (staleIdx >= 0) {
+        const stale = tasks[staleIdx]
+        stale.el?.remove()
+        tasks.splice(staleIdx, 1)
+      }
+      let t = tasks.find((x) => x.sid === srv.sessionId)
+      if (!t) {
+        t = { sid: srv.sessionId, title: srv.title || '正在生成…', userIn: '', think: '', ans: '', done: false, hidden: false }
+        tasks.push(t)
+        const card = makeCard(t)
+        bubblesEl.insertBefore(card, bubblesEl.firstChild)
+        t.el = card
+        reorder()
+        userHidden = false // 新任务到达 = 自动恢复临时收起
+        syncBubbleVisible()
+      }
+    }
+    // 消失的会话：切完成态（保留已有内容不替换，只换右柱为绿勾 + 边框透绿），不自动隐去
+    for (const t of tasks) {
+      if (t.done || t.hidden) continue
+      if (!list.find((s) => s.sessionId === t.sid)) {
+        t.done = true
+        t.el.classList.add('done')
+        // 标题兜底文案清掉（「正在生成…」→ 真名或「已完成」）
+        const tag = t.el.querySelector('.t-tag')
+        if (tag && tag.textContent.includes('正在生成')) tag.textContent = '已完成'
+        t.sideEl.innerHTML = '<span class="b-check" title="任务完成">' + CHECK_SVG + '</span>'
+        const c = t.el.querySelector('.caret'); if (c) c.remove()
+        playOneShot('done') // 牛哞：严肃地蹦一下 + 礼花（一次性，播完回判定态）
+      }
+    }
+    // 文本刷新（仅在场卡）
+    for (const t of tasks) {
+      if (t.hidden || t.done) continue
+      const srv = list.find((s) => s.sessionId === t.sid)
+      if (!srv) continue
+      if (srv.userInput !== undefined && srv.userInput !== t.vIn.textContent) t.vIn.textContent = srv.userInput
+      const think = srv.reasoningTail || ''
+      if (think !== t.vThink.textContent) t.vThink.textContent = think
+      const ans = srv.answerTail || ''
+      if (ans !== t.vAns.textContent) t.vAns.textContent = ans
+      // 光标挂活动行尾：回答未出 → 挂思考行；回答已出 → 挂回答行
+      const active = ans ? t.vAns : t.vThink
+      if (t.caretEl && t.caretEl.previousElementSibling !== active) active.after(t.caretEl)
+      // 行显隐：思考空则藏思考行；回答开始则显示回答行
+      t.thinkLine.style.display = think ? 'flex' : 'none'
+      t.ansLine.style.display = ans ? 'flex' : 'none'
+    }
+  }
+
+  let fitSig = -1
+  function tick() {
+    fetch('/api/chat/busy').then((r) => r.json()).then((busy) => {
+      const list = Array.isArray(busy.tasks) ? busy.tasks : []
+      syncCards(list)
+      applyLook()
+      const n = tasks.filter((t) => !t.hidden).length // 含完成卡，防窗口缩高截断
+      syncBubbleVisible()
+      if (n !== fitSig) {
+        fitSig = n
+        fitWindow(n)
+      }
+    }).catch(() => {})
+  }
+  setInterval(tick, 1200)
+  tick()
+  loadCharacter()
+  setTimeout(() => playOneShot('greet'), 600) // 启动打招呼：挥手一轮回待机
+
+  // 点击完成卡 = 隐去该卡（保留其他工作卡）
+  bubblesEl.addEventListener('click', (e) => {
+    const doneCard = e.target.closest('.bubble.done')
+    if (!doneCard) return
+    const id = doneCard.dataset.sid
+    const t = tasks.find((x) => x.sid === id)
+    if (!t || t.hidden) return
+    t.hidden = true
+    t.el.classList.add('fade')
+    setTimeout(() => { t.el.remove(); reorder() }, 460)
+    if (tasks.every((x) => x.hidden)) {
+      tasks = []
+      applyFit()
+    }
+  })
+
+  // 停止点击（事件委托 → POST chat/stop 指定会话 + 牛哞蔫一下）
+  bubblesEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.b-stop')
+    if (!btn) return
+    fetch('/api/chat/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: btn.dataset.sid }) }).catch(() => {})
+    playOneShot('fail')
+  })
+
+  // 双击气泡 = 临时收起全部（下次新任务到达恢复）
+  bubblesEl.addEventListener('dblclick', () => { userHidden = true; syncBubbleVisible() })
+
+  // 拖拽三段（真实 OS 光标由壳层计算）
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || !e.target.closest('#bear,#bubbles')) return
+    const iv = invoker()
+    if (iv) { iv('pet_cmd', { action: 'grab' }).catch(() => {}); dragging = true }
+  })
+  document.addEventListener('mousemove', () => {
+    if (!dragging) return
+    const now = performance.now()
+    if (now - lastMove < 16) return
+    lastMove = now
+    const iv = invoker()
+    if (iv) iv('pet_cmd', { action: 'move' }).catch(() => {})
+  })
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return
+    dragging = false
+    const iv = invoker()
+    if (iv) iv('pet_cmd', { action: 'release' }).catch(() => {})
+  })
+
+  // ===== 单击宠物拉起主窗（区分拖拽：按下记位置，松开位移 <6px 即单击）+ 打招呼一轮 =====
+  let pressX = 0, pressY = 0
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return
+    pressX = e.screenX; pressY = e.screenY
+  })
+  document.addEventListener('mouseup', (e) => {
+    if (e.button !== 0 || !e.target.closest('#bear')) return
+    const dx = Math.abs(e.screenX - pressX)
+    const dy = Math.abs(e.screenY - pressY)
+    if (dx < 6 && dy < 6) {
+      const iv = invoker()
+      if (iv) iv('pet_cmd', { action: 'open_main' }).catch(() => {})
+      playOneShot('greet')
+    }
+  })
+
+  // ===== 右键菜单 =====
+  const menuEl = document.createElement('div')
+  menuEl.id = 'ctx-menu'
+  menuEl.innerHTML = [
+    '<div class="mi" data-act="open_main">打开 Nanook</div>',
+    '<div class="mi" data-act="hide_bubbles">隐藏气泡</div>',
+    '<div class="mi" data-act="open_settings">宠物设置</div>',
+    '<div class="mi mi-danger" data-act="hide">退出宠物</div>',
+  ].join('')
+  menuEl.style.cssText = 'position:fixed;display:none;z-index:9999;background:rgba(18,21,28,0.95);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.12);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.4);padding:4px 0;min-width:140px;font-family:inherit'
+  document.body.appendChild(menuEl)
+  // 菜单条目样式
+  const styleEl = document.createElement('style')
+  styleEl.textContent = '#ctx-menu .mi{padding:6px 16px;font-size:12px;color:#e6edf3;cursor:pointer}#ctx-menu .mi:hover{background:rgba(255,255,255,0.08);color:#fff}#ctx-menu .mi-danger{color:#f87171}'
+  document.head.appendChild(styleEl)
+
+  // 右键 → 显示菜单（定位在光标附近，不超出窗口）
+  document.addEventListener('contextmenu', (e) => {
+    if (!e.target.closest('#bear,#bubbles')) return
+    e.preventDefault()
+    const mw = 140, mh = 130
+    menuEl.style.left = Math.min(e.clientX, window.innerWidth - mw - 6) + 'px'
+    menuEl.style.top = Math.min(e.clientY, window.innerHeight - mh - 6) + 'px'
+    menuEl.style.display = 'block'
+  })
+  // 点击其他区域 → 隐藏菜单
+  document.addEventListener('mousedown', (e) => {
+    if (!e.target.closest('#ctx-menu')) menuEl.style.display = 'none'
+  })
+  // 菜单条目点击 → 分发动作
+  menuEl.addEventListener('click', (e) => {
+    const mi = e.target.closest('.mi')
+    if (!mi) return
+    menuEl.style.display = 'none'
+    const act = mi.dataset.act
+    const iv = invoker()
+    if (act === 'hide_bubbles') {
+      userHidden = true
+      syncBubbleVisible()
+    } else if (iv) {
+      iv('pet_cmd', { action: act }).catch(() => {})
+    }
+  })
+</script>
+</body>
+</html>

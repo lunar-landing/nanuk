@@ -54,6 +54,14 @@ onMounted(async () => {
   initSessionGroupMode()
   startNotifyOpenListener() // 桌面壳：系统通知点击 → 拉起窗口跳对应会话
   startUpdateListener() // 桌面壳：启动检查命中新版本 → toast 引导去 设置→关于
+  // 桌面壳：宠物右键菜单「宠物设置」→ 打开设置页并切到宠物 tab
+  const petListen = ((window as any).__TAURI__ ?? (window as any).__TAURI_INTERNALS__)?.event?.listen
+  if (typeof petListen === 'function') {
+    void petListen('nanook-open-pet-settings', () => {
+      settings.open = true
+      settings.tab = 'pet'
+    })
+  }
 
   const config = useConfigStore()
   const sessionStore = useSessionStore()

@@ -230,6 +230,7 @@ async function loadConfig() {
     defaultDerivedDir.value = cfg.defaultDerivedDir ?? ''
     maxIter.value = cfg.maxIterations ?? 100
     maxIterSaved.value = maxIter.value
+    petCfg.value = { ...PET_DEFAULT, ...(cfg.pet ?? {}) } as PetCfg
   } catch {
     loadError.value = true
   } finally {
@@ -513,6 +514,39 @@ function jumpSearch() {
 
 // ===== 通知 Tab：桌面通知偏好（localStorage 持久化，通知触发时现读现用） =====
 const notifyPrefs = ref(loadNotifyPrefs())
+
+// ===== 桌面宠物（config.pet 持久化 + 壳层 pet_cmd 即时应用；纯浏览器保存仍生效、窗口动作静默跳过）=====
+interface PetCfg { enabled: boolean; size: 'small' | 'medium' | 'large'; opacity: number; bubble: boolean; character: string }
+const PET_DEFAULT: PetCfg = { enabled: true, size: 'medium', opacity: 1, bubble: true, character: 'niumou' }
+const petCfg = ref<PetCfg>({ ...PET_DEFAULT })
+
+function tauriInvoke(): ((cmd: string, args?: Record<string, unknown>) => Promise<unknown>) | null {
+  const t = (window as any).__TAURI__ ?? (window as any).__TAURI_INTERNALS__
+  const inv = t?.core?.invoke ?? t?.invoke
+  return typeof inv === 'function' ? inv : null
+}
+
+async function applyPet() {
+  try {
+    await config.save({ pet: { ...petCfg.value } })
+    if (isDesktopShell()) {
+      const iv = tauriInvoke()
+      if (iv) await iv('pet_cmd', { action: 'apply' })
+    }
+  } catch { /* 保存失败静默，下次改动重试 */ }
+}
+function setPet(patch: Partial<PetCfg>) {
+  petCfg.value = { ...petCfg.value, ...patch }
+  void applyPet()
+}
+// 宠物形象下拉（牛哞/经典白熊）：选择即保存，pet.html 轮询 config 即时换装
+const petCharOpen = ref(false)
+function setPetCharacter(ch: 'niumou' | 'bear') {
+  petCharOpen.value = false
+  if (petCfg.value.character === ch) return
+  setPet({ character: ch })
+}
+
 /** 驻留档位（短=默认 WinRT 时长 / 长=加长 / 常驻=scenario reminder 到手动关闭） */
 const NOTIFY_STAY_OPTIONS: { id: NotifyStay; label: string }[] = [
   { id: 'short', label: 'settings.stayShort' },
@@ -533,7 +567,7 @@ function setNotifyStay(stay: NotifyStay) {
 /** 内容区节标题行（标题 + 动态副标题） */
 const secMeta = computed(() => {
   // 关于页/个性页/通知页为纯本地内容，技能/记忆页自拉数据，均不受配置加载状态影响，始终可看
-  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'archive' && activeTab.value !== 'notify' && (loading.value || loadError.value)) return null
+  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'archive' && activeTab.value !== 'notify' && activeTab.value !== 'pet' && (loading.value || loadError.value)) return null
   switch (activeTab.value) {
     case 'models': {
       const d = models.value[defaultIndex.value]?.name || models.value[defaultIndex.value]?.model || '—'
@@ -559,6 +593,8 @@ const secMeta = computed(() => {
       return { title: t('settings.tabPersonalize'), sub: t('settings.secPersonalizeSub') }
     case 'notify':
       return { title: t('settings.tabNotify'), sub: t('settings.notifyStayDesc') }
+    case 'pet':
+      return { title: t('settings.tabPet'), sub: t('settings.petSecSub') }
     case 'about':
       return { title: t('settings.tabAbout'), sub: t('settings.secAboutSub') }
     default:
@@ -730,6 +766,7 @@ function onDocClick(e: MouseEvent) {
     providerOpen.value = false
     mcpTpOpen.value = false
     stayOpen.value = false
+    petCharOpen.value = false
   }
 }
 onMounted(() => {
@@ -841,6 +878,53 @@ onUnmounted(() => {
                     </div>
                   </div>
                 </div>
+              </div>
+            </template>
+
+            <!-- 宠物 Tab：桌面悬浮宠物（config.pet 持久化，壳层 pet_cmd 即时应用窗口属性） -->
+            <template v-else-if="activeTab === 'pet'">
+              <!-- 宠物形象：牛哞（默认）/ 经典白熊，下拉选择，pet.html 轮询 config 即时换装 -->
+              <div class="pref-card" :class="{ off: !petCfg.enabled }">
+                <div class="pref-info">
+                  <span class="pref-title"><GIcon name="paw-print" />{{ t('settings.petCharacter') }}</span>
+                  <span class="pref-desc">{{ t('settings.petCharacterDesc') }}</span>
+                </div>
+                <div class="custom-select pet-char-select" :class="{ open: petCharOpen }">
+                  <div class="custom-select-trigger" @click="petCharOpen = !petCharOpen">
+                    <span class="trigger-text">{{ t(petCfg.character === 'bear' ? 'settings.petCharBear' : 'settings.petCharNiumou') }}</span>
+                    <GIcon name="chevron-down" class="trigger-arrow" />
+                  </div>
+                  <div class="custom-select-dropdown">
+                    <div class="custom-option" :class="{ active: petCfg.character !== 'bear' }" @click="setPetCharacter('niumou')">
+                      <span class="option-text">{{ t('settings.petCharNiumou') }}</span>
+                      <GIcon name="check" class="check-icon" />
+                    </div>
+                    <div class="custom-option" :class="{ active: petCfg.character === 'bear' }" @click="setPetCharacter('bear')">
+                      <span class="option-text">{{ t('settings.petCharBear') }}</span>
+                      <GIcon name="check" class="check-icon" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="pref-card">
+                <div class="pref-info">
+                  <span class="pref-title"><GIcon name="paw-print" />{{ t('settings.petEnable') }}</span>
+                  <span class="pref-desc">{{ t('settings.petEnableDesc') }}</span>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" :checked="petCfg.enabled" tabindex="-1" @change="setPet({ enabled: ($event.target as HTMLInputElement).checked })" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="pref-card" :class="{ off: !petCfg.enabled }">
+                <div class="pref-info">
+                  <span class="pref-title"><GIcon name="chat" />{{ t('settings.petBubble') }}</span>
+                  <span class="pref-desc">{{ t('settings.petBubbleDesc') }}</span>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" :checked="petCfg.bubble" tabindex="-1" @change="setPet({ bubble: ($event.target as HTMLInputElement).checked })" />
+                  <span class="toggle-slider"></span>
+                </label>
               </div>
             </template>
 
@@ -2548,6 +2632,11 @@ body:not(.light-theme) .custom-select-dropdown {
 }
 /* 通知页：驻留下拉固定宽度靠右；关闭通知时驻留卡整卡弱化 */
 .custom-select.notify-stay-select {
+    flex: 0 0 200px;
+    min-width: 200px;
+}
+/* 宠物页：形象下拉同宽靠右 */
+.custom-select.pet-char-select {
     flex: 0 0 200px;
     min-width: 200px;
 }

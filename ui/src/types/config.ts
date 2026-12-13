@@ -21,6 +21,17 @@ export interface McpServerConfig {
 }
 
 /** GET /api/config 响应 */
+/** 桌面宠物配置（config.pet；缺省语义 = 开启·中号·全透明度·气泡开） */
+export interface PetConfig {
+  enabled: boolean
+  /** 尺寸档：small | medium | large */
+  size: string
+  /** 窗口不透明度 0.4~1.0 */
+  opacity: number
+  /** 顶部任务气泡 */
+  bubble: boolean
+}
+
 export interface AppConfig {
   /** 当前工作区绝对路径，启动未绑定时为 null */
   workspace: string | null
@@ -36,11 +47,13 @@ export interface AppConfig {
   configFile: string
   /** ReAct 循环最大迭代数（后端缺省 100） */
   maxIterations: number
+  /** 桌面宠物（后端缺省 None = 壳层默认值） */
+  pet?: PetConfig
 }
 
 /** PUT /api/config 请求体：仅传需要更新的字段 */
 export type AppConfigPatch = Partial<
-  Pick<AppConfig, 'defaultModel' | 'models' | 'mcpServers' | 'disabledSkills' | 'disabledTools' | 'derivedWorkspaceDir' | 'maxIterations'>
+  Pick<AppConfig, 'defaultModel' | 'models' | 'mcpServers' | 'disabledSkills' | 'disabledTools' | 'derivedWorkspaceDir' | 'maxIterations' | 'pet'>
 >
 
 /** PUT /api/config 响应：保存派生工作区存储位置时附带全量迁移统计 */

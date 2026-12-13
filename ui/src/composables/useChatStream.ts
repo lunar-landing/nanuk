@@ -291,7 +291,8 @@ function finish(sid: string) {
 function autoPreviewWrittenHtml(sid: string, steps: AgentStep[]) {
   const pick = pickHtmlWrite(steps)
   if (!pick) return
-  const open = (html: string) => useBrowserStore().openHtml(html, baseName(pick.path))
+  // 带 path：地址条显示工作区路径面包屑 + reveal/复制路径动作可用（12-15 拍板）
+  const open = (html: string) => useBrowserStore().openHtml(html, baseName(pick.path), pick.path)
   if (pick.content != null) {
     open(pick.content)
   } else {

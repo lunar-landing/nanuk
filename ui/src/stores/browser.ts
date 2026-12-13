@@ -64,9 +64,10 @@ export const useBrowserStore = defineStore('browser', {
       this.activeId = id
       this.seq++
     },
-    /** 内联页（代码块预览/技能详情/阅读页等，无文件语义） */
-    openHtml(html: string, title = '') {
-      this.pushTab({ mode: 'html', html, url: '', title, path: '' })
+    /** 内联页：带 path = 工作区文件渲染页（地址条显路径面包屑/路径动作可用），
+     *  不带 path = 代码块预览/技能详情等无文件语义（显示「内联预览」） */
+    openHtml(html: string, title = '', path = '') {
+      this.pushTab({ mode: 'html', html, url: '', title, path })
     },
     openUrl(url: string) {
       this.pushTab({ mode: 'url', html: '', url, title: '', path: '' })

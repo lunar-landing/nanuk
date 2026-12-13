@@ -2909,6 +2909,25 @@ body:not(.light-theme) .bind-menu {
     background: var(--bg-hover);
 }
 
+/* 窄窗口防竖排：模式/权限/模型 trigger 文字此前可被逐字断行（一字一行撑爆工具行），
+   统一 nowrap + 收缩省略；选择器与工作区 chip 作为 flex 子项允许收缩 */
+.input-tools .mode-selector,
+.input-tools .model-selector {
+    min-width: 0;
+    flex-shrink: 1;
+}
+.input-tools .mode-selector .mode-name,
+.input-tools .model-selector .model-name {
+    white-space: nowrap;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.input-tools .bind-hold {
+    min-width: 0;
+    flex-shrink: 1;
+}
+
 .mode-selector .mode-icon {
     font-size: 12px;
 }
@@ -3437,6 +3456,27 @@ body:not(.light-theme) .bind-menu {
     .input-wrapper {
         padding: 4px 4px 4px 13px;
         border-radius: var(--radius-lg);
+    }
+    /* 窄窗口输入工具行收紧：token 数让位（百分比+占用条保留），间隙与名长收缩 */
+    .input-tools {
+        gap: 2px;
+        padding: 4px 6px 9px 8px;
+    }
+    .cg-tok {
+        display: none;
+    }
+    .input-tools .bind-chip .bc-name {
+        max-width: 96px;
+    }
+    /* 更窄档：模式/权限只留图标（名称靠 title 悬停提示），发送钮钉死宽度不被挤压 */
+    .input-tools .mode-selector .mode-name {
+        display: none;
+    }
+    .input-tools .mode-selector {
+        padding: 6px 8px;
+    }
+    .input-tools .send-btn {
+        flex-shrink: 0;
     }
     .msg .bubble {
         font-size: 12.5px;

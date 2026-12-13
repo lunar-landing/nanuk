@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>权限审批卡 · 反问卡 样式对照板 v1</title>
+<style>
+/* ===== 主题令牌（取自现役 token 家族） ===== */
+.theme-night {
+  --app-bg: #0f1117;
+  --panel: #161a22;
+  --bg-pop: rgba(18, 21, 28, 0.90);
+  --border-color: rgba(255, 255, 255, 0.08);
+  --border-line-2: rgba(255, 255, 255, 0.14);
+  --hair: rgba(255, 255, 255, 0.06);
+  --text-1: #e6edf3;
+  --text-2: #9aa4b2;
+  --text-3: #6b7686;
+  --green: #7ee787;
+  --green-soft: rgba(126, 231, 135, 0.10);
+  --warn: #c99088;
+  --warn-soft: rgba(201, 144, 136, 0.12);
+  --deny: #d4574c;
+  --deny-soft: rgba(212, 87, 76, 0.10);
+  --amber: #e8a33d;
+  --red-op: #e5695e;
+  --bg-input: rgba(255, 255, 255, 0.03);
+  --code-bg: rgba(255, 255, 255, 0.04);
+  --hover: rgba(255, 255, 255, 0.06);
+}
+.theme-day {
+  --app-bg: #f3f5f8;
+  --panel: #ffffff;
+  --bg-pop: #ffffff;
+  --border-color: rgba(31, 35, 40, 0.12);
+  --border-line-2: rgba(31, 35, 40, 0.22);
+  --hair: rgba(31, 35, 40, 0.08);
+  --text-1: #1f2328;
+  --text-2: #57606a;
+  --text-3: #8c959f;
+  --green: #0f7b4f;
+  --green-soft: rgba(15, 123, 79, 0.08);
+  --warn: #a85a4e;
+  --warn-soft: rgba(168, 90, 78, 0.10);
+  --deny: #c74a3f;
+  --deny-soft: rgba(199, 74, 63, 0.08);
+  --amber: #b97e14;
+  --red-op: #c74a3f;
+  --bg-input: #f6f8fa;
+  --code-bg: #f2f4f7;
+  --hover: rgba(31, 35, 40, 0.05);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--app-bg);
+  color: var(--text-1);
+  font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 40px 24px 64px;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+.wrap { max-width: 1040px; margin: 0 auto; }
+.mono { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+
+/* ===== 板头 ===== */
+.head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
+.head .sub { font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
+.theme-toggle {
+  margin-left: auto; display: flex; border: 1px solid var(--border-color);
+  border-radius: 8px; overflow: hidden; flex-shrink: 0; margin-top: 4px;
+}
+.theme-toggle button {
+  border: none; background: none; color: var(--text-3); font-size: 12px;
+  padding: 5px 14px; cursor: pointer; font-family: inherit;
+}
+.theme-toggle button.on { background: var(--hover); color: var(--text-1); font-weight: 600; }
+.rule-line { font-size: 12px; color: var(--text-3); margin-bottom: 30px; }
+.rule-line b { color: var(--text-2); font-weight: 600; }
+
+/* ===== 家族区块 ===== */
+.family { margin-bottom: 40px; }
+.fam-label { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.fam-key {
+  font-family: "JetBrains Mono", monospace; font-size: 13px; font-weight: 700;
+  color: var(--green); background: var(--green-soft); border-radius: 7px; padding: 2px 11px;
+}
+.fam-axis { font-size: 14.5px; font-weight: 700; }
+.fam-desc { font-size: 12px; color: var(--text-3); margin-bottom: 14px; margin-left: 2px; }
+.specs { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+.spec { width: 460px; max-width: 100%; }
+.spec-tag { font-size: 11px; color: var(--text-3); margin-bottom: 7px; display: flex; gap: 6px; align-items: center; }
+.spec-tag::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); }
+.fam-note {
+  margin-top: 12px; font-size: 12px; color: var(--text-2);
+  border-left: 2px solid var(--border-color); padding-left: 10px;
+}
+.fam-note b { color: var(--text-1); font-weight: 600; }
+
+/* ================================================================
+   A 现状基线（1:1 仿现役 index.css .perm-card 家族）
+   ================================================================ */
+.card-a {
+  max-width: 460px; margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--warn);
+  border-radius: 10px;
+  padding: 13px 15px;
+}
+.card-a .pc-head {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12.5px; font-weight: 600; color: var(--warn);
+}
+.card-a .pc-head svg { width: 13px; height: 13px; }
+.card-a .pc-path {
+  margin: 9px 0 3px; font-size: 12.5px; color: var(--text-1);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  background: var(--code-bg); border-radius: 6px; padding: 6px 10px; word-break: break-all;
+}
+.card-a .pc-meta { font-size: 11px; color: var(--text-3); margin-bottom: 12px; }
+.card-a .pc-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-a .pc-btn {
+  border-radius: 7px; padding: 6px 12px; font-size: 11.5px; cursor: pointer;
+  background: none; border: 1px solid var(--border-line-2); color: var(--text-2); font-family: inherit;
+}
+.card-a .pc-btn.once { border-color: var(--green); color: var(--green); }
+.card-a .pc-btn.once:hover { background: rgba(74, 173, 128, 0.10); }
+.card-a .pc-btn.session { border-color: var(--green); background: var(--green-soft); color: var(--green); font-weight: 600; }
+.card-a .pc-btn.deny { color: var(--deny); border-color: rgba(212, 87, 76, 0.4); }
+.card-a.ask {
+  border-left: none;
+  background: var(--bg-pop);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+.card-a.ask .pc-head { color: var(--green); }
+.card-a.ask .pc-path {
+  margin: 8px 0 12px; padding: 0; background: none; border-radius: 0;
+  font-family: inherit; font-size: 13.5px; color: var(--text-1);
+}
+.card-a.ask .pc-btn.once { border-color: var(--border-line-2); color: var(--text-2); }
+.card-a.ask .pc-btn.once:hover { background: var(--green-soft); border-color: var(--green); color: var(--text-1); }
+.card-a .ask-free { display: flex; gap: 8px; margin-top: 8px; }
+.card-a .ask-free input {
+  flex: 1; min-width: 0; border-radius: 7px; padding: 6px 10px; font-size: 12.5px;
+  background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-1); outline: none; font-family: inherit;
+}
+.card-a .ask-free .pc-btn { border-color: var(--green); color: var(--green); }
+
+/* ================================================================
+   共用小件
+   ================================================================ */
+.spec svg.ico { width: 13px; height: 13px; flex-shrink: 0; }
+.op-tag {
+  font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700;
+  border-radius: 4px; padding: 1px 7px; letter-spacing: 0.5px;
+}
+
+/* ================================================================
+   B 终端票据（mono 标题行 + op 色签 + 方角 4px）
+   ================================================================ */
+.card-b {
+  width: 100%; background: var(--panel); border: 1px solid var(--border-color);
+  border-radius: 8px; padding: 11px 13px 12px;
+}
+.card-b .tb-head {
+  display: flex; align-items: center; gap: 8px;
+  font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--text-2);
+  padding-bottom: 8px; border-bottom: 1px solid var(--hair);
+}
+.card-b .tb-head .mark { font-weight: 700; }
+.card-b.op-write .mark, .card-b.op-write .op-tag { color: var(--amber); }
+.card-b.op-exec .mark, .card-b.op-exec .op-tag { color: var(--red-op); }
+.card-b .tb-head .rule { flex: 1; height: 1px; background: var(--hair); }
+.card-b .op-tag { border: 1px solid currentColor; }
+.card-b .pc-path {
+  margin: 9px 0 4px; font-size: 12px; color: var(--text-1);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  background: var(--code-bg); border-radius: 4px; padding: 6px 9px; word-break: break-all;
+}
+.card-b .pc-meta { font-size: 10.5px; color: var(--text-3); margin-bottom: 11px; }
+.card-b .pc-btns { display: flex; flex-wrap: wrap; gap: 7px; }
+.card-b .pc-btn {
+  border-radius: 4px; padding: 5px 11px; font-size: 11.5px; cursor: pointer;
+  background: none; border: 1px solid var(--border-line-2); color: var(--text-2); font-family: inherit;
+}
+.card-b .pc-btn:hover { color: var(--text-1); background: var(--hover); }
+.card-b .pc-btn.once { border-color: var(--green); color: var(--green); }
+.card-b .pc-btn.session { border-color: var(--green); color: var(--green); background: var(--green-soft); font-weight: 600; }
+.card-b .pc-btn.deny { color: var(--deny); border-color: rgba(212, 87, 76, 0.45); }
+.card-b.ask .mark, .card-b.ask .op-tag { color: var(--green); }
+.card-b.ask .pc-path { background: none; padding: 8px 0 4px; font-family: inherit; font-size: 13px; color: var(--text-1); }
+.card-b .ask-free { display: flex; gap: 7px; margin-top: 9px; }
+.card-b .ask-free input {
+  flex: 1; min-width: 0; border-radius: 4px; padding: 5px 9px; font-size: 12px;
+  background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-1); outline: none; font-family: inherit;
+}
+.card-b .ask-free input:focus { border-color: var(--green); }
+.card-b .ask-free .pc-btn { border-color: var(--green); color: var(--green); }
+
+/* ================================================================
+   C 玻璃悬浮舱统一（两卡同语言：bg-pop 玻璃 + 顶缘发丝线 + 色点标头）
+   ================================================================ */
+.card-c {
+  width: 100%; background: var(--bg-pop);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid var(--border-color); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  padding: 12px 14px 13px; position: relative; overflow: hidden;
+}
+.card-c::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--hair); }
+.theme-day .card-c { box-shadow: 0 4px 16px rgba(31, 35, 40, 0.10); }
+.card-c .pc-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-1); }
+.card-c .head-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.card-c.op-write .head-dot { background: var(--amber); }
+.card-c.op-exec .head-dot { background: var(--red-op); }
+.card-c.op-ask .head-dot { background: var(--green); }
+.card-c.op-write .pc-head { color: var(--amber); }
+.card-c.op-exec .pc-head { color: var(--red-op); }
+.card-c.op-ask .pc-head { color: var(--green); }
+.card-c .pc-meta-inline { margin-left: auto; font-size: 10.5px; color: var(--text-3); }
+.card-c .pc-path {
+  margin: 9px 0 11px; font-size: 12.5px; color: var(--text-1);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  background: var(--code-bg); border-radius: 7px; padding: 7px 10px; word-break: break-all;
+}
+.card-c.ask .pc-path { font-family: inherit; font-size: 13.5px; background: none; padding: 8px 0 11px; margin: 0; }
+.card-c .pc-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-c .pc-btn {
+  border-radius: 7px; padding: 6px 13px; font-size: 12px; cursor: pointer;
+  background: none; border: 1px solid var(--border-line-2); color: var(--text-2); font-family: inherit;
+}
+.card-c .pc-btn:hover { color: var(--text-1); background: var(--hover); }
+.card-c .pc-btn.once { border-color: var(--green); color: var(--green); }
+.card-c .pc-btn.session { border-color: var(--green); background: var(--green-soft); color: var(--green); font-weight: 600; }
+.card-c .pc-btn.deny { color: var(--deny); border-color: rgba(212, 87, 76, 0.45); }
+.card-c .ask-free { display: flex; gap: 8px; margin-top: 9px; }
+.card-c .ask-free input {
+  flex: 1; min-width: 0; border-radius: 7px; padding: 6px 11px; font-size: 12.5px;
+  background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-1); outline: none; font-family: inherit;
+}
+.card-c .ask-free input:focus { border-color: var(--green); }
+.card-c .ask-free .pc-btn { border-color: var(--green); color: var(--green); }
+
+/* ================================================================
+   D 色带头卡（顶带=op 实色域 + 操作底栏右对齐）
+   ================================================================ */
+.card-d { width: 100%; background: var(--panel); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; }
+.card-d .band {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+  font-size: 12.5px; font-weight: 600;
+}
+.card-d.op-write .band { background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--hair); }
+.card-d.op-exec .band { background: var(--deny-soft); color: var(--deny); border-bottom: 1px solid var(--hair); }
+.card-d.op-ask .band { background: var(--green-soft); color: var(--green); border-bottom: 1px solid var(--hair); }
+.card-d .band .tool-chip-in {
+  margin-left: auto; font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 600;
+  border: 1px solid currentColor; border-radius: 4px; padding: 1px 7px; opacity: 0.9;
+}
+.card-d .body { padding: 10px 14px 12px; }
+.card-d .pc-path {
+  margin: 0 0 5px; font-size: 12.5px; color: var(--text-1);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  background: var(--code-bg); border-radius: 6px; padding: 6px 10px; word-break: break-all;
+}
+.card-d.ask .pc-path { font-family: inherit; font-size: 13.5px; background: none; padding: 0; margin: 2px 0 4px; }
+.card-d .pc-meta { font-size: 11px; color: var(--text-3); margin-bottom: 0; }
+.card-d .foot {
+  display: flex; align-items: center; gap: 8px; padding: 9px 14px;
+  border-top: 1px solid var(--hair); background: var(--bg-input);
+}
+.card-d .foot .spacer { flex: 1; }
+.card-d .pc-btn {
+  border-radius: 7px; padding: 5px 12px; font-size: 11.5px; cursor: pointer;
+  background: none; border: 1px solid var(--border-line-2); color: var(--text-2); font-family: inherit;
+}
+.card-d .pc-btn:hover { color: var(--text-1); background: var(--hover); }
+.card-d .pc-btn.once { border-color: var(--green); color: var(--green); }
+.card-d .pc-btn.session { border-color: var(--green); background: var(--green-soft); color: var(--green); font-weight: 600; }
+.card-d .pc-btn.deny { color: var(--deny); border-color: rgba(212, 87, 76, 0.45); }
+.card-d.ask .foot { background: none; padding-top: 10px; }
+.card-d .ask-free { display: flex; gap: 8px; width: 100%; }
+.card-d .ask-free input {
+  flex: 1; min-width: 0; border-radius: 7px; padding: 6px 10px; font-size: 12.5px;
+  background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-1); outline: none; font-family: inherit;
+}
+.card-d .ask-free .pc-btn { border-color: var(--green); color: var(--green); }
+
+/* ================================================================
+   E 无卡内联条（去壳：上下发丝线 + 单流内联，最轻权重）
+   ================================================================ */
+.card-e { width: 100%; padding: 10px 2px; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.card-e .e-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; }
+.card-e.op-write .e-head { color: var(--warn); }
+.card-e.op-exec .e-head { color: var(--red-op); }
+.card-e.op-ask .e-head { color: var(--green); }
+.card-e .e-head .inline-meta { font-size: 11px; color: var(--text-3); font-weight: 400; margin-left: auto; font-family: "JetBrains Mono", monospace; }
+.card-e .pc-path {
+  margin: 7px 0; font-size: 12.5px; color: var(--text-1); word-break: break-all;
+}
+.card-e .path-mono { font-family: "JetBrains Mono", ui-monospace, monospace; background: var(--code-bg); border-radius: 5px; padding: 2px 7px; }
+.card-e .pc-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 3px; }
+.card-e .pc-btn {
+  border-radius: 7px; padding: 5px 12px; font-size: 11.5px; cursor: pointer;
+  background: none; border: none; color: var(--text-2); font-family: inherit;
+}
+.card-e .pc-btn:hover { color: var(--text-1); }
+.card-e .pc-btn.once { color: var(--green); }
+.card-e .pc-btn.once:hover { background: var(--green-soft); }
+.card-e .pc-btn.session { color: var(--green); background: var(--green-soft); font-weight: 600; border-radius: 7px; }
+.card-e .pc-btn.deny { color: var(--deny); }
+.card-e .pc-btn.deny:hover { background: var(--deny-soft); }
+.card-e .ask-free { display: flex; gap: 8px; margin-top: 9px; }
+.card-e .ask-free input {
+  flex: 1; min-width: 0; border-radius: 7px; padding: 6px 10px; font-size: 12.5px;
+  background: var(--bg-input); border: none; border-bottom: 1px solid var(--border-color); color: var(--text-1); outline: none; font-family: inherit;
+}
+.card-e .ask-free input:focus { border-bottom-color: var(--green); }
+.card-e .ask-free .pc-btn { color: var(--green); }
+
+/* ===== 板尾 ===== */
+.tail { margin-top: 44px; border-top: 1px solid var(--border-color); padding-top: 20px; }
+.tail h2 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.tail p { font-size: 12.5px; color: var(--text-2); margin-bottom: 8px; }
+.tail .keys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.tail .k-chip { font-size: 12px; color: var(--text-2); background: var(--hover); border-radius: 6px; padding: 3px 10px; }
+.cta { margin-top: 18px; font-size: 12.5px; color: var(--text-3); }
+.cta code { font-family: "JetBrains Mono", monospace; color: var(--green); background: var(--green-soft); border-radius: 5px; padding: 1px 8px; }
+</style>
+</head>
+<body class="theme-night">
+<div class="wrap">
+
+  <div class="head">
+    <div>
+      <h1>权限审批卡 · 反问卡 样式对照板</h1>
+      <div class="sub">语义冻结：标题/路径/元信息/三按钮（允许一次·完全允许·拒绝）/选项+自由输入 全部不动，只动视觉 · 字母报号即整族落地（审批卡+反问卡同族同换）</div>
+    </div>
+    <div class="theme-toggle">
+      <button class="on" id="tNight" onclick="setTheme('night')">夜间</button>
+      <button id="tDay" onclick="setTheme('day')">日间</button>
+    </div>
+  </div>
+  <div class="rule-line">色彩全部取自现役 token 家族（点缀绿 --terminal-success / 警示 --warn / 拒绝 --deny / op 色 amber·red）· <b>每族两卡成套预览</b>，样例数据为真实形态</div>
+
+  <!-- ============ A 现状基线 ============ -->
+  <div class="family">
+    <div class="fam-label"><span class="fam-key">A</span><span class="fam-axis">现状基线</span></div>
+    <div class="fam-desc">现役 1:1（审批卡=左缘警示条 + panel 实底卡；反问卡=深空玻璃 + 绿点缀）——两卡语言目前刻意不同</div>
+    <div class="specs">
+      <div class="spec">
+        <div class="spec-tag">审批卡 · write 文件</div>
+        <div class="card-a">
+          <div class="pc-head"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>AI 请求写入文件</div>
+          <div class="pc-path">ui/src/components/ChatTerminal.vue</div>
+          <div class="pc-meta">edit_file · 写入</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+            <button class="pc-btn deny">拒绝</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">反问卡 · ask</div>
+        <div class="card-a ask">
+          <div class="pc-head"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>AI 需要你的回答</div>
+          <div class="pc-path">这个模块的状态管理想用哪种方案？会影响后续所有 store 的写法。</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">Pinia 组合式</button>
+            <button class="pc-btn once">保持现有 store</button>
+            <button class="pc-btn once">换 zustand</button>
+          </div>
+          <div class="ask-free">
+            <input placeholder="或输入自定义答复…" />
+            <button class="pc-btn once">发送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="fam-note"><b>现状要点</b>：审批卡 warn 左缘条、反问卡绿点缀玻璃——两种语言并存；按钮 7px 小圆角族。</div>
+  </div>
+
+  <!-- ============ B 终端票据 ============ -->
+  <div class="family">
+    <div class="fam-label"><span class="fam-key">B</span><span class="fam-axis">终端票据</span></div>
+    <div class="fam-desc">两卡统一为 mono 票据语言：`⚠ 写入文件 ────` 标题行 + op 方角色签 + 4px 方角按钮，贴 TUI/终端基因</div>
+    <div class="specs">
+      <div class="spec">
+        <div class="spec-tag">审批卡 · write 文件</div>
+        <div class="card-b op-write">
+          <div class="tb-head"><span class="mark">⚠ 写入文件</span><span class="rule"></span><span class="op-tag">WRITE</span></div>
+          <div class="pc-path">ui/src/components/ChatTerminal.vue</div>
+          <div class="pc-meta">edit_file · 写入</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+            <button class="pc-btn deny">拒绝</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">审批卡 · execute 命令（op 色随操作变）</div>
+        <div class="card-b op-exec">
+          <div class="tb-head"><span class="mark">⚠ 执行命令</span><span class="rule"></span><span class="op-tag">EXEC</span></div>
+          <div class="pc-path">cargo test --release --workspace</div>
+          <div class="pc-meta">bash · 执行</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+            <button class="pc-btn deny">拒绝</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">反问卡 · ask</div>
+        <div class="card-b ask op-ask">
+          <div class="tb-head"><span class="mark">? 你的回答</span><span class="rule"></span><span class="op-tag">ASK</span></div>
+          <div class="pc-path">这个模块的状态管理想用哪种方案？会影响后续所有 store 的写法。</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">Pinia 组合式</button>
+            <button class="pc-btn once">保持现有 store</button>
+            <button class="pc-btn once">换 zustand</button>
+          </div>
+          <div class="ask-free">
+            <input placeholder="或输入自定义答复…" />
+            <button class="pc-btn once">发送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="fam-note"><b>轴特征</b>：mono 标题行 + op 色签（WRITE/EXEC/ASK 三色随操作变）+ 方角 4px；<b>离开 7px 圆角族</b>（现役拍板族，选 B 即改族）；execute 红签是唯一「危险级」升格点。</div>
+  </div>
+
+  <!-- ============ C 玻璃悬浮舱统一 ============ -->
+  <div class="family">
+    <div class="fam-label"><span class="fam-key">C</span><span class="fam-axis">玻璃悬浮舱统一</span></div>
+    <div class="fam-desc">反问卡的玻璃语言升格为两卡统一：bg-pop 玻璃 + 顶缘发丝线 + 色点标头（色点=op 语义），面板浮起影</div>
+    <div class="specs">
+      <div class="spec">
+        <div class="spec-tag">审批卡 · write 文件</div>
+        <div class="card-c op-write">
+          <div class="pc-head"><span class="head-dot"></span>AI 请求写入文件<span class="pc-meta-inline">edit_file · 写入</span></div>
+          <div class="pc-path">ui/src/components/ChatTerminal.vue</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+            <button class="pc-btn deny">拒绝</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">审批卡 · execute 命令</div>
+        <div class="card-c op-exec">
+          <div class="pc-head"><span class="head-dot"></span>AI 请求执行命令<span class="pc-meta-inline">bash · 执行</span></div>
+          <div class="pc-path">cargo test --release --workspace</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+            <button class="pc-btn deny">拒绝</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">反问卡 · ask</div>
+        <div class="card-c op-ask ask">
+          <div class="pc-head"><span class="head-dot"></span>AI 需要你的回答</div>
+          <div class="pc-path">这个模块的状态管理想用哪种方案？会影响后续所有 store 的写法。</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">Pinia 组合式</button>
+            <button class="pc-btn once">保持现有 store</button>
+            <button class="pc-btn once">换 zustand</button>
+          </div>
+          <div class="ask-free">
+            <input placeholder="或输入自定义答复…" />
+            <button class="pc-btn once">发送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="fam-note"><b>轴特征</b>：材质统一（夜间玻璃/日间纸面，随主题自动换肤）；op 语义压进色点+标题色，meta 并入标题行右侧；<b>保留 7px 圆角族</b>；审批卡从「panel 实底+左缘条」改为玻璃——材质预算变重。</div>
+  </div>
+
+  <!-- ============ D 色带头卡 ============ -->
+  <div class="family">
+    <div class="fam-label"><span class="fam-key">D</span><span class="fam-axis">色带头卡</span></div>
+    <div class="fam-desc">mini 对话框语言：顶带=op 软色域（标题+工具签）· 正文平涂 · 底栏=发丝线分隔的操作区右对齐</div>
+    <div class="specs">
+      <div class="spec">
+        <div class="spec-tag">审批卡 · write 文件</div>
+        <div class="card-d op-write">
+          <div class="band"><svg class="ico" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>AI 请求写入文件<span class="tool-chip-in">edit_file</span></div>
+          <div class="body">
+            <div class="pc-path">ui/src/components/ChatTerminal.vue</div>
+            <div class="pc-meta">写入</div>
+          </div>
+          <div class="foot"><span class="spacer"></span>
+            <button class="pc-btn deny">拒绝</button>
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">审批卡 · execute 命令</div>
+        <div class="card-d op-exec">
+          <div class="band"><svg class="ico" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>AI 请求执行命令<span class="tool-chip-in">bash</span></div>
+          <div class="body">
+            <div class="pc-path">cargo test --release --workspace</div>
+            <div class="pc-meta">执行</div>
+          </div>
+          <div class="foot"><span class="spacer"></span>
+            <button class="pc-btn deny">拒绝</button>
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">反问卡 · ask</div>
+        <div class="card-d op-ask ask">
+          <div class="band"><svg class="ico" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>AI 需要你的回答</div>
+          <div class="body">
+            <div class="pc-path">这个模块的状态管理想用哪种方案？会影响后续所有 store 的写法。</div>
+            <div class="pc-btns" style="margin-top:9px">
+              <button class="pc-btn once">Pinia 组合式</button>
+              <button class="pc-btn once">保持现有 store</button>
+              <button class="pc-btn once">换 zustand</button>
+            </div>
+          </div>
+          <div class="foot">
+            <div class="ask-free">
+              <input placeholder="或输入自定义答复…" />
+              <button class="pc-btn once">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="fam-note"><b>轴特征</b>：结构化三段（带/正文/底栏）；按钮排序调整为「拒绝 ← 允许」右对齐（主操作靠右，拒绝居左远离主操作）；op 软色带是唯一强语义区；<b>保留 7px 圆角族</b>。</div>
+  </div>
+
+  <!-- ============ E 无卡内联条 ============ -->
+  <div class="family">
+    <div class="fam-label"><span class="fam-key">E</span><span class="fam-axis">无卡内联条</span></div>
+    <div class="fam-desc">去壳：不画卡片，上下两根发丝线嵌进消息流，色字标题 + 素排路径 + 无边框按钮，视觉权重最轻</div>
+    <div class="specs">
+      <div class="spec">
+        <div class="spec-tag">审批卡 · write 文件（嵌在消息流里）</div>
+        <div class="card-e op-write">
+          <div class="e-head"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>AI 请求写入文件<span class="inline-meta">edit_file · 写入</span></div>
+          <div class="pc-path"><span class="path-mono">ui/src/components/ChatTerminal.vue</span></div>
+          <div class="pc-btns">
+            <button class="pc-btn deny">拒绝</button>
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">审批卡 · execute 命令</div>
+        <div class="card-e op-exec">
+          <div class="e-head"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>AI 请求执行命令<span class="inline-meta">bash · 执行</span></div>
+          <div class="pc-path"><span class="path-mono">cargo test --release --workspace</span></div>
+          <div class="pc-btns">
+            <button class="pc-btn deny">拒绝</button>
+            <button class="pc-btn once">允许一次</button>
+            <button class="pc-btn session">完全允许（不再询问）</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec">
+        <div class="spec-tag">反问卡 · ask</div>
+        <div class="card-e op-ask ask">
+          <div class="e-head"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>AI 需要你的回答</div>
+          <div class="pc-path">这个模块的状态管理想用哪种方案？会影响后续所有 store 的写法。</div>
+          <div class="pc-btns">
+            <button class="pc-btn once">Pinia 组合式</button>
+            <button class="pc-btn once">保持现有 store</button>
+            <button class="pc-btn once">换 zustand</button>
+          </div>
+          <div class="ask-free">
+            <input placeholder="或输入自定义答复…" />
+            <button class="pc-btn once">发送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="fam-note"><b>轴特征</b>：无底无框，与回答正文同语级；按钮无边框（hover 起微染）；路径只保留小片 mono 底；<b>保留 7px 圆角族</b>；夜间无卡片遮光，依赖色字与发丝线区分——日间表现更佳。</div>
+  </div>
+
+  <!-- ============ 板尾 ============ -->
+  <div class="tail">
+    <h2>口径与决策点</h2>
+    <p>语义冻结：两卡的字段、按钮集合、点选行为全部不动（含「允许一次/完全允许/拒绝」三按钮与选项+自由输入）；D 族按钮排序微调（拒绝居左）属唯一交互位置变化，落地前可单独否掉。</p>
+    <p>色彩纪律：所有色值取自现役 token 家族——点缀绿（--terminal-success 夜 #7ee787 / 日 #0f7b4f）、警示 --warn、拒绝 --deny、op 色amber/red，零新增色板。</p>
+    <p>圆角族：A/C/D/E 保留现役 7px 按钮族；B 终端票据改 4px 方角（选 B 即视为改族拍板）。</p>
+    <div class="keys">
+      <span class="k-chip">A = 现状（两卡异语言）</span>
+      <span class="k-chip">B = 终端票据 · 方角 + op 签</span>
+      <span class="k-chip">C = 玻璃悬浮舱 · 材质统一</span>
+      <span class="k-chip">D = 色带头卡 · 三段结构</span>
+      <span class="k-chip">E = 无卡内联 · 最轻权重</span>
+    </div>
+    <div class="cta">报字母即落（如 <code>换C</code> / <code>换D，按钮排序不改</code> / <code>B 的标题行 + C 的玻璃</code> 杂交也行），落地含 MessageItem.vue + index.css 同族替换与双主题回归。</div>
+  </div>
+
+</div>
+<script>
+function setTheme(t) {
+  document.body.classList.toggle('theme-night', t === 'night')
+  document.body.classList.toggle('theme-day', t === 'day')
+  document.getElementById('tNight').classList.toggle('on', t === 'night')
+  document.getElementById('tDay').classList.toggle('on', t === 'day')
+}
+</script>
+</body>
+</html>

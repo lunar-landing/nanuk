@@ -15,7 +15,7 @@ import type { WorkspaceFileContent } from '@/types'
  * image 走 raw 字节 / binary（pptx/ppt 等）显示元信息 + 资源管理器定位；过期响应丢弃。
  * HTML 预览用 iframe srcdoc 沙箱渲染。
  */
-const props = defineProps<{ path: string; refreshKey?: number }>()
+const props = defineProps<{ path: string; refreshKey?: number | string }>()
 
 const { t } = useI18n()
 

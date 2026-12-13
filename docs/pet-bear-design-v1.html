@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nanook Pet · 小熊形象设计板 v1</title>
+<style>
+  :root {
+    --bg:#0c0f14; --card:#141923; --card2:#10151d; --line:#232b38;
+    --tx:#e8edf4; --tx2:#9aa7b8; --tx3:#64707f;
+    --acc:#4aad80; --gold:#ffc94d;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.65 "Noto Sans SC","Noto Sans SC Variable","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:38px 28px 64px; }
+  h1 { font-size:26px; margin:8px 0 10px; letter-spacing:.01em; }
+  h2 { font-size:17px; margin:0 0 6px; }
+  .kicker { color:var(--acc); font-family:Consolas,"JetBrains Mono",monospace; font-size:12px; letter-spacing:.14em; }
+  .sub { color:var(--tx2); margin:0 0 4px; max-width:860px; }
+  .ver { color:var(--gold); font-size:14px; font-weight:600; vertical-align:4px; margin-left:6px; }
+  section { margin-top:34px; }
+  .sec-head { display:flex; align-items:baseline; gap:12px; margin-bottom:14px; }
+  .sec-head .idx { font-family:Consolas,monospace; color:var(--tx3); font-size:12px; }
+
+  /* ===== 现状与约束 ===== */
+  .ctx-grid { display:grid; grid-template-columns:1.35fr 1fr; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+  .card p { margin:6px 0; color:var(--tx2); }
+  .card p b { color:var(--tx); font-weight:600; }
+  .now-bear { display:flex; align-items:center; gap:16px; }
+  .now-bear img { width:88px; height:88px; border-radius:21px; box-shadow:0 10px 22px rgba(0,0,0,.45); }
+  .now-bear .cap { font-size:12px; color:var(--tx3); line-height:1.5; }
+  .chips-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip-k { font-size:12px; color:var(--tx2); background:var(--card2); border:1px solid var(--line); border-radius:999px; padding:4px 11px; }
+
+  /* ===== 方案卡 ===== */
+  .variants { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .vcard { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 18px 16px; }
+  .vcard.reco { border-color:rgba(74,173,128,.55); box-shadow:0 0 0 1px rgba(74,173,128,.18), 0 14px 34px rgba(0,0,0,.3); }
+  .vhead { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .vtag { font-family:Consolas,monospace; font-size:11px; letter-spacing:.1em; color:var(--tx3); border:1px solid var(--line); border-radius:6px; padding:2px 8px; }
+  .vcard.reco .vtag { color:#0e1512; background:var(--acc); border-color:var(--acc); font-weight:700; }
+  .vhead h2 em { font-style:normal; color:var(--acc); font-size:12.5px; margin-left:8px; }
+  .vdesc { color:var(--tx2); font-size:13px; margin:4px 0 12px; }
+  .vstage { display:flex; gap:14px; }
+  .big { flex:1; min-height:250px; border-radius:12px;
+    background:radial-gradient(120% 120% at 30% 18%, #2c3648, #151b26 72%);
+    display:flex; align-items:center; justify-content:center; }
+  .big svg { width:216px; height:216px; filter:drop-shadow(0 16px 26px rgba(0,0,0,.5)); }
+  .side88 { display:flex; flex-direction:column; gap:10px; }
+  .chip88 { width:116px; border-radius:10px; display:flex; align-items:center; justify-content:center; padding:10px 0; }
+  .chip88 svg { width:88px; height:88px; }
+  .chip88.dk { background:#1f2937; }
+  .chip88.lt { background:#eef1f5; }
+  .side88 .cap { font-size:11px; color:var(--tx3); text-align:center; line-height:1.5; }
+  .vtabs { display:flex; gap:8px; margin-top:14px; }
+  .vtabs button, .ctl button {
+    font:inherit; font-size:12.5px; color:var(--tx2); background:var(--card2);
+    border:1px solid var(--line); border-radius:999px; padding:5px 14px; cursor:pointer;
+    transition:all .15s ease; }
+  .vtabs button:hover, .ctl button:hover { color:var(--tx); border-color:#39465a; }
+  .vtabs button.on, .ctl button.on { color:#0e1512; background:var(--acc); border-color:var(--acc); font-weight:600; }
+  .vnotes { margin:12px 0 0; padding:0; list-style:none; color:var(--tx2); font-size:12.5px; }
+  .vnotes li { padding-left:16px; position:relative; margin:4px 0; }
+  .vnotes li::before { content:"·"; position:absolute; left:4px; color:var(--acc); font-weight:700; }
+  .vnotes b { color:var(--tx); font-weight:600; }
+
+  /* ===== 三态状态机（对任意 [data-state] 容器内的小熊生效） ===== */
+  [data-state="idle"] .only-work, [data-state="idle"] .only-done { display:none; }
+  [data-state="work"] .only-idle, [data-state="work"] .only-done { display:none; }
+  [data-state="done"] .only-idle, [data-state="done"] .only-work { display:none; }
+  [data-state="done"] .s-notdone { display:none; }
+  [data-state="work"] .s-notwork { display:none; }
+  [data-state="done"] .blush { opacity:.8; }
+
+  [data-state="idle"] .g-bob { animation: bobY 3.4s ease-in-out infinite; }
+  [data-state="work"] .g-bob { animation: bobY 1.5s ease-in-out infinite; }
+  [data-state="done"] .g-bob { animation: doneBounce 1.15s ease-in-out infinite; }
+  @keyframes bobY { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+  @keyframes doneBounce { 0% { transform:translateY(0); } 30% { transform:translateY(-12px); } 55% { transform:translateY(0); } 72% { transform:translateY(-4px); } 100% { transform:translateY(0); } }
+
+  .eye { transform-box:fill-box; transform-origin:50% 50%; animation: eyeBlink 4.6s linear infinite; }
+  @keyframes eyeBlink { 0%,91%,100% { transform:scaleY(1); } 94%,96.5% { transform:scaleY(.06); } }
+  .paw-l { animation: typeL .36s ease-in-out infinite alternate; }
+  .paw-r { animation: typeL .36s ease-in-out infinite alternate; animation-delay:-.18s; }
+  @keyframes typeL { from { transform:translateY(0); } to { transform:translateY(3px); } }
+  .sweat { animation: sweatDrop 1.6s ease-in-out infinite; }
+  @keyframes sweatDrop { 0%,30% { transform:translateY(0); opacity:1; } 75%,100% { transform:translateY(4px); opacity:0; } }
+  .scarf-tail { transform-box:fill-box; transform-origin:50% 0%; animation: scarfSway 2.2s ease-in-out infinite alternate; }
+  @keyframes scarfSway { from { transform:rotate(0deg); } to { transform:rotate(7deg); } }
+  .sp { transform-box:fill-box; transform-origin:50% 50%; animation: sparkPop 1.3s ease-in-out infinite alternate; }
+  .sp2 { animation-delay:-.45s; } .sp3 { animation-delay:-.9s; }
+  @keyframes sparkPop { from { transform:scale(.3); opacity:.15; } to { transform:scale(1); opacity:1; } }
+  .dot { animation: thinkFloat 1.5s ease-in-out infinite alternate; }
+  .dot2 { animation-delay:-.7s; }
+  @keyframes thinkFloat { from { transform:translateY(0); opacity:.3; } to { transform:translateY(-5px); opacity:1; } }
+  .g-orbit { animation: orbitSpin 1.5s linear infinite; }
+  @keyframes orbitSpin { to { stroke-dashoffset:-60; } }
+  .vC .g-blob { transform-box:fill-box; transform-origin:50% 50%; animation: blobPulse 4s ease-in-out infinite; }
+  @keyframes blobPulse { 0%,100% { transform:scaleX(1); opacity:.17; } 50% { transform:scaleX(.86); opacity:.12; } }
+  .g-tilt { transform-box:fill-box; transform-origin:50% 100%; }
+  [data-state="idle"] .g-tilt { animation: tiltD 3.8s ease-in-out infinite alternate; }
+  [data-state="work"] .g-tilt { animation: tiltD 1.2s ease-in-out infinite alternate; }
+  [data-state="done"] .g-tilt { animation: wiggleD .5s ease-in-out infinite alternate; }
+  @keyframes tiltD { from { transform:rotate(-2deg); } to { transform:rotate(2deg); } }
+  @keyframes wiggleD { from { transform:rotate(-5deg); } to { transform:rotate(5deg); } }
+  .heart { transform-box:fill-box; transform-origin:50% 50%; animation: heartPop 1.2s ease-in-out infinite alternate; }
+  @keyframes heartPop { from { transform:scale(.55); opacity:.2; } to { transform:scale(1.05); opacity:1; } }
+
+  /* ===== 实机构图预览 ===== */
+  .ctl { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .ctl .lab { font-size:12px; color:var(--tx3); margin-right:2px; }
+  .ctl .sep { width:1px; height:18px; background:var(--line); margin:0 6px; }
+  .wall { width:380px; height:340px; border-radius:16px; border:1px solid var(--line); overflow:hidden;
+    display:flex; align-items:flex-end; justify-content:center; margin:0 auto; position:relative; }
+  .wall.dark { background:radial-gradient(140% 140% at 25% 15%, #31405a, #10151f 66%); }
+  .wall.light { background:radial-gradient(140% 140% at 25% 15%, #f7fafd, #d5dfe9 72%); }
+  .wall .win-tag { position:absolute; top:10px; left:12px; font-family:Consolas,monospace; font-size:10.5px; color:rgba(255,255,255,.4); }
+  .wall.light .win-tag { color:rgba(20,30,45,.45); }
+  .cp-stack { width:360px; display:flex; flex-direction:column; align-items:center; padding-bottom:10px; }
+  .cp-bear svg { width:88px; height:88px; margin-top:8px; filter:drop-shadow(0 10px 22px rgba(0,0,0,.4)); }
+
+  /* 气泡卡 = pet.html 现役样式原样 */
+  .bubble { display:flex; align-items:stretch; background:rgba(18,21,28,.92); border:1px solid rgba(255,255,255,.10);
+    border-radius:11px; box-shadow:0 10px 26px rgba(0,0,0,.35); animation: cpSettle .3s ease-out; position:relative; overflow:hidden; width:340px; }
+  @keyframes cpSettle { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+  .b-msg { flex:1; min-width:0; min-height:66px; padding:9px 8px 9px 13px; font-size:12px; line-height:1.55; color:#e6edf3;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; word-break:break-all; }
+  .t-tag { display:block; font-size:9.5px; color:#6b7686; margin-bottom:1px; }
+  .caret { display:inline-block; width:5px; height:11px; background:#7ee787; vertical-align:-1px; animation: caretBlink .9s steps(2) infinite; }
+  @keyframes caretBlink { 50% { opacity:0; } }
+  .b-side { width:44px; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+  .b-stop { width:26px; height:26px; display:flex; align-items:center; justify-content:center; background:#f87171;
+    border:none; border-radius:8px; color:#fff; padding:0; box-shadow:0 3px 10px rgba(248,113,113,.35); }
+  .b-stop svg { width:10px; height:10px; }
+  .b-check { display:none; width:26px; height:26px; align-items:center; justify-content:center; color:#7ee787;
+    background:rgba(126,231,135,.12); border-radius:8px; }
+  .b-check svg { width:14px; height:14px; }
+  .b-tail { position:absolute; bottom:-5px; left:50%; transform:translateX(-50%) rotate(45deg);
+    width:9px; height:9px; background:rgba(18,21,28,.92);
+    border-right:1px solid rgba(255,255,255,.10); border-bottom:1px solid rgba(255,255,255,.10); }
+  [data-state="done"] .b-stop { display:none; }
+  [data-state="done"] .b-check { display:flex; }
+  [data-state="done"] .caret { display:none; }
+
+  /* ===== 对比表 ===== */
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th, td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); font-size:13px; }
+  th { color:var(--tx3); font-size:12px; font-weight:600; background:var(--card2); }
+  td:first-child { color:var(--tx2); font-size:12.5px; width:150px; }
+  tr:last-child td { border-bottom:none; }
+  .dots { color:var(--gold); letter-spacing:2px; font-size:12px; }
+  td .note-s { color:var(--tx3); font-size:12px; }
+  td b.hl { color:var(--acc); }
+
+  /* ===== 推荐 / 决策点 ===== */
+  .decide-grid { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; }
+  .decide-grid .card h2 span { color:var(--acc); }
+  ol.dp { margin:8px 0 0; padding-left:22px; color:var(--tx2); font-size:13px; }
+  ol.dp li { margin:7px 0; }
+  ol.dp b { color:var(--tx); }
+  .land { margin-top:14px; color:var(--tx2); font-size:12.5px; border-top:1px dashed var(--line); padding-top:12px; }
+  .land code { font-family:Consolas,monospace; font-size:12px; color:var(--gold); background:var(--card2); border:1px solid var(--line); border-radius:5px; padding:1px 6px; }
+  footer { margin-top:40px; color:var(--tx3); font-size:12px; text-align:center; }
+
+  @media (max-width:940px) {
+    .variants { grid-template-columns:1fr; }
+    .ctx-grid, .decide-grid { grid-template-columns:1fr; }
+    .vstage { flex-direction:column; }
+    .side88 { flex-direction:row; }
+    .side88 .cap { display:none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="kicker">NANOOK · DESKTOP PET</div>
+    <h1>小熊形象设计板<span class="ver">v1</span></h1>
+    <p class="sub">现状是静态 logo 方图，目标是把它换成<b style="color:var(--tx)">有性格、有三态的活小熊</b>。四个方向全部手绘 SVG + CSS 动画，零图片资产——你选定后我直接改 <code style="color:var(--gold)">ui/public/pet.html</code> 落地。</p>
+  </header>
+
+  <!-- ============ ① 现状与约束 ============ -->
+  <section>
+    <div class="sec-head"><span class="idx">01</span><h2>现状与约束</h2></div>
+    <div class="ctx-grid">
+      <div class="card">
+        <p><b>现在的小熊</b>：pet.html 里就是一张 <b>brand-512.png</b>（88×88 圆角方图），唯一的"生命感"是上下浮动，工作中浮得快一点——是一张图，不是一只熊。</p>
+        <p><b>窗口结构</b>：360×240 透明置顶小窗，下方小熊居中 88px，上方叠任务气泡列（340 宽，双击收起，整页可拖拽）。</p>
+        <p><b>品牌基因</b>：logo = 黑底探头白熊，椭圆点眼 + 大椭圆鼻。新形象应该让人一眼认出"就是这只熊长大了"。</p>
+      </div>
+      <div class="card">
+        <div class="now-bear">
+          <img src="../ui/public/brand-512.png" alt="现役品牌 logo" onerror="this.style.display='none'">
+          <div class="cap">brand-512.png<br>88×88 · 圆角 21px<br>窗口内唯一现役形象</div>
+        </div>
+        <div class="chips-row">
+          <span class="chip-k">88px 下五官清晰</span>
+          <span class="chip-k">浅 / 深桌面都不隐形</span>
+          <span class="chip-k">与 logo 同源</span>
+          <span class="chip-k">三态：待机·工作中·完成</span>
+          <span class="chip-k">纯 SVG+CSS 可落地</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ② 四方案 ============ -->
+  <section>
+    <div class="sec-head"><span class="idx">02</span><h2>四个方向 · 每案带三态动画（点「工作中 / 完成」切换）</h2></div>
+    <div class="variants">
+
+      <!-- ========== 方案 A ========== -->
+      <article class="vcard" id="cardA" data-state="idle">
+        <div class="vhead"><span class="vtag">方案 A</span><h2>墨线极简</h2></div>
+        <p class="vdesc">logo 的"上了墨"兄弟——同一张脸（椭圆点眼·椭圆鼻·纯白），描一圈墨线，任何桌面都不隐形。</p>
+        <div class="vstage">
+          <div class="big">
+            <svg viewBox="0 0 200 200" class="vA" role="img" aria-label="方案A 墨线极简熊">
+              <g class="g-bob">
+                <circle cx="63" cy="47" r="15" fill="#fff" stroke="#1a1e26" stroke-width="4.5"/>
+                <circle cx="137" cy="47" r="15" fill="#fff" stroke="#1a1e26" stroke-width="4.5"/>
+                <ellipse cx="100" cy="151" rx="32" ry="28" fill="#fff" stroke="#1a1e26" stroke-width="4.5"/>
+                <ellipse cx="83" cy="174" rx="12" ry="8" fill="#fff" stroke="#1a1e26" stroke-width="4"/>
+                <ellipse cx="117" cy="174" rx="12" ry="8" fill="#fff" stroke="#1a1e26" stroke-width="4"/>
+                <g class="only-idle">
+                  <ellipse cx="67" cy="139" rx="10" ry="14" fill="#fff" stroke="#1a1e26" stroke-width="4" transform="rotate(18 67 139)"/>
+                  <ellipse cx="133" cy="139" rx="10" ry="14" fill="#fff" stroke="#1a1e26" stroke-width="4" transform="rotate(-18 133 139)"/>
+                </g>
+                <g class="only-work">
+                  <ellipse cx="65" cy="136" rx="10" ry="14" fill="#fff" stroke="#1a1e26" stroke-width="4" transform="rotate(30 65 136)"/>
+                  <ellipse cx="135" cy="136" rx="10" ry="14" fill="#fff" stroke="#1a1e26" stroke-width="4" transform="rotate(-30 135 136)"/>
+                  <circle class="dot dot1" cx="126" cy="42" r="4.2" fill="#fff" stroke="#1a1e26" stroke-width="2"/>
+                  <circle class="dot dot2" cx="136" cy="28" r="2.8" fill="#fff" stroke="#1a1e26" stroke-width="1.6"/>
+                </g>
+                <g class="only-done">
+                  <ellipse cx="56" cy="120" rx="9.5" ry="13.5" fill="#fff" stroke="#1a1e26" stroke-width="4" transform="rotate(-55 56 120)"/>
+                  <ellipse cx="144" cy="120" rx="9.5" ry="13.5" fill="#fff" stroke="#1a1e26" stroke-width="4" transform="rotate(55 144 120)"/>
+                </g>
+                <ellipse cx="100" cy="82" rx="46" ry="41" fill="#fff" stroke="#1a1e26" stroke-width="4.5"/>
+                <g class="s-notwork">
+                  <g class="eye"><ellipse cx="78" cy="77" rx="4.6" ry="6.4" fill="#1a1e26"/></g>
+                  <g class="eye"><ellipse cx="122" cy="77" rx="4.6" ry="6.4" fill="#1a1e26"/></g>
+                </g>
+                <g class="only-work">
+                  <path d="M71.5,77.5 h13" stroke="#1a1e26" stroke-width="3.6" stroke-linecap="round"/>
+                  <path d="M115.5,77.5 h13" stroke="#1a1e26" stroke-width="3.6" stroke-linecap="round"/>
+                </g>
+                <g class="only-done">
+                  <path d="M70.5,79.5 Q78,70.5 85.5,79.5" fill="none" stroke="#1a1e26" stroke-width="3.4" stroke-linecap="round"/>
+                  <path d="M114.5,79.5 Q122,70.5 129.5,79.5" fill="none" stroke="#1a1e26" stroke-width="3.4" stroke-linecap="round"/>
+                </g>
+                <ellipse cx="100" cy="91.5" rx="6.6" ry="5.2" fill="#1a1e26"/>
+                <g class="s-notdone">
+                  <path d="M94,100 q6,4.6 12,0" fill="none" stroke="#1a1e26" stroke-width="2.6" stroke-linecap="round"/>
+                </g>
+                <g class="only-done">
+                  <path d="M91,99 Q100,108 109,99" fill="none" stroke="#1a1e26" stroke-width="2.6" stroke-linecap="round"/>
+                  <g transform="translate(46,56)"><path class="sp sp1" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#1a1e26"/></g>
+                  <g transform="translate(155,66) scale(.85)"><path class="sp sp2" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#1a1e26"/></g>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="side88">
+            <div class="chip88 dk clone-slot"></div>
+            <div class="chip88 lt clone-slot"></div>
+            <div class="cap">88px 实际尺寸<br>深 / 浅桌面</div>
+          </div>
+        </div>
+        <div class="vtabs">
+          <button data-s="idle" class="on">待机</button>
+          <button data-s="work">工作中</button>
+          <button data-s="done">完成</button>
+        </div>
+        <ul class="vnotes">
+          <li><b>性格</b>：沉稳工程师——闭眼线 + 思考泡表示专注，完成时 ^ ^ 举手</li>
+          <li><b>优势</b>：与 logo 同源度最高，墨线保证浅色桌面 100% 可读，成本最低</li>
+          <li><b>代价</b>：表情幅度克制，"生动"上限最低</li>
+        </ul>
+      </article>
+
+      <!-- ========== 方案 B（推荐） ========== -->
+      <article class="vcard reco" id="cardB" data-state="idle">
+        <div class="vhead"><span class="vtag">方案 B</span><h2>软萌奶白<em>★ 推荐</em></h2></div>
+        <p class="vdesc">把 logo 的那张脸"长出身体"——奶白渐变 + 星星眼 + 腮红 + ω 嘴，脖颈一条 #4aad80 围巾（UI 主色，"值班助手"的身份感）。</p>
+        <div class="vstage">
+          <div class="big">
+            <svg viewBox="0 0 200 200" class="vB" role="img" aria-label="方案B 软萌奶白熊">
+              <defs>
+                <radialGradient id="gBFur" cx="38%" cy="28%" r="88%">
+                  <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f8f4ec"/><stop offset="1" stop-color="#e6ddc9"/>
+                </radialGradient>
+                <radialGradient id="gBMuz" cx="50%" cy="35%" r="80%">
+                  <stop offset="0" stop-color="#fffef9"/><stop offset="1" stop-color="#f1ead9"/>
+                </radialGradient>
+              </defs>
+              <g class="g-bob">
+                <circle cx="63" cy="47" r="16" fill="url(#gBFur)"/>
+                <circle cx="137" cy="47" r="16" fill="url(#gBFur)"/>
+                <circle cx="63" cy="49" r="8" fill="#f0dbc9"/>
+                <circle cx="137" cy="49" r="8" fill="#f0dbc9"/>
+                <ellipse cx="100" cy="152" rx="33" ry="29" fill="url(#gBFur)"/>
+                <ellipse cx="100" cy="158" rx="19" ry="15" fill="#fffdf6"/>
+                <ellipse cx="83" cy="176" rx="13" ry="8.5" fill="url(#gBFur)"/>
+                <ellipse cx="117" cy="176" rx="13" ry="8.5" fill="url(#gBFur)"/>
+                <g class="only-idle">
+                  <ellipse cx="67" cy="142" rx="10.5" ry="15" fill="url(#gBFur)" transform="rotate(18 67 142)"/>
+                  <ellipse cx="133" cy="142" rx="10.5" ry="15" fill="url(#gBFur)" transform="rotate(-18 133 142)"/>
+                </g>
+                <g class="only-work">
+                  <g class="paw paw-l">
+                    <ellipse cx="73" cy="134" rx="9" ry="12.5" fill="url(#gBFur)" transform="rotate(38 73 134)"/>
+                    <circle cx="79" cy="119" r="6.8" fill="url(#gBFur)"/>
+                  </g>
+                  <g class="paw paw-r">
+                    <ellipse cx="127" cy="134" rx="9" ry="12.5" fill="url(#gBFur)" transform="rotate(-38 127 134)"/>
+                    <circle cx="121" cy="119" r="6.8" fill="url(#gBFur)"/>
+                  </g>
+                </g>
+                <g class="only-done">
+                  <ellipse cx="57" cy="121" rx="10" ry="14.5" fill="url(#gBFur)" transform="rotate(-55 57 121)"/>
+                  <ellipse cx="143" cy="121" rx="10" ry="14.5" fill="url(#gBFur)" transform="rotate(55 143 121)"/>
+                </g>
+                <g class="g-scarf">
+                  <path d="M60,117 Q100,132 140,117 L140,131 Q100,146 60,131 Z" fill="#3f9d76"/>
+                  <path d="M60,117 Q100,132 140,117 L140,123 Q100,138 60,123 Z" fill="#4aad80"/>
+                  <g transform="rotate(10 136 130)"><g class="scarf-tail"><rect x="130" y="129" width="12" height="25" rx="5" fill="#3f9d76"/></g></g>
+                  <circle cx="136" cy="127" r="6" fill="#4aad80"/>
+                </g>
+                <ellipse cx="100" cy="82" rx="47" ry="42" fill="url(#gBFur)"/>
+                <ellipse cx="100" cy="96" rx="19" ry="13.5" fill="url(#gBMuz)"/>
+                <ellipse cx="100" cy="90.5" rx="7" ry="5.4" fill="#32373e"/>
+                <g class="s-notdone">
+                  <path d="M91.5,99.5 q4.25,4.6 8.5,0 q4.25,4.6 8.5,0" fill="none" stroke="#4a505a" stroke-width="2.2" stroke-linecap="round"/>
+                </g>
+                <g class="only-done">
+                  <path d="M91,98.5 Q100,108 109,98.5" fill="none" stroke="#4a505a" stroke-width="2.4" stroke-linecap="round"/>
+                </g>
+                <g class="s-notdone">
+                  <g class="eye">
+                    <ellipse cx="78" cy="77" rx="6.2" ry="7.8" fill="#2e333a"/>
+                    <circle cx="80.6" cy="74.2" r="2.3" fill="#fff"/>
+                    <circle cx="75.4" cy="79.6" r="1.2" fill="#fff" opacity=".7"/>
+                  </g>
+                  <g class="eye">
+                    <ellipse cx="122" cy="77" rx="6.2" ry="7.8" fill="#2e333a"/>
+                    <circle cx="124.6" cy="74.2" r="2.3" fill="#fff"/>
+                    <circle cx="119.4" cy="79.6" r="1.2" fill="#fff" opacity=".7"/>
+                  </g>
+                </g>
+                <g class="only-work">
+                  <path d="M69,64.5 L85,67.5" stroke="#2e333a" stroke-width="2.4" stroke-linecap="round"/>
+                  <path d="M131,64.5 L115,67.5" stroke="#2e333a" stroke-width="2.4" stroke-linecap="round"/>
+                  <path class="sweat" d="M141,54 C145.5,60.5 145.5,65.5 141,69 C136.5,65.5 136.5,60.5 141,54 Z" fill="#a7d3f5"/>
+                </g>
+                <g class="only-done">
+                  <path d="M70,79.5 Q78,70.5 86,79.5" fill="none" stroke="#2e333a" stroke-width="3.2" stroke-linecap="round"/>
+                  <path d="M114,79.5 Q122,70.5 130,79.5" fill="none" stroke="#2e333a" stroke-width="3.2" stroke-linecap="round"/>
+                </g>
+                <ellipse class="blush" cx="64" cy="93" rx="8.5" ry="5" fill="#f2a9a4" opacity=".5"/>
+                <ellipse class="blush" cx="136" cy="93" rx="8.5" ry="5" fill="#f2a9a4" opacity=".5"/>
+                <g class="only-done">
+                  <g transform="translate(46,58)"><path class="sp sp1" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#ffc94d"/></g>
+                  <g transform="translate(155,72) scale(.8)"><path class="sp sp2" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#ffc94d"/></g>
+                  <g transform="translate(100,24) scale(.7)"><path class="sp sp3" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#ffc94d"/></g>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="side88">
+            <div class="chip88 dk clone-slot"></div>
+            <div class="chip88 lt clone-slot"></div>
+            <div class="cap">88px 实际尺寸<br>深 / 浅桌面</div>
+          </div>
+        </div>
+        <div class="vtabs">
+          <button data-s="idle" class="on">待机</button>
+          <button data-s="work">工作中</button>
+          <button data-s="done">完成</button>
+        </div>
+        <ul class="vnotes">
+          <li><b>工作中 = 打字爪</b>：两只小爪交替起落 + 专注眉 + 汗滴，与上方任务气泡语义直配</li>
+          <li><b>完成 = 举手庆祝</b>：^ ^ 眼 + 金色 sparkle，与气泡绿勾同拍</li>
+          <li><b>优势</b>：四案中生动度最高；眼鼻用深灰特征色，浅桌面仍可读；围巾呼应 UI 主色</li>
+        </ul>
+      </article>
+
+      <!-- ========== 方案 C ========== -->
+      <article class="vcard" id="cardC" data-state="idle">
+        <div class="vhead"><span class="vtag">方案 C</span><h2>果冻玻璃</h2></div>
+        <p class="vdesc">冰感玩具——冷白渐变 + 玻璃高光 + 大玻璃眼，底部软落影，飘在桌面上像个小摆件。</p>
+        <div class="vstage">
+          <div class="big">
+            <svg viewBox="0 0 200 200" class="vC" role="img" aria-label="方案C 果冻玻璃熊">
+              <defs>
+                <radialGradient id="gCFur" cx="40%" cy="26%" r="90%">
+                  <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef3f8"/><stop offset="1" stop-color="#cbd7e4"/>
+                </radialGradient>
+                <radialGradient id="gCEye" cx="40%" cy="35%" r="80%">
+                  <stop offset="0" stop-color="#4a5c70"/><stop offset="1" stop-color="#141d28"/>
+                </radialGradient>
+              </defs>
+              <ellipse class="g-blob" cx="100" cy="189" rx="33" ry="6" fill="#0b1420" opacity=".17"/>
+              <g class="g-bob">
+                <circle cx="63" cy="47" r="16" fill="url(#gCFur)"/>
+                <circle cx="137" cy="47" r="16" fill="url(#gCFur)"/>
+                <circle cx="63" cy="49" r="8.5" fill="#d8e4ef"/>
+                <circle cx="137" cy="49" r="8.5" fill="#d8e4ef"/>
+                <ellipse cx="100" cy="152" rx="33" ry="29" fill="url(#gCFur)"/>
+                <ellipse cx="85" cy="141" rx="9" ry="15" fill="#fff" opacity=".35" transform="rotate(15 85 141)"/>
+                <ellipse cx="100" cy="158" rx="19" ry="15" fill="#f4f8fb"/>
+                <ellipse cx="83" cy="176" rx="13" ry="8.5" fill="url(#gCFur)"/>
+                <ellipse cx="117" cy="176" rx="13" ry="8.5" fill="url(#gCFur)"/>
+                <g class="only-idle">
+                  <ellipse cx="67" cy="142" rx="10.5" ry="15" fill="url(#gCFur)" transform="rotate(18 67 142)"/>
+                  <ellipse cx="133" cy="142" rx="10.5" ry="15" fill="url(#gCFur)" transform="rotate(-18 133 142)"/>
+                </g>
+                <g class="only-work">
+                  <g class="paw paw-l">
+                    <ellipse cx="73" cy="134" rx="9" ry="12.5" fill="url(#gCFur)" transform="rotate(38 73 134)"/>
+                    <circle cx="79" cy="119" r="6.8" fill="url(#gCFur)"/>
+                  </g>
+                  <g class="paw paw-r">
+                    <ellipse cx="127" cy="134" rx="9" ry="12.5" fill="url(#gCFur)" transform="rotate(-38 127 134)"/>
+                    <circle cx="121" cy="119" r="6.8" fill="url(#gCFur)"/>
+                  </g>
+                </g>
+                <g class="only-done">
+                  <ellipse cx="57" cy="121" rx="10" ry="14.5" fill="url(#gCFur)" transform="rotate(-55 57 121)"/>
+                  <ellipse cx="143" cy="121" rx="10" ry="14.5" fill="url(#gCFur)" transform="rotate(55 143 121)"/>
+                </g>
+                <ellipse class="g-orbit only-work" cx="100" cy="80" rx="64" ry="22" fill="none" stroke="#6fb9f2" stroke-width="2.5" stroke-dasharray="18 12" opacity=".9"/>
+                <ellipse cx="100" cy="82" rx="47" ry="42" fill="url(#gCFur)"/>
+                <ellipse cx="100" cy="96" rx="19" ry="13.5" fill="#f6f9fc"/>
+                <ellipse cx="100" cy="91" rx="7" ry="5.2" fill="#2c3540"/>
+                <g class="s-notdone">
+                  <path d="M91.5,99.5 q4.25,4.6 8.5,0 q4.25,4.6 8.5,0" fill="none" stroke="#39434e" stroke-width="2.2" stroke-linecap="round"/>
+                </g>
+                <g class="only-done">
+                  <path d="M91,98.5 Q100,108 109,98.5" fill="none" stroke="#39434e" stroke-width="2.4" stroke-linecap="round"/>
+                </g>
+                <g class="s-notdone">
+                  <g class="eye">
+                    <circle cx="78" cy="77" r="7" fill="url(#gCEye)"/>
+                    <circle cx="75.4" cy="74" r="2.6" fill="#fff"/>
+                    <circle cx="80.6" cy="79.8" r="1.3" fill="#fff" opacity=".7"/>
+                    <ellipse cx="78" cy="81.2" rx="3" ry="1.8" fill="#7fb3e0" opacity=".5"/>
+                  </g>
+                  <g class="eye">
+                    <circle cx="122" cy="77" r="7" fill="url(#gCEye)"/>
+                    <circle cx="124.6" cy="74" r="2.6" fill="#fff"/>
+                    <circle cx="119.4" cy="79.8" r="1.3" fill="#fff" opacity=".7"/>
+                    <ellipse cx="122" cy="81.2" rx="3" ry="1.8" fill="#7fb3e0" opacity=".5"/>
+                  </g>
+                </g>
+                <g class="only-work">
+                  <path d="M69,64.5 L85,67.5" stroke="#22303e" stroke-width="2.4" stroke-linecap="round"/>
+                  <path d="M131,64.5 L115,67.5" stroke="#22303e" stroke-width="2.4" stroke-linecap="round"/>
+                </g>
+                <g class="only-done">
+                  <path d="M70,79.5 Q78,70.5 86,79.5" fill="none" stroke="#22303e" stroke-width="3.2" stroke-linecap="round"/>
+                  <path d="M114,79.5 Q122,70.5 130,79.5" fill="none" stroke="#22303e" stroke-width="3.2" stroke-linecap="round"/>
+                </g>
+                <ellipse class="blush" cx="64" cy="93" rx="8.5" ry="5" fill="#f2b3c0" opacity=".5"/>
+                <ellipse class="blush" cx="136" cy="93" rx="8.5" ry="5" fill="#f2b3c0" opacity=".5"/>
+                <ellipse cx="82" cy="60" rx="15" ry="8" fill="#fff" opacity=".65" transform="rotate(-20 82 60)"/>
+                <circle cx="118" cy="57" r="4.5" fill="#fff" opacity=".5"/>
+                <g class="only-done">
+                  <g transform="translate(46,58)"><path class="sp sp1" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#6fc6ff"/></g>
+                  <g transform="translate(155,72) scale(.8)"><path class="sp sp2" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#6fc6ff"/></g>
+                  <g transform="translate(100,24) scale(.7)"><path class="sp sp3" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#6fc6ff"/></g>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="side88">
+            <div class="chip88 dk clone-slot"></div>
+            <div class="chip88 lt clone-slot"></div>
+            <div class="cap">88px 实际尺寸<br>深 / 浅桌面</div>
+          </div>
+        </div>
+        <div class="vtabs">
+          <button data-s="idle" class="on">待机</button>
+          <button data-s="work">工作中</button>
+          <button data-s="done">完成</button>
+        </div>
+        <ul class="vnotes">
+          <li><b>工作中 = 卫星环</b>：一圈蓝色进度虚线绕头旋转（科技梗），玻璃眼配专注眉</li>
+          <li><b>完成</b>：果冻弹跳 + 冰蓝 sparkle，底部落影同步呼吸</li>
+          <li><b>优势</b>：与深色玻璃 UI 气质最搭；冷灰渐变自带边缘深度，白桌面不隐形</li>
+        </ul>
+      </article>
+
+      <!-- ========== 方案 D ========== -->
+      <article class="vcard" id="cardD" data-state="idle">
+        <div class="vhead"><span class="vtag">方案 D</span><h2>毛绒玩偶</h2></div>
+        <p class="vdesc">手作毛绒——锯齿绒毛轮廓 + 缝线针脚 + 安全扣眼，暖奶白布色，治愈感最强。</p>
+        <div class="vstage">
+          <div class="big">
+            <svg viewBox="0 0 200 200" class="vD" role="img" aria-label="方案D 毛绒玩偶熊">
+              <defs>
+                <radialGradient id="gDFab" cx="40%" cy="28%" r="90%">
+                  <stop offset="0" stop-color="#fbf7ee"/><stop offset=".7" stop-color="#f1e9d6"/><stop offset="1" stop-color="#e2d4b6"/>
+                </radialGradient>
+              </defs>
+              <g class="g-bob"><g class="g-tilt">
+                <g fill="url(#gDFab)">
+                  <circle cx="100" cy="82" r="43"/>
+                  <circle cx="100" cy="41" r="9"/>
+                  <circle cx="130" cy="112" r="9.5"/>
+                  <circle cx="70" cy="112" r="9.5"/>
+                  <circle cx="61" cy="45" r="16"/>
+                  <circle cx="139" cy="45" r="16"/>
+                  <ellipse cx="100" cy="152" rx="32" ry="28"/>
+                  <circle cx="66" cy="146" r="8.5"/>
+                  <circle cx="134" cy="146" r="8.5"/>
+                  <circle cx="78" cy="174" r="8.5"/>
+                  <circle cx="122" cy="174" r="8.5"/>
+                  <circle cx="100" cy="180" r="8.5"/>
+                </g>
+                <circle cx="61" cy="47" r="8.5" fill="#e9dcc0"/>
+                <circle cx="139" cy="47" r="8.5" fill="#e9dcc0"/>
+                <path d="M74,52 Q100,42 126,52" fill="none" stroke="#d9c9a4" stroke-width="1.6" stroke-dasharray="4 3"/>
+                <ellipse cx="100" cy="157" rx="18" ry="14" fill="#fdf9f0"/>
+                <ellipse cx="100" cy="157" rx="18" ry="14" fill="none" stroke="#d9c9a4" stroke-width="1.4" stroke-dasharray="4 3"/>
+                <path d="M77,175 q6,-6 12,0" fill="none" stroke="#d9c9a4" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+                <path d="M111,175 q6,-6 12,0" fill="none" stroke="#d9c9a4" stroke-width="1.6" stroke-dasharray="3 2.5"/>
+                <g class="s-notdone">
+                  <ellipse cx="66" cy="146" rx="10" ry="15" fill="url(#gDFab)" transform="rotate(22 66 146)"/>
+                  <ellipse cx="134" cy="146" rx="10" ry="15" fill="url(#gDFab)" transform="rotate(-22 134 146)"/>
+                </g>
+                <g class="only-done">
+                  <ellipse cx="57" cy="121" rx="10" ry="14.5" fill="url(#gDFab)" transform="rotate(-55 57 121)"/>
+                  <ellipse cx="143" cy="121" rx="10" ry="14.5" fill="url(#gDFab)" transform="rotate(55 143 121)"/>
+                </g>
+                <g class="s-notwork">
+                  <g class="eye">
+                    <circle cx="76" cy="79" r="5.6" fill="#262a30"/>
+                    <circle cx="74" cy="76.6" r="1.9" fill="#fff"/>
+                    <circle cx="78.6" cy="81.6" r="1" fill="#fff" opacity=".6"/>
+                  </g>
+                  <g class="eye">
+                    <circle cx="124" cy="79" r="5.6" fill="#262a30"/>
+                    <circle cx="122" cy="76.6" r="1.9" fill="#fff"/>
+                    <circle cx="126.6" cy="81.6" r="1" fill="#fff" opacity=".6"/>
+                  </g>
+                </g>
+                <g class="only-work">
+                  <ellipse cx="76" cy="74.5" rx="7" ry="3.4" fill="#f3ecda"/>
+                  <ellipse cx="124" cy="74.5" rx="7" ry="3.4" fill="#f3ecda"/>
+                  <path d="M68,66 L83,69" stroke="#57503f" stroke-width="2.2" stroke-linecap="round"/>
+                  <path d="M132,66 L117,69" stroke="#57503f" stroke-width="2.2" stroke-linecap="round"/>
+                </g>
+                <g class="only-done">
+                  <path d="M69,81 Q76,73 83,81" fill="none" stroke="#262a30" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M117,81 Q124,73 131,81" fill="none" stroke="#262a30" stroke-width="3" stroke-linecap="round"/>
+                </g>
+                <path d="M92,89.5 Q100,85.5 108,89.5 Q109.5,91.5 107.5,93.2 L102.6,97.4 Q100,99.2 97.4,97.4 L92.5,93.2 Q90.5,91.5 92,89.5 Z" fill="#5a5240"/>
+                <g class="s-notdone">
+                  <path d="M93,101 q3.5,4 7,0 q3.5,4 7,0" fill="none" stroke="#6b6350" stroke-width="2" stroke-linecap="round"/>
+                </g>
+                <g class="only-done">
+                  <path d="M91.5,100 Q100,109 108.5,100" fill="none" stroke="#6b6350" stroke-width="2.2" stroke-linecap="round"/>
+                </g>
+                <ellipse class="blush" cx="63" cy="94" rx="8" ry="4.8" fill="#e9aca2" opacity=".5"/>
+                <ellipse class="blush" cx="137" cy="94" rx="8" ry="4.8" fill="#e9aca2" opacity=".5"/>
+                <g class="only-done">
+                  <g transform="translate(152,62)"><path class="heart" d="M0,3 C0,3 -6.5,-2 -6.5,-6 C-6.5,-9 -3,-10 0,-7 C3,-10 6.5,-9 6.5,-6 C6.5,-2 0,3 0,3 Z" fill="#e8909a"/></g>
+                  <g transform="translate(48,58) scale(.75)"><path class="sp sp1" d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z" fill="#ffd66b"/></g>
+                </g>
+              </g></g>
+            </svg>
+          </div>
+          <div class="side88">
+            <div class="chip88 dk clone-slot"></div>
+            <div class="chip88 lt clone-slot"></div>
+            <div class="cap">88px 实际尺寸<br>深 / 浅桌面</div>
+          </div>
+        </div>
+        <div class="vtabs">
+          <button data-s="idle" class="on">待机</button>
+          <button data-s="work">工作中</button>
+          <button data-s="done">完成</button>
+        </div>
+        <ul class="vnotes">
+          <li><b>待机 = 左右轻晃</b>（整只熊绕脚底摆，像坐在桌上）；工作中眯眼 + 摇得更快</li>
+          <li><b>完成 = 大幅扭动 + 小红心</b></li>
+          <li><b>代价</b>：绒毛轮廓是浅色剪影，浅色桌面上对比最弱；缝线细节在 88px 下偏细</li>
+        </ul>
+      </article>
+
+    </div>
+  </section>
+
+  <!-- ============ ③ 实机构图 ============ -->
+  <section>
+    <div class="sec-head"><span class="idx">03</span><h2>实机构图预览 · 方案 B 与任务气泡同框（pet.html 现役气泡样式原样）</h2></div>
+    <div class="ctl">
+      <span class="lab">桌面：</span>
+      <button data-w="dark" class="on">深色</button>
+      <button data-w="light">浅色</button>
+      <span class="sep"></span>
+      <span class="lab">小熊状态：</span>
+      <button data-s="idle">待机</button>
+      <button data-s="work" class="on">工作中</button>
+      <button data-s="done">完成</button>
+    </div>
+    <div class="wall dark" id="composeWall">
+      <span class="win-tag">Nanook Pet · 360×自适应 · 透明置顶</span>
+      <div class="cp-stack" id="composeState" data-state="work">
+        <div class="bubble">
+          <div class="b-msg"><span class="t-tag">qualia-rs · 正在重构 pet.html</span>把静态 logo 换成三态 SVG 小熊：待机呼吸眨眼、工作中打字爪、完成举手庆祝… <span class="caret"></span></div>
+          <div class="b-side">
+            <button class="b-stop" type="button" title="停止该任务"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+            <span class="b-check" title="任务完成"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span>
+          </div>
+          <div class="b-tail"></div>
+        </div>
+        <div class="cp-bear clone-slot" data-from="cardB"></div>
+      </div>
+    </div>
+    <p class="sub" style="text-align:center; margin-top:12px; font-size:12.5px;">切换「完成」可以看到：气泡红钮变绿勾的同时，小熊举手庆祝——这是落地时顺手加的一个联动（现在小熊感知不到完成）。</p>
+  </section>
+
+  <!-- ============ ④ 对比 ============ -->
+  <section>
+    <div class="sec-head"><span class="idx">04</span><h2>横向对比</h2></div>
+    <table>
+      <tr><th>维度</th><th>A 墨线极简</th><th>B 软萌奶白</th><th>C 果冻玻璃</th><th>D 毛绒玩偶</th></tr>
+      <tr><td>与 logo 同源</td><td class="dots">●●●●●</td><td class="dots"><b class="hl">●●●●○</b></td><td class="dots">●●●○○</td><td class="dots">●●●○○</td></tr>
+      <tr><td>生动 / 表情</td><td class="dots">●●○○○</td><td class="dots"><b class="hl">●●●●●</b></td><td class="dots">●●●●○</td><td class="dots">●●●●○</td></tr>
+      <tr><td>88px 可读性</td><td class="dots">●●●●○</td><td class="dots"><b class="hl">●●●●●</b></td><td class="dots">●●●●○</td><td class="dots">●●●○○</td></tr>
+      <tr><td>浅色桌面适应</td><td class="dots">●●●●●</td><td class="dots"><b class="hl">●●●●○</b></td><td class="dots">●●●●○</td><td class="dots">●●○○○</td></tr>
+      <tr><td>实现成本</td><td>低</td><td><b class="hl">中</b></td><td>中</td><td>中高</td></tr>
+      <tr><td>一句话</td><td><span class="note-s">克制、绝对安全</span></td><td><b class="hl">最像"活的吉祥物"</b></td><td><span class="note-s">玩具感、科技感</span></td><td><span class="note-s">手作治愈感</span></td></tr>
+    </table>
+  </section>
+
+  <!-- ============ ⑤ 推荐与决策点 ============ -->
+  <section>
+    <div class="sec-head"><span class="idx">05</span><h2>推荐与决策点</h2></div>
+    <div class="decide-grid">
+      <div class="card">
+        <h2>我的推荐：<span>方案 B 软萌奶白</span></h2>
+        <p>你要的是"生动形象"，B 在这一点上断档领先：星星眼 + 腮红 + ω 嘴是表情基础盘，<b>打字爪</b>把"正在干活"演出来了——上面气泡在滚动、下面小爪在敲，整个宠物窗就"活"了。</p>
+        <p>同时它没有丢品牌：白毛、椭圆点眼、大椭圆鼻全部来自现役 logo，等于"logo 的立体化"；唯一的加法是那条 <b>#4aad80 围巾</b>，取自 UI 主色（转轮绿），让"值班助手"有了身份标识。眼鼻是深灰特征色，浅色桌面也不隐形。</p>
+        <p>C 适合喜欢科技感、D 适合治愈系、A 是绝对安全的保守牌——但"生动"这个诉求下都不如 B。</p>
+      </div>
+      <div class="card">
+        <h2>待你拍板</h2>
+        <ol class="dp">
+          <li><b>选案</b>：A / B / C / D（也可以杂交，比如"B 的身体 + A 的墨线眼"）</li>
+          <li><b>围巾去留</b>（B 案）：留着当身份色 / 换个颜色 / 去掉回归纯熊</li>
+          <li><b>尺寸</b>：维持 88px，还是放大到 96px 给五官多一点呼吸（我建议 96）</li>
+          <li><b>完成态联动</b>：小熊在气泡变绿勾的 2 秒里举手庆祝——要不要这个顺手升级</li>
+        </ol>
+        <div class="land">
+          落地方式：选定后我直接改 <code>ui/public/pet.html</code>——&lt;img id="bear"&gt; 换成内联 SVG，容器挂 data-state（idle / working / done），现有 .working 判定逻辑原样复用，桌面壳零改动，前端构建刷新即生效。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>设计板 v1 · 2026-12-13 · docs/pet-bear-design-v1.html · 选案后出落地版</footer>
+</div>
+
+<script>
+  // 克隆各案大图到 88px 色块与实机构图（同一份 SVG，CSS 状态机对克隆体同样生效）
+  document.querySelectorAll('.clone-slot').forEach(function (slot) {
+    var card = slot.closest('.vcard')
+    if (!card && slot.dataset.from) card = document.getElementById(slot.dataset.from)
+    var src = card && card.querySelector('.big svg')
+    if (!src) return
+    slot.appendChild(src.cloneNode(true))
+  })
+
+  // 方案卡三态切换
+  document.querySelectorAll('.vcard').forEach(function (card) {
+    card.querySelectorAll('.vtabs button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        card.dataset.state = btn.dataset.s
+        card.querySelectorAll('.vtabs button').forEach(function (b) { b.classList.toggle('on', b === btn) })
+      })
+    })
+  })
+
+  // 实机构图：桌面底色 + 小熊状态
+  var wall = document.getElementById('composeWall')
+  var cs = document.getElementById('composeState')
+  document.querySelectorAll('[data-w]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      wall.classList.toggle('dark', btn.dataset.w === 'dark')
+      wall.classList.toggle('light', btn.dataset.w === 'light')
+      document.querySelectorAll('[data-w]').forEach(function (b) { b.classList.toggle('on', b === btn) })
+    })
+  })
+  document.querySelectorAll('[data-s]').forEach(function (btn) {
+    if (!btn.closest('.ctl')) return
+    btn.addEventListener('click', function () {
+      cs.dataset.state = btn.dataset.s
+      document.querySelectorAll('.ctl [data-s]').forEach(function (b) { b.classList.toggle('on', b === btn) })
+    })
+  })
+</script>
+</body>
+</html>

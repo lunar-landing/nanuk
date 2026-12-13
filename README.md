@@ -25,8 +25,10 @@ Nanook 是一个本地优先的 AI 编码助手：单个 Rust 二进制默认以
 
 - **ReAct 智能体循环**：内置 read / write / edit / glob / grep / bash / web_fetch 工具，支持 MCP 工具接入，迭代上限可配（默认 100，范围 1~1000）
 - **多模型接入**：内置智谱 / DashScope / OpenAI / DeepSeek / Claude / Moonshot（Kimi）/ 火山方舟（豆包）/ SiliconFlow / Gemini / OpenRouter / Ollama 本地 十一家预设，另有自定义 OpenAI 兼容端点
-- **上下文自动压缩**：预算按当前模型推导，流式输出（SSE）全程可观测
-- **完整产品面**：多会话管理、工作区绑定与切换、附件、资料中心、长期记忆、定时任务（cron）、技能市场、AGENT.md 基准提示词
+- **上下文自动压缩**：预算按当前模型推导，流式输出（SSE）全程可观测；输入框常驻占用条（含 70% 压缩触发线刻度与构成占比明细）
+- **完整产品面**：多会话管理、工作区绑定与切换、附件（图片/PDF/Word/文本）、资料中心、长期记忆、定时任务（6 段 cron）、技能市场（联网搜索一键安装）、AGENT.md 基准提示词、编辑重发 / 继续 / 导出 Markdown
+- **桌面宠物**：悬浮桌面的任务伙伴（默认「牛哞」，可切经典白熊），按任务状态自动切换待机 / 思考 / 干活动画，头顶多气泡实时滚动每个并行任务的输入与回答，支持拖拽记忆位置、单卡停止、右键菜单
+- **桌面通知与在线更新**：会话回复 / 定时任务完成弹系统通知；内置更新检查（Gitee Release + 签名安装包），设置→关于一键升级
 - **本地优先**：数据全部落在 `~/.nanook/`，无云端依赖；前端资源全部 npm 本地化，桌面版离线可用
 
 ## 界面一览
@@ -49,11 +51,15 @@ Nanook 是一个本地优先的 AI 编码助手：单个 Rust 二进制默认以
   <img src="docs/images/preview-dark.png" alt="聊天位文件预览：Cargo.toml 以多标签页形式在聊天区位置打开，行号高亮显示源码" width="960">
 </picture>
 
-**设置中心**——模型 / MCP / 系统 / 工具 / 技能 / 记忆 / 个性 / 关于 八页整栏视图：
+**设置中心**——模型 / MCP / 系统 / 工具 / 技能 / 记忆 / 通知 / 归档 / 个性 / 宠物 / 关于 十一页整栏视图：
 
 <picture>
   <img src="docs/images/settings-dark.png" alt="设置中心：左侧分组菜单（服务/扩展/其他），模型页展示厂商卡与脱敏令牌" width="960">
 </picture>
+
+**桌面宠物**——悬浮桌面的任务伙伴，头顶气泡实时滚动并行任务的输入、思考与回答，完成蹦跳庆祝、点击隐去：
+
+桌面形态启动后自动出现，可按住拖到桌面任意位置（位置自动记忆）；气泡内每张任务卡对应一个并行会话，右上角红色方块可单独停止该任务。宠物设置（开关 / 气泡 / 形象切换）在 设置→宠物。
 
 ## 🚀 快速开始
 
@@ -103,11 +109,15 @@ Tauri 2 工程，`src-tauri` 以路径依赖引用本仓库 `nanook` crate，在
 
 ```
 ~/.nanook/
-  config.json     # 全局配置（模型厂商 / Key / 参数，init 向导写入）
+  config.json     # 全局配置（模型厂商 / Key / 参数，init 向导写入；含桌面宠物偏好）
   AGENT.md        # 基准提示词，新会话生效
   skills/         # 已安装技能
-  sessions/       # 会话数据
+  sessions/       # 会话数据（含附件）
   workspaces/     # 工作区记录
+  materials/      # 资料中心
+  memories.json   # 长期记忆
+  schedules.json  # 定时任务
+  pet-pos.json    # 桌面宠物位置记忆
 ```
 
 旧版 `~/.qualia/code` 数据在首次运行时一次性合并迁移（仅当目标项缺失时复制）。
@@ -127,7 +137,7 @@ tests/      # golden 解析回归、bash/网络冒烟、MCP 与技能探针
 
 - [使用手册](docs/usage-guide.html)
 - [核心架构与逻辑](docs/architecture.html)
-- [对照 Java 版的优势与体量](docs/nanook-advantages.html)
+- [对照 Java 版的优势与体量](docs/pharos-advantages.html)
 
 ## 测试
 

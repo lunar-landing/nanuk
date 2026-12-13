@@ -57,13 +57,15 @@ const tabLabels = computed(() => {
 
 /** 文件模式 = srcdoc 且带工作区文件语义 */
 const isFile = computed(() => store.mode === 'html' && !!store.path)
+/** 带路径语义的签（file 模式或 html 文件）：地址条/路径动作的判据（12-15 拍板：内联预览至少显示文件路径） */
+const hasPath = computed(() => (store.mode === 'file' || isFile.value) && !!store.path)
 
 /**
  * 地址栏面包屑：工作区名 › 目录 › 文件，末段加粗；
  * 超过 4 段折叠中段为 …（工作区名占首段，不参与折叠）
  */
 const crumbs = computed(() => {
-  if (!isFile.value) return []
+  if (!hasPath.value) return []
   const segs = store.path.split('/')
   const out: { text: string; cur: boolean }[] = []
   const wsName = ws.current?.name
@@ -80,7 +82,7 @@ const crumbs = computed(() => {
   return out
 })
 
-/** 刷新：文件模式重拉内容重建 srcdoc（md 重新转阅读页）；内联/网页直接重挂 iframe */
+/** 刷新：html 文件重拉内容重建 srcdoc（md 重新转阅读页）；file 模式走 refresh-key 重挂 FilePreview；内联/网页直接重挂 iframe */
 async function reload() {
   if (isFile.value) {
     reloading.value = true
@@ -112,9 +114,9 @@ async function revealFolder() {
   }
 }
 
-/** 系统浏览器打开：文件走 raw 字节端点，网页走原 URL */
+/** 系统浏览器打开：带路径签走 raw 字节端点，网页走原 URL */
 function openExternal() {
-  window.open(isFile.value ? rawFileUrl(store.path, useSessionStore().currentSessionId) : store.url)
+  window.open(hasPath.value ? rawFileUrl(store.path, useSessionStore().currentSessionId) : store.url)
 }
 
 /** 复制路径/链接，按钮短暂显示对勾反馈 */
@@ -147,7 +149,7 @@ async function copyText(text: string) {
         :key="tab.id"
         class="bp-tab"
         :class="{ on: tab.id === store.activeId }"
-        :title="tabLabels[i]"
+        :title="tab.mode === 'url' ? tab.url : tab.path || tab.title || tabLabels[i]"
         @click="store.activate(tab.id)"
       >
         <GIcon :name="tab.mode === 'url' ? 'globe' : tab.path ? 'file' : 'code'" class="bp-tico" />
@@ -157,50 +159,56 @@ async function copyText(text: string) {
         </button>
       </div>
     </div>
-    <!-- 工作区文件签（非 html/md）：FilePreview 渲染（行号高亮/图片/二进制提示），关签走签条 ✕ -->
-    <FilePreview v-if="store.mode === 'file'" :path="store.path" :refresh-key="store.current?.refreshAt ?? 0" />
-    <template v-else>
-      <div class="bp-bar">
-        <div class="bp-addr" :title="isFile ? store.path : store.url">
-          <!-- 文件模式：mono 路径面包屑 -->
-          <template v-if="isFile">
-            <GIcon name="file" class="bp-aico file" />
-            <span class="bp-crumb">
-              <template v-for="(c, i) in crumbs" :key="i">
-                <i v-if="i > 0" class="fas fa-chevron-right bp-sep"></i>
-                <span class="bp-seg" :class="{ cur: c.cur }">{{ c.text }}</span>
-              </template>
-            </span>
-          </template>
-          <!-- 内联预览（代码块预览等，无文件语义） -->
-          <template v-else-if="store.mode === 'html'">
-            <GIcon name="code" class="bp-aico" />
-            <span class="bp-seg">{{ t('wsPanel.inlinePreview') }}</span>
-          </template>
-          <!-- 网页模式：来源 URL -->
-          <template v-else>
-            <GIcon name="globe" class="bp-aico" />
-            <span class="bp-seg">{{ store.url }}</span>
-          </template>
-        </div>
-        <div class="bp-acts">
-          <button :title="t('wsPanel.reload')" :class="{ spin: reloading }" @click="reload">
-            <i class="fas fa-arrows-rotate"></i>
-          </button>
-          <button v-if="isFile" :title="t('wsPanel.revealFolder')" @click="revealFolder">
-            <GIcon name="folder" />
-          </button>
-          <button :title="t('wsPanel.openExternal')" @click="openExternal">
-            <i class="fas fa-arrow-up-right-from-square"></i>
-          </button>
-          <button
-            :title="isFile ? t('wsPanel.copyPath') : t('wsPanel.copyLink')"
-            @click="copyText(isFile ? store.path : store.url)"
-          >
-            <GIcon :name="copied ? 'check' : 'copy'" />
-          </button>
-        </div>
+    <!-- 工具栏地址条：三种模式共用——路径签（file/html 文件）显面包屑，内联页显「内联预览」，网页显 URL -->
+    <div class="bp-bar">
+      <div class="bp-addr" :title="hasPath ? store.path : store.url">
+        <!-- 路径签：mono 路径面包屑（工作区名 › 目录 › 文件） -->
+        <template v-if="hasPath">
+          <GIcon name="file" class="bp-aico file" />
+          <span class="bp-crumb">
+            <template v-for="(c, i) in crumbs" :key="i">
+              <i v-if="i > 0" class="fas fa-chevron-right bp-sep"></i>
+              <span class="bp-seg" :class="{ cur: c.cur }">{{ c.text }}</span>
+            </template>
+          </span>
+        </template>
+        <!-- 内联预览（代码块预览等，无文件语义） -->
+        <template v-else-if="store.mode === 'html'">
+          <GIcon name="code" class="bp-aico" />
+          <span class="bp-seg">{{ t('wsPanel.inlinePreview') }}</span>
+        </template>
+        <!-- 网页模式：来源 URL -->
+        <template v-else>
+          <GIcon name="globe" class="bp-aico" />
+          <span class="bp-seg">{{ store.url }}</span>
+        </template>
       </div>
+      <div class="bp-acts">
+        <button :title="t('wsPanel.reload')" :class="{ spin: reloading }" @click="reload">
+          <i class="fas fa-arrows-rotate"></i>
+        </button>
+        <button v-if="hasPath" :title="t('wsPanel.revealFolder')" @click="revealFolder">
+          <GIcon name="folder" />
+        </button>
+        <button :title="t('wsPanel.openExternal')" @click="openExternal">
+          <i class="fas fa-arrow-up-right-from-square"></i>
+        </button>
+        <button
+          :title="hasPath ? t('wsPanel.copyPath') : t('wsPanel.copyLink')"
+          @click="copyText(hasPath ? store.path : store.url)"
+        >
+          <GIcon :name="copied ? 'check' : 'copy'" />
+        </button>
+      </div>
+    </div>
+    <!-- 工作区文件签（非 html/md）：FilePreview 渲染（行号高亮/图片/二进制提示），关签走签条 ✕；
+         refresh-key 含 tick：file 模式刷新钮重挂重拉（此前刷新钮对 file 模式无效） -->
+    <FilePreview
+      v-if="store.mode === 'file'"
+      :path="store.path"
+      :refresh-key="`${store.current?.refreshAt ?? 0}-${tick}`"
+    />
+    <template v-else>
       <!-- 沙箱策略对齐旧版：srcdoc（自建页）绝不可给 allow-same-origin，否则可逆向操作父页；
            外部 URL（源网页）则需要它，否则站点访问 cookie/localStorage 会报错白屏 -->
       <iframe

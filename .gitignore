@@ -14,3 +14,8 @@ ui/dist/
 
 # 日志
 *.log
+
+# 本地测试探针与构建缓存（不入库）
+.tmp-shots/
+docs/.sa-build/
+updates/

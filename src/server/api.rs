@@ -342,6 +342,37 @@ pub async fn chat_stop(Json(body): Json<StopBody>) -> Response {
     ok_json(json!({ "stopped": stopped }))
 }
 
+/// 宠物窗轮询（GET /api/chat/busy）：流式会话任务数组（桌面宠物多气泡数据源）。
+/// tasks = [{sessionId, title}]；title 兜底「正在生成…」（幽灵会话在首条消息落盘前无标题）。
+pub async fn chat_busy() -> Response {
+    let ids = service::streaming_ids();
+    if ids.is_empty() {
+        return ok_json(json!({ "busy": false, "title": null, "tasks": [] }));
+    }
+    let tasks: Vec<Value> = ids
+        .iter()
+        .map(|id| {
+            let title = chat::session_info(id)
+                .ok()
+                .map(|s| s.title)
+                .unwrap_or_else(|| "正在生成…".to_string());
+            let cut = |s: &str, n: usize| -> String {
+                let c: Vec<char> = s.chars().collect();
+                if c.len() > n { c[c.len() - n..].iter().collect() } else { s.to_string() }
+            };
+            let live = service::live_snap(id);
+            json!({
+                "sessionId": id,
+                "title": title,
+                "userInput": live.as_ref().map(|b| cut(&b.user_input, 100)).unwrap_or_default(),
+                "reasoningTail": live.as_ref().map(|b| cut(&b.reasoning_tail, 200)).unwrap_or_default(),
+                "answerTail": live.as_ref().map(|b| cut(&b.answer_tail, 200)).unwrap_or_default(),
+            })
+        })
+        .collect();
+    ok_json(json!({ "busy": true, "title": tasks[0]["title"], "tasks": tasks }))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TruncateBody {
@@ -474,6 +505,8 @@ async fn start_stream(
 
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let cancel_rx = service::begin_stream(&sid);
+    service::live_begin(&sid, &msg);
+    let sid_live = sid.clone();
     tokio::spawn(async move {
         let result = service
             .send_message(&sid, &msg, model.as_deref(), attachments, read_only, cancel_rx, regenerate, perm_mode.as_deref().unwrap_or("sandbox"))
@@ -491,9 +524,10 @@ async fn start_stream(
             }
         }
         service::end_stream(&sid);
+        service::live_end(&sid);
     });
 
-    super::frames_to_sse(rx).into_response()
+    super::frames_to_sse(rx, sid_live).into_response()
 }
 
 // ───────────────────────── config ─────────────────────────
@@ -531,6 +565,7 @@ pub async fn get_config() -> Response {
         "defaultDerivedDir": config::default_workspaces_dir().to_string_lossy(),
         "configFile": config::global_config_file().to_string_lossy(),
         "maxIterations": cfg.max_iterations.unwrap_or(100),
+        "pet": cfg.pet,
     }))
 }
 
@@ -552,6 +587,8 @@ pub struct PutConfigBody {
     pub derived_workspace_dir: Option<String>,
     #[serde(default, rename = "maxIterations")]
     pub max_iterations: Option<u32>,
+    #[serde(default)]
+    pub pet: Option<config::PetConfig>,
 }
 
 pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
@@ -616,6 +653,19 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
     // 最大迭代数：1~1000 兜底钳制；None = 不动已有设置
     if let Some(mi) = body.max_iterations {
         cfg.max_iterations = Some(mi.clamp(1, 1000));
+    }
+    // 桌面宠物：opacity 兜底钳制 0.4~1.0，size 非法值回退 medium，character 白名单外回退 niumou；None = 不动已有设置
+    if let Some(mut pet) = body.pet {
+        pet.opacity = pet.opacity.clamp(0.4, 1.0);
+        if !matches!(pet.size.as_str(), "small" | "medium" | "large") {
+            pet.size = "medium".into();
+        }
+        if let Some(ch) = &pet.character {
+            if ch != "bear" {
+                pet.character = Some("niumou".into());
+            }
+        }
+        cfg.pet = Some(pet);
     }
     if let Err(e) = cfg.save() {
         return internal(e);

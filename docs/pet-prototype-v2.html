@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>桌面宠物 · 任务气泡原型 v2（多气泡并行·无闪烁）</title>
+<style>
+  /* ===== 主题令牌（现役家族） ===== */
+  body.night {
+    --app-bg: #0b0d13; --stage-bg: #0f1117; --bg-pop: rgba(18, 21, 28, 0.92);
+    --border: rgba(255, 255, 255, 0.10); --hair: rgba(255, 255, 255, 0.06);
+    --text-1: #e6edf3; --text-2: #9aa4b2; --text-3: #6b7686;
+    --green: #7ee787; --green-soft: rgba(126, 231, 135, 0.12);
+    --deny: #d4574c; --deny-soft: rgba(212, 87, 76, 0.12);
+    --code-bg: rgba(255, 255, 255, 0.05); --hover: rgba(255, 255, 255, 0.06);
+  }
+  body.day {
+    --app-bg: #e8ebf0; --stage-bg: #f3f5f8; --bg-pop: rgba(255, 255, 255, 0.96);
+    --border: rgba(31, 35, 40, 0.14); --hair: rgba(31, 35, 40, 0.08);
+    --text-1: #1f2328; --text-2: #57606a; --text-3: #8c959f;
+    --green: #0f7b4f; --green-soft: rgba(15, 123, 79, 0.10);
+    --deny: #c74a3f; --deny-soft: rgba(199, 74, 63, 0.10);
+    --code-bg: #f2f4f7; --hover: rgba(31, 35, 40, 0.05);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--app-bg); color: var(--text-1);
+    font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.65; padding: 36px 24px 64px;
+    transition: background 0.25s ease;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  .head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 6px; }
+  .head h1 { font-size: 19px; font-weight: 700; }
+  .head .sub { font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
+  .theme-toggle { margin-left: auto; display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex-shrink: 0; }
+  .theme-toggle button { border: none; background: none; color: var(--text-3); font-size: 12px; padding: 5px 14px; cursor: pointer; font-family: inherit; }
+  .theme-toggle button.on { background: var(--hover); color: var(--text-1); font-weight: 600; }
+
+  /* ===== 桌面舞台 ===== */
+  .stage {
+    position: relative; height: 480px; border-radius: 16px; overflow: hidden;
+    background:
+      radial-gradient(ellipse 60% 40% at 72% 18%, rgba(74, 173, 128, 0.12), transparent 70%),
+      radial-gradient(ellipse 40% 30% at 20% 80%, rgba(92, 155, 255, 0.06), transparent 70%),
+      var(--stage-bg);
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+    user-select: none;
+  }
+  .fake-task { position: absolute; top: 16px; left: 18px; right: 18px; display: flex; gap: 8px; }
+  .fake-win { flex: 1; height: 54px; border-radius: 8px; background: var(--code-bg); border: 1px solid var(--hair); }
+  .pet {
+    position: absolute; width: 340px; cursor: grab;
+    display: flex; flex-direction: column; align-items: center;
+    right: 60px; bottom: 46px;
+  }
+  .pet:active { cursor: grabbing; }
+  .bear { width: 84px; height: 84px; border-radius: 20px; object-fit: cover; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45)); animation: bob 3.4s ease-in-out infinite; }
+  .pet.working .bear { animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+  /* ===== 气泡堆叠列（卡片常驻 DOM，逐帧只改文本） ===== */
+  .bubbles {
+    position: absolute; bottom: 116px; left: 50%; transform: translateX(-50%);
+    width: 340px;
+    display: flex; flex-direction: column; align-items: stretch;
+    gap: 8px;
+  }
+  .bubble {
+    display: flex; align-items: stretch;
+    background: var(--bg-pop);
+    backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    animation: settle 0.3s ease-out;
+    position: relative;
+  }
+  @keyframes settle { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+  .bubble.done { border-color: rgba(126, 231, 135, 0.35); }
+  .bubble.fade { opacity: 0; transition: opacity 0.45s ease; }
+  .b-msg {
+    flex: 1; min-width: 0; padding: 9px 8px 9px 13px;
+    font-size: 12px; line-height: 1.55; color: var(--text-1);
+    min-height: 66px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden; word-break: break-all;
+  }
+  .b-msg .t-tag { display: block; font-size: 9.5px; color: var(--text-3); margin-bottom: 1px; }
+  .caret { display: inline-block; width: 5px; height: 11px; background: var(--green); vertical-align: -1px; animation: blink 0.9s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  /* 右柱：圆角正方形停止钮（工作）/ 绿勾（完成），垂直居中 */
+  .b-side {
+    width: 44px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .b-stop {
+    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    background: #f87171; border: none; cursor: pointer;
+    border-radius: 8px; /* 圆角正方形 */
+    color: #fff; padding: 0;
+    box-shadow: 0 3px 10px rgba(248, 113, 113, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  }
+  .b-stop:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 5px 14px rgba(248, 113, 113, 0.45); }
+  .b-stop:active { transform: translateY(0); filter: brightness(0.95); }
+  .b-stop svg { width: 10px; height: 10px; }
+  .b-check { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--green); background: var(--green-soft); border-radius: 8px; }
+  .b-check svg { width: 14px; height: 14px; }
+  .b-tail { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 9px; height: 9px; background: var(--bg-pop); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  /* 最下面那张卡（贴小熊的）才带尾巴 */
+  .bubble.has-tail .b-tail { display: block; }
+
+  /* ===== 控制台 ===== */
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ctl-btn {
+    font-family: inherit; font-size: 12.5px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--code-bg); color: var(--text-1);
+    border-radius: 7px; padding: 6px 16px;
+    transition: all 0.15s ease;
+  }
+  .ctl-btn:hover { border-color: var(--green); color: var(--green); }
+  .ctl-btn:disabled { opacity: 0.4; cursor: default; }
+  .state-chip {
+    margin-left: auto; font-family: "JetBrains Mono", monospace; font-size: 12px;
+    color: var(--text-2); background: var(--code-bg); border: 1px solid var(--hair); border-radius: 7px; padding: 5px 14px;
+  }
+  .state-chip b { color: var(--green); }
+  .hint { font-size: 12px; color: var(--text-3); margin-top: 10px; }
+  .hint b { color: var(--text-2); font-weight: 600; }
+</style>
+</head>
+<body class="night">
+<div class="wrap">
+
+  <div class="head">
+    <div>
+      <h1>桌面宠物 · 任务气泡原型 v2（多气泡并行·无闪烁版）</h1>
+      <div class="sub">每个并行任务一张独立气泡向上堆叠；卡片 DOM 常驻，流式打字只更新文本节点——光标动画与玻璃层不再整帧重建，零闪烁</div>
+    </div>
+    <div class="theme-toggle">
+      <button class="on" id="tN" onclick="setTheme('night')">夜间</button>
+      <button id="tD" onclick="setTheme('day')">日间</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="fake-task"><div class="fake-win"></div><div class="fake-win"></div></div>
+    <div class="pet" id="pet">
+      <div class="bubbles" id="bubbles"></div>
+      <img class="bear" id="bear" src="../ui/public/brand-512.png" alt="Nanook" draggable="false" />
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctl-btn" id="startBtn" onclick="startTask()">开始一个任务</button>
+    <button class="ctl-btn hidden" id="addBtn" onclick="startTask()">再加一个任务</button>
+    <button class="ctl-btn" onclick="resetPos()">复位位置</button>
+    <span class="state-chip">并行 = <b id="stateTxt">0</b> · <span id="stateSub">空闲</span></span>
+  </div>
+  <div class="hint">
+    <b>多气泡交互</b>：连点「开始」造最多 3 个并行任务 → 每个任务独立气泡向上堆叠（新任务置顶）→ 点某张卡的红色方钮只停那张（切绿勾 2 秒隐去）→ 双击某张卡 = 隐藏全部气泡（小熊常驻）→ 全部任务结束整列收起
+  </div>
+
+</div>
+<script>
+  // ===== 主题 =====
+  function setTheme(t) {
+    document.body.classList.toggle('night', t === 'night')
+    document.body.classList.toggle('day', t === 'day')
+    document.getElementById('tN').classList.toggle('on', t === 'night')
+    document.getElementById('tD').classList.toggle('on', t === 'day')
+  }
+
+  // ===== 多气泡状态机（卡片常驻 DOM：建卡一次，逐帧只改 .txt 文本） =====
+  const pet = document.getElementById('pet')
+  const bubblesEl = document.getElementById('bubbles')
+  const stateTxt = document.getElementById('stateTxt')
+  const stateSub = document.getElementById('stateSub')
+  const startBtn = document.getElementById('startBtn')
+
+  const SAMPLES = [
+    '正在拆分 renderMessage 的帧状态机：SSE 事件归并、diff 差异文件落位、终端视图同步改，随后跑全量回归……',
+    '正在补 /api/chat/live 端点：轮询任务数组、逐任务 answer 尾部截断、挂起问题透传……',
+    '正在重写 pet.html 气泡结构：双区布局、多气泡堆叠、完成态过渡，改完做拖拽回归……',
+  ]
+  let tasks = []   // { id, title, text, i, done, hidden, el, txtEl }
+  let seq = 0
+  let typeTimer = null
+
+  const STOP_SVG = '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>'
+  const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>'
+
+  function alive() { return tasks.filter((t) => !t.hidden) }
+
+  /** 建卡（一次性）：卡片常驻，之后只改 .txt 文本与状态类 */
+  function makeCard(t) {
+    const card = document.createElement('div')
+    card.className = 'bubble'
+    card.dataset.id = String(t.id)
+    card.innerHTML =
+      '<div class="b-msg"><span class="t-tag">' + t.title + '</span><span class="txt"></span><span class="caret"></span></div>' +
+      '<div class="b-side"><button class="b-stop" data-stop="' + t.id + '" title="停止该任务">' + STOP_SVG + '</button></div>' +
+      '<div class="b-tail"></div>'
+    t.txtEl = card.querySelector('.txt')
+    return card
+  }
+
+  /** 重排：新任务置顶（tasks 数组是旧→新，倒序挂载）；只有最下面那张卡带尾巴 */
+  function reorder() {
+    const list = alive().slice().reverse()
+    list.forEach((t) => bubblesEl.appendChild(t.el))
+    const els = [...bubblesEl.children]
+    els.forEach((el, i) => el.classList.toggle('has-tail', i === els.length - 1))
+  }
+
+  function setDone(t) {
+    t.done = true
+    t.el.classList.add('done')
+    t.el.querySelector('.b-side').innerHTML = '<span class="b-check" title="任务完成">' + CHECK_SVG + '</span>'
+    t.el.querySelector('.txt').textContent = '已完成（' + Math.max(1, Math.round(t.i / 2)) + ' 步）'
+    const c = t.el.querySelector('.caret')
+    if (c) c.remove()
+  }
+
+  function renderStatus() {
+    const list = alive()
+    bubblesEl.classList.toggle('hidden', list.length === 0)
+    pet.classList.toggle('working', list.some((t) => !t.done))
+    stateTxt.textContent = String(list.length)
+    stateSub.textContent = list.length === 0 ? '空闲' : (list.some((t) => !t.done) ? '个任务进行中' : '全部完成')
+    startBtn.disabled = list.length !== 0
+    startBtn.classList.toggle('hidden', list.length !== 0)
+    const add = document.getElementById('addBtn')
+    add.classList.toggle('hidden', list.length === 0)
+    add.disabled = list.length >= 3
+  }
+
+  function startTask() {
+    if (alive().length >= 3) return
+    seq += 1
+    const n = tasks.length + 1
+    const t = { id: seq, title: '任务 ' + n + ' · ' + ['重构', '补端点', '重写气泡'][seq % 3], text: SAMPLES[seq % 3], i: 0, done: false, hidden: false }
+    tasks.push(t)
+    const card = makeCard(t)
+    bubblesEl.insertBefore(card, bubblesEl.firstChild) // 新任务置顶
+    t.el = card
+    reorder()
+    renderStatus()
+    if (!typeTimer) {
+      typeTimer = setInterval(() => {
+        // 并行真实感：所有未完成任务同时推进；逐帧只改文本节点（零闪烁）
+        for (const t of tasks) {
+          if (t.done || t.hidden) continue
+          if (t.i < t.text.length) t.i += 2
+          const tail = t.text.slice(Math.max(0, t.i - 80), t.i)
+          t.txtEl.textContent = tail
+        }
+      }, 90)
+    }
+  }
+
+  // 停止某张卡：切完成态 2 秒后该卡隐去；全部结束整列收起
+  bubblesEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-stop]')
+    if (!btn) return
+    const id = Number(btn.dataset.stop)
+    const t = tasks.find((x) => x.id === id)
+    if (!t || t.done) return
+    setDone(t)
+    setTimeout(() => {
+      t.hidden = true
+      t.el.classList.add('fade')
+      setTimeout(() => {
+        t.el.remove()
+        reorder()
+        renderStatus()
+        if (alive().length === 0) {
+          clearInterval(typeTimer); typeTimer = null
+          tasks = []
+        }
+      }, 460)
+    }, 2000)
+  })
+
+  // 双击某张卡 = 隐藏全部气泡（小熊常驻，任务清空）
+  bubblesEl.addEventListener('dblclick', () => {
+    clearInterval(typeTimer); typeTimer = null
+    tasks = []
+    bubblesEl.innerHTML = ''
+    renderStatus()
+  })
+
+  function resetPos() {
+    pet.style.left = ''
+    pet.style.top = ''
+    pet.style.right = '60px'
+    pet.style.bottom = '46px'
+  }
+
+  // ===== 拖拽 =====
+  const stage = document.getElementById('stage')
+  let dragging = null
+  pet.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.b-stop')) return
+    const pr = pet.getBoundingClientRect()
+    const sr = stage.getBoundingClientRect()
+    dragging = { ox: e.clientX - pr.left, oy: e.clientY - pr.top, sr }
+    e.preventDefault()
+  })
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging) return
+    const { ox, oy, sr } = dragging
+    let x = e.clientX - sr.left - ox
+    let y = e.clientY - sr.top - oy
+    x = Math.max(4, Math.min(sr.width - 340 - 4, x))
+    y = Math.max(4, Math.min(sr.height - 84 - 4, y))
+    pet.style.right = 'auto'
+    pet.style.bottom = 'auto'
+    pet.style.left = x + 'px'
+    pet.style.top = y + 'px'
+  })
+  document.addEventListener('mouseup', () => { dragging = null })
+  renderStatus()
+</script>
+</body>
+</html>

@@ -30,7 +30,8 @@ function pick(p: Perm) {
 <template>
   <!-- 读写权限切换（操作模式专属）：ghost chip + 上拉菜单，规格对齐 ModeSelector -->
   <div class="mode-selector perm-selector" :class="{ open }" :title="t('input.permTitle2')" @click.stop="open = !open">
-    <i class="fas mode-icon" :class="ICONS[config.perm as Perm]"></i>
+    <!-- trigger 图标走 GIcon 字形（triangle-alert/bolt 是 sprite 名，fas 类不存在会渲染空白） -->
+    <GIcon :name="ICONS[config.perm as Perm] || 'triangle-alert'" class="mode-icon" />
     <span class="mode-name">{{ PERMS.find((p) => p.key === config.perm)?.name || t('input.permAskEvery') }}</span>
     <GIcon name="chevron-down" class="mode-arrow" />
     <div class="mode-dropdown" v-show="open">
