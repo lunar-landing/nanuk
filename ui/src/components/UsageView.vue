@@ -1,0 +1,449 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { http } from '@/api/http'
+import { getUsageEntries, type UsageEntry } from '@/api/usage'
+import { listSessions, getArchivedOverview } from '@/api/chat'
+
+/** 用量监控（设置 → 用量）：KPI / 节省横幅 / 每日趋势 SVG 图 / 会话明细九列表。数据仅存本机。 */
+const { t, locale } = useI18n()
+
+const entries = ref<UsageEntry[]>([])
+const titles = ref<Record<string, string>>({})
+const prices = ref<Map<string, number>>(new Map())
+const loading = ref(true)
+const loadError = ref('')
+const range = ref<'today' | 'week' | 'month' | 'year'>('today')
+const modelFilter = ref<string>('all')
+const ddOpen = ref(false)
+
+const RANGES = [
+  { key: 'today', label: 'usage.rangeToday' },
+  { key: 'week', label: 'usage.rangeWeek' },
+  { key: 'month', label: 'usage.rangeMonth' },
+  { key: 'year', label: 'usage.rangeYear' },
+] as const
+
+const DAY = 86_400_000
+/** 各档均为自然历窗口：今日=当天 0 点起；本周=近 7 个自然日；本月=近 30 个自然日；本年=元旦起 */
+function rangeStart(): number {
+  const now = new Date()
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  if (range.value === 'today') return midnight
+  if (range.value === 'week') return midnight - 6 * DAY
+  if (range.value === 'month') return midnight - 29 * DAY
+  return new Date(now.getFullYear(), 0, 1).getTime()
+}
+
+const filtered = computed(() =>
+  entries.value.filter(e => (modelFilter.value === 'all' || e.model === modelFilter.value) && e.ts >= rangeStart()),
+)
+
+const kpiSessions = computed(() => new Set(filtered.value.map(e => e.session)).size)
+const kpiCalls = computed(() => filtered.value.reduce((s, x) => s + x.turns, 0))
+const kpiTokens = computed(() => filtered.value.reduce((s, x) => s + x.promptTokens + x.completionTokens, 0))
+const kpiCached = computed(() => filtered.value.reduce((s, x) => s + x.cachedTokens, 0))
+const kpiWords = computed(() => Math.round(kpiTokens.value / 2))
+
+/** 单价（¥/M）：按模型串与模型项名双键映射，GET /api/config 的 pricePerMtok */
+function priceFor(model: string): number | undefined {
+  return prices.value.get(model)
+}
+const kpiCost = computed(() =>
+  filtered.value.reduce((s, x) => {
+    const p = priceFor(x.model)
+    return p ? s + ((x.promptTokens + x.completionTokens) / 1e6) * p : s
+  }, 0),
+)
+const hasPrice = computed(() => filtered.value.some(x => priceFor(x.model)))
+
+/** 节省口径：缓存命中全免 + 截断帽化每次约省 4.3 万 + 压缩每次约省 3 万 */
+const savedCount = computed(() => filtered.value.reduce((s, x) => s + x.trunc + x.compact, 0))
+const savedTokens = computed(() =>
+  filtered.value.reduce((s, x) => s + x.cachedTokens + x.trunc * 43_000 + x.compact * 30_000, 0),
+)
+const savedCost = computed(() =>
+  filtered.value.reduce((s, x) => {
+    const p = priceFor(x.model)
+    const sv = x.cachedTokens + x.trunc * 43_000 + x.compact * 30_000
+    return p ? s + (sv / 1e6) * p : s
+  }, 0),
+)
+
+const ddOptions = computed(() => {
+  const ms = Array.from(new Set(entries.value.map(e => e.model)))
+  return [{ key: 'all', label: t('usage.allModels') }, ...ms.map(m => ({ key: m, label: m }))]
+})
+
+const chartTitle = computed(() =>
+  range.value === 'today' ? t('usage.trendHourly') : range.value === 'year' ? t('usage.trendMonthly') : t('usage.trendDaily'),
+)
+
+/** 趋势分桶：今日=按小时，本周=近 7 天，本月=近 30 天，本年=按月；空档留位，时间轴封到当前时刻 */
+const trend = computed(() => {
+  const now = new Date()
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const tok = (x: UsageEntry) => x.promptTokens + x.completionTokens
+  // 汇总到桶起点时间戳
+  const sums = new Map<number, number>()
+  for (const x of filtered.value) {
+    const d = new Date(x.ts)
+    const ts = range.value === 'today'
+      ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()).getTime()
+      : range.value === 'year'
+        ? new Date(d.getFullYear(), d.getMonth(), 1).getTime()
+        : new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+    sums.set(ts, (sums.get(ts) ?? 0) + tok(x))
+  }
+  // 全量槽位
+  const slots: { ts: number; key: string }[] = []
+  const dayKey = (ts: number) => {
+    const d = new Date(ts)
+    return `${d.getMonth() + 1}/${d.getDate()}`
+  }
+  if (range.value === 'today') {
+    const hourUnit = t('usage.hourUnit')
+    for (let h = 0; h <= now.getHours(); h++) slots.push({ ts: new Date(now.getFullYear(), now.getMonth(), now.getDate(), h).getTime(), key: `${h}${hourUnit}` })
+  } else if (range.value === 'week') {
+    for (let i = 6; i >= 0; i--) { const ts = midnight - i * DAY; slots.push({ ts, key: dayKey(ts) }) }
+  } else if (range.value === 'month') {
+    for (let i = 29; i >= 0; i--) { const ts = midnight - i * DAY; slots.push({ ts, key: dayKey(ts) }) }
+  } else {
+    for (let m = 0; m <= now.getMonth(); m++) { const ts = new Date(now.getFullYear(), m, 1).getTime(); slots.push({ ts, key: `${m + 1}${t('usage.monthUnit')}` }) }
+  }
+  return slots.map(s => ({ key: s.key, v: sums.get(s.ts) ?? 0 }))
+})
+
+/** SVG 几何：900×240 视窗，L=70 B=40 T=16，柱宽 min(56, step*0.6)；标签/数值按密度抽稀 */
+const W = 900, H = 240, L = 70, B = 40, T = 16
+const IH = H - T - B
+const chartBars = computed(() => {
+  const groups = trend.value
+  const max = Math.max(...groups.map(g => g.v), 1)
+  const iw = W - L - 20
+  const step = iw / Math.max(groups.length, 1)
+  const bw = Math.min(56, step * 0.6)
+  const labelEvery = groups.length <= 12 ? 1 : Math.ceil(groups.length / 12)
+  const nonzero = groups.filter(g => g.v > 0).length
+  const showVals = nonzero <= 12
+  return groups.map((g, i) => {
+    const h = (g.v / max) * IH
+    const x = L + i * step + (step - bw) / 2
+    return {
+      x: +x.toFixed(1),
+      y: +(T + IH - h).toFixed(1),
+      w: +bw.toFixed(1),
+      h: +h.toFixed(1),
+      cx: +(x + bw / 2).toFixed(1),
+      label: g.key,
+      value: g.v >= 1000 ? (g.v / 1000).toFixed(1) + 'k' : String(g.v),
+      title: `${g.key}: ${g.v.toLocaleString()} tokens`,
+      showLabel: i % labelEvery === 0 || i === groups.length - 1,
+      showValue: showVals && g.v > 0,
+    }
+  })
+})
+
+const modelColorCache = new Map<string, string>()
+const PALETTE = ['#79c0ff', '#4aad80', '#d8b26a', '#e5695e', '#b48eff', '#6ee7d8']
+function badgeStyle(model: string): { color: string; background: string } {
+  if (!modelColorCache.has(model)) {
+    let h = 0
+    for (const c of model) h = (h * 31 + c.charCodeAt(0)) >>> 0
+    modelColorCache.set(model, PALETTE[h % PALETTE.length] ?? '#79c0ff')
+  }
+  const c = modelColorCache.get(model)!
+  return { color: c, background: c + '22' }
+}
+
+const sessions = computed(() => {
+  const agg = new Map<string, {
+    name: string; model: string; day: string; turns: number
+    prompt: number; completion: number; cached: number; trunc: number; compact: number; lastTs: number
+    modelTok: Map<string, number>
+  }>()
+  filtered.value.forEach(x => {
+    const d = new Date(x.ts)
+    const day = `${d.getMonth() + 1}/${d.getDate()}`
+    let a = agg.get(x.session)
+    if (!a) {
+      a = {
+        name: titles.value[x.session] ?? x.session.slice(0, 8), model: x.model, day,
+        turns: 0, prompt: 0, completion: 0, cached: 0, trunc: 0, compact: 0, lastTs: 0,
+        modelTok: new Map<string, number>(),
+      }
+      agg.set(x.session, a)
+    }
+    a.turns += x.turns
+    a.prompt += x.promptTokens
+    a.completion += x.completionTokens
+    a.cached += x.cachedTokens
+    a.trunc += x.trunc
+    a.compact += x.compact
+    a.modelTok.set(x.model, (a.modelTok.get(x.model) ?? 0) + x.promptTokens + x.completionTokens)
+    if (x.ts > a.lastTs) { a.lastTs = x.ts; a.day = day }
+  })
+  return [...agg.values()]
+    .map(a => {
+      // 主模型 = 该会话内累计消耗最大的模型（混合模型会话取主力）
+      const dominant = [...a.modelTok.entries()].sort((p, q) => q[1] - p[1])[0]?.[0]
+      const { modelTok: _mt, ...row } = a
+      return { ...row, model: dominant ?? a.model }
+    })
+    .sort((p, q) => q.prompt - p.prompt)
+    .slice(0, 100)
+})
+
+function fmtTok(n: number): string {
+  if (n < 10_000) return n.toLocaleString()
+  return locale.value.startsWith('zh') ? (n / 10_000).toFixed(1) + '万' : (n / 1000).toFixed(1) + 'k'
+}
+function hitPct(s: { cached: number; prompt: number }): string {
+  return s.cached > 0 ? Math.round((s.cached / s.prompt) * 100) + '%' : '—'
+}
+
+async function load() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const res = await getUsageEntries()
+    entries.value = res.entries ?? []
+  } catch (e) {
+    loadError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    loading.value = false
+  }
+  // 会话名映射 + 单价表：失败不打扰主数据（名字回退 id 前缀，单价回退「—」）
+  try {
+    const [list, arch] = await Promise.all([listSessions(), getArchivedOverview()])
+    const m: Record<string, string> = {}
+    for (const s of list) m[s.id] = s.title
+    for (const s of arch.sessions ?? []) m[s.id] = s.title
+    titles.value = m
+  } catch { /* 名字映射失败不阻塞 */ }
+  try {
+    const cfg = await http.get<{ models?: { model?: string; name?: string; pricePerMtok?: number }[] }>('/api/config')
+    const pm = new Map<string, number>()
+    for (const mm of cfg.models ?? []) {
+      const p = Number(mm.pricePerMtok)
+      if (p > 0) {
+        if (mm.model) pm.set(mm.model, p)
+        if (mm.name) pm.set(mm.name, p)
+      }
+    }
+    prices.value = pm
+  } catch { /* 单价缺失 → 花费显示 — */ }
+}
+onMounted(() => {
+  load()
+  document.addEventListener('click', closeDd)
+})
+function closeDd() { ddOpen.value = false }
+onUnmounted(() => document.removeEventListener('click', closeDd))
+</script>
+
+<template>
+  <div class="uv">
+    <div class="uv-head">
+      <div>
+        <div class="uv-h">{{ t('usage.title') }}</div>
+        <div class="uv-d">{{ t('usage.localNote') }}</div>
+      </div>
+      <button class="dd-t" :disabled="loading" @click.stop="load">↻ {{ t('usage.refresh') }}</button>
+    </div>
+
+    <div v-if="loading" class="uv-empty">{{ t('usage.loading') }}</div>
+    <div v-else-if="loadError" class="uv-empty uv-err">{{ t('usage.loadError') }}: {{ loadError }}</div>
+    <div v-else-if="entries.length === 0" class="uv-empty">{{ t('usage.noData') }}</div>
+    <template v-else>
+      <div class="uv-filters">
+        <div class="fgroup">
+          <span class="fl">{{ t('usage.time') }}</span>
+          <div class="seg">
+            <button v-for="rg in RANGES" :key="rg.key" :class="{ on: range === rg.key }" @click="range = rg.key">{{ t(rg.label) }}</button>
+          </div>
+        </div>
+        <div class="fgroup">
+          <span class="fl">{{ t('usage.model') }}</span>
+          <div class="dd">
+            <button class="dd-t" @click.stop="ddOpen = !ddOpen">
+              {{ modelFilter === 'all' ? t('usage.allModels') : modelFilter }} <span class="dd-arr">▾</span>
+            </button>
+            <div v-if="ddOpen" class="dd-p">
+              <button v-for="o in ddOptions" :key="o.key" class="dd-o" :class="{ on: modelFilter === o.key }" @click="modelFilter = o.key; ddOpen = false">{{ o.label }}</button>
+              <div class="dd-more">{{ t('usage.ddMore') }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="uv-kpis">
+        <div class="kpi">
+          <div class="v plain">{{ kpiSessions }}</div>
+          <div class="l">{{ t('usage.sessionsKpi') }}</div>
+          <div class="s">{{ t('usage.sessionsSub') }}</div>
+        </div>
+        <div class="kpi">
+          <div class="v blue">{{ kpiCalls }}</div>
+          <div class="l">{{ t('usage.turnsKpi') }}</div>
+          <div class="s">{{ t('usage.callsSub') }}</div>
+        </div>
+        <div class="kpi">
+          <div class="v plain">{{ fmtTok(kpiTokens) }}</div>
+          <div class="l">{{ t('usage.tokensKpi') }}</div>
+          <div class="s">≈ {{ kpiWords.toLocaleString() }} {{ t('usage.words') }}</div>
+        </div>
+        <div class="kpi">
+          <div class="v ok">{{ hasPrice ? '¥' + kpiCost.toFixed(2) : '—' }}</div>
+          <div class="l">{{ t('usage.costKpi') }}</div>
+          <div class="s">{{ hasPrice ? t('usage.costSub') : t('usage.costNoPrice') }}</div>
+        </div>
+      </div>
+
+      <div v-if="savedCount > 0" class="uv-save">
+        <div class="sv-t">
+          {{ hasPrice && savedCost > 0 ? t('usage.savedTitleCost', { cost: savedCost.toFixed(2) }) : t('usage.savedTitleTok', { tokens: fmtTok(savedTokens) }) }}
+        </div>
+        <p>{{ t('usage.savedBody', { cached: fmtTok(kpiCached), n: savedCount }) }}</p>
+      </div>
+
+      <div class="uv-panel">
+        <h4><span>{{ chartTitle }}</span><span class="hint">{{ t('usage.chartHint') }}</span></h4>
+        <svg viewBox="0 0 900 240" class="uv-svg" xmlns="http://www.w3.org/2000/svg">
+          <line class="axis" :x1="L" :y1="T + IH" :x2="W - 10" :y2="T + IH" />
+          <line class="grid" :x1="L" :y1="T + IH / 3" :x2="W - 10" :y2="T + IH / 3" />
+          <line class="grid" :x1="L" :y1="T + (IH * 2) / 3" :x2="W - 10" :y2="T + (IH * 2) / 3" />
+          <g v-for="b in chartBars" :key="b.label + b.x">
+            <rect class="bar" :x="b.x" :y="b.y" :width="b.w" :height="b.h" rx="4">
+              <title>{{ b.title }}</title>
+            </rect>
+            <text v-if="b.showLabel" class="lab" :x="b.cx" :y="T + IH + 16" text-anchor="middle" font-size="10.5">{{ b.label }}</text>
+            <text v-if="b.showValue" class="lab val" :x="b.cx" :y="b.y - 6" text-anchor="middle" font-size="10">{{ b.value }}</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="uv-panel uv-sess">
+        <h4><span>{{ t('usage.sessionDetail') }}</span><span class="hint">{{ t('usage.tableHint') }}</span></h4>
+        <table class="uv-table">
+          <thead>
+            <tr>
+              <th>{{ t('usage.sessionCol') }}</th><th>{{ t('usage.modelCol') }}</th><th>{{ t('usage.colDate') }}</th>
+              <th>{{ t('usage.colTurns') }}</th><th>prompt</th><th>cached</th>
+              <th>{{ t('usage.colHit') }}</th><th>{{ t('usage.colTrunc') }}</th><th>{{ t('usage.colCompact') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in sessions" :key="s.name + s.day">
+              <td class="uv-sname" :title="s.name">{{ s.name }}</td>
+              <td><span class="badge" :style="badgeStyle(s.model)">{{ s.model }}</span></td>
+              <td>{{ s.day }}</td>
+              <td>{{ s.turns }}</td>
+              <td>{{ s.prompt.toLocaleString() }}</td>
+              <td>{{ s.cached ? s.cached.toLocaleString() : '—' }}</td>
+              <td :class="s.cached > 0 ? 'hit-hi' : 'hit-no'">{{ hitPct(s) }}</td>
+              <td>{{ s.trunc }}</td>
+              <td>{{ s.compact }}</td>
+            </tr>
+            <tr v-if="sessions.length === 0"><td colspan="9" class="hit-no">{{ t('usage.emptyFiltered') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+/* 原型 v4 色板（docs/monitor-design.html :root 同源钉值）：应用未定义 --panel/--hair，组件内自给自足 */
+.uv{
+  --uv-panel:#12151c; --uv-panel2:#161a24; --uv-hair:rgba(255,255,255,.08);
+  --uv-tx:#e4e9f2; --uv-tx2:#8f97ae; --uv-tx3:#4f566b;
+  --uv-ok:#4aad80; --uv-blue:#79c0ff; --uv-bad:#e5695e;
+  --uv-segbg:#1a1e28; --uv-savebg:#0f1a15; --uv-savetx:#cfe8db;
+  --uv-axis:rgba(255,255,255,.14); --uv-grid:rgba(255,255,255,.05);
+  --uv-rowline:rgba(255,255,255,.04); --uv-hover:rgba(255,255,255,.03);
+  --uv-ddb:rgba(255,255,255,.14); --uv-shadow:0 8px 24px rgba(0,0,0,.4);
+  --uv-mono:var(--mono, 'JetBrains Mono'), Consolas, monospace;
+  color:var(--uv-tx);font-size:14px;line-height:1.6;
+}
+body.light-theme .uv{
+  --uv-panel:#ffffff; --uv-panel2:#f7f8fa; --uv-hair:rgba(0,0,0,.10);
+  --uv-tx:#1a1d24; --uv-tx2:#57607a; --uv-tx3:#8a91a0;
+  --uv-ok:#2e8b5f; --uv-blue:#2f6feb; --uv-bad:#d4524a;
+  --uv-segbg:#eef1f5; --uv-savebg:#eef7f1; --uv-savetx:#2f5c44;
+  --uv-axis:rgba(0,0,0,.16); --uv-grid:rgba(0,0,0,.06);
+  --uv-rowline:rgba(0,0,0,.06); --uv-hover:rgba(0,0,0,.03);
+  --uv-ddb:rgba(0,0,0,.14); --uv-shadow:0 8px 24px rgba(0,0,0,.14);
+}
+
+.uv-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.uv-h{font-size:17px;font-weight:700}
+.uv-d{color:var(--uv-tx2);font-size:12.5px;margin-top:4px}
+
+/* 筛选面板 */
+.uv-filters{display:flex;flex-wrap:wrap;gap:18px;align-items:center;background:var(--uv-panel);
+  border:1px solid var(--uv-hair);border-radius:12px;padding:12px 16px;margin-bottom:14px}
+.fgroup{display:flex;align-items:center;gap:8px}
+.fl{font-size:12px;color:var(--uv-tx3);flex-shrink:0}
+.seg{display:flex;background:var(--uv-segbg);border-radius:8px;padding:3px;gap:2px}
+.seg button{border:none;background:transparent;color:var(--uv-tx2);font-size:12px;
+  padding:5px 13px;border-radius:6px;cursor:pointer;font-family:inherit;transition:all .15s}
+.seg button.on{background:#4aad8026;color:var(--uv-ok);font-weight:600}
+.dd{position:relative}
+.dd-t{background:var(--uv-panel2);border:1px solid var(--uv-hair);color:var(--uv-tx);font-size:12px;
+  padding:6px 14px;border-radius:8px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:10px}
+.dd-t:hover{border-color:#4aad8044}
+.dd-t:disabled{opacity:.5;cursor:default}
+.dd-arr{color:var(--uv-tx3)}
+.dd-p{position:absolute;top:calc(100% + 4px);left:0;min-width:180px;background:var(--uv-panel2);
+  border:1px solid var(--uv-ddb);border-radius:9px;z-index:10;overflow:hidden;
+  box-shadow:var(--uv-shadow)}
+.dd-o{display:block;width:100%;text-align:left;background:transparent;border:none;color:var(--uv-tx2);
+  font-size:12px;padding:8px 14px;cursor:pointer;font-family:inherit}
+.dd-o:hover{background:var(--uv-hover)}
+.dd-o.on{color:var(--uv-ok);font-weight:600}
+.dd-more{padding:6px 14px 8px;font-size:10.5px;color:var(--uv-tx3);border-top:1px solid var(--uv-hair)}
+
+/* KPI */
+.uv-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.kpi{background:var(--uv-panel);border:1px solid var(--uv-hair);border-radius:10px;padding:14px 16px;
+  transition:border-color .15s;min-width:0}
+.kpi:hover{border-color:#4aad8044}
+.kpi .v{font-family:var(--uv-mono);font-size:21px;font-weight:700}
+.kpi .v.plain{color:var(--uv-tx)}
+.kpi .v.blue{color:var(--uv-blue)}
+.kpi .v.ok{color:var(--uv-ok)}
+.kpi .l{font-size:11.5px;color:var(--uv-tx2);margin-top:2px}
+.kpi .s{font-size:10.5px;color:var(--uv-tx3);margin-top:2px;font-family:var(--uv-mono)}
+
+/* 节省横幅 */
+.uv-save{background:var(--uv-savebg);border:1px solid #4aad8044;border-radius:12px;padding:14px 18px;margin-bottom:14px}
+.uv-save .sv-t{color:var(--uv-ok);font-weight:700;font-size:14.5px}
+.uv-save p{color:var(--uv-savetx);font-size:13px;margin:5px 0 0}
+.uv-save b{color:var(--uv-tx)}
+
+/* 面板 */
+.uv-panel{background:var(--uv-panel);border:1px solid var(--uv-hair);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.uv-panel h4{font-size:12.5px;color:var(--uv-tx2);font-weight:600;margin:0 0 10px;
+  display:flex;justify-content:space-between;align-items:center}
+.uv-panel .hint{color:var(--uv-tx3);font-weight:400;font-size:11px}
+.uv-svg{width:100%;height:auto;display:block}
+.uv-svg .axis{stroke:var(--uv-axis)}
+.uv-svg .grid{stroke:var(--uv-grid)}
+.uv-svg .bar{fill:var(--uv-ok);opacity:.88}
+.uv-svg .lab{fill:var(--uv-tx2);font-family:Consolas,monospace}
+
+/* 明细表 */
+.uv-table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--uv-mono)}
+.uv-table th{background:transparent;color:var(--uv-tx3);padding:7px 10px;text-align:left;font-size:11px;font-weight:600}
+.uv-table td{padding:7px 10px;border-top:1px solid var(--uv-rowline);color:var(--uv-tx2)}
+.uv-table td:first-child{color:var(--uv-tx)}
+.uv-table tr:hover td{background:var(--uv-hover)}
+.uv-sname{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hit-hi{color:var(--uv-ok)}
+.hit-no{color:var(--uv-tx3)}
+.badge{font-size:10px;padding:1px 7px;border-radius:8px;font-family:inherit;white-space:nowrap}
+
+.uv-empty{color:var(--uv-tx3);padding:24px 0;text-align:center}
+.uv-err{color:var(--uv-bad)}
+</style>

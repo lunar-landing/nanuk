@@ -57,7 +57,7 @@ onMounted(async () => {
   // 桌面壳：宠物右键菜单「宠物设置」→ 打开设置页并切到宠物 tab
   const petListen = ((window as any).__TAURI__ ?? (window as any).__TAURI_INTERNALS__)?.event?.listen
   if (typeof petListen === 'function') {
-    void petListen('nanook-open-pet-settings', () => {
+    void petListen('nanuk-open-pet-settings', () => {
       settings.open = true
       settings.tab = 'pet'
     })

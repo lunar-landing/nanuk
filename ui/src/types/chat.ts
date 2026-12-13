@@ -70,7 +70,7 @@ export interface ChatSession {
   id: string
   title: string
   createdAt: number
-  /** 绑定工作区绝对路径；null/缺省 = 派生沙箱（~/.nanook/workspaces/{sid}，可配置位置） */
+  /** 绑定工作区绝对路径；null/缺省 = 派生沙箱（~/.nanuk/workspaces/{sid}，可配置位置） */
   workspace?: string | null
   /** 工作区锁定：已绑定且已有对话，后端拒绝换绑/解绑（后端计算回传） */
   locked?: boolean

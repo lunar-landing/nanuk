@@ -40,7 +40,7 @@ export interface AppConfig {
   mcpServers: McpServerConfig[]
   disabledSkills: string[]
   disabledTools: string[]
-  /** 派生工作区自定义存储位置；null = 默认 ~/.nanook/workspaces */
+  /** 派生工作区自定义存储位置；null = 默认 ~/.nanuk/workspaces */
   derivedWorkspaceDir: string | null
   /** 派生工作区默认根路径（供输入框 placeholder 展示） */
   defaultDerivedDir: string

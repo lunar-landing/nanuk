@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nanuk 重构功能调整全览 · Java 基线 → Rust 现役</title>
+<style>
+  :root{
+    --bg:#080a10; --panel:#12151c; --panel2:#161a24; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:'JetBrains Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#080a10;color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:14px;line-height:1.7;padding:32px 16px 60px}
+  .wrap{max-width:1080px;margin:0 auto}
+
+  h1{font-size:21px;margin-bottom:6px}
+  .sub{color:var(--tx2);font-size:13px;margin-bottom:20px}
+  .sub b{color:var(--tx)}
+  .tagline{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:12px 16px;
+    font-size:13.5px;color:var(--tx2);margin-bottom:18px}
+  .tagline b{color:var(--tx)}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:26px}
+  .kpi{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:14px 16px}
+  .kpi .v{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--tx)}
+  .kpi .v.g{color:var(--ok)}.kpi .v.b{color:var(--blue)}
+  .kpi .l{font-size:11.5px;color:var(--tx2);margin-top:2px}
+
+  h2{font-size:16px;margin:34px 0 4px;display:flex;align-items:center;gap:10px}
+  h2 .no{font-family:var(--mono);color:var(--ok);font-size:13px;border:1px solid #4aad8044;
+    border-radius:6px;padding:1px 8px;background:#4aad8026}
+  .h2sub{color:var(--tx3);font-size:12.5px;margin-bottom:14px}
+
+  .map{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:8px}
+  .map th{color:var(--tx3);text-align:left;padding:7px 10px;font-size:11px;font-weight:600;border-bottom:1px solid var(--hair)}
+  .map td{padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--tx2)}
+  .map td:first-child{color:var(--tx)}
+  .map .mono{font-family:var(--mono);font-size:11.5px}
+
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:14px 16px;transition:border-color .15s}
+  .card:hover{border-color:#4aad8044}
+  .card .t{font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .card .d{color:var(--tx2);font-size:12.5px;margin-top:5px}
+  .card .d b{color:#cfe8db;font-weight:600}
+  .card .nums{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+  .num{font-family:var(--mono);font-size:11px;background:#4aad8026;color:var(--ok);
+    border-radius:6px;padding:2px 9px}
+  .num.b{background:#79c0ff22;color:var(--blue)}
+  .num.w{background:#d8b26a22;color:var(--warn)}
+
+  .st{font-size:10px;padding:1px 8px;border-radius:8px;font-weight:600}
+  .st.ok{background:#4aad8026;color:var(--ok)}
+  .st.test{background:#79c0ff22;color:var(--blue)}
+  .st.todo{background:#d8b26a22;color:var(--warn)}
+
+  .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+  .strip .cell{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:12px 14px;text-align:center}
+  .strip .cell .v{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--blue)}
+  .strip .cell .l{font-size:11px;color:var(--tx3);margin-top:2px}
+
+  .honest{background:#1a1512;border:1px solid #d8b26a66;border-radius:10px;padding:16px 20px;margin-top:34px}
+  .honest .t{color:var(--warn);font-weight:700;font-size:14.5px;margin-bottom:8px}
+  .honest p{color:#d8cba8;font-size:13px;margin:4px 0}
+  .honest b{color:#fff}
+
+  footer{margin-top:38px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+  @media (max-width:760px){.cards{grid-template-columns:1fr}.kpis,.strip{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Nanuk 重构功能调整全览</h1>
+  <div class="sub">Java 版 Qualia Code 1:1 移植基线（2026-12-06/07 完成）→ Rust 现役（2026-12-15）· <b>40 项功能调整</b>逐条对账</div>
+
+  <div class="tagline">
+    口径说明：Rust 版（qualia-rs，现名 <b>Nanuk</b>）从 Java 版 Qualia Code 重构而来。<b>引擎与 TUI 先做了 1:1 打平</b>（TuiApp.java 为 TUI 基准）——打平部分不在本页；
+    本页只收录 <b>移植完成之后的全部功能新增与调整</b>（含重建增强的呈现层），每条带实测数字，数字来源为当轮 AB 报告与验证记录，不含推断。
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v g">40</div><div class="l">功能调整项</div></div>
+    <div class="kpi"><div class="v">5</div><div class="l">AB / 验证报告页</div></div>
+    <div class="kpi"><div class="v b">37</div><div class="l">单元测试（0 挂）</div></div>
+    <div class="kpi"><div class="v">9 天</div><div class="l">12-07 → 12-15</div></div>
+  </div>
+
+  <!-- ─────────── 基线与映射 ─────────── -->
+  <h2><span class="no">00</span>基线与移植映射</h2>
+  <div class="h2sub">重构的对位替换关系——引擎逻辑 1:1 打平，运行时与持久层整体换血，且直接兼容 Java 落盘的存量数据</div>
+  <div class="card" style="grid-column:1/-1">
+    <table class="map">
+      <tr><th>维度</th><th>Java 版</th><th>Rust 版（Nanuk）</th></tr>
+      <tr><td>运行时</td><td class="mono">JDK 17（JVM 150~300MB 推断）</td><td class="mono">零运行时，静态链接（无 JVM 开销）</td></tr>
+      <tr><td>Web/流式</td><td class="mono">Spring Boot + Reactor Flux SSE</td><td class="mono">axum + tokio（SSE 双通道 GET/POST）</td></tr>
+      <tr><td>TUI</td><td class="mono">JLine 3 / TuiApp.java</td><td class="mono">crossterm（按 TuiApp.java 1:1 重写对齐）</td></tr>
+      <tr><td>持久层</td><td class="mono">fastjson 会话文件</td><td class="mono">serde_json，<b>直接读取 Java 落盘格式</b>（含 steps/stepsJson 双字段怪癖兼容）</td></tr>
+      <tr><td>分发</td><td class="mono">jar / jpackage</td><td class="mono">NSIS 安装包 + ed25519 签名在线更新</td></tr>
+      <tr><td>数据迁移</td><td class="mono">—</td><td class="mono"><b>89 个会话无损续跑</b>；~/.pharos → ~/.nanuk 逐项迁移；品牌改名（75 文件文案 + Gitee 仓库）</td></tr>
+    </table>
+  </div>
+  <div class="strip">
+    <div class="cell"><div class="v">21 / 41.5 MB</div><div class="l">Rust exe（serve/桌面）</div></div>
+    <div class="cell"><div class="v">62.5 / 68.7 MB</div><div class="l">Java jar 对照</div></div>
+    <div class="cell"><div class="v">0</div><div class="l">用户侧运行时依赖</div></div>
+    <div class="cell"><div class="v">89 会话</div><div class="l">Java 存量数据无损迁移</div></div>
+  </div>
+
+  <!-- ─────────── 一、引擎与上下文卫生 ─────────── -->
+  <h2><span class="no">01</span>引擎与上下文卫生</h2>
+  <div class="h2sub">对照 pi / DeepSeek Harness / Claude Code 补课的上下文防线：空间单次防御（截断）+ 时间累计防御（水位）双层缺一不可</div>
+  <div class="cards">
+    <div class="card">
+      <div class="t">工具结果截断 v2 <span class="st ok">AB 全绿</span></div>
+      <div class="d">工具返回超 <b>2000 行 / 50KB 双帽</b>即裁剪：read 留头+begin 分页提示、bash/MCP 留尾+全文落临时文件路径随提示带回；双 0 配置即关。只截模型副本，存储留全量。</div>
+      <div class="nums"><span class="num">峰值 tokens 497.1k → 46.8k（-91%）</span><span class="num b">耗时 22.7s → 6.0s（3.8×）</span><span class="num">18/18 双侧产物全对</span></div>
+    </div>
+    <div class="card">
+      <div class="t">循环中段水位压缩 <span class="st ok">AB 全绿</span></div>
+      <div class="d">与 pi 同构的<b>切点压缩</b>：真实 usage 读数逼近窗口水位时，把较早的工具结果原地压缩成结构化摘要，消息骨架不动；超窗反应式兜底整轮一次。</div>
+      <div class="nums"><span class="num">W3 旗舰：必死 66 万字符 → 压缩 1 次 → 峰值 1.4 万 tok</span><span class="num b">10 会话三档全绿</span></div>
+    </div>
+    <div class="card">
+      <div class="t">历史原生消息对回喂 <span class="st ok">AB 全绿</span></div>
+      <div class="d">跨回合历史从伪协议旁白改为<b>原生 assistant(tool_calls)+tool 消息对</b>，厂商 tool_call_id 原样保留，旧存档回退合成；DeepSeek 通道缓存命中实测。</div>
+      <div class="nums"><span class="num">缓存命中 90.4%（旁白臂 91.8%，持平）</span><span class="num b">12/12 跨回合引用保真</span></div>
+    </div>
+    <div class="card">
+      <div class="t">回合用量刻度 + 监控页 <span class="st test">实跑验证</span></div>
+      <div class="d">回合收尾落账本地 JSONL（按月归档）：会话/模型/轮次/prompt/completion/缓存/耗时 + 截断压缩计数。设置新增<b>「用量」页</b>：KPI 四卡、趋势四档粒度（今日按小时/周 7 天/月 30 天/年按月）、九列明细。</div>
+      <div class="nums"><span class="num">25/25 API + 37 单测 + 12/12 E2E 回归</span><span class="num b">本月 831.8 万 tokens 可视</span></div>
+    </div>
+    <div class="card">
+      <div class="t">存量账本回补 <span class="st test">实跑验证</span></div>
+      <div class="d">历史消息自带 token 字段——启动时把<b>上线前的存量会话按真实时间戳回补</b>进账本；切线 + (会话,时间戳) 去重 + stamp 单工人三道防重。</div>
+      <div class="nums"><span class="num">回补 171 条 / 15 天（11-11 起）</span><span class="num b">重启幂等：前后 174/166 零增长</span></div>
+    </div>
+    <div class="card">
+      <div class="t">上下文窗口按模型派生 <span class="st ok">已落地</span></div>
+      <div class="d">固定 60k 硬编码暗转为<b>按模型上下文窗口派生</b>，水位判定随模型档位自适应。</div>
+      <div class="nums"><span class="num w">1M 窗模型不再误判水位</span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── 二、安全 ─────────── -->
+  <h2><span class="no">02</span>安全</h2>
+  <div class="h2sub">「发给别人用」公理下的安全三件套——密钥静态加密、网络面收敛、外部凭据并入加密</div>
+  <div class="cards">
+    <div class="card">
+      <div class="t">密钥静态加密（Windows DPAPI） <span class="st test">8/8 矩阵</span></div>
+      <div class="d">apiKey / MCP headers 落盘前 <b>DPAPI 加密</b>（dpapi: 前缀），内存保持明文；明文旧配置向后兼容读取，掩码回传 PUT 兼容。</div>
+      <div class="nums"><span class="num">验证矩阵 8/8（含重启解密后真 LLM 答对）</span><span class="num b">磁盘扫描零明文</span></div>
+    </div>
+    <div class="card">
+      <div class="t">服务默认仅本机回环 <span class="st test">双向实测</span></div>
+      <div class="d">serve 监听 <b>0.0.0.0 → 127.0.0.1</b>，局域网需 <b>--lan</b> 显式开放（主 flag / serve 子命令 / 桌面内嵌三入口）。</div>
+      <div class="nums"><span class="num">默认局域网访问实测被拒</span><span class="num b">--lan 双通实测</span></div>
+    </div>
+    <div class="card">
+      <div class="t">MCP 外部凭据并入加密 <span class="st ok">已落地</span></div>
+      <div class="d">MCP server 的 <b>headers 明文密钥</b>与 apiKey 同链路加密，外部服务凭据不再裸落磁盘。</div>
+      <div class="nums"><span class="num w">遗留：MCP 工具审批门控待修（见文末）</span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── 三、模型与接入 ─────────── -->
+  <h2><span class="no">03</span>模型与接入</h2>
+  <div class="h2sub">厂商版图、型号自由度、零配置首启与联网搜索</div>
+  <div class="cards">
+    <div class="card">
+      <div class="t">厂商 5 → 11 家 <span class="st ok">已落地</span></div>
+      <div class="d">新增 moonshot / 火山方舟豆包 / 硅基流动 / Gemini / OpenRouter / 本地 Ollama 等，provider 字符串<b>关键词双落分派</b>；品牌色标 mc-dot ×6。</div>
+      <div class="nums"><span class="num b">型号 ID 2026-12 联网校准（含退役型号清场）</span></div>
+    </div>
+    <div class="card">
+      <div class="t">型号自由输入 + 免费档 <span class="st ok">已落地</span></div>
+      <div class="d">型号从 datalist 建议升级为 <b>custom-select 真下拉 + 「自定义模型…」自由输入</b>（清单外手输保留）；ModelType 增 free 档（Gemini 免费层 / Ollama 本地）。</div>
+      <div class="nums"><span class="num b">接入点 ID（ep- 前缀）手输支持</span></div>
+    </div>
+    <div class="card">
+      <div class="t">桌面首启向导 <span class="st test">17 断言全绿</span></div>
+      <div class="d">零配置首启三步向导：厂商 → 型号（含自定义）→ <b>连通测试（GET baseUrl/models 带真实时延）</b>；旧引导链路退役；隔离家目录无头浏览器 E2E 全绿。</div>
+      <div class="nums"><span class="num">正向 194ms / 负路 401 / 空 URL 400 全断言</span></div>
+    </div>
+    <div class="card">
+      <div class="t">web_search 五合一 <span class="st test">真 LLM E2E</span></div>
+      <div class="d">五个搜索工具合并为单 <b>web_search + engine 参数</b>：auto 档百度→必应→DuckDuckGo→谷歌<b>链式回退</b>，tavily 仅显式指定防耗配额。</div>
+      <div class="nums"><span class="num w">连带修复：禁用开关因旧工具名静默失效</span></div>
+    </div>
+    <div class="card">
+      <div class="t">模型单价字段 <span class="st ok">已落地</span></div>
+      <div class="d">ModelConfig 增 <b>pricePerMtok</b>（¥/M，可空=隐藏花费），config API 吐出，用量页「估算花费」卡的数据源。</div>
+      <div class="nums"><span class="num w">设置页单价输入框待补（现可手改配置文件）</span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── 四、桌面体验 ─────────── -->
+  <h2><span class="no">04</span>桌面体验</h2>
+  <div class="h2sub">从「能用」到「产品」：分发、通知、宠物、质感与品牌</div>
+  <div class="cards">
+    <div class="card">
+      <div class="t">签名在线更新链 <span class="st test">本地全链验证</span></div>
+      <div class="d">官方 updater + 安装包分发：Gitee raw latest.json（价签）+ 发行版附件（货架）+ <b>ed25519 签名</b> + release.ps1 一键发布；UI 三入口（关于页卡片 / 启动 toast / 进度条）。</div>
+      <div class="nums"><span class="num">setup.exe 11.6MB + .sig 全链验真</span></div>
+    </div>
+    <div class="card">
+      <div class="t">桌面通知与托盘 <span class="st test">四轮拍板</span></div>
+      <div class="d">最小化<b>藏入系统托盘</b>；WinRT Toast 通知（聊天回复 / 定时任务完成），驻留短/长/常驻三档可配；第二实例唤起已开窗口。</div>
+      <div class="nums"><span class="num b">通知设置页（设置 → 通知）</span></div>
+    </div>
+    <div class="card">
+      <div class="t">桌面宠物窗 <span class="st ok">已落地</span></div>
+      <div class="d">独立置顶透明窗 + <b>busy 通道多气泡</b>（哪个会话在干活、正在生成什么，宠物实时反映）。</div>
+      <div class="nums"><span class="num b">OS 级截图验证窗口位置</span></div>
+    </div>
+    <div class="card">
+      <div class="t">桌面嵌入架构 <span class="st ok">已落地</span></div>
+      <div class="d">Tauri 编译期嵌入后端 + 前端产物，<b>固定优先 7520 端口</b>（被占退随机，避免 localStorage 按源隔离丢设置）；前端改动刷 dist 即生效，后端改动重编桌面。</div>
+      <div class="nums"><span class="num w">个性设置丢失根因（随机端口换源）已修</span></div>
+    </div>
+    <div class="card">
+      <div class="t">品牌与质感统一 <span class="st ok">已落地</span></div>
+      <div class="d">北极熊品牌 logo 体系（多尺寸 icon / favicon / hero 主视觉）；夜间深空玻璃 / 日间纸面精工双模式 + DWM 壳同顶色契约；<b>思源黑体打包 + CJK 回退三病灶修复</b>；GIcon 全局图标体系 188 处收编。</div>
+      <div class="nums"><span class="num b">18/101 → 101/101 字体分片全绿</span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── 五、设置中心 ─────────── -->
+  <h2><span class="no">05</span>设置中心</h2>
+  <div class="h2sub">设置从弹窗到整栏中心：模型服务 / 扩展 / 数据 / 桌面 / 系统五组导航</div>
+  <div class="cards">
+    <div class="card">
+      <div class="t">设置整栏化 + 五组导航 <span class="st ok">已落地</span></div>
+      <div class="d">设置从弹窗改为<b>整栏覆盖页</b>，左菜单分组导航（<b>服务 / 扩展 / 数据 / 桌面 / 系统</b>，全部两字组名）；命令面板 deep-link 直达任意 Tab。</div>
+      <div class="nums"><span class="num b">12 个 Tab 全量巡检零裸键零报错</span></div>
+    </div>
+    <div class="card">
+      <div class="t">技能市场 <span class="st test">E2E 安装实测</span></div>
+      <div class="d">远程技能市场（skills.sh）<b>搜索 / 一键安装</b>；单技能仓库形态回退整包；zip-slip 路径穿越防护（canonicalize 前缀坑已修）；技能详情二级页。</div>
+      <div class="nums"><span class="num b">市场真实安装全链通</span></div>
+    </div>
+    <div class="card">
+      <div class="t">记忆系统 <span class="st ok">已落地</span></div>
+      <div class="d"><b>/api/memories 全套 CRUD + 启停开关</b>；注入上下文的记忆在压缩详情弹层独立占比可见；管理视图迁入设置（列表/图谱凹槽分段切换）。</div>
+      <div class="nums"><span class="num b">技能加载（SKILL_LOADER）单列统计</span></div>
+    </div>
+    <div class="card">
+      <div class="t">资料中心 <span class="st test">8 缺陷修后复验</span></div>
+      <div class="d">项目资料库全链：<b>建库 / 文件夹树 / 上传 / 文章在线编辑</b>（mat-md 阅读排版）+ 原稿查看器；与聊天工作面同壳互斥切换。</div>
+      <div class="nums"><span class="num b">上传 / 树 / 编辑 / 原稿四通道 API 全量回归</span></div>
+    </div>
+    <div class="card">
+      <div class="t">任务中心与定时任务 <span class="st ok">已落地</span></div>
+      <div class="d">定时任务 <b>CRUD + 手动运行</b>（/api/schedules 全套），完成事件接入桌面通知；任务中心独立视图，侧栏 IA 三迁后的常驻入口。</div>
+      <div class="nums"><span class="num b">完成通知联动（通知三档驻留可配）</span></div>
+    </div>
+    <div class="card">
+      <div class="t">归档能力 <span class="st test">边界复验</span></div>
+      <div class="d"><b>会话 / 项目归档</b>：级联隐藏、数据零删除、设置 → 归档一键恢复、切会话不占 recent 名额；工作区绑定 latest_valid 跳过归档项。</div>
+      <div class="nums"><span class="num">归档 API 边界 3 缺陷修后复验</span></div>
+    </div>
+    <div class="card">
+      <div class="t">AGENT.md 全局基准提示词 <span class="st ok">已落地</span></div>
+      <div class="d">~/.nanuk/AGENT.md 作为<b>全局人格基准</b>，整体替换项目级提示词段，新会话即生效；设置内直接编辑 + 预览。</div>
+      <div class="nums"><span class="num b">API 已核验 /api/config/agent-md</span></div>
+    </div>
+    <div class="card">
+      <div class="t">中英双语 i18n <span class="st ok">已落地</span></div>
+      <div class="d">全站文案 <b>zh-CN / en 双语</b>，vue-i18n 键位治理（缺失键渲染裸键名的坑已立验收规：看渲染文本而非键存在）。</div>
+      <div class="nums"><span class="num b">用量页等新页面双语文案同步交付</span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── 六、会话工作面 ─────────── -->
+  <h2><span class="no">06</span>会话工作面</h2>
+  <div class="h2sub">对话主界面的产品级交互：预览、步骤呈现、审批、附件、排队、深度思考</div>
+  <div class="cards">
+    <div class="card">
+      <div class="t">预览双面架构 <span class="st ok">已落地</span></div>
+      <div class="d">聊天位<b>文件签</b> + 面板<b>浏览器签</b>双面；文档预览矩阵 xlsx / docx / pptx（两级降级）；图片灯箱；内联预览路径缝（AI 写 HTML 自动预览）已修。</div>
+      <div class="nums"><span class="num b">有路径签显示面包屑 + 路径动作</span></div>
+    </div>
+    <div class="card">
+      <div class="t">工具步骤 Chip 体系 <span class="st ok">已落地</span></div>
+      <div class="d">每次工具调用一张步骤卡，<b>bash / edit / file / search / skill / web 七类专属详情面板</b>（命令、参数、差异、引用逐类呈现）；与消息流、终端双视图同步。</div>
+      <div class="nums"><span class="num b">TUI 侧按 TuiApp.java 口径对齐（单工具 ⎿）</span></div>
+    </div>
+    <div class="card">
+      <div class="t">权限档位与审批交互 <span class="st ok">已落地</span></div>
+      <div class="d">输入框<b>操作模式三档</b>（智能体 / Ask / 只读）；Ask 档下敏感工具弹<b>审批卡 / 反问卡</b>（interaction_request 帧 + /api/chat/interact 应答链路），AB 脚手架亦依赖该链路自动应答。</div>
+      <div class="nums"><span class="num w">MCP 工具入审批待修（见文末）</span></div>
+    </div>
+    <div class="card">
+      <div class="t">附件上传与引用 <span class="st ok">已落地</span></div>
+      <div class="d">聊天输入<b>上传附件</b>（/api/attachments 上传 / 下载 / 信息三件套），消息体引用与 Java 会话格式兼容。</div>
+      <div class="nums"><span class="num b">输入框纸夹入口 + 回看可还原</span></div>
+    </div>
+    <div class="card">
+      <div class="t">消息排队 <span class="st ok">已落地</span></div>
+      <div class="d">会话忙时新消息<b>自动排队</b>，排队面板可视可管理，空闲依序投入，不丢输入。</div>
+      <div class="nums"><span class="num b">排队态输入框独立反映</span></div>
+    </div>
+    <div class="card">
+      <div class="t">深度思考链路 <span class="st ok">已落地</span></div>
+      <div class="d">推理模型 <b>reasoning_delta 增量流式渲染</b>，思考内容随消息持久化，回看会话不丢；「思考过程 · N」折叠卡。</div>
+      <div class="nums"><span class="num b">zhipu / DeepSeek 双通道实测</span></div>
+    </div>
+    <div class="card">
+      <div class="t">压缩可视化 + 上下文刻度 <span class="st test">真 LLM 实跑</span></div>
+      <div class="d">压缩发生时 <b>COMPRESS 帧</b>透传（输入框实时反映）；压缩详情弹层四类占比 breakdown（system/tools/skills/messages）；输入框上方 ctx 横条（占比 + 压缩触发刻度线）+ <b>Token 热力图</b>。</div>
+      <div class="nums"><span class="num">压缩演示：47,826 → 516 tokens（-99%）</span></div>
+    </div>
+    <div class="card">
+      <div class="t">全局搜索 + 会话分组 <span class="st ok">已落地</span></div>
+      <div class="d">CommandPalette 全局搜索（五域 + 功能组置顶、双向匹配）；会话列表<b>通用 / 编码双模式</b>、工作空间分组折叠、未读点。</div>
+      <div class="nums"><span class="num b">模式持久化 + 折叠态记忆</span></div>
+    </div>
+    <div class="card">
+      <div class="t">终端视图 + 工作空间切换 <span class="st ok">已落地</span></div>
+      <div class="d">会话过程<b>终端形态视图</b>（色板并入主体主题，与气泡视图双向切换）；<b>工作空间切换器</b>（浏览 / 切换 / 绑定锁定，绑定后拒绝换绑防串数据，派生沙箱自动建）。</div>
+      <div class="nums"><span class="num b">锁态显式禁用视觉（非静默 no-op）</span></div>
+    </div>
+    <div class="card">
+      <div class="t">文件树自动刷新 + 会话裁剪 <span class="st ok">已落地</span></div>
+      <div class="d">文件树随工具改动<b>自动刷新</b>（fsChanges 驱动），变更清单一键预览 diff；任意用户消息处<b>裁剪后续对话</b>轻量回退重问。</div>
+      <div class="nums"><span class="num b">truncate API 已入全量回归</span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── 七、工程与质量 ─────────── -->
+  <h2><span class="no">07</span>工程与质量</h2>
+  <div class="h2sub">重构不是换语言——是把验证体系一起搬过来</div>
+  <div class="cards">
+    <div class="card">
+      <div class="t">测试与 AB 基建 <span class="st test">本轮全量回归通过</span></div>
+      <div class="d"><b>37 项单测</b>（截断 12 / 压缩 5 / 加密 4 / 原生对 6 / 兼容…）0 挂 3 忽略；MSVC 隔离 target 测试法（不杀在跑实例）；AB 矩阵脚手架（<b>审批自动应答器 + 逐格落盘</b>——首轮 AB 全灭的根因与破案记录）。</div>
+      <div class="nums"><span class="num">全量回归：25/25 API + 12/12 E2E + 12/12 Tab 巡检</span></div>
+    </div>
+    <div class="card">
+      <div class="t">AB 方法论 <span class="st ok">五份报告</span></div>
+      <div class="d">每项引擎改动<b>单点开关 + 关阀对照 ×3 跑</b>：截断 / 水位 / 原生对各出判别格数据；报告页直出图表（-91% / 3.8× / 缓存 90.4% 等全部可溯源）。</div>
+      <div class="nums"><span class="num b">「每次改几个点归因不出哪个有用」→ 阶段化 AB 立规</span></div>
+    </div>
+    <div class="card">
+      <div class="t">多形态健康 <span class="st test">实测</span></div>
+      <div class="d">serve / TUI / CLI / 桌面四形态共用一个引擎；<b>真实 LLM 四形态全流程测试</b>报告 + 25 项审查问题清单与四高危清偿记录。</div>
+      <div class="nums"><span class="num b">桌面 7520 + 独立 serve 双通道判活定式</span></div>
+    </div>
+  </div>
+
+  <!-- ─────────── 诚实口径 ─────────── -->
+  <div class="honest">
+    <div class="t">诚实口径 · 未完成与待办</div>
+    <p>① <b>全部改动尚未提交</b>（约 20 个源文件跨 5 个特性 + 用量页，等你点单提交）。</p>
+    <p>② <b>MCP 工具审批门控</b>：审批按工具名硬编码，MCP 外部工具不入名单即免检直执行——已知待修项（方案口径已定：按能力判定）。</p>
+    <p>③ <b>edit 五件套</b>（模糊匹配 / CRLF 保留 / 批量 edits / GLM 怪癖容错 / diff 展示）待做。</p>
+    <p>④ 用量页「估算花费」需先在配置里填模型单价（设置页单价输入框待补）。</p>
+    <p>⑤ 更远期：会话轨迹 / 子代理 v1 / eval + CI。</p>
+    <p>⑥ 文档站与本地目录名的 Nanuk 改名收尾待你执行。</p>
+  </div>
+
+  <footer>Nanuk（qualia-rs）重构功能调整全览 · Java 基线 2026-12-06/07 → Rust 现役 2026-12-15 · 数字均出自当轮验证记录 · 单文件无外部依赖</footer>
+</div>
+</body>
+</html>

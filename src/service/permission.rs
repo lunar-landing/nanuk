@@ -49,3 +49,10 @@ pub fn resolve(session_id: &str, request_id: &str, answer: String) -> bool {
         None => false,
     }
 }
+
+/// 清除挂起残留（停止/超时臂收尾时调用；条目已被 resolve 移除则为静默 no-op）
+pub fn remove(session_id: &str, request_id: &str) {
+    if let Some(m) = pending_map().lock().unwrap().get_mut(session_id) {
+        m.remove(request_id);
+    }
+}

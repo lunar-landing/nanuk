@@ -12,10 +12,8 @@ import { fmtDuration, fmtRunTime } from '@/utils/schedule'
 import { enhanceCodeBlocks, renderMarkdown } from '@/utils/markdown'
 import { splitSkillMessage } from '@/utils/skillSlash'
 import { historyImageUrl } from '@/api/attachment'
-import { interact } from '@/api/chat'
 import { continueSession, retrySession } from '@/composables/useChatStream'
 import { useUiStore } from '@/stores/ui'
-import { useConfigStore } from '@/stores/config'
 import ToolChip from '@/components/ToolChip.vue'
 import ChipDetail from '@/components/ChipDetail.vue'
 import ChangedFiles from '@/components/ChangedFiles.vue'
@@ -148,7 +146,6 @@ function toggleChip(key: string) {
 
 // ===== 消息操作条：复制正文 + 失败重试（悬浮显示；错误气泡/末条失败轮常驻重试） =====
 const ui = useUiStore()
-const configStore = useConfigStore()
 const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -206,33 +203,7 @@ const isStopped = computed(() => (props.msg.steps ?? []).some((s) => s.stepType 
 /** 继续按钮：末条停止消息（停止轮专属动作，普通消息不显示） */
 const showContinue = computed(() => props.msg.role === 'assistant' && !isLive.value && isStopped.value && isLastMsg.value)
 
-/** 审批卡应答：POST 后清空挂起状态（后端恢复循环，APPROVAL 步骤随之落位） */
-function answerPermAllowFull() {
-  const it = stream.value.interaction;
-  if (!it) return
-  configStore.setPerm('full')
-  answerPerm('allow_full')
-}
-
-async function answerPerm(action: string) {
-  const it = stream.value.interaction
-  if (!it) return
-  try {
-    await interact(props.sid, it.id, action)
-  } catch (e) {
-    ui.error(e instanceof Error ? e.message : String(e))
-  }
-  chat.streamOf(props.sid).interaction = null
-}
-
-/** 反问卡自由输入 */
-const askFree = ref('')
-function submitAskFree() {
-  const v = askFree.value.trim()
-  if (!v) return
-  askFree.value = ''
-  answerPerm(v)
-}
+/** 审批/反问应答逻辑已迁 InteractionDock（输入框上方停靠面板） */
 
 // ===== 编辑重发：仅末条用户消息（后端按用户消息序号截断，本地/后端用户序列 1:1 对齐） =====
 const isLastUser = computed(() => {
@@ -379,30 +350,7 @@ function editResend() {
         </div>
       </div>
 
-      <!-- 反问卡（kind=ask）：问题 + 选项按钮 + 自由输入；点选/提交后 POST 应答恢复循环 -->
-      <div v-if="isLive && stream.interaction && stream.interaction.kind === 'ask'" class="perm-card ask-card">
-        <div class="pc-head"><GIcon name="help-circle" />{{ t('input.askTitle') }}</div>
-        <div class="pc-path">{{ stream.interaction.question }}</div>
-        <div class="pc-btns">
-          <button v-for="opt in stream.interaction.options" :key="opt" class="pc-btn once" @click="answerPerm(opt)">{{ opt }}</button>
-        </div>
-        <div class="ask-free">
-          <input v-model="askFree" :placeholder="t('input.askFree')" @keydown.enter.prevent="submitAskFree" />
-          <button class="pc-btn once" :disabled="!askFree.trim()" @click="submitAskFree">{{ t('input.askSend') }}</button>
-        </div>
-      </div>
-
-      <!-- 审批卡：交互挂起（文件写入/bash），点选后 POST 应答恢复循环 -->
-      <div v-else-if="isLive && stream.interaction" class="perm-card" :class="{ bash: stream.interaction.kind === 'bash' }">
-        <div class="pc-head"><i class="fas fa-triangle-exclamation"></i>{{ stream.interaction.kind === 'bash' ? t('input.permTitleBash') : t('input.permTitle') }}</div>
-        <div class="pc-path">{{ stream.interaction.kind === 'bash' ? stream.interaction.command : stream.interaction.path }}</div>
-        <div class="pc-meta">{{ stream.interaction.tool }} · {{ stream.interaction.op === 'write' ? t('changes.write') : stream.interaction.op === 'execute' ? t('tool.bash') : t('changes.read') }}</div>
-        <div class="pc-btns">
-          <button class="pc-btn once" @click="answerPerm('allow')">{{ t('input.permAllowOnce') }}</button>
-          <button class="pc-btn session" @click="answerPermAllowFull()">{{ t('input.permAllowFull') }}</button>
-          <button class="pc-btn deny" @click="answerPerm('deny')">{{ t('input.permDeny') }}</button>
-        </div>
-      </div>
+      <!-- 审批/反问卡已迁输入框上方停靠面板（InteractionDock，2026-12-13 拍板 A1+S2） -->
 
       <template v-if="msg.content">
         <div ref="mdContainer" class="bubble" v-html="answerHtml"></div>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nanook 桌面 · v0.5 原型风格选择</title>
+<title>Nanuk 桌面 · v0.5 原型风格选择</title>
 <style>
 /* ═══════════ 选型页自身的外壳（固定中性色，不随方案变） ═══════════ */
 *{box-sizing:border-box;margin:0;padding:0}
@@ -255,7 +255,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 26px 60px;color:#5b656f;font-siz
 <body>
 
 <header class="top">
-  <h1>Nanook 桌面 · v0.5 原型风格选择</h1>
+  <h1>Nanuk 桌面 · v0.5 原型风格选择</h1>
   <p class="sub">基于最新功能面：<b>命令面板 Ctrl+K / ctx 触发刻度 / 侧栏收起态 / 反馈与来源 / 资料中心 / 记忆管理 / 定时任务</b>。四个方案共用<b>同一画板、同一内容</b>，只换视觉语言——对比才是公平的。每案右上可切<b>日间</b>。选定后我按该案产出 v0.5 全画板原型（沿用 v0.4 的画板与标注结构）。</p>
   <div class="nav-chips">
     <a href="#sty-a"><i>A</i>星岩 · 现行精修</a>
@@ -267,7 +267,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 26px 60px;color:#5b656f;font-siz
 
 <main id="cards"></main>
 
-<footer>此页仅定「皮肤」。选定风格后产出 <b>docs/nanook-prototype-v050.html</b>：沿用 v0.4 结构（逐屏画板 + 标注条 + 决策点），全部 token 与实机样式字段一一对应，拍板即可直落实现。</footer>
+<footer>此页仅定「皮肤」。选定风格后产出 <b>docs/nanuk-prototype-v050.html</b>：沿用 v0.4 结构（逐屏画板 + 标注条 + 决策点），全部 token 与实机样式字段一一对应，拍板即可直落实现。</footer>
 
 <script>
 /* ─── 自绘图标（stroke 1.7 / 圆角端点，与实机 sprite 同规格） ─── */
@@ -305,7 +305,7 @@ const sidebarHTML = `
     </div>
     <div class="sb-group">昨天</div>
     <div class="sb-list" style="flex:0 0 auto">
-      <div class="sb-item"><span>Nanook 桌面壳配色</span><span class="tm">12-07</span></div>
+      <div class="sb-item"><span>Nanuk 桌面壳配色</span><span class="tm">12-07</span></div>
       <div class="sb-item"><span>资料中心批量导入</span><span class="tm">12-07</span></div>
       <div class="sb-item"><span>记忆图谱双视图</span><span class="tm">12-07</span></div>
     </div>
@@ -399,7 +399,7 @@ const toksHTML = `
 
 const stageHTML = `
   <div class="stage">
-    <div class="tbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook — qualia-rs</span></div>
+    <div class="tbar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk — qualia-rs</span></div>
     <div class="scr">${sidebarHTML}${chatHTML}</div>
   </div>`;
 
@@ -409,8 +409,8 @@ const STYLES = [
     pos:'「不换骨，只打磨」：沿用实机的中性灰蓝与发丝线语言，收层级、修节奏、统一细节。薄荷绿只留给「活着」的东西——运行呼吸点、ctx 计量、终端成功色；按钮与选中态保持无彩。原型即实机规格。',
     fit:[['✓ 与实机同源，迁移成本 ≈ 0','good'],['✓ v0.3–0.4 已验证的口径','good'],['△ 无品牌记忆点，靠布局识别','bad']] },
   { id:'b', cls:'styB', letter:'B', name:'灯塔 · 琥珀信标', en:'AMBER BEACON',
-    pos:'Nanook 本义是灯塔——深夜蓝的海面上的一束暖光。琥珀成为唯一品牌色：发送键、选中态、ctx 计量、来源标记全部着琥珀；夜色与纸色双双转暖。识别度最高的一案。',
-    fit:[['✓ 品牌隐喻自洽（Nanook = 灯塔）','good'],['✓ 平涂 + 发丝线纪律不变','good'],['△ 警示橙需让位改 terracotta','bad'],['△ 彩色纪律要求高','bad']] },
+    pos:'Nanuk 本义是灯塔——深夜蓝的海面上的一束暖光。琥珀成为唯一品牌色：发送键、选中态、ctx 计量、来源标记全部着琥珀；夜色与纸色双双转暖。识别度最高的一案。',
+    fit:[['✓ 品牌隐喻自洽（Nanuk = 灯塔）','good'],['✓ 平涂 + 发丝线纪律不变','good'],['△ 警示橙需让位改 terracotta','bad'],['△ 彩色纪律要求高','bad']] },
   { id:'c', cls:'styC', letter:'C', name:'靛青 · 釉面', en:'INDIGO GLAZE',
     pos:'管理台已验证的靛材质语言移植到桌面：玻璃侧栏、层叠柔影、靛蓝强调，暗色带极光衬底。四案里最「精致企业」的一案，对外演示最占便宜。',
     fit:[['✓ 靛材质已有拍板先例','good'],['✓ 质感天花板','good'],['△ 投影 / 玻璃与终端工程审美有张力','bad'],['△ 实现最重','bad']] },

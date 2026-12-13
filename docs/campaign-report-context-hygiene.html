@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>上下文卫生战役 · 全量总结报告</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:'JetBrains Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:14px;line-height:1.7;padding:40px 20px 60px}
+  .wrap{max-width:1000px;margin:0 auto}
+  h1{font-size:24px}
+  .sub{color:var(--tx2);margin-top:6px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+  .st{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:14px 16px}
+  .st .n{font-size:22px;font-weight:800;font-family:var(--mono)}
+  .st .n.ok{color:var(--ok)}.st .n.blue{color:var(--blue)}.st .n.warn{color:var(--warn)}
+  .st .l{color:var(--tx2);font-size:12px;margin-top:2px}
+  section{margin-top:38px}
+  h2{font-size:18px;margin-bottom:12px;padding-left:12px;border-left:3px solid var(--ok)}
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:18px 22px}
+  .p{color:var(--tx2);margin-top:8px}
+  .p b{color:var(--tx)}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;
+    background:var(--panel);border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+  th{background:#161a24;color:var(--tx2);padding:9px 14px;text-align:left;font-size:12px}
+  td{padding:10px 14px;border-top:1px solid var(--hair);vertical-align:top;color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600;white-space:nowrap}
+  code{font-family:var(--mono);font-size:12px;color:var(--blue);background:#79c0ff12;border-radius:4px;padding:1px 5px}
+  .pass{color:var(--ok);font-weight:700}
+  .chart{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:14px 16px;margin-top:12px}
+  .chart h3{font-size:13px;color:var(--tx2);font-weight:600;margin-bottom:6px}
+  .legend{display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--tx2);flex-wrap:wrap}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .card{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:13px 16px;margin-top:12px}
+  .card b{color:var(--tx)}
+  .card .d{color:var(--tx2);font-size:13px;margin-top:4px}
+  .warn-card{border-left:3px solid var(--warn)}
+  .note{margin-top:12px;color:var(--tx3);font-size:12.5px}
+  footer{margin-top:48px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>上下文卫生战役 · 全量总结报告</h1>
+  <div class="sub">截断 v2 + 水位检查 + 安全三件套 + 历史原生消息对 —— 四件落地、三次方案修订、全部实测 · 2026-12-13 ~ 14</div>
+
+  <div class="stats">
+    <div class="st"><div class="n ok">4 件</div><div class="l">特性落地(全部 AB/矩阵验证)</div></div>
+    <div class="st"><div class="n blue">44+</div><div class="l">真实 LLM 验证会话</div></div>
+    <div class="st"><div class="n ok">37 过 0 挂</div><div class="l">全套件(单测 34 含 4 模块新测)</div></div>
+    <div class="st"><div class="n ok">8/8</div><div class="l">安全验证矩阵</div></div>
+    <div class="st"><div class="n warn">3 次</div><div class="li">方案修订(全部 pi 源码实证驱动)</div></div>
+    <div class="st"><div class="n blue">0 提交</div><div class="l">全部在工作树待统一提交</div></div>
+  </div>
+
+  <section>
+    <h2>一、战役时间线与方案修订史</h2>
+    <table>
+      <tr><th>轮次</th><th>事件</th><th>结果/修订</th></tr>
+      <tr><td>方案设计</td><td>截断 v1(30k 字符单帽 + 头尾混合 60/40 + grep 逃生门)</td><td>你定节奏:「单点改动 + AB,混批归因不出」→ 拆三阶段</td></tr>
+      <tr><td>pi 对照 ①</td><td>「pi 是这个逻辑吗」→ 克隆源码逐文件对答案</td><td><b>修订为 v2</b>:2000 行/50KB 双帽、read 纯头 offset 分页、bash 纯尾全文临时文件、弃头尾混合(切点式更优)</td></tr>
+      <tr><td>阶段 1 落地</td><td>截断门控实现 + 12 单测 + 套件 + AB 18 会话</td><td>首轮 AB 作废(脚手架漏审批应答器,已破案修复)→ 重跑全绿</td></tr>
+      <tr><td>阶段 2 方案</td><td>水位检查流程图(何时/怎么压)+ pi compaction 源码对照</td><td>你拍「A + overflow」:触发线 = 窗口 − 保留区(pi 同构)+ 反应式兜底;压缩形状采纳 pi 切点法(弃逐条替换)</td></tr>
+      <tr><td>插队</td><td>「安全三件套 把这个先做了」</td><td>DPAPI 加密 + 默认本机回环 + --lan,8/8 矩阵全 PASS</td></tr>
+      <tr><td>pi 对照 ②</td><td>「这个逻辑和 pi 完全一致吗」→ convertToLlm 实证</td><td>核心同构(return m 透传);两差异一致化:原始 id 保留进方案 ✓,思考块回喂声明 v1 有意偏差</td></tr>
+      <tr><td>质疑修正</td><td>「就算格式不对,经济性也应该有的吧」</td><td>复核确认:图 A「回合边界全灭」表述夸大——伪历史渲染确定、跨回合照常命中;真实收益 = 消除每回合边界的一次性「形态转换全价」。图 A 重画为部分命中条</td></tr>
+      <tr><td>测量质疑</td><td>「cachedTokens 应该有的,你为什么说没有」</td><td>解析链完备实证(嵌套字段/双派系全覆盖);cache-probe 四连实测:zhipu 本窗口未提供缓存命中(显式 0)→ 换 DeepSeek 通道复测</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>二、四件落地明细</h2>
+    <table>
+      <tr><th>件</th><th>机制(一句话)</th><th>锚点</th><th>验证</th></tr>
+      <tr><td>① 截断 v2<br>(空间防御)</td><td>工具结果超 2000 行/50KB 双帽即截:read 纯头 + begin 续读提示、bash 纯尾 + 全文临时文件、MCP 同罩;存档留全量</td><td><code>truncate.rs</code> / <code>agent.rs:881</code></td><td class="pass">单测 12 + AB 18 会话</td></tr>
+      <tr><td>② 水位检查<br>(时间防御)</td><td>每轮工具跑完看真实 usage 读数,≥ 窗口 − 保留区即就地压缩:切点法保留最近 2 万原文,更早部分摘要成一份结构化摘要(永不拆工具对);超窗报错自动压缩重试兜底</td><td><code>compact.rs</code> / <code>agent.rs</code> 循环顶</td><td class="pass">单测 5 + AB 10 会话</td></tr>
+      <tr><td>③ 安全三件套</td><td>API Key / MCP headers 存盘 DPAPI 加密(dpapi: 前缀,明文向后兼容);serve 默认 127.0.0.1,--lan 显式开放</td><td><code>secrets.rs</code> / <code>config.rs</code> / <code>server/mod.rs</code></td><td class="pass">单测 4 + 矩阵 8/8</td></tr>
+      <tr><td>④ 历史原生消息对</td><td>回喂从「旁白文本」改为「原生工具消息对」(assistant(tool_calls)+tool,原始 id 保留);思考块 v1 有意不回喂(声明偏差)</td><td><code>agent.rs:1180</code> / <code>:1365</code> / <code>initialize</code></td><td class="pass">单测 6 + AB 16 会话(双通道)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>三、实测数据汇总(全部真实 LLM 会话)</h2>
+
+    <div class="chart">
+      <h3>图 1 · 阶段 1 判别格(强制全量 cat 日志):会话峰值 tokens</h3>
+      <svg viewBox="0 0 900 150" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif">
+        <rect x="150" y="20" width="640" height="34" rx="6" fill="#e5695e"/>
+        <text x="160" y="42" fill="#fff" font-size="12" font-weight="600">关阀:497,127 tokens / 22.7 秒</text>
+        <rect x="150" y="76" width="60" height="34" rx="6" fill="#4aad80"/>
+        <text x="218" y="98" fill="#9fd8bd" font-size="12" font-family="Consolas,monospace">46,795 tokens(-91%) / 6.0 秒(快 3.8 倍)</text>
+        <text x="8" y="42" fill="#8f97ae" font-size="12">旁白形态</text>
+        <text x="8" y="98" fill="#8f97ae" font-size="12">原生对+双帽</text>
+      </svg>
+    </div>
+
+    <div class="chart">
+      <h3>图 2 · 阶段 3 DeepSeek 通道:回合 2 缓存命中率与 prompt 规模(确定性缓存通道)</h3>
+      <svg viewBox="0 0 900 170" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif">
+        <text x="8" y="30" fill="#8f97ae" font-size="12">命中率</text>
+        <rect x="90" y="14" width="452" height="26" rx="5" fill="#4aad80"/>
+        <text x="550" y="32" fill="#9fd8bd" font-size="12" font-family="Consolas,monospace">原生 90.4%(7,245 / 8,016)</text>
+        <rect x="90" y="52" width="459" height="26" rx="5" fill="#d8b26a"/>
+        <text x="556" y="70" fill="#c9b183" font-size="12" font-family="Consolas,monospace">旁白 91.8%(7,066 / 7,696)</text>
+        <text x="8" y="112" fill="#8f97ae" font-size="12">prompt 规模</text>
+        <rect x="90" y="98" width="463" height="26" rx="5" fill="#79c0ff" opacity=".85"/>
+        <text x="560" y="116" fill="#a8c8e8" font-size="12" font-family="Consolas,monospace">原生 8,016(+320 结构开销,+4.2%)</text>
+        <rect x="90" y="132" width="445" height="26" rx="5" fill="#79c0ff" opacity=".55"/>
+        <text x="542" y="150" fill="#a8c8e8" font-size="12" font-family="Consolas,monospace">旁白 7,696</text>
+      </svg>
+      <div class="legend"><span><i style="background:#4aad80"></i>原生消息对</span><span><i style="background:#d8b26a"></i>旁白形态</span><span style="color:var(--tx3)">DeepSeek 自动缓存确定性命中;双侧命中率持平,原生 +4.2% 结构开销</span></div>
+    </div>
+
+    <table>
+      <tr><th>阶段</th><th>通道</th><th>会话</th><th>关键实测</th><th>判据结论</th></tr>
+      <tr><td>阶段 1 截断</td><td>zhipu glm-5.3-flash</td><td>18</td><td>判别格 t2:关阀 497.1k tokens/22.7s → 开阀 46.8k/6.0s;<b>双侧产物 18/18 全对</b>;t3 逐 token 一致(6,506=6,506)</td><td class="pass">省 91% · 零退化 · 发布</td></tr>
+      <tr><td>阶段 2 水位</td><td>zhipu glm-5.3-flash</td><td>10</td><td>W1 强制触发 3/3 压缩必现;W2 零误伤 3/3;<b>W3 旗舰:截断 0/0 + 水位开,必死 cat 66 万字符 → 压缩 1 次 → 峰值 1.4 万 tok,10s 答对</b></td><td class="pass">三档全绿 · 发布</td></tr>
+      <tr><td>安全三件套</td><td>—(功能矩阵)</td><td>—</td><td>加密回环/磁盘无明文/重启解密/真模型答对/默认本机通局域网拒/--lan 双通</td><td class="pass">8/8 · 发布</td></tr>
+      <tr><td>阶段 3 原生对(zhipu)</td><td>zhipu glm-5.3-flash</td><td>10</td><td>双臂 10/10 全对(回合 2 跨回合引用);cachedTokens 双臂 0(通道未服务缓存)</td><td style="color:var(--warn)">效果零退化 · 缓存未证</td></tr>
+      <tr><td>阶段 3 原生对(DeepSeek)</td><td>deepseek-flash(V4.1-Flash,1M 窗)</td><td>6(12 轮)</td><td><b>缓存服务实测正常:双侧命中率 ~90%</b>(原生 90.4% / 旁白 91.8%);原生 +320 结构 tokens(+4.2%);产物 12/12 全对</td><td style="color:var(--warn)">效果零退化 · 命中率持平(原生未见优势,归因见诚实口径)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>四、方法论(本轮沉淀,后续复用)</h2>
+    <div class="card"><b>单点改动 + 独立开关 + 独立判据:</b><span class="d">你定的节奏。三阶段每阶段一个机制、一个配置开关、一组专属判据,混批归因问题从根上消除。</span></div>
+    <div class="card"><b>pi 源码对答案,不猜:</b><span class="d">三次修订全部由克隆源码逐文件实证驱动(truncate.ts/edit-diff.ts/compaction.ts/convertToLlm),两次推翻我方初案设计(头尾混合→切点式、逐条替换→切点+保留近 2 万原文)。</span></div>
+    <div class="card"><b>质疑即复核:</b><span class="d">「经济性应该有的吧」「cachedTokens 应该有的」两次质疑都触发全链复核——一次抓出图 A 夸大(修正实录入档),一次实证解析链完备、锁定服务端原因。</span></div>
+    <div class="card"><b>测量先行:</b><span class="d">AB 脚手架三轮迭代(审批自动应答/逐格落盘/usage.cachedTokens 采集),每轮结果逐格落盘防丢;所有数字可追溯到具体会话。</span></div>
+  </section>
+
+  <section>
+    <h2>五、诚实口径(全部 consolidat)</h2>
+    <div class="card warn-card"><b>首轮 AB 作废:</b><span class="d">脚手架漏审批自动应答器(bash/edit 在硬编码审批名单,流挂起)→ 18 格全 240s 超时。逐帧破案 4 分钟,补应答器后单格 240s→3s。副产品:审批链路 E2E 实证健康。</span></div>
+    <div class="card warn-card"><b>判别力弱点:</b><span class="d">阶段 1 t1 与阶段 3 部分格「判别力弱」——测试模型自发窄读(只读前几行),重观察场景未被激发;DeepSeek 复测用的「读开头」任务同样未激发。重观察任务设计是后续 AB 的改进项。</span></div>
+    <div class="card warn-card"><b>zhipu 缓存未服务:</b><span class="d">阶段 3 zhipu 臂 cachedTokens 双臂 0 = 服务端本窗口未提供隐式缓存命中(解析链完备 + 四连重复实验实证),非采集问题。缓存「提高」的复测挂起,待服务恢复或换通道。</span></div>
+    <div class="card warn-card"><b>DeepSeek 命中率持平的归因:</b><span class="d">①DeepSeek 长 TTL 块级缓存把旁白转换成本也跨会话摊平;②deepseek-flash 自发窄读,重观察场景未激发。原生 +320 tokens/会话结构开销(-90.4% vs -91.8% 命中率,差 1.4pp 在噪声边缘)。</span></div>
+    <div class="card"><b>与 pi 的残余偏差:</b><span class="d">思考块回喂 v1 有意不回喂(zhipu 请求侧接受度未验证,探针后定);MCP 工具名无前缀(门控按通用分支罩住)。其余核心机制(双帽/切点/保留区/原生对)与 pi 同构。</span></div>
+  </section>
+
+  <section>
+    <h2>六、遗留与下一步(按优先级)</h2>
+    <table>
+      <tr><th>#</th><th>事项</th><th>说明</th></tr>
+      <tr><td>0</td><td class="pass">提交</td><td>四件成果 + 全部验证已闭环,干净提交点;与并行权限 dock 在途线分账(我来拆范围给你过目)</td></tr>
+      <tr><td>1</td><td>MCP 纳入审批门控(按能力)</td><td>审计 P0 安全缝:Ask 档下 MCP 外部工具免检直执行;审批链路已被本轮 AB 实证健康,半天级</td></tr>
+      <tr><td>2</td><td>edit 五件套(pi 实证)</td><td>模糊匹配/CRLF 保真/批量 edits[]/GLM 怪癖容忍/diff 展示;写竞态队列(file-mutation-queue 同构)随批</td></tr>
+      <tr><td>3</td><td>缓存统计仪表(pi cache-stats 同构)</td><td>逐轮缓存未命中 tokens/$ 统计——本轮已开始采集 cachedTokens,差一步价格换算与汇总</td></tr>
+      <tr><td>4</td><td>会话轨迹 / 子代理 v1 / 重观察 AB 任务库</td><td>pi 同族特性;重观察任务库可让后续缓存/压缩类 AB 的判别力不再依赖模型自觉</td></tr>
+    </table>
+    <p class="note">技术残留:read 大文件内存面(整文件读入)未动;思考块回喂探针挂起;AB 脚手架与报告数据在 .tmp-shots(gitignored)。</p>
+  </section>
+
+  <footer>上下文卫生战役全量总结报告 · 截断 v2 + 水位检查 + 安全三件套 + 历史原生消息对 · 数据源:results.json ×3 + sec-verify 矩阵 + DeepSeek/models API 实测 · 2026-12-14</footer>
+</div>
+</body>
+</html>

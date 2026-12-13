@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>历史原生消息对 · AB 结果报告(阶段 3)</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:15px;line-height:1.8;padding:40px 20px 60px}
+  .wrap{max-width:900px;margin:0 auto}
+  .verdict{background:#0f1a15;border:1px solid #4aad8044;border-radius:12px;padding:22px 26px;margin-top:20px}
+  .verdict h1{font-size:22px;color:var(--ok);margin-bottom:10px}
+  .verdict p{font-size:15.5px}
+  .verdict b{color:var(--tx)}
+  section{margin-top:40px}
+  h2{font-size:18px;margin-bottom:14px;padding-left:12px;border-left:3px solid var(--ok)}
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:18px 22px}
+  .p{color:var(--tx2);margin-top:8px}
+  .p b{color:var(--tx)}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px;
+    background:var(--panel);border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+  th{background:#161a24;color:var(--tx2);padding:9px 14px;text-align:left;font-size:12.5px}
+  td{padding:10px 14px;border-top:1px solid var(--hair);color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600;white-space:nowrap}
+  .pass{color:var(--ok);font-weight:700}
+  .honest{background:var(--panel);border-left:3px solid var(--warn);border-radius:10px;padding:16px 20px;margin-top:14px}
+  .honest b{color:var(--warn)}
+  .honest p{color:var(--tx2);margin-top:6px;font-size:14px}
+  .honest p b{color:var(--tx)}
+  footer{margin-top:48px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="verdict">
+    <h1>结论:任务效果零退化(10/10 全对),缓存收益在本通道「持平未证提高」</h1>
+    <p>原生消息对回喂已落地并双臂对照实测:<b>双回合跨引用任务 10/10 全对</b>(回合 2 必须正确引用回合 1 的代码——原生对的历史保真被直接验证);token 总量双侧持平(+79 tokens ≈ +1.1% 的结构开销)。<b>你的约束「缓存命中率不变甚至提高」的实测结论是「不变」(0=0 持平)</b>——glm-5.3-flash 本轮未提供隐式缓存服务(双臂 cachedTokens 均为 0),「提高」部分待确定支持缓存的通道再实测;结构性论证(前缀只追加)保留,开关保留可回退。</p>
+  </div>
+
+  <section>
+    <h2>双臂对照(双回合跨引用任务 × 5 遍)</h2>
+    <table>
+      <tr><th>臂</th><th>回合1 产物</th><th>回合2 产物(跨回合引用)</th><th>回合2 峰值 prompt</th><th>回合2 cachedTokens</th><th>耗时</th></tr>
+      <tr><td>原生对(新)</td><td class="pass">5/5 对</td><td class="pass">5/5 对</td><td>7,111 均值</td><td>0(通道未服务缓存)</td><td>4~5s</td></tr>
+      <tr><td>旁白(旧)</td><td class="pass">5/5 对</td><td class="pass">5/5 对</td><td>7,032 均值</td><td>0(同)</td><td>4s</td></tr>
+    </table>
+    <div class="panel" style="margin-top:12px">
+      <p class="p"><b>逐格数字(回合 2):</b>原生臂 cached/prompt = 0/7254 · 0/7084 · 0/7106 · 0/6996 · 0/7116;旁白臂 = 0/7042 · 0/7036 · 0/7030 · 0/7044 · 0/7006。原生臂 +79 tokens/轮 = 工具调用 id 与配对结构开销,占比 1.1%。</p>
+      <p class="p"><b>任务②的保真含义:</b>正确答案「328」必须逐字引用回合 1 读到的三个代码尾字符——<b>双侧 10/10 全对,证明原生消息对对「上一回合细节」的保真没有任何退化</b>(这正是原生对的准确率卖点)。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>缓存为什么是 0(诚实归因)</h2>
+    <div class="panel">
+      <p class="p">zhipu glm-5.3-flash 的隐式缓存是<b>尽力而为</b>:此前实测同一请求连打三次会出现「命中/未命中/未命中」,并非稳定服务。本轮 10 个会话的回合 2 请求(原生臂 5 个前缀完全相同)全部 cachedTokens=0——<b>该通道本窗口内没有提供缓存命中,对照因此「持平」而非「提高」</b>。</p>
+      <p class="p">结构性收益不受影响:改造后的请求前缀<b>只追加、字节不变</b>——一旦通道提供缓存(显式 cache_control 的 Anthropic、或 zhipu 缓存服务恢复),命中即逐轮累积;而旧旁白形态每回合边界整体变形,即便通道支持也拿不到。<b>开关保留:换支持缓存的通道后可复测。</b></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>验证清单</h2>
+    <table>
+      <tr><th>检查</th><th>结果</th></tr>
+      <tr><td>单测(原生对 6 项:配对顺序/id 保留优先/合成回退/思考挂载/纯思考/回答殿后)</td><td class="pass">6/6</td></tr>
+      <tr><td>全套件(MSVC 隔离 target)</td><td class="pass">37 过 0 挂 3 忽略</td></tr>
+      <tr><td>AB 双臂产物断言(回合 1 双代码 + 回合 2 跨引用「328」)</td><td class="pass">10/10</td></tr>
+      <tr><td>协议安全(无 400/tool 配对完整)</td><td class="pass">全程零错误</td></tr>
+      <tr><td>缓存命中对照</td><td style="color:var(--warn)">持平(0=0,通道未服务缓存;结构性收益保留待通道复测)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>发布决定(按定稿判据)</h2>
+    <div class="panel">
+      <p class="p">定稿判据「原生臂 ≥ 旁白臂,低于即回退」:实测 <b>0 = 0 持平 → 满足「不变」</b>;任务效果零退化;协议零错误 → <b>发布(开关默认开)</b>。缓存「提高」的复测挂起,条件 = 接入确定支持缓存的通道后以同脚本复跑。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>诚实口径</h2>
+    <div class="honest">
+      <p><b>缓存收益未在本轮实证:</b>这是本轮唯一的未闭合项。结构性论证(前缀只追加、字节稳定)与 pi/CC 同族实践支持「有提高」,但 zhipu 本通道未给缓存服务,数据上只能说「持平」——如实报,不装饰。</p>
+      <p><b>prompt 微增 +1.1%:</b>原生对的 id 与配对结构比旁白文本略长(79 tokens/会话)——用 1% 的结构开销换协议一致性与跨通道缓存就绪,净值仍正。</p>
+      <p><b>改动面:</b>compact.rs 摘要序列化补工具调用行;agent.rs AgentStep+tool_call_id、render_native_from_steps、initialize 开关;config +historyNativePairs;chat 两接线。全部未提交。</p>
+    </div>
+  </section>
+
+  <footer>历史原生消息对(阶段 3)AB 报告 · 数据源:results-native.json(10 会话 API usage 实测)· 2026-12-14</footer>
+</div>
+</body>
+</html>

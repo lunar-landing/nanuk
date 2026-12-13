@@ -31,7 +31,7 @@ export const useSkillsStore = defineStore('skills', {
       }
     },
 
-    /** 手工在 ~/.nanook/skills/ 创建目录后的显式重扫（与进入页共用加载，语义在按钮上） */
+    /** 手工在 ~/.nanuk/skills/ 创建目录后的显式重扫（与进入页共用加载，语义在按钮上） */
     rescan() {
       return this.load()
     },

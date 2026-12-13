@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Nanook 桌面首次运行向导 · 原型 v1</title>
+<title>Nanuk 桌面首次运行向导 · 原型 v1</title>
 <style>
   /* ===== 现役令牌（照抄 ui/src/styles/index.css 夜间段真值） ===== */
   :root {
@@ -347,14 +347,14 @@
 <body>
 
 <div class="stage-head">
-  <h1>Nanook 桌面首次运行向导 · <em>原型 v1</em></h1>
+  <h1>Nanuk 桌面首次运行向导 · <em>原型 v1</em></h1>
   <p>现役设计令牌与控件语言 1:1（custom-select 照抄 SettingsPage.vue 真实 CSS，厂商/型号/接入点为 <code>MODEL_PRESETS</code> 真数据 11 家）· 可操作：选厂商 → 贴密钥 → 测连 → 完成</p>
 </div>
 
 <div class="win">
   <div class="caption">
     <img src="../ui/public/brand-64.png" alt="" />
-    <span class="t">Nanook</span>
+    <span class="t">Nanuk</span>
     <div class="win-btns"><span class="wb">─</span><span class="wb">▢</span><span class="wb">✕</span></div>
   </div>
   <div class="app">
@@ -370,8 +370,8 @@
     <!-- Step 1 · 欢迎 -->
     <div class="pane on" id="pane1">
       <div class="hero">
-        <img src="../ui/public/brand-512.png" alt="Nanook" draggable="false" />
-        <div class="nm">Nanook</div>
+        <img src="../ui/public/brand-512.png" alt="Nanuk" draggable="false" />
+        <div class="nm">Nanuk</div>
         <div class="sl">AI 编程搭档</div>
         <div class="how">
           <span><b>1</b>选择厂商</span>
@@ -477,13 +477,13 @@
     <h4><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 19.8h18.4L12 4z"/><path d="M12 10v4.2M12 17.3h.01"/></svg>落地边界</h4>
     <ul>
       <li>本页为<b>设计原型非实现</b>：测连为模拟（密钥非空即成功，延迟为随机演示值），右上角窗控不可用</li>
-      <li>数据写入 <code>~/.nanook/config.json</code>（与设置页同源，无第二配置面）；密钥仍为明文落盘——P0-3 加密存储落地后向导自动受益</li>
+      <li>数据写入 <code>~/.nanuk/config.json</code>（与设置页同源，无第二配置面）；密钥仍为明文落盘——P0-3 加密存储落地后向导自动受益</li>
       <li>夜间为默认态；日间同语言走 <code>body.light-theme</code> 令牌映射（bg-input 白 / border #e4e9ee），实现时跟随现役分支即可</li>
       <li>范围只含点名功能：欢迎 / 连接模型 / 就绪三步。主题、语言、工作空间选择均不入向导（保持设置页既有入口）</li>
     </ul>
   </div>
 </div>
-<div class="foot-line">Nanook · 桌面首次运行向导 原型 v1 · 2026-12-12 · P1-2（功能形态对等：CLI 已有 init 向导，本页补桌面形态）</div>
+<div class="foot-line">Nanuk · 桌面首次运行向导 原型 v1 · 2026-12-12 · P1-2（功能形态对等：CLI 已有 init 向导，本页补桌面形态）</div>
 
 <script>
 /* ===== 真数据：与 ui SettingsPage.vue MODEL_PRESETS 1:1 ===== */

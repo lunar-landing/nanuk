@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Nanook 全量回归 · 问题清单 · 2026-12-14</title>
+<title>Nanuk 全量回归 · 问题清单 · 2026-12-14</title>
 <style>
   :root {
     --bg: #0f1218;
@@ -147,7 +147,7 @@
 <div class="wrap">
 
   <div class="hero">
-    <h1>Nanook 全量回归 · 问题清单</h1>
+    <h1>Nanuk 全量回归 · 问题清单</h1>
     <div class="sub">2026-12-14 · 授权指令「对所有功能进行全面测试」 · 测试版本 <b>v0.3.0</b>（构建 <b>index-5p3StBh-</b>）· 核心功能全绿，确认缺陷 <b>4</b> 项，低危观察 <b>4</b> 项</div>
   </div>
 
@@ -170,7 +170,7 @@
     <dl>
       <dt>位置</dt><dd><code>tests/bash_smoke.rs · net_smoke.rs · skills_probe.rs · mcp_client_test.rs · golden_parse.rs</code></dd>
       <dt>症状</dt><dd>5 个集成测试文件仍引用改名前 crate 名 <code>qualia_code</code>，<code>cargo test</code> 整套集成测试编译不过（E0433，共 13 个测试函数无法运行）；12-08 首次发现，至今仍在。另 dev 档编译踩 dlltool 缺 as.exe 工具链坑（环境问题，与代码无关）。</dd>
-      <dt>修复</dt><dd class="fix">5 文件 <code>qualia_code</code> → <code>nanook</code>，回归 = cargo test 全绿。</dd>
+      <dt>修复</dt><dd class="fix">5 文件 <code>qualia_code</code> → <code>nanuk</code>，回归 = cargo test 全绿。</dd>
     </dl>
   </div>
 

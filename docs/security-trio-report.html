@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>安全三件套测试报告 · 简版</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:15px;line-height:1.8;padding:40px 20px 60px}
+  .wrap{max-width:860px;margin:0 auto}
+  .verdict{background:#0f1a15;border:1px solid #4aad8044;border-radius:12px;padding:22px 26px;margin-top:20px}
+  .verdict h1{font-size:22px;color:var(--ok);margin-bottom:10px}
+  .verdict p{font-size:15.5px}
+  .verdict b{color:var(--tx)}
+  section{margin-top:40px}
+  h2{font-size:18px;margin-bottom:14px;padding-left:12px;border-left:3px solid var(--ok)}
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:18px 22px}
+  .p{color:var(--tx2);margin-top:8px}
+  .p b{color:var(--tx)}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px;
+    background:var(--panel);border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+  th{background:#161a24;color:var(--tx2);padding:9px 14px;text-align:left;font-size:12.5px}
+  td{padding:10px 14px;border-top:1px solid var(--hair);color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600;white-space:nowrap}
+  .pass{color:var(--ok);font-weight:700}
+  .honest{background:var(--panel);border-left:3px solid var(--warn);border-radius:10px;padding:16px 20px;margin-top:14px}
+  .honest b{color:var(--warn)}
+  .honest p{color:var(--tx2);margin-top:6px;font-size:14px}
+  .honest p b{color:var(--tx)}
+  footer{margin-top:48px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="verdict">
+    <h1>结论:安全三件套全部落地,8/8 验证矩阵全 PASS</h1>
+    <p>①API Key 与 MCP headers <b>不再明文落盘</b>(Windows DPAPI 加密,存盘即密文);②serve <b>默认只绑本机回环</b>,局域网访问需显式 <code style="color:var(--blue)">--lan</code>;③两者都有完整的验证矩阵:加密回环、明文向后兼容、重启解密后真模型答对、本机/局域网可达性全部实测 PASS。</p>
+  </div>
+
+  <section>
+    <h2>三件套(一句话版)</h2>
+    <div class="panel">
+      <p class="p"><b>① 密钥加密:</b>配置文件里的 AI 平台 API Key 和 MCP 服务令牌,以前是明文——任何能读到这个文件的东西(同步盘、截图、误分享)直接拿到你的钥匙。现在存盘时用 Windows 系统级加密(DPAPI)变成密文,<b>密钥材料不落盘、绑定当前用户</b>:文件被拷到别的机器也解不开。打开界面看、模型调用,一切照旧——解密对你完全透明。</p>
+      <p class="p"><b>② 本机回环:</b>以前 serve 启动绑定全部网卡,同一局域网内任何设备都能直接访问你的 AI 助手(含你的会话与配置)。现在默认只绑 127.0.0.1,只有本机能访问;确实需要局域网访问时,加 <b>--lan</b> 参数显式开放。</p>
+      <p class="p"><b>③ MCP headers:</b>MCP 服务器的令牌(如 Bearer)以前同样明文,现与①共用同一套加密——存盘即密文,加载自动解密。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>验证矩阵(8/8 全 PASS,全部实测)</h2>
+    <table>
+      <tr><th>检查</th><th>方式</th><th>结果</th></tr>
+      <tr><td>A 明文向后兼容</td><td>旧版明文配置直接启动</td><td class="pass">PASS · 读取正常,API Key 照常掩码显示</td></tr>
+      <tr><td>B1 存盘触发</td><td>GET → PUT 回环(界面改配置的真实路径)</td><td class="pass">PASS · 200</td></tr>
+      <tr><td>B2 磁盘无明文</td><td>读回配置文件,搜索原 Key 与 Bearer 原文</td><td class="pass">PASS · 零命中</td></tr>
+      <tr><td>B3 加密前缀</td><td>检查密钥与令牌字段</td><td class="pass">PASS · 均为 dpapi: 密文</td></tr>
+      <tr><td>C1 重启解密</td><td>杀进程重启,读密文配置</td><td class="pass">PASS · 掩码显示正常</td></tr>
+      <tr><td>C2 解密后真模型可用</td><td>重启后跑一轮真实 AI 会话</td><td class="pass">PASS · 解密出的 Key 实际调通模型,答对</td></tr>
+      <tr><td>D 默认仅本机</td><td>默认启动:本机访问 vs 局域网 IP 访问</td><td class="pass">PASS · 本机通,局域网拒绝</td></tr>
+      <tr><td>E --lan 显式开放</td><td>--lan 启动:局域网访问</td><td class="pass">PASS · 局域网与本机都通</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>升级说明(对你现有环境的影响)</h2>
+    <div class="panel">
+      <p class="p"><b>现有配置不用动:</b>明文配置直接兼容读取;下一次在界面里保存配置时,自动转成密文落盘。在那之前文件里还是明文(升级前的存量状态),介意的话保存一次任意配置即可完成转换。</p>
+      <p class="p"><b>密文不能跨机器:</b>DPAPI 绑定当前 Windows 用户——把配置文件拷到另一台机器,密钥解不开(会提示重填)。这是特性不是缺陷:别人拿到你的文件也用不了你的钥匙。</p>
+      <p class="p"><b>serve 局域网访问变化:</b>升级后默认局域网访问不到 serve(更安全);有局域网需求(手机/另一台电脑访问)时,启动加 --lan。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>技术边界(诚实口径)</h2>
+    <div class="honest">
+      <p><b>加密失败回退明文:</b>极端情况下加密失败,会保留明文存储(可用性优先)——不会因为加密坏了导致配置丢失。</p>
+      <p><b>${ENV_VAR} 引用跳过加密:</b>用环境变量间接引用密钥的写法保持原样(间接引用本身已是隐藏)。</p>
+      <p><b>非 Windows 平台暂不加密:</b>直存明文(与现状一致);nanuk 主战场是 Windows 桌面。</p>
+      <p><b>掩码回传兼容已验证:</b>界面保存时 apiKey 是掩码(含 ****),后端保留原值的既有逻辑与加密链路实测兼容(矩阵 B1-B3 即此路径)。</p>
+    </div>
+  </section>
+
+  <footer>安全三件套简版报告 · 数据源:验证矩阵实测(results 由 sec-verify.mjs 产出)+ 套件 31 过 0 挂 · 2026-12-14</footer>
+</div>
+</body>
+</html>

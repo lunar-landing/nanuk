@@ -66,7 +66,7 @@ impl FunctionTool for ReadTool {
         "read"
     }
     fn description(&self) -> &str {
-        "读取文件内容，支持指定行范围"
+        "读取文件内容，支持 begin/end 行范围（大文件请带 begin 分段读取）。输出截断到默认 2000 行或 50KB（先到为准），被截断时提示带续读 begin 值。"
     }
     fn parameters(&self) -> Vec<Parameter> {
         vec![
@@ -466,7 +466,7 @@ impl FunctionTool for BashTool {
         "bash"
     }
     fn description(&self) -> &str {
-        "执行系统命令，包括git、npm等"
+        "执行系统命令，包括git、npm等。输出截断到最后 2000 行或 50KB，截断时完整输出自动保存为临时文件（路径见提示）。"
     }
     fn parameters(&self) -> Vec<Parameter> {
         vec![

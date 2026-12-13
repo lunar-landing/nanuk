@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Nanook 在线更新 · 发布与升级全链路</title>
+<title>Nanuk 在线更新 · 发布与升级全链路</title>
 <style>
   :root {
     --bg: #080a10;
@@ -223,7 +223,7 @@
 <body>
 
 <div class="hero">
-  <h1>Nanook 在线更新 · <em>发布与升级</em>全链路</h1>
+  <h1>Nanuk 在线更新 · <em>发布与升级</em>全链路</h1>
   <p class="sub">一句话：发布 = <b>货上架（安装包传发行版）+ 改价签（latest.json 推仓库）</b>；升级 = 用户端<b>查价签 → 下载 → 验签 → 静默装</b>。推送 latest.json 的那一刻，所有旧版本用户的下次启动就会看到新版提示。</p>
   <div class="kpis">
     <span class="kpi">更新端点 <b>gitee raw/master/updates/latest.json</b></span>
@@ -260,8 +260,8 @@
     <text x="46" y="139">版本同步 ×4 → 前端 → MSVC+NSIS</text>
 
     <rect x="36" y="168" width="260" height="44" rx="8" fill="#0d1017" stroke="rgba(255,255,255,.1)"/>
-    <text x="46" y="186" fill="#4aad80" font-family="JetBrains Mono,monospace" font-size="11">Nanook_0.4.0_x64-setup.exe + .sig</text>
-    <text x="46" y="203">私钥 nanook.key 出 ed25519 签名</text>
+    <text x="46" y="186" fill="#4aad80" font-family="JetBrains Mono,monospace" font-size="11">Nanuk_0.4.0_x64-setup.exe + .sig</text>
+    <text x="46" y="203">私钥 nanuk.key 出 ed25519 签名</text>
 
     <rect x="36" y="232" width="260" height="44" rx="8" fill="#0d1017" stroke="rgba(255,255,255,.1)"/>
     <text x="46" y="250" fill="#4aad80" font-family="JetBrains Mono,monospace" font-size="11">updates/latest.json</text>
@@ -293,7 +293,7 @@
 
     <rect x="864" y="232" width="260" height="44" rx="8" fill="#0d1017" stroke="rgba(74,173,128,.35)"/>
     <text x="874" y="250" fill="#4aad80" font-weight="600">公钥验签 → NSIS /S 静默装 → 重启</text>
-    <text x="874" y="267">~/.nanook 会话数据原封不动</text>
+    <text x="874" y="267">~/.nanuk 会话数据原封不动</text>
     <text x="994" y="318" text-anchor="middle" fill="#6b7280" font-size="11">下次启动版本相等 →「已是最新」</text>
   </g>
   <!-- 箭头 -->
@@ -308,7 +308,7 @@
   <text x="380" y="152" fill="#4aad80" font-size="11" font-family="JetBrains Mono,monospace">API 上传</text>
   <text x="760" y="170" fill="#8a93a6" font-size="11" font-family="JetBrains Mono,monospace">HTTP 拉取</text>
   <!-- 底部标注 -->
-  <text x="166" y="352" text-anchor="middle" fill="#d9a441" font-size="11">nanook.key 丢失 = 历史装包版永久无法升级，务必备份</text>
+  <text x="166" y="352" text-anchor="middle" fill="#d9a441" font-size="11">nanuk.key 丢失 = 历史装包版永久无法升级，务必备份</text>
 </svg>
 </div>
 
@@ -333,7 +333,7 @@
     </div>
     <div class="t-card">
       <div class="t-ico">🔑</div>
-      <h4>签名钥匙 — nanook.key 私钥</h4>
+      <h4>签名钥匙 — nanuk.key 私钥</h4>
       <p>安装包的 <b>.sig</b> 只有持私钥的人能签。仿冒的 setup.exe 没有有效签名，哪怕包体做得一模一样。</p>
     </div>
     <div class="t-card">
@@ -350,9 +350,9 @@
   <div class="f-table">
     <div class="f-row"><div class="k">scripts/release.ps1</div><div class="v">发版一条命令：<code>-Version 0.4.0 -Notes "..."</code>；加 <code>-SkipGitee</code> 只构建不发布。需 <code>env:GITEE_TOKEN</code></div></div>
     <div class="f-row"><div class="k">updates/latest.json</div><div class="v">版本公告牌：version / notes / pub_date / platforms.windows-x86_64{signature, url}，提交推送 master 即生效</div></div>
-    <div class="f-row"><div class="k">C:\Users\85408\.nanook-keys\</div><div class="v">签名密钥对 nanook.key / nanook.key.pub（<b style="color:#d9a441">无密码</b>，公钥已烧进 tauri.conf.json）</div></div>
+    <div class="f-row"><div class="k">C:\Users\85408\.nanuk-keys\</div><div class="v">签名密钥对 nanuk.key / nanuk.key.pub（<b style="color:#d9a441">无密码</b>，公钥已烧进 tauri.conf.json）</div></div>
     <div class="f-row"><div class="k">版本四处同步</div><div class="v">根 Cargo.toml · 桌面 Cargo.toml · tauri.conf.json · SettingsPage.vue APP_VERSION（脚本自动改）</div></div>
-    <div class="f-row"><div class="k">gitee.com/lunarlanding/nanook/releases</div><div class="v">发行版货架，给别人的下载页：直链形如 <code>releases/download/v0.3.0/Nanook_0.3.0_x64-setup.exe</code></div></div>
+    <div class="f-row"><div class="k">gitee.com/lunarlanding/nanuk/releases</div><div class="v">发行版货架，给别人的下载页：直链形如 <code>releases/download/v0.3.0/Nanuk_0.3.0_x64-setup.exe</code></div></div>
   </div>
   <div class="foot">交付于 2026-12-12 · 本地全链已验证（setup.exe 11.6MB + .sig 双产物）；真实升级环待首版发布后实测。</div>
 </div>
@@ -368,34 +368,34 @@ const LANES = {
       facts: [['产物', 'ui/dist（vue-tsc + vite）']] },
     { nm: '编译打包', tag: 'release.ps1 · 3/6',
       body: '用 <b>MSVC 工具链</b>（GNU 缺 windres 编不过）release 编译桌面壳，NSIS 打出安装包。启动时后台检查更新、下载安装、进度事件全在这个 exe 里。',
-      facts: [['产物', 'Nanook_0.4.0_x64-setup.exe ≈ 12MB'], ['工具', 'cargo (msvc) + NSIS（缓存 %LOCALAPPDATA%\\tauri\\NSIS）']] },
+      facts: [['产物', 'Nanuk_0.4.0_x64-setup.exe ≈ 12MB'], ['工具', 'cargo (msvc) + NSIS（缓存 %LOCALAPPDATA%\\tauri\\NSIS）']] },
     { nm: '出签名', tag: 'release.ps1 · 4/6',
-      body: '拿 <b>nanook.key 私钥</b>对安装包做 ed25519 签名，得 436 字节的 .sig 文本文件。这一步是信任链的根：之后全世界的客户端只认这份私钥签过的包。',
-      facts: [['产物', 'Nanook_0.4.0_x64-setup.exe.sig'], ['密钥', '~/.nanook-keys/nanook.key（无密码）']],
+      body: '拿 <b>nanuk.key 私钥</b>对安装包做 ed25519 签名，得 436 字节的 .sig 文本文件。这一步是信任链的根：之后全世界的客户端只认这份私钥签过的包。',
+      facts: [['产物', 'Nanuk_0.4.0_x64-setup.exe.sig'], ['密钥', '~/.nanuk-keys/nanuk.key（无密码）']],
       warn: '私钥丢失 = 历史装包版永久无法升级，务必备份' },
     { nm: '上架 Gitee', tag: 'release.ps1 · 5/6',
       body: '调 Gitee API 创建 <b>v0.4.0</b> 发行版（接口只认表单编码，JSON 会丢字段），把 setup.exe 和 .sig 传成附件。装包版用户的新货上架完毕，直链固定可猜：releases/download/v0.4.0/文件名。',
-      facts: [['附件上限', '单件 100MB / 仓库总量 1G'], ['直链', 'gitee.com/lunarlanding/nanook/releases/download/v0.4.0/…']] },
+      facts: [['附件上限', '单件 100MB / 仓库总量 1G'], ['直链', 'gitee.com/lunarlanding/nanuk/releases/download/v0.4.0/…']] },
     { nm: '改价签', tag: 'release.ps1 · 6/6',
       body: '重写 <b>updates/latest.json</b>：版本、说明、签名内容、附件直链四样俱全，提交并只推这一个文件到 master。推送成功那一刻公告牌翻页——所有 0.3.0 用户下次启动就会收到提示。',
       facts: [['生效端点', 'gitee.com/…/raw/master/updates/latest.json'], ['幂等', '清单无变化时脚本自动跳过提交']] },
   ],
   upg: [
     { nm: '启动查更新', tag: 'desktop · 1/6',
-      body: '张三的双击启动 Nanook，桌面壳就绪 3 秒后，拿 exe 里写死的版本号 <b>0.3.0</b> 去请求 raw 端点。查失败（断网、Gitee 抖动）一律静默——更新系统永远不打扰正常使用。',
+      body: '张三的双击启动 Nanuk，桌面壳就绪 3 秒后，拿 exe 里写死的版本号 <b>0.3.0</b> 去请求 raw 端点。查失败（断网、Gitee 抖动）一律静默——更新系统永远不打扰正常使用。',
       facts: [['端点', '/raw/master/updates/latest.json（匿名可读）'], ['触发', '每次启动一次 + 关于页手动按钮']] },
     { nm: '发现新版', tag: 'desktop · 2/6',
       body: '清单 version=0.4.0 比对本地 0.3.0 更大 → 判定有新版，推事件给界面，顶部弹 toast：「发现新版本 v0.4.0，前往 设置 → 关于 升级」。版本相等或更小则什么都不发生。',
       facts: [['比对', '清单 version vs 编译期版本号'], ['界面', 'toast 8s · 关于页绿点缀卡片']] },
     { nm: '下载', tag: 'desktop · 3/6',
       body: '张三点「下载并安装」，客户端按清单里的附件直链拉包，Rust 侧累计字节数实时回传，界面进度条按 <b>downloaded / total</b> 走百分比。',
-      facts: [['来源', 'releases/download/v0.4.0/setup.exe'], ['进度', 'nanook-update-progress 事件']] },
+      facts: [['来源', 'releases/download/v0.4.0/setup.exe'], ['进度', 'nanuk-update-progress 事件']] },
     { nm: '验签', tag: 'desktop · 4/6',
       body: '下载完成后，用编译期烧进 exe 的<b>公钥</b>验证安装包的 .sig（ed25519）。对得上才继续；仿冒的清单、仿冒的包、被篡改的传输，全在这一步现形拒装。',
       facts: [['算法', 'ed25519 / minisign'], ['公钥', 'tauri.conf.json plugins.updater.pubkey']] },
     { nm: '静默安装', tag: 'desktop · 5/6',
-      body: '验签通过，静默跑安装包（NSIS /S 无窗口），新 exe 覆盖旧版并自动拉起新进程，旧进程退出。张三的会话、技能、配置全在 <b>~/.nanook</b>，升级碰都不碰它。',
-      facts: [['方式', 'NSIS /S → 自动重启新版本'], ['数据', '~/.nanook 原封不动']] },
+      body: '验签通过，静默跑安装包（NSIS /S 无窗口），新 exe 覆盖旧版并自动拉起新进程，旧进程退出。张三的会话、技能、配置全在 <b>~/.nanuk</b>，升级碰都不碰它。',
+      facts: [['方式', 'NSIS /S → 自动重启新版本'], ['数据', '~/.nanuk 原封不动']] },
     { nm: '归位', tag: 'desktop · 6/6',
       body: '新版界面一切如旧，只有「关于」页版本徽章变成了 v0.4.0。下次启动再查端点，版本相等 →「已是最新」。整条链对用户只有两处感知：一条 toast，一次进度条。',
       facts: [['验证', '关于页版本徽章 v0.4.0 · 启动无提示 = 已最新']] },

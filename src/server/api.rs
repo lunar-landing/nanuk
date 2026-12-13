@@ -264,6 +264,11 @@ fn default_days() -> u32 {
     30
 }
 
+/// 用量条目(监控页数据源:本地 jsonl 全量回传,前端聚合)
+pub async fn get_usage() -> Response {
+    ok_json(serde_json::json!({ "entries": crate::usage::read_entries() }))
+}
+
 pub async fn chat_token_stats(Query(q): Query<StatsQuery>) -> Response {
     match chat::scan_token_stats(q.days) {
         Ok(v) => ok_json(Value::Array(v)),
@@ -546,6 +551,7 @@ pub async fn get_config() -> Response {
                 "model": m.model,
                 "baseUrl": m.base_url.clone().unwrap_or_default(),
                 "apiKey": config::mask_key(&m.api_key),
+                "pricePerMtok": m.price_per_mtok,
             })
         })
         .collect();
@@ -618,6 +624,7 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
                 model: m["model"].as_str().unwrap_or_default().to_string(),
                 base_url: Some(m["baseUrl"].as_str().unwrap_or_default().to_string()).filter(|s| !s.is_empty()),
                 context_window: m["contextWindow"].as_i64(),
+                price_per_mtok: m["pricePerMtok"].as_f64(),
             });
         }
         cfg.models = parsed;

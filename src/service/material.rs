@@ -1,5 +1,5 @@
 //! 资料库服务（对齐 MaterialService.java 904 行）：本地 wiki，纯文件系统无索引。
-//! 存储 `~/.nanook/materials/{kbId}/`：kb.json + articles/**.md + originals/**。
+//! 存储 `~/.nanuk/materials/{kbId}/`：kb.json + articles/**.md + originals/**。
 //! 检索 = 现场扫描 IDF（ASCII 整词 + 非 ASCII 2-gram；标题 3x / 路径 1.5x / 正文 TF）。
 
 use anyhow::{anyhow, Result};

@@ -12,13 +12,14 @@ import { checkUpdate, installUpdate, isDesktopShell, type UpdateMeta } from '@/u
 import SkillsView from '@/components/skills/SkillsView.vue'
 import MemoryView from '@/components/memory/MemoryView.vue'
 import ArchiveView from '@/components/archive/ArchiveView.vue'
+import UsageView from '@/components/UsageView.vue'
 import type { AppConfigPatch, ModelConfig, ModelType, McpTransport, ToolInfo } from '@/types'
 import { NAV_GROUPS, SETTINGS_TABS, useSettingsStore, type SettingsTabId } from '@/stores/settings'
 import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notifyPrefs'
 import { useUiStore } from '@/stores/ui'
 
 /**
- * 全局设置页（~/.nanook/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
+ * 全局设置页（~/.nanuk/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
  * 左侧侧栏切设置菜单，本层只渲染当前页内容。
  * 即时保存：改什么保存什么，各配置块变更后直接持久化，无草稿与整体保存按钮。
  * 组件由 store.open（v-if）控制挂载，每次打开重新拉取（apiKey 因此总以掩码回显）。
@@ -587,6 +588,8 @@ const secMeta = computed(() => {
       return null // MemoryView 自带页头（标题/统计/分段/图例/添加），不重复出节标题
     case 'archive':
       return null // ArchiveView 自带页头（标题/计数/副标题），不重复出节标题
+    case 'usage':
+      return null // UsageView 自带页头（标题/本机说明），不重复出节标题
     case 'app':
       return { title: t('settings.tabApp'), sub: t('settings.secAppSub') }
     case 'personalize':
@@ -810,10 +813,10 @@ onUnmounted(() => {
               <div class="about-hero">
                 <div class="about-logo">
                   <!-- 品牌 logo：北极熊（四角圆角版，与桌面 ICO/欢迎页同源） -->
-                  <img src="/brand-512.png" alt="Nanook" draggable="false" />
+                  <img src="/brand-512.png" alt="Nanuk" draggable="false" />
                 </div>
                 <div class="about-name-row">
-                  <span class="about-name">Nanook</span>
+                  <span class="about-name">Nanuk</span>
                   <span class="about-ver">v{{ APP_VERSION }}</span>
                 </div>
                 <div class="about-slogan">{{ t('switcher.brandSlogan') }}</div>
@@ -1131,7 +1134,7 @@ onUnmounted(() => {
               </div>
               <div class="app-md-hint">
                 <GIcon name="circle-info" />
-                <span>{{ t('settings.appHint') }}<code>~/.nanook/AGENT.md</code></span>
+                <span>{{ t('settings.appHint') }}<code>~/.nanuk/AGENT.md</code></span>
                 <span v-if="!agentMdExists" class="app-md-tag">{{ t('settings.appDefaultTag') }}</span>
                 <span v-if="agentMdTip" class="app-md-tip">{{ agentMdTip }}</span>
                 <span class="spring"></span>
@@ -1162,6 +1165,11 @@ onUnmounted(() => {
             <!-- 归档 Tab：已归档项目/会话的恢复入口（自带页头，挂载即拉数据） -->
             <template v-else-if="activeTab === 'archive'">
               <ArchiveView />
+            </template>
+
+            <!-- 用量 Tab：token 消耗总览/趋势/明细（阶段监控数据源） -->
+            <template v-else-if="activeTab === 'usage'">
+              <UsageView />
             </template>
 
             <!-- 工具 Tab：双列卡片网格，整卡可点切换 -->

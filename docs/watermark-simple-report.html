@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>水位检查测试报告 · 简版(阶段 2)</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:15px;line-height:1.8;padding:40px 20px 60px}
+  .wrap{max-width:860px;margin:0 auto}
+  .verdict{background:#0f1a15;border:1px solid #4aad8044;border-radius:12px;padding:22px 26px;margin-top:20px}
+  .verdict h1{font-size:22px;color:var(--ok);margin-bottom:10px}
+  .verdict p{font-size:15.5px}
+  .verdict b{color:var(--tx)}
+  section{margin-top:40px}
+  h2{font-size:18px;margin-bottom:14px;padding-left:12px;border-left:3px solid var(--ok)}
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:18px 22px}
+  .p{color:var(--tx2);margin-top:8px}
+  .p b{color:var(--tx)}
+  .big3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:700px){.big3{grid-template-columns:1fr}}
+  .b3{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:20px;text-align:center}
+  .b3 .n{font-size:34px;font-weight:800;font-family:var(--mono)}
+  .b3 .n.ok{color:var(--ok)} .b3 .n.blue{color:var(--blue)} .b3 .n.warn{color:var(--warn)}
+  .b3 .l{color:var(--tx2);font-size:13px;margin-top:6px}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px;
+    background:var(--panel);border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+  th{background:#161a24;color:var(--tx2);padding:9px 14px;text-align:left;font-size:12.5px}
+  td{padding:10px 14px;border-top:1px solid var(--hair);color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600;white-space:nowrap}
+  .yes{color:var(--ok);font-weight:700}
+  .cmp{display:flex;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap}
+  .cmp .side{flex:1;min-width:220px}
+  .cmp .tag{font-size:12.5px;font-weight:700;margin-bottom:6px}
+  .cmp .tag.old{color:var(--bad)} .cmp .tag.new{color:var(--ok)}
+  .hbar{display:flex;height:30px;border-radius:7px;overflow:hidden;background:#1a1e28}
+  .hbar span{display:flex;align-items:center;padding:0 10px;font-size:12px;font-family:var(--mono);color:#fff;white-space:nowrap}
+  .hb-full{background:var(--bad)} .hb-small{background:var(--ok)}
+  .cmp .arrow{color:var(--tx3);font-size:20px;font-family:var(--mono)}
+  .honest{background:var(--panel);border-left:3px solid var(--warn);border-radius:10px;padding:16px 20px;margin-top:14px}
+  .honest b{color:var(--warn)}
+  .honest p{color:var(--tx2);margin-top:6px;font-size:14px}
+  .honest p b{color:var(--tx)}
+  footer{margin-top:48px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="verdict">
+    <h1>结论:三档全部通过,「必死场景」被救活</h1>
+    <p>给 AI 助手加了「水位检查」:每轮工具跑完看一眼真实 token 读数,超过预算保留区就把早期工具结果压缩成一份要点摘要,<b>最近 2 万 token 原文一字不动</b>。10 轮真实任务实测——强制触发档压缩必现且任务全对;默认档零误扰(连 token 数都和基线一致);最关键的<b>组合档:上一阶段「必死」的场景(一条命令吞 66 万字符),现在压缩一次后 10 秒完成、答案全对。</b></p>
+  </div>
+
+  <section>
+    <h2>改了什么(一句话版)</h2>
+    <div class="panel">
+      <p class="p">上一阶段(省流阀)管的是「单次读取不超标」;这一阶段管的是「<b>整个任务累计不超窗</b>」。每轮工具跑完,拿模型响应自带的<b>真实 token 读数</b>和触发线比一下(窗口减去 1.6 万保留区,比例可配):超线就把较早的工具结果拧成一份要点摘要,<b>最近的原文一字不动</b>——AI 继续干活所需的细节还在,臃肿的历史瘦下来了。</p>
+      <p class="p">另外补了一个兜底:就算哪一步真撞上「上下文超限」报错,也会自动压缩后重试一次,不再直接报废整轮。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>三个关键数字</h2>
+    <div class="big3">
+      <div class="b3"><div class="n ok">10/10</div><div class="l">任务全对(三档 × 真实 AI 会话)</div></div>
+      <div class="b3"><div class="n blue">1 次</div><div class="l">必死场景复活:66 万字符 → 峰值仅 1.1~1.4 万 token</div></div>
+      <div class="b3"><div class="n warn">0 次</div><div class="l">默认档零误扰:小任务连触发都没有</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>旗舰格:上一阶段「必死」的场景,现在什么样</h2>
+    <div class="panel">
+      <p class="p">任务:一条 cat 命令输出 66 万字符的日志,再从中找错误标记。上一阶段实测,关掉省流阀时这一下要把 <b>37 万~74 万 token</b> 灌进上下文(靠大窗口模型才没崩)。</p>
+      <div class="cmp">
+        <div class="side">
+          <div class="tag old">阶段1 · 无水位检查</div>
+          <div class="hbar"><span class="hb-full" style="width:100%">373,659 ~ 744,063 tokens(单会话)</span></div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="side">
+          <div class="tag new">阶段2 · 截断关闭 + 水位开启</div>
+          <div class="hbar"><span class="hb-small" style="width:2.6%">10,662 / 14,435 tokens</span></div>
+        </div>
+      </div>
+      <p class="p" style="margin-top:14px">这一次我们把省流阀<b>故意关到 0</b>(逼出必死场景),只靠水位检查兜底:cat 的巨量输出在下一轮模型调用前被识别超线,压缩一次,峰值只剩 1 万出头,<b>10 秒答对错误标记</b>。两层防御各自单独成立,合在一起就是双保险。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>三档逐格对照</h2>
+    <table>
+      <tr><th>档位</th><th>配置</th><th>压缩触发</th><th>结果</th></tr>
+      <tr><td>强制触发档 ×3</td><td>保留区压到极小(逼触发)</td><td class="yes">3/3 触发</td><td>3/3 完成、答案全对(压缩后 AI 仍记得读文件)</td></tr>
+      <tr><td>零误伤档 ×3</td><td>默认配置 + 小任务</td><td class="yes">0/3 触发</td><td>token 6,510 ×3,与阶段1基线一致(差 4 个 token 属正常抖动)</td></tr>
+      <tr><td>组合兜底档 ×4</td><td>省流阀关到 0 + 水位开</td><td class="yes">必死场景 2/2 触发;窄读任务 2/2 正确不触发</td><td>4/4 完成、答案全对</td></tr>
+    </table>
+    <p class="p" style="margin-top:10px">注意组合档的两个细节:该压缩的时候<b>压缩了</b>(大输出格),不该压缩的时候<b>一次都没压</b>(窄读格)——水位检查不是无脑压,是按读数压。</p>
+  </section>
+
+  <section>
+    <h2>一个诚实的说明</h2>
+    <div class="honest">
+      <p><b>压缩是有取舍的:</b>被压缩的早期工具结果,模型后续轮次看到的是要点而非原文(原文仍在会话存档,界面随时可查)。什么时候压、压多少,都由配置控制:触发线(保留区大小)、保留原文的量,全部可调,默认值对齐 pi(窗口减 1.6 万保留区、保留最近 2 万原文)。</p>
+      <p><b>触发线为什么这次没按「70%」讲:</b>实测发现测试模型窗口极大,「预算 ×70%」的触发点太远,常规任务够不着。改为 pi 同口径「窗口 − 保留区」后,强制档用极端配置验证了机制,默认档验证了零误扰,组合档验证了兜底——三档合起来才是完整证据。</p>
+    </div>
+  </section>
+
+  <footer>水位检查(阶段 2)简版报告 · 数据源:10 轮真实 AI 会话实测(results-stage2.json)· 阶段 1 工程版数据见 truncate-ab-report-20261213.html · 2026-12-14</footer>
+</div>
+</body>
+</html>

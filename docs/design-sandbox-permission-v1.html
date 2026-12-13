@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>文件访问控制设计 v1（沙盒边界 × 访问权限） — Nanook</title>
+<title>文件访问控制设计 v1（沙盒边界 × 访问权限） — Nanuk</title>
 <style>
   :root {
     --bg: #080a10; --panel: #12151c; --panel2: #0d0f15;
@@ -99,7 +99,7 @@
 
   <div class="head">
     <h1>文件访问控制设计 v1</h1>
-    <div class="meta">Nanook · 设计稿 <span class="st">待拍板</span> · 参照系：Claude Code（权限规则 × additionalDirectories × OS 沙箱）/ Codex（sandbox_mode × approval_policy）· 设计文档：docs/design-sandbox-permission-v1.md
+    <div class="meta">Nanuk · 设计稿 <span class="st">待拍板</span> · 参照系：Claude Code（权限规则 × additionalDirectories × OS 沙箱）/ Codex（sandbox_mode × approval_policy）· 设计文档：docs/design-sandbox-permission-v1.md
     <br>命名澄清：沙盒（边界层，什么算越界）与访问权限（决策层，越界了怎么办）是两个东西，本设计按两层拆分</div>
     <p>让 agent 在受控前提下获得工作区之外的本地文件访问能力：边界可配置（信任目录）、越界可决策（审批卡）、决定可沉淀（记忆规则回写信任列表）。</p>
   </div>

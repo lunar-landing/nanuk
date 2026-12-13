@@ -230,7 +230,7 @@ onBeforeUnmount(() => {
           <div class="ws-sw-brand">
             <div class="ws-sw-logo" v-html="BRAND_IMG"></div>
             <div>
-              <div class="ws-sw-brand-name">Nanook</div>
+              <div class="ws-sw-brand-name">Nanuk</div>
               <div class="ws-sw-brand-ver">{{ t('switcher.brandSlogan') }}</div>
             </div>
           </div>

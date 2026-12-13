@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>省流阀测试报告 · 简版</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:15px;line-height:1.8;padding:40px 20px 60px}
+  .wrap{max-width:860px;margin:0 auto}
+  .verdict{background:#0f1a15;border:1px solid #4aad8044;border-radius:12px;padding:22px 26px;margin-top:20px}
+  .verdict h1{font-size:22px;color:var(--ok);margin-bottom:10px}
+  .verdict p{font-size:15.5px}
+  .verdict b{color:var(--tx)}
+  section{margin-top:40px}
+  h2{font-size:18px;margin-bottom:14px;padding-left:12px;border-left:3px solid var(--ok)}
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:18px 22px}
+  .p{color:var(--tx2);margin-top:8px}
+  .p b{color:var(--tx)}
+  .big3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:700px){.big3{grid-template-columns:1fr}}
+  .b3{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:20px;text-align:center}
+  .b3 .n{font-size:34px;font-weight:800;font-family:var(--mono)}
+  .b3 .n.ok{color:var(--ok)} .b3 .n.blue{color:var(--blue)} .b3 .n.warn{color:var(--warn)}
+  .b3 .l{color:var(--tx2);font-size:13px;margin-top:6px}
+  .vs{display:flex;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap}
+  .vs .side{flex:1;min-width:220px}
+  .vs .tag{font-size:12.5px;font-weight:700;margin-bottom:6px}
+  .vs .tag.old{color:var(--bad)} .vs .tag.new{color:var(--ok)}
+  .hbar{display:flex;height:30px;border-radius:7px;overflow:hidden;background:#1a1e28}
+  .hbar span{display:flex;align-items:center;padding:0 10px;font-size:12px;font-family:var(--mono);color:#fff;white-space:nowrap}
+  .hb-full{background:var(--bad)} .hb-small{background:var(--ok)}
+  .vs .arrow{color:var(--tx3);font-size:20px;font-family:var(--mono)}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px;
+    background:var(--panel);border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+  th{background:#161a24;color:var(--tx2);padding:9px 14px;text-align:left;font-size:12.5px}
+  td{padding:10px 14px;border-top:1px solid var(--hair);color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600}
+  .yes{color:var(--ok);font-weight:700}
+  .same{color:var(--blue);font-weight:600}
+  .honest{background:var(--panel);border-left:3px solid var(--warn);border-radius:10px;padding:16px 20px;margin-top:14px}
+  .honest b{color:var(--warn)}
+  .honest p{color:var(--tx2);margin-top:6px;font-size:14px}
+  .honest p b{color:var(--tx)}
+  footer{margin-top:48px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="verdict">
+    <h1>结论:省了 91% 的 token,任务一道都没错</h1>
+    <p>给 AI 助手加了一个「省流阀」:工具读回来的内容太长时,自动只给模型<b>开头或结尾</b>,一次最多 2000 行 / 50KB。18 轮真实任务实测——<b>最费钱的场景省了 91% 的 token,快了 3.8 倍,18 道任务全部答对,一道没错。</b></p>
+  </div>
+
+  <section>
+    <h2>改了什么(一句话版)</h2>
+    <div class="panel">
+      <p class="p"><b>以前:</b>AI 用工具读到的内容,有多少就全部塞给模型。读一个大文件、看一个长日志,几十万字原样灌进去——又贵又慢,窗口小的模型直接崩溃。</p>
+      <p class="p"><b>现在:</b>超过 2000 行或 50KB 就自动掐掉,读文件留开头、看日志留结尾(报错在末尾),并附一句话告诉模型「想看更多该怎么继续」。原始内容仍完整保存在会话记录里,界面上随时能看全文,一个字都不少。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>怎么测的</h2>
+    <div class="panel">
+      <p class="p">同一批 3 个任务,<b>「关掉省流阀」和「打开省流阀」各跑 3 遍</b>,共 18 轮真实 AI 会话(不是模拟,是真模型真回答):</p>
+      <p class="p">① 改大文件的第一行(文件 54 万字符)　② 在 1.2 万行日志里找错误　③ 读小文件答数字(对照组,确认没改坏)</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>三个关键数字</h2>
+    <div class="big3">
+      <div class="b3"><div class="n ok">-91%</div><div class="l">最费场景的 token 消耗<br>49.7万 → 4.7万</div></div>
+      <div class="b3"><div class="n blue">18/18</div><div class="l">任务全部答对<br>关阀开阀各 9 轮,零错误</div></div>
+      <div class="b3"><div class="n warn">快 3.8 倍</div><div class="l">最费场景耗时<br>22.7秒 → 6.0秒</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>最费的场景,前后对比(任务②:翻 1.2 万行日志找错误)</h2>
+    <div class="panel">
+      <div class="vs">
+        <div class="side">
+          <div class="tag old">关掉省流阀(旧行为)</div>
+          <div class="hbar"><span class="hb-full" style="width:100%">497,127 tokens / 22.7秒</span></div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="side">
+          <div class="tag new">打开省流阀(新行为)</div>
+          <div class="hbar"><span class="hb-small" style="width:9.4%">46,795 tokens / 6.0秒</span></div>
+        </div>
+      </div>
+      <p class="p" style="margin-top:14px">两条bar里,错误答案都找对了。差别只在:<b>旧行为一条命令烧掉约 50 万 token(最贵的一次 74 万),新行为只要 4.7 万。</b>按 token 计费的接口,这就是一次操作省 90% 的钱。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>三个任务逐项对照</h2>
+    <table>
+      <tr><th>任务</th><th>关阀:token / 结果</th><th>开阀:token / 结果</th><th>结论</th></tr>
+      <tr><td>① 改大文件首行</td><td>1.0万 / 答对</td><td>1.0万 / 答对</td><td class="same">持平(见下方说明)</td></tr>
+      <tr><td>② 日志里找错误</td><td>49.7万 / 答对</td><td>4.7万 / 答对</td><td class="yes">省 91%,照样答对</td></tr>
+      <tr><td>③ 小文件读数</td><td>6,506 / 答对</td><td>6,506 / 答对</td><td class="same">一字不差,零影响</td></tr>
+    </table>
+    <p class="p" style="margin-top:10px">任务③两边的 token 数<b>连个位数都一模一样</b>——这是「没改坏任何东西」最直接的证据。</p>
+  </section>
+
+  <section>
+    <h2>一个诚实的说明</h2>
+    <div class="honest">
+      <p><b>为什么关掉阀门也没有「崩溃」?</b>因为这次测试用的模型窗口特别大——实测它一口吞下了 74 万 token 还能继续干活。如果换一台普通窗口(12.8 万)的模型,旧行为在任务②会直接崩溃报错,新行为完全不受影响。</p>
+      <p>所以省流阀买到的三样东西是:<b>更便宜</b>(token 账单砍九成)、<b>更快</b>(少读四分之三的内容)、<b>不挑模型</b>(大窗小窗都稳)。</p>
+      <p><b>两个补充:</b>任务①两边数字持平,是因为提示词引导模型自己只读了开头几行,阀门没被触发——它是对照组,不是判别组;真正的判别组是任务②。所有原始测试数据(18 轮逐轮 token 数、耗时、回答原文断言)存档在工程版报告里。</p>
+    </div>
+  </section>
+
+  <footer>省流阀(truncate v2)简版报告 · 数据源:18 轮真实 AI 会话实测 · 详细工程数据见 truncate-ab-report-20261213.html · 2026-12-13</footer>
+</div>
+</body>
+</html>

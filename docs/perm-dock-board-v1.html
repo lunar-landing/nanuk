@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>权限确认 · 反问卡 输入框上方停靠面板 设计板 v1</title>
+<style>
+/* ============ 画布（板子自身，非产品 UI） ============ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: #0b0d12;
+    color: #d7dde8;
+    font-family: "Noto Sans SC", "Microsoft YaHei", -apple-system, sans-serif;
+    padding: 44px 32px 80px;
+}
+.board { max-width: 1560px; margin: 0 auto; }
+.board h1 { font-size: 21px; font-weight: 700; color: #f0f3f9; letter-spacing: .5px; }
+.board .sub { font-size: 13px; color: #7d8699; margin-top: 8px; line-height: 1.7; }
+.board .sub b { color: #b7c0d0; font-weight: 600; }
+
+.ref-card {
+    margin-top: 18px; padding: 16px 18px;
+    background: #12151c; border: 1px solid rgba(255,255,255,.07); border-radius: 12px;
+    font-size: 12.5px; line-height: 1.9; color: #9aa3b5;
+}
+.ref-card b { color: #e4e9f2; font-weight: 600; }
+.ref-card a { color: #7ee787; text-decoration: none; }
+.ref-card a:hover { text-decoration: underline; }
+.ref-card .rc-title { font-size: 13px; font-weight: 700; color: #f0f3f9; margin-bottom: 6px; }
+
+.variant { margin-top: 46px; }
+.variant > h2 { font-size: 15.5px; font-weight: 700; color: #f0f3f9; display: flex; align-items: center; gap: 10px; }
+.variant > h2 .tag {
+    font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 20px;
+    background: rgba(126,231,135,.12); color: #7ee787; border: 1px solid rgba(126,231,135,.35);
+}
+.variant > h2 .tag.gray { background: rgba(255,255,255,.06); color: #9aa3b5; border-color: rgba(255,255,255,.14); }
+.variant > .note { font-size: 12.5px; color: #8a93a6; margin-top: 7px; line-height: 1.8; }
+.duo { display: flex; gap: 22px; margin-top: 16px; flex-wrap: wrap; }
+
+/* ============ mock 场景框 ============ */
+.frame {
+    flex: 1; min-width: 620px; max-width: 748px;
+    height: 330px; border-radius: 14px; overflow: hidden; position: relative;
+    border: 1px solid rgba(255,255,255,.08);
+}
+.frame.night { background: #10131a; }
+.frame.day   { background: #ffffff; }
+.frame .flabel {
+    position: absolute; top: 10px; left: 14px; z-index: 5;
+    font-size: 11px; font-weight: 600; letter-spacing: .5px; opacity: .85;
+}
+.frame.night .flabel { color: #6f7890; }
+.frame.day .flabel { color: #9aa2ad; }
+
+/* 消息尾淡出区（示意 dock 出现前的上下文） */
+.mock-msgs { position: absolute; inset: 0 0 118px 0; overflow: hidden; }
+.mock-bubble { border-radius: 12px; padding: 9px 13px; font-size: 12px; line-height: 1.6; max-width: 62%; }
+.frame.night .mock-bubble.ai { background: rgba(255,255,255,.045); color: #626b80; margin: 14px 0 0 16px; }
+.frame.night .mock-bubble.me { background: rgba(18,21,29,.92); border: 1px solid rgba(255,255,255,.10); color: #59627a; margin: 10px 16px 0 auto; }
+.frame.day .mock-bubble.ai { background: #f3f5f8; color: #a6adb8; margin: 14px 0 0 16px; }
+.frame.day .mock-bubble.me { background: #f7f8fa; border: 1px solid #e4e9ee; color: #9aa2ad; margin: 10px 16px 0 auto; }
+.mock-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; }
+.frame.night .mock-fade { background: linear-gradient(transparent, #10131a); }
+.frame.day .mock-fade { background: linear-gradient(transparent, #ffffff); }
+
+/* ============ 输入区（真 token 复刻） ============ */
+.mock-hold { position: absolute; left: 20px; right: 20px; bottom: 18px; }
+
+/* --- 输入框 wrapper：index.css .input-wrapper 逐项 --- */
+.mock-wrap {
+    position: relative; display: flex; flex-direction: column;
+    border-radius: 16px; transition: border-color .2s, box-shadow .2s;
+}
+.frame.night .mock-wrap {
+    background: rgba(255,255,255,.03);
+    border: 1px solid rgba(255,255,255,.10);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 2px 12px rgba(0,0,0,.28);
+}
+.frame.day .mock-wrap {
+    background: #f7f8fa;
+    border: 1px solid #e4e9ee;
+    box-shadow: 0 1px 2px rgba(31,35,40,.05), 0 4px 14px rgba(31,35,40,.07);
+}
+.mock-wrap .ta { padding: 11px 14px 4px; font-size: 12.5px; min-height: 34px; }
+.frame.night .mock-wrap .ta { color: #4f566b; }
+.frame.day .mock-wrap .ta { color: #8c959f; }
+.mock-tools { display: flex; align-items: center; padding: 5px 10px 9px; gap: 8px; }
+.tool-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; padding: 4px 9px; border-radius: 7px;
+}
+.frame.night .tool-chip { color: #8f97ae; border: 1px solid rgba(255,255,255,.10); background: rgba(255,255,255,.03); }
+.frame.day .tool-chip { color: #57657a; border: 1px solid #d0d7de; background: #fff; }
+.tool-chip svg { width: 12px; height: 12px; }
+.mock-send {
+    margin-left: auto; width: 30px; height: 30px; border-radius: 10px; border: none;
+    display: flex; align-items: center; justify-content: center;
+}
+.frame.night .mock-send { background: linear-gradient(145deg, #f0f6fc, #8b949e); box-shadow: 0 3px 10px rgba(230,237,243,.20); }
+.frame.day .mock-send { background: linear-gradient(145deg, #32383f, #24292f); }
+.mock-send svg { width: 14px; height: 14px; }
+.frame.night .mock-send svg { stroke: #0d1117; }
+.frame.day .mock-send svg { stroke: #ffffff; }
+
+/* ============ Dock 通用（输入框上方 8px，同宽） ============ */
+.dock { margin-bottom: 8px; animation: dock-in .18s ease-out; }
+@keyframes dock-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+
+/* ============ A1 · WorkBuddy 条型卡（推荐） ============ */
+/* 参照：类型化标题（不重复路径）/ 对象章+单行截断+全文浮窗 / 主次分级行动按钮 */
+.dock.a1 {
+    background: var(--dk-bg); border: 1px solid var(--dk-border); border-radius: 12px;
+    padding: 11px 13px 12px; box-shadow: var(--dk-shadow); position: relative;
+}
+.frame.night {
+    --dk-bg: rgba(18,21,28,.92); --dk-border: rgba(255,255,255,.10);
+    --dk-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 6px rgba(0,0,0,.30), 0 16px 40px rgba(0,0,0,.50);
+    --dk-title: #e8b4a4; --dk-ink: #e4e9f2; --dk-sub: #8f97ae; --dk-mut: #6b7387;
+    --dk-code: rgba(255,255,255,.06);
+    --dk-green: #7ee787; --dk-green-soft: rgba(126,231,135,.14); --dk-green-line: rgba(126,231,135,.42);
+    --dk-hover: rgba(255,255,255,.06);
+    --dk-red: #e07b71; --dk-red-soft: rgba(224,123,113,.10); --dk-red-line: rgba(224,123,113,.38);
+    --dk-pop: #191d26;
+}
+.frame.day {
+    --dk-bg: #ffffff; --dk-border: #d0d7de;
+    --dk-shadow: 0 1px 2px rgba(31,35,40,.05), 0 8px 20px rgba(31,35,40,.08), 0 20px 48px rgba(31,35,40,.10);
+    --dk-title: #9a4b3f; --dk-ink: #1f2328; --dk-sub: #57657a; --dk-mut: #8c959f;
+    --dk-code: #eff1f3;
+    --dk-green: #0f7b4f; --dk-green-soft: rgba(15,123,79,.10); --dk-green-line: rgba(15,123,79,.40);
+    --dk-hover: #eef1f4;
+    --dk-red: #c93a2e; --dk-red-soft: rgba(201,58,46,.07); --dk-red-line: rgba(201,58,46,.36);
+    --dk-pop: #ffffff;
+}
+.dock.a1 .dk-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; font-weight: 650; color: var(--dk-title);
+}
+.dock.a1 .dk-title svg { width: 14px; height: 14px; stroke: var(--dk-title); flex: none; }
+.dock.a1 .dk-obj {
+    display: flex; align-items: center; gap: 8px; margin-top: 9px;
+    background: var(--dk-code); border-radius: 7px; padding: 6px 10px; min-width: 0;
+}
+.dk-badge {
+    flex: none; font-size: 10.5px; font-weight: 600; letter-spacing: .3px;
+    padding: 1.5px 7px; border-radius: 5px;
+    color: var(--dk-sub); border: 1px solid var(--dk-border);
+}
+.dk-path {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11.5px; color: var(--dk-ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.dk-full {
+    flex: none; font-size: 11px; color: var(--dk-green); cursor: pointer;
+    padding: 2px 4px; border-radius: 5px; user-select: none;
+}
+.dk-full:hover { background: var(--dk-green-soft); }
+.dock.a1 .dk-acts { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+.dk-btn {
+    font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 8px;
+    border: 1px solid transparent; cursor: pointer; background: none; font-family: inherit;
+}
+.dk-btn.primary { background: var(--dk-green-soft); color: var(--dk-green); border-color: var(--dk-green-line); }
+.dk-btn.primary:hover { filter: brightness(1.12); }
+.dk-btn.ghost { color: var(--dk-sub); border-color: var(--dk-border); }
+.dk-btn.ghost:hover { color: var(--dk-ink); }
+.dk-btn.quiet { color: var(--dk-red); margin-left: auto; padding: 6px 10px; font-weight: 500; }
+.dk-btn.quiet:hover { background: var(--dk-red-soft); }
+.dock.a1 .dk-hint { font-size: 11px; color: var(--dk-mut); margin-left: 2px; }
+
+/* 全文浮窗（点「全文」展开；板内默认展开演示） */
+.dk-pop {
+    position: absolute; right: 10px; bottom: calc(100% + 8px); z-index: 6;
+    background: var(--dk-pop); border: 1px solid var(--dk-border); border-radius: 10px;
+    box-shadow: var(--dk-shadow); padding: 10px 12px; max-width: 92%;
+}
+.dk-pop .pop-h { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 11px; font-weight: 600; color: var(--dk-sub); margin-bottom: 6px; }
+.dk-pop .pop-x { cursor: pointer; opacity: .7; }
+.dk-pop .pop-x:hover { opacity: 1; }
+.dk-pop .pop-b {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11.5px; color: var(--dk-ink); word-break: break-all; line-height: 1.65;
+}
+
+/* ============ A2 · 一体嵌条（最紧凑） ============ */
+.dock.a2 {
+    background: var(--dk-bg); border: 1px solid var(--dk-border); border-radius: 12px;
+    padding: 9px 12px; box-shadow: var(--dk-shadow);
+    border-top: 2px solid var(--dk-title-line, rgba(201,144,136,.55));
+}
+.dock.a2 .dk-row1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dock.a2 .dk-row1 svg { width: 13px; height: 13px; stroke: var(--dk-title); flex: none; }
+.dock.a2 .dk-t { font-size: 12px; font-weight: 650; color: var(--dk-title); flex: none; }
+.dock.a2 .dk-sep { flex: none; width: 1px; height: 12px; background: var(--dk-border); }
+.dock.a2 .dk-path { font-size: 11.5px; flex: 1; }
+.dock.a2 .dk-row2 { display: flex; align-items: center; gap: 7px; margin-top: 8px; padding-left: 21px; }
+.dock.a2 .dk-btn { padding: 4.5px 12px; font-size: 11.5px; border-radius: 7px; }
+.dock.a2 .dk-hint { font-size: 10.5px; color: var(--dk-mut); margin-right: auto; }
+
+/* ============ A3 · 询问工作台（ask_user 停靠态） ============ */
+.dock.a3 {
+    background: var(--dk-bg); border: 1px solid var(--dk-border); border-radius: 12px;
+    padding: 12px 13px 11px; box-shadow: var(--dk-shadow);
+}
+.dock.a3 .dk-title { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 650; color: var(--dk-green); }
+.dock.a3 .dk-title svg { width: 14px; height: 14px; stroke: var(--dk-green); }
+.dock.a3 .dk-q { font-size: 12.5px; color: var(--dk-ink); line-height: 1.65; margin-top: 8px; }
+/* 竖排选项 · 每项样式四选（均无章、无逐项描边框） */
+.dock.a3 .dk-list { display: flex; flex-direction: column; margin-top: 8px; }
+.dk-opt {
+    display: flex; align-items: center; gap: 9px; width: 100%;
+    text-align: left; font-family: inherit; cursor: pointer;
+    font-size: 12px; border: none; background: none; color: var(--dk-sub);
+    transition: color .12s ease, background .12s ease;
+}
+.dk-opt .opt-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* S1 · 菜单行：状态点 + hover 浅底（对齐现役 slash-menu / flyout 行规格） */
+.dk-opt.s1 { padding: 8px 10px; border-radius: 8px; }
+.dk-opt.s1 .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--dk-mut); transition: background .12s ease; }
+.dk-opt.s1:hover { background: var(--dk-hover); color: var(--dk-ink); }
+.dk-opt.s1:hover .dot { background: var(--dk-green); }
+
+/* S2 · 序号行：等宽序号前缀（键盘可直选的暗示），hover 序号变绿 */
+.dk-opt.s2 { padding: 8px 10px; border-radius: 8px; }
+.dk-opt.s2 .n { flex: none; width: 16px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; color: var(--dk-mut); transition: color .12s ease; }
+.dk-opt.s2:hover { background: var(--dk-hover); color: var(--dk-ink); }
+.dk-opt.s2:hover .n { color: var(--dk-green); }
+
+/* S3 · 软底块：每行 4% 白底圆角块，hover 提亮 */
+.dk-opt.s3 { padding: 8px 12px; border-radius: 8px; background: var(--dk-code); margin-top: 6px; }
+.dk-opt.s3:hover { background: var(--dk-hover); color: var(--dk-ink); }
+
+/* S4 · 分割线清单：行间 hairline，hover 浅底，最「清单」 */
+.dk-opt.s4 { padding: 8.5px 10px; border-radius: 8px; }
+.dk-opt.s4 + .dk-opt.s4 { border-top: 1px solid var(--dk-border); border-top-left-radius: 0; border-top-right-radius: 0; }
+.dk-opt.s4:hover { background: var(--dk-hover); color: var(--dk-ink); }
+.dock.a3 .dk-free { display: flex; gap: 7px; margin-top: 10px; }
+.dock.a3 .dk-free input {
+    flex: 1; font-size: 12px; font-family: inherit; padding: 6px 11px; border-radius: 8px;
+    background: none; border: 1px solid var(--dk-border); color: var(--dk-ink); outline: none;
+}
+.dock.a3 .dk-free input::placeholder { color: var(--dk-mut); }
+.dock.a3 .dk-free input:focus { border-color: var(--dk-green-line); }
+.dock.a3 .dk-free .dk-btn { padding: 5px 13px; border-radius: 8px; }
+.dock.a3 .dk-free .dk-btn:disabled { opacity: .4; cursor: default; }
+
+/* ============ 应答后落位 + 规格 ============ */
+.after { margin-top: 46px; }
+.after h2 { font-size: 15.5px; font-weight: 700; color: #f0f3f9; }
+.after-strip {
+    margin-top: 14px; background: #12151c; border: 1px solid rgba(255,255,255,.07);
+    border-radius: 12px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.after-strip .lbl { font-size: 12px; color: #7d8699; }
+.hist-line { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #59627a; }
+.hist-line .dot { width: 5px; height: 5px; border-radius: 50%; background: #4a5568; }
+.hist-line b { color: #8f97ae; font-weight: 600; }
+
+table.spec { margin-top: 14px; border-collapse: collapse; width: 100%; font-size: 12.5px; }
+table.spec th, table.spec td { border: 1px solid rgba(255,255,255,.08); padding: 9px 13px; text-align: left; vertical-align: top; }
+table.spec th { background: #12151c; color: #b7c0d0; font-weight: 600; white-space: nowrap; }
+table.spec td { color: #9aa3b5; line-height: 1.8; }
+table.spec td b { color: #e4e9f2; }
+.foot-note { margin-top: 26px; font-size: 12px; color: #5d6578; line-height: 1.9; }
+</style>
+</head>
+<body>
+<div class="board">
+  <h1>权限确认 · 反问卡 —— 输入框上方停靠面板 设计板 v1</h1>
+  <div class="sub">
+    现状：审批卡 / 反问卡内联在消息流里（MessageItem <b>.perm-card</b>），答完才继续跑。本板把两类交互迁到<b>输入框正上方停靠（dock）</b>——视线不离开输入区、答完即走；样式参照 WorkBuddy 的询问方式重构。
+  </div>
+
+  <div class="ref-card">
+    <div class="rc-title">WorkBuddy 询问方式 · 提炼四条（设计语言的来源）</div>
+    ① <b>标题按类型写</b>，如「写入文件命中询问规则，需要确认。」——标题里不重复路径；&nbsp;② <b>对象在标题下方单行展示</b>，标「文件」/「网址」章，过长<b>点开浮窗看全文</b>；&nbsp;③ <b>取消 = 这一步不执行</b>，对话继续（可让它换个更稳妥的方式）；&nbsp;④ 权限档入口常驻输入框工具行（默认权限 / 完全访问）。<br>
+    来源：<a href="https://juejin.cn/post/7706717326552629298">WorkBuddy 保姆级安装使用教程（掘金）</a> · <a href="https://skyao.net/learning-personal-agent/docs/workbuddy/sources/community/2026-12-04-yupi-workbuddy-hands-on/">WorkBuddy 实测（yupi）</a> · <a href="https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Task-Bar">WorkBuddy 官方文档 · 新建任务栏</a>
+  </div>
+
+  <!-- ================= A1 ================= -->
+  <div class="variant">
+    <h2>A1 · WorkBuddy 条型卡 <span class="tag">已选 · 审批形态</span></h2>
+    <div class="note">
+      类型化标题 + 对象章 + 单行截断 + 全文浮窗 + 三级按钮（允许一次=主钮 / 完全允许=次钮 / 拒绝=右侧弱化红）。
+      夜幅演示<b>文件写入 + 全文浮窗展开</b>，日幅演示<b>命令执行</b>。文案换成 WorkBuddy 式「命中询问规则」句式（i18n key 随迁）。
+    </div>
+    <div class="duo">
+      <!-- 夜 · 文件写入 + 全文浮窗 -->
+      <div class="frame night">
+        <div class="flabel">夜 · 深空玻璃</div>
+        <div class="mock-msgs">
+          <div class="mock-bubble ai">好，我来改 InputArea 的窄档样式，先看一下现在的断点逻辑。</div>
+          <div class="mock-bubble me">顺便把发送钮在 520 以下也别裁掉</div>
+          <div class="mock-fade"></div>
+        </div>
+        <div class="mock-hold">
+          <div class="dock a1">
+            <div class="dk-pop" id="pop1">
+              <div class="pop-h"><span>写入目标 · 全文</span><span class="pop-x" onclick="document.getElementById('pop1').style.display='none'">✕</span></div>
+              <div class="pop-b">D:\Projects\qualia-rs\ui\src\components\InputArea.vue</div>
+            </div>
+            <div class="dk-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              写入文件命中询问规则，需要确认
+            </div>
+            <div class="dk-obj">
+              <span class="dk-badge">文件</span>
+              <span class="dk-path">D:\Projects\qualia-rs\ui\src\components\InputArea.vue</span>
+              <span class="dk-full" onclick="document.getElementById('pop1').style.display='block'">全文</span>
+            </div>
+            <div class="dk-acts">
+              <button class="dk-btn primary">允许一次</button>
+              <button class="dk-btn ghost">完全允许</button>
+              <span class="dk-hint">拒绝后此步不执行，可继续对话换方案</span>
+              <button class="dk-btn quiet">拒绝</button>
+            </div>
+          </div>
+          <div class="mock-wrap">
+            <div class="ta">输入消息…</div>
+            <div class="mock-tools">
+              <span class="tool-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>qualia-rs</span>
+              <span class="tool-chip">默认权限</span>
+              <span class="mock-send"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- 日 · 命令执行 -->
+      <div class="frame day">
+        <div class="flabel">日 · 纸面精工</div>
+        <div class="mock-msgs">
+          <div class="mock-bubble ai">依赖已更新，现在跑一轮构建验证。</div>
+          <div class="mock-fade"></div>
+        </div>
+        <div class="mock-hold">
+          <div class="dock a1">
+            <div class="dk-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              执行命令命中询问规则，需要确认
+            </div>
+            <div class="dk-obj">
+              <span class="dk-badge">命令</span>
+              <span class="dk-path">pnpm build &amp;&amp; pnpm test:e2e --filter=ui --reporter=line</span>
+              <span class="dk-full">全文</span>
+            </div>
+            <div class="dk-acts">
+              <button class="dk-btn primary">允许一次</button>
+              <button class="dk-btn ghost">完全允许</button>
+              <span class="dk-hint">拒绝后此步不执行，可继续对话换方案</span>
+              <button class="dk-btn quiet">拒绝</button>
+            </div>
+          </div>
+          <div class="mock-wrap">
+            <div class="ta">输入消息…</div>
+            <div class="mock-tools">
+              <span class="tool-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>qualia-rs</span>
+              <span class="tool-chip">默认权限</span>
+              <span class="mock-send"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= A2 ================= -->
+  <div class="variant">
+    <h2>A2 · 一体嵌条 <span class="tag gray">最紧凑</span></h2>
+    <div class="note">
+      与输入框同宽贴合成「一条」：顶部 warn 色细边提示 + 标题/对象同行 + 按钮行右挂。占高最小（≈86px），
+      适合高频确认（完全访问档偶尔回落的敏感操作）。夜幅文件写入 / 日幅 bash 命令。
+    </div>
+    <div class="duo">
+      <div class="frame night">
+        <div class="flabel">夜 · 深空玻璃</div>
+        <div class="mock-msgs">
+          <div class="mock-bubble ai">正在清理旧的构建产物。</div>
+          <div class="mock-fade"></div>
+        </div>
+        <div class="mock-hold">
+          <div class="dock a2">
+            <div class="dk-row1">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              <span class="dk-t">删除文件，需要确认</span>
+              <span class="dk-sep"></span>
+              <span class="dk-path">target/release/build/…/out.tar</span>
+              <span class="dk-full">全文</span>
+            </div>
+            <div class="dk-row2">
+              <span class="dk-hint">拒绝后此步不执行</span>
+              <button class="dk-btn quiet" style="margin-left:0">拒绝</button>
+              <button class="dk-btn ghost">完全允许</button>
+              <button class="dk-btn primary">允许一次</button>
+            </div>
+          </div>
+          <div class="mock-wrap">
+            <div class="ta">输入消息…</div>
+            <div class="mock-tools">
+              <span class="tool-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>qualia-rs</span>
+              <span class="tool-chip">默认权限</span>
+              <span class="mock-send"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="frame day">
+        <div class="flabel">日 · 纸面精工</div>
+        <div class="mock-msgs">
+          <div class="mock-bubble ai">准备重启开发服务器验证热更新。</div>
+          <div class="mock-fade"></div>
+        </div>
+        <div class="mock-hold">
+          <div class="dock a2">
+            <div class="dk-row1">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg>
+              <span class="dk-t">执行命令，需要确认</span>
+              <span class="dk-sep"></span>
+              <span class="dk-path">cargo run --release -- serve --port 9090</span>
+              <span class="dk-full">全文</span>
+            </div>
+            <div class="dk-row2">
+              <span class="dk-hint">拒绝后此步不执行</span>
+              <button class="dk-btn quiet" style="margin-left:0">拒绝</button>
+              <button class="dk-btn ghost">完全允许</button>
+              <button class="dk-btn primary">允许一次</button>
+            </div>
+          </div>
+          <div class="mock-wrap">
+            <div class="ta">输入消息…</div>
+            <div class="mock-tools">
+              <span class="tool-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>qualia-rs</span>
+              <span class="tool-chip">默认权限</span>
+              <span class="mock-send"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= A3 ================= -->
+  <div class="variant">
+    <h2>A3 · 询问卡 每项样式备选 <span class="tag">竖排 · 无推荐章</span></h2>
+    <div class="note">
+      A1 同卡壳不变，<b>每项样式 4 选</b>：S1 菜单行（状态点）/ S2 序号行（键盘可直选暗示）/ S3 软底块 / S4 分割线清单。
+      全部去掉「推荐」章与逐项描边框，hover 一律浅底 + 文字提亮。点哪个就按哪个落，日间主题随选型同步。
+    </div>
+    <div class="duo">
+      <!-- S1 菜单行 -->
+      <div class="frame night" style="min-width:340px;height:392px">
+        <div class="flabel">S1 · 菜单行（状态点）</div>
+        <div class="mock-msgs"><div class="mock-bubble ai">这个改动会影响压缩触发线，先确认一下策略。</div><div class="mock-fade"></div></div>
+        <div class="mock-hold">
+          <div class="dock a3">
+            <div class="dk-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+              AI 需要你的回答
+            </div>
+            <div class="dk-q">压缩逻辑动之前，要不要先跑一轮全量回归？</div>
+            <div class="dk-list">
+              <button class="dk-opt s1"><span class="dot"></span><span class="opt-t">先跑回归，再动压缩逻辑</span></button>
+              <button class="dk-opt s1"><span class="dot"></span><span class="opt-t">直接改，回归后面补</span></button>
+              <button class="dk-opt s1"><span class="dot"></span><span class="opt-t">只出方案，先不动代码</span></button>
+            </div>
+            <div class="dk-free">
+              <input placeholder="或输入自定义回答…" />
+              <button class="dk-btn primary" disabled>发送</button>
+            </div>
+          </div>
+          <div class="mock-wrap">
+            <div class="ta">输入消息…</div>
+            <div class="mock-tools">
+              <span class="tool-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>qualia-rs</span>
+              <span class="mock-send" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- S2 序号行 -->
+      <div class="frame night" style="min-width:340px;height:392px">
+        <div class="flabel">S2 · 序号行（键盘直选暗示）</div>
+        <div class="mock-msgs"><div class="mock-bubble ai">发布前需要确认版本号口径。</div><div class="mock-fade"></div></div>
+        <div class="mock-hold">
+          <div class="dock a3">
+            <div class="dk-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+              AI 需要你的回答
+            </div>
+            <div class="dk-q">压缩逻辑动之前，要不要先跑一轮全量回归？</div>
+            <div class="dk-list">
+              <button class="dk-opt s2"><span class="n">1</span><span class="opt-t">先跑回归，再动压缩逻辑</span></button>
+              <button class="dk-opt s2"><span class="n">2</span><span class="opt-t">直接改，回归后面补</span></button>
+              <button class="dk-opt s2"><span class="n">3</span><span class="opt-t">只出方案，先不动代码</span></button>
+            </div>
+            <div class="dk-free">
+              <input placeholder="或输入自定义回答…" />
+              <button class="dk-btn primary" disabled>发送</button>
+            </div>
+          </div>
+          <div class="mock-wrap">
+            <div class="ta">输入消息…</div>
+            <div class="mock-tools">
+              <span class="tool-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>qualia-rs</span>
+              <span class="mock-send" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- S3 软底块 -->
+      <div class="frame night" style="min-width:340px;height:392px">
+        <div class="flabel">S3 · 软底块</div>
+        <div class="mock-msgs"><div class="mock-bubble ai">这个改动会影响压缩触发线，先确认一下策略。</div><div class="mock-fade"></div></div>
+        <div class="mock-hold">
+          <div class="dock a3">
+            <div class="dk-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+              AI 需要你的回答
+            </div>
+            <div class="dk-q">压缩逻辑动之前，要不要先跑一轮全量回归？</div>
+            <div class="dk-list">
+              <button class="dk-opt s3"><span class="opt-t">先跑回归，再动压缩逻辑</span></button>
+              <button class="dk-opt s3"><span class="opt-t">直接改，回归后面补</span></button>
+              <button class="dk-opt s3"><span class="opt-t">只出方案，先不动代码</span></button>
+            </div>
+            <div class="dk-free">
+              <input placeholder="或输入自定义回答…" />
+              <button class="dk-btn primary" disabled>发送</button>
+            </div>
+          </div>
+          <div class="mock-wrap">
+            <div class="ta">输入消息…</div>
+            <div class="mock-tools">
+              <span class="tool-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>qualia-rs</span>
+              <span class="mock-send" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- S4 分割线清单 -->
+      <div class="frame night" style="min-width:340px;height:392px">
+        <div class="flabel">S4 · 分割线清单</div>
+        <div class="mock-msgs"><div class="mock-bubble ai">发布前需要确认版本号口径。</div><div class="mock-fade"></div></div>
+        <div class="mock-hold">
+          <div class="dock a3">
+            <div class="dk-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+              AI 需要你的回答
+            </div>
+            <div class="dk-q">压缩逻辑动之前，要不要先跑一轮全量回归？</div>
+            <div class="dk-list">
+              <button class="dk-opt s4"><span class="opt-t">先跑回归，再动压缩逻辑</span></button>
+              <button class="dk-opt s4"><span class="opt-t">直接改，回归后面补</span></button>
+              <button class="dk-opt s4"><span class="opt-t">只出方案，先不动代码</span></button>
+            </div>
+            <div class="dk-free">
+              <input placeholder="或输入自定义回答…" />
+              <button class="dk-btn primary" disabled>发送</button>
+            </div>
+          </div>
+          <div class="mock-wrap">
+            <div class="ta">输入消息…</div>
+            <div class="mock-tools">
+              <span class="tool-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>qualia-rs</span>
+              <span class="mock-send" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 应答后落位 ================= -->
+  <div class="after">
+    <h2>应答后落位（消息流里留什么）</h2>
+    <div class="after-strip">
+      <span class="lbl">dock 应答后收起，消息流尾部落一条轻量记录（现役 APPROVAL 步骤渲染保留，样式压成行）：</span>
+      <span class="hist-line"><span class="dot"></span><b>权限审批</b>&nbsp;·&nbsp;ui/src/components/InputArea.vue&nbsp;—&nbsp;允许一次</span>
+      <span class="hist-line"><span class="dot"></span><b>反问</b>&nbsp;·&nbsp;先跑回归再改 —&nbsp;用户的回答</span>
+    </div>
+
+    <table class="spec">
+      <tr><th style="width:130px">维度</th><th>规格</th></tr>
+      <tr><td><b>位置</b></td><td>.input-hold 内、input-wrapper 之上 8px，同宽同圆角体系（radius-lg 12px）。会话切换 / 流结束即收起。</td></tr>
+      <tr><td><b>入场 / 收起</b></td><td>入场 translateY(7px)+fade 180ms ease-out；应答后 140ms 收起，输入框平滑上移补位。</td></tr>
+      <tr><td><b>标题句式</b></td><td>按 WorkBuddy 类型化写法换 copy：<b>写入文件命中询问规则，需要确认 / 执行命令命中询问规则，需要确认 / 删除文件，需要确认 / AI 需要你的回答</b>（替换 input.permTitle / permTitleBash / askTitle）。</td></tr>
+      <tr><td><b>对象行</b></td><td>类型章（文件 / 命令）+ 等宽字体单行截断 + 「全文」浮窗（点开/点 ✕ 收起，浮窗用 --bg-pop 实心规格）。</td></tr>
+      <tr><td><b>按钮层级</b></td><td>允许一次=主钮（绿 soft 实底）/ 完全允许=次钮（描边）/ 拒绝=弱化红靠右。语义不变：allow / allow_full / deny，POST /api/chat/interact 复用。</td></tr>
+      <tr><td><b>ask 每项样式</b></td><td>A1 同卡壳，竖排每项 4 选（S1 菜单行 / S2 序号行 / S3 软底块 / S4 分割线清单），均无推荐章、无逐项描边框；hover 浅底 + 文字提亮。选项数据源不变（interaction.options）。</td></tr>
+      <tr><td><b>挂起期间</b></td><td>输入框不禁用、可继续打字（发送仍按 busy 守卫走）；停止键可终止整轮（挂起 select 已有 stop 臂）。</td></tr>
+      <tr><td><b>双主题</b></td><td>夜=深空玻璃（--bg-pop .92 + hair-top + 层叠影）/ 日=纸面纯白（实卡 + 三段柔影）；点缀绿沿用 --terminal-success（夜 #7ee787 / 日 #0f7b4f）。</td></tr>
+      <tr><td><b>改动面</b></td><td>纯前端：MessageItem 两张卡迁 InputArea 停靠位（stores/chat.ts 的 interaction 状态已是按会话挂起，逻辑不动）；后端零改动。终端视图（ChatTerminal）审批行不在本板范围。</td></tr>
+    </table>
+
+    <div class="foot-note">
+      板内交互可点：A1 夜幅「全文」/ 浮窗 ✕ 可开合；按钮为形态展示未接逻辑。拍板后按选型落 InputArea 停靠实现，反问卡自由输入行随迁。
+    </div>
+  </div>
+</div>
+</body>
+</html>

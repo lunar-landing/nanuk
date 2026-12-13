@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nanook (Rust) 使用手册 · v0.3.0</title>
+<title>Nanuk (Rust) 使用手册 · v0.3.0</title>
 <style>
   :root{
     --bg:#f7f8f9; --panel:#ffffff; --ink:#1a1f28; --sub:#5b6472; --faint:#8a93a0;
@@ -186,7 +186,7 @@
 <div class="topbar">
   <div class="topbar-in">
     <div class="logo"><span>&gt;_</span></div>
-    <div class="brand">Nanook <small>Rust 版 · 本地 AI 编码助手</small></div>
+    <div class="brand">Nanuk <small>Rust 版 · 本地 AI 编码助手</small></div>
     <div class="ver">v0.3.0</div>
   </div>
 </div>
@@ -226,22 +226,22 @@
 <!-- ══════════════ 1 概览 ══════════════ -->
 <section id="s1">
   <h2><span class="no">01</span>项目概览</h2>
-  <p class="lead">Nanook（Rust 版，仓库目录 <code>nanook</code>，crate 名 <code>nanook</code>）是本地 AI 编码助手，Java 0.2.0 的 1:1 复刻。编译产物是<b>单个二进制</b> <code>nanook</code>（约几十 MB），自带网页界面——serve 模式直接托管 <code>ui/dist</code>，日常使用不需要单独起前端。</p>
+  <p class="lead">Nanuk（Rust 版，仓库目录 <code>nanuk</code>，crate 名 <code>nanuk</code>）是本地 AI 编码助手，Java 0.2.0 的 1:1 复刻。编译产物是<b>单个二进制</b> <code>nanuk</code>（约几十 MB），自带网页界面——serve 模式直接托管 <code>ui/dist</code>，日常使用不需要单独起前端。</p>
 
   <h3>四种启动形态</h3>
   <table class="tbl">
     <tr><th>形态</th><th>启动方式</th><th>说明</th></tr>
-    <tr><td><b>serve</b>（默认）</td><td><code>nanook</code> 或 <code>nanook serve</code></td><td>常驻服务：REST/SSE API + 网页 + 定时任务调度，浏览器打开即用</td></tr>
-    <tr><td><b>TUI</b></td><td><code>nanook --tui</code></td><td>终端交互界面（reedline 行编辑 + ANSI 渲染），自动拉起/复用常驻服务</td></tr>
-    <tr><td><b>CLI REPL</b></td><td><code>nanook --cli</code></td><td>简易 <code>&gt;</code> 提示符对话，同样自动拉起常驻服务</td></tr>
-    <tr><td><b>桌面</b></td><td>独立安装包 <code>nanook-desktop</code></td><td>Tauri 壳内嵌本程序 serve；命令行里 <code>nanook desktop</code> 只打印指引，不真启动桌面</td></tr>
+    <tr><td><b>serve</b>（默认）</td><td><code>nanuk</code> 或 <code>nanuk serve</code></td><td>常驻服务：REST/SSE API + 网页 + 定时任务调度，浏览器打开即用</td></tr>
+    <tr><td><b>TUI</b></td><td><code>nanuk --tui</code></td><td>终端交互界面（reedline 行编辑 + ANSI 渲染），自动拉起/复用常驻服务</td></tr>
+    <tr><td><b>CLI REPL</b></td><td><code>nanuk --cli</code></td><td>简易 <code>&gt;</code> 提示符对话，同样自动拉起常驻服务</td></tr>
+    <tr><td><b>桌面</b></td><td>独立安装包 <code>nanuk-desktop</code></td><td>Tauri 壳内嵌本程序 serve；命令行里 <code>nanuk desktop</code> 只打印指引，不真启动桌面</td></tr>
   </table>
 
   <h3>工程构成</h3>
   <div class="cards">
     <div class="card"><h4><code>src/</code> Rust 本体</h4><p>agent（ReAct 循环）/ model（模型客户端）/ tools（文件+网络工具）/ mcp / memory（会话存储）/ server（axum，60 端点）/ service（会话·技能·记忆·定时）/ tui / cli</p></div>
     <div class="card"><h4><code>ui/</code> 网页前端</h4><p>Vue 3 + Vite + TypeScript + Pinia 单页应用；<code>npm run build</code> 产出 <code>ui/dist</code> 由 serve 内嵌托管</p></div>
-    <div class="card"><h4><code>desktop/</code> 桌面壳</h4><p>Tauri 2 工程（productName "Nanook"），打包 msi / nsis 安装包，WebView 直接加载 ui/dist</p></div>
+    <div class="card"><h4><code>desktop/</code> 桌面壳</h4><p>Tauri 2 工程（productName "Nanuk"），打包 msi / nsis 安装包，WebView 直接加载 ui/dist</p></div>
     <div class="card"><h4><code>tests/</code> 测试</h4><p>golden 契约测试 / MCP 客户端测试（自带探针服务器 mcp_probe_server.js）/ 网络冒烟 / 技能探针</p></div>
   </div>
 </section>
@@ -255,13 +255,13 @@
     <div class="step"><div class="bd">
       <h4>编译</h4>
       <div class="codewrap"><pre class="light">cargo build --release
-<span class="c"># 产物：target/release/nanook(.exe)，已编译过可跳过本步</span></pre></div>
+<span class="c"># 产物：target/release/nanuk(.exe)，已编译过可跳过本步</span></pre></div>
     </div></div>
     <div class="step"><div class="bd">
       <h4>初始化模型配置</h4>
-      <div class="codewrap"><pre>nanook init</pre></div>
+      <div class="codewrap"><pre>nanuk init</pre></div>
       <p>交互向导，依次回答三件事（回车确认方括号里的默认值）：</p>
-      <div class="term"><div class="bar"><i></i><i></i><i></i><em>init 向导</em></div><pre><span class="d">Nanook 初始化配置向导</span>
+      <div class="term"><div class="bar"><i></i><i></i><i></i><em>init 向导</em></div><pre><span class="d">Nanuk 初始化配置向导</span>
 
 <span class="d">选择模型厂商：</span>
   1. dashscope（通义千问）
@@ -274,8 +274,8 @@
 <span class="m">请输入 API Key:</span> sk-********
 <span class="m">请输入模型名 [qwen-plus]:</span>
 
-<span class="d">配置已写入 C:\Users\&lt;你&gt;\.nanook\config.json</span>
-<span class="d">运行 nanook（默认 serve 模式）开始使用。</span></pre></div>
+<span class="d">配置已写入 C:\Users\&lt;你&gt;\.nanuk\config.json</span>
+<span class="d">运行 nanuk（默认 serve 模式）开始使用。</span></pre></div>
       <p>各厂商默认模型与端点：</p>
       <table class="tbl">
         <tr><th>序号</th><th>厂商</th><th>默认模型</th><th>baseUrl</th></tr>
@@ -289,13 +289,13 @@
     </div></div>
     <div class="step"><div class="bd">
       <h4>启动（默认 serve 模式）</h4>
-      <div class="codewrap"><pre>nanook</pre></div>
+      <div class="codewrap"><pre>nanuk</pre></div>
       <p>你会在终端看到：</p>
       <div class="term"><div class="bar"><i></i><i></i><i></i><em>serve 启动横幅</em></div><pre><span class="d">正在启动 serve 服务...</span>
-<span class="d">Workspace: D:\Projects\nanook</span>
+<span class="d">Workspace: D:\Projects\nanuk</span>
 <span class="d">端口: 9090</span>
 
-<span class="m">Nanook 已启动：http://localhost:9090</span></pre></div>
+<span class="m">Nanuk 已启动：http://localhost:9090</span></pre></div>
       <p>浏览器打开 <code>http://localhost:9090</code> 即进入网页界面开聊。服务绑定 <b>0.0.0.0</b>（全部网卡），局域网其他机器可用 <code>http://&lt;你的内网IP&gt;:9090</code> 访问。</p>
     </div></div>
   </div>
@@ -315,7 +315,7 @@
     <tr><td><code>--tui</code> / <code>--cli</code></td><td>切到终端形态 / REPL 形态（不带则为 serve）</td></tr>
     <tr><td><code>serve</code></td><td>子命令形式启动常驻服务，同默认</td></tr>
     <tr><td><code>init</code></td><td>配置向导（见上一节）</td></tr>
-    <tr><td><code>desktop</code></td><td>打印桌面形态说明（桌面本体在 <code>desktop/nanook-desktop</code> 独立打包）</td></tr>
+    <tr><td><code>desktop</code></td><td>打印桌面形态说明（桌面本体在 <code>desktop/nanuk-desktop</code> 独立打包）</td></tr>
   </table>
 
   <h3>serve（默认形态）</h3>
@@ -325,7 +325,7 @@
   <p>TUI 和 CLI 自己不跑模型逻辑，是 serve 的瘦客户端。启动时先<b>探活</b>（<code>GET /api/config/model</code> 返回 200 即视为已有常驻服务）：</p>
   <ul class="plain">
     <li>已有服务 → 直接连上去用（多终端可共享同一个常驻服务）；</li>
-    <li>没有 → 以<b>分离进程</b>拉起自身 <code>serve -w &lt;工作区&gt; -p &lt;端口&gt;</code>，输出重定向到 <code>~/.nanook/serve.log</code>，每 500ms 轮询一次，60 秒未就绪报错退出。</li>
+    <li>没有 → 以<b>分离进程</b>拉起自身 <code>serve -w &lt;工作区&gt; -p &lt;端口&gt;</code>，输出重定向到 <code>~/.nanuk/serve.log</code>，每 500ms 轮询一次，60 秒未就绪报错退出。</li>
   </ul>
   <p>启动后你会看到：</p>
   <div class="term"><div class="bar"><i></i><i></i><i></i><em>TUI 欢迎框</em></div><pre><span class="d">██████╗  ██╗  ██╗  █████╗  ██████╗   ██████╗  ███████╗</span>
@@ -335,28 +335,28 @@
 <span class="d">██║      ██║  ██║ ██║  ██║ ██║  ██║ ╚██████╔╝ ███████║</span>
 <span class="d">╚═╝      ╚═╝  ╚═╝ ╚═╝  ╚═╝ ╚═╝  ╚═╝  ╚═════╝  ╚══════╝</span>
 
-<span class="m"> NANOOK · TUI</span><span class="d"> ── 22 tools · 测试</span>
+<span class="m"> NANUK · TUI</span><span class="d"> ── 22 tools · 测试</span>
 
-<span class="d"> workspace: D:\Projects\nanook</span>
+<span class="d"> workspace: D:\Projects\nanuk</span>
 
 <span class="m">❯</span> 帮我看看 src/main.rs 的入口逻辑
 <span class="d">✻ 思考中…</span>
 <b>read</b>
 <span class="d">  ⎿ 完成（1024 字）</span>
 入口逻辑分三段：参数解析、形态分发、运行时启动……（打字机逐字输出）</pre></div>
-  <p>行编辑由 reedline 支持：上下箭头翻历史（最近 500 条持久化在 <code>~/.nanook/tui-history.txt</code>）、Ctrl+C / Ctrl+D 退出。主题色为暗薄荷绿 <code>#4AAD80</code>。</p>
+  <p>行编辑由 reedline 支持：上下箭头翻历史（最近 500 条持久化在 <code>~/.nanuk/tui-history.txt</code>）、Ctrl+C / Ctrl+D 退出。主题色为暗薄荷绿 <code>#4AAD80</code>。</p>
 
   <h3>CLI REPL（<code>--cli</code>)</h3>
   <p>标准库 readline 的极简对话循环，<code>&gt;</code> 提示符，回答按长度差增量打印，行为与 TUI 同源（同走 HTTP/SSE）。适合脚本管道或极简环境。</p>
 
   <h3>桌面（独立安装包）</h3>
-  <p><code>desktop/nanook-desktop</code> 是 Tauri 2 工程，WebView 加载 <code>ui/dist</code>，打包为 msi / nsis 安装包。桌面壳内嵌本程序 serve，安装后双击即用，命令行无需参与。<code>nanook desktop</code> 在命令行里只输出说明文字。</p>
+  <p><code>desktop/nanuk-desktop</code> 是 Tauri 2 工程，WebView 加载 <code>ui/dist</code>，打包为 msi / nsis 安装包。桌面壳内嵌本程序 serve，安装后双击即用，命令行无需参与。<code>nanuk desktop</code> 在命令行里只输出说明文字。</p>
 </section>
 
 <!-- ══════════════ 4 配置文件 ══════════════ -->
 <section id="s4">
   <h2><span class="no">04</span>配置文件详解</h2>
-  <p class="lead">全局配置只有一个文件：<code>%USERPROFILE%\.nanook\config.json</code>（camelCase 字段）。修改渠道有三条：<code>init</code> 向导、网页设置弹窗（保存即热重载）、手编文件。</p>
+  <p class="lead">全局配置只有一个文件：<code>%USERPROFILE%\.nanuk\config.json</code>（camelCase 字段）。修改渠道有三条：<code>init</code> 向导、网页设置弹窗（保存即热重载）、手编文件。</p>
 
   <h3>完整示例（含环境变量展开）</h3>
   <div class="codewrap"><pre><span class="k">"defaultModel"</span>: <span class="s">"dashscope-qwen-plus"</span>,
@@ -384,14 +384,14 @@
     <tr><td><code>mcpServers[]</code></td><td>启动时逐个连接，失败只打日志不阻断（见第 12 节）</td></tr>
     <tr><td><code>disabledTools[]</code></td><td>Agent 装配时逐个从注册表移除，比如封掉 <code>"bash"</code></td></tr>
     <tr><td><code>disabledSkills[]</code></td><td>按技能名跳过加载</td></tr>
-    <tr><td><code>derivedWorkspaceDir</code></td><td>未绑定会话的派生沙箱根目录，默认 <code>~/.nanook/workspaces</code></td></tr>
+    <tr><td><code>derivedWorkspaceDir</code></td><td>未绑定会话的派生沙箱根目录，默认 <code>~/.nanuk/workspaces</code></td></tr>
   </table>
 
   <h3>环境变量展开</h3>
   <p>读配置时对三类值做 <code>${ENV_VAR}</code> 替换：<b>模型 apiKey</b>、<b>MCP url</b>、<b>MCP headers 值</b>。环境变量未命中时保留占位原样（便于排错）。Key 不落明文，推荐这一种写法。</p>
 
   <h3>旧版自动迁移</h3>
-  <p>首次读取时自动迁移旧数据：<b><code>~/.qualia/code/</code> 整体 copy → <code>~/.nanook/</code></b>（新目录不存在时执行一次；copy 而非 move，<b>旧目录原样保留作备份</b>）。更早的散文件布局（<code>~/.qualia/qualia-code.json</code>、<code>~/.qualia/workspaces.json</code>、<code>~/.qualia/skills/</code>）迁移链保留。</p>
+  <p>首次读取时自动迁移旧数据：<b><code>~/.qualia/code/</code> 整体 copy → <code>~/.nanuk/</code></b>（新目录不存在时执行一次；copy 而非 move，<b>旧目录原样保留作备份</b>）。更早的散文件布局（<code>~/.qualia/qualia-code.json</code>、<code>~/.qualia/workspaces.json</code>、<code>~/.qualia/skills/</code>）迁移链保留。</p>
 </section>
 
 <!-- ══════════════ 5 AGENT.md ══════════════ -->
@@ -400,8 +400,8 @@
   <p>系统提示词的基准来自两处（取其一，<b>全局存在时覆盖项目级</b>）：</p>
   <table class="tbl">
     <tr><th>层级</th><th>路径</th><th>生效范围</th></tr>
-    <tr><td>项目级</td><td><code>&lt;工作区&gt;/.nanook/AGENT.md</code>（旧项目回退读 .qualia/AGENT.md）</td><td>只在该工作区的会话生效</td></tr>
-    <tr><td>全局</td><td><code>~/.nanook/AGENT.md</code></td><td>存在即覆盖项目级，全工作区生效</td></tr>
+    <tr><td>项目级</td><td><code>&lt;工作区&gt;/.nanuk/AGENT.md</code>（旧项目回退读 .qualia/AGENT.md）</td><td>只在该工作区的会话生效</td></tr>
+    <tr><td>全局</td><td><code>~/.nanuk/AGENT.md</code></td><td>存在即覆盖项目级，全工作区生效</td></tr>
   </table>
   <p>最终系统提示词 = AGENT.md 基准 + 资料库使用指引（内置）+ 长期记忆块（第 14 节），每轮对话现拼，改完文件下一轮立即生效。网页端「设置」里也可直接编辑这份文件（<code>GET/PUT /api/config/agent-md</code>）。</p>
   <div class="note">项目级与全局<b>不合并</b>：放全局的应是「换项目仍成立」的规范；项目专属约定放项目级，且此时不要放全局，否则会被覆盖。</div>
@@ -431,7 +431,7 @@
 
   <h3>改前端时的开发流程</h3>
   <div class="codewrap"><pre class="light"><span class="c"># 先把后端跑起来</span>
-nanook
+nanuk
 
 <span class="c"># 另开终端，前端热更新开发（dev server 端口 5273）</span>
 cd ui
@@ -446,7 +446,7 @@ npm run build        <span class="c"># 输出 ui/dist，serve 自动托管；构
 <!-- ══════════════ 7 TUI ══════════════ -->
 <section id="s7">
   <h2><span class="no">07</span>TUI 终端形态</h2>
-  <p class="lead"><code>nanook --tui [-w 路径] [-p 端口]</code>。13 个斜杠命令，<code>/help</code> 或 <code>?</code> 随时查看。</p>
+  <p class="lead"><code>nanuk --tui [-w 路径] [-p 端口]</code>。13 个斜杠命令，<code>/help</code> 或 <code>?</code> 随时查看。</p>
 
   <table class="tbl">
     <tr><th>命令</th><th>说明</th></tr>
@@ -477,7 +477,7 @@ npm run build        <span class="c"># 输出 ui/dist，serve 自动托管；构
 <!-- ══════════════ 8 CLI ══════════════ -->
 <section id="s8">
   <h2><span class="no">08</span>CLI REPL 形态</h2>
-  <p class="lead"><code>nanook --cli [-w 路径] [-p 端口]</code>。极简 REPL，命令是 TUI 的子集：</p>
+  <p class="lead"><code>nanuk --cli [-w 路径] [-p 端口]</code>。极简 REPL，命令是 TUI 的子集：</p>
   <table class="tbl">
     <tr><th>命令</th><th>说明</th></tr>
     <tr><td><code>/workspaces</code>（<code>/ws</code>）</td><td>查看工作区列表</td></tr>
@@ -492,19 +492,19 @@ npm run build        <span class="c"># 输出 ui/dist，serve 自动托管；构
 <!-- ══════════════ 9 会话与工作区 ══════════════ -->
 <section id="s9">
   <h2><span class="no">09</span>会话与工作区</h2>
-  <p class="lead">核心模型：<b>会话数据全部收在全局桶</b> <code>~/.nanook/sessions/{会话id}/</code>，项目目录零写入。每个会话要么<b>绑定</b>一个工作区（Agent 在该目录内干活），要么没有绑定——此时落进<b>派生沙箱</b>。</p>
+  <p class="lead">核心模型：<b>会话数据全部收在全局桶</b> <code>~/.nanuk/sessions/{会话id}/</code>，项目目录零写入。每个会话要么<b>绑定</b>一个工作区（Agent 在该目录内干活），要么没有绑定——此时落进<b>派生沙箱</b>。</p>
 
   <table class="tbl">
     <tr><th>概念</th><th>规则</th></tr>
     <tr><td>绑定（binding.json）</td><td>记录该会话 Agent 的工作根目录；TUI/CLI 新会话自动绑定启动目录；网页新建会话可选绑定</td></tr>
-    <tr><td>派生沙箱</td><td>未绑定会话的默认工作根：<code>~/.nanook/workspaces/{会话id}</code>，可用 <code>derivedWorkspaceDir</code> 重定位</td></tr>
+    <tr><td>派生沙箱</td><td>未绑定会话的默认工作根：<code>~/.nanuk/workspaces/{会话id}</code>，可用 <code>derivedWorkspaceDir</code> 重定位</td></tr>
     <tr><td>最近工作区</td><td><code>workspaces.json</code> 记录最近 10 条（Windows 路径大小写不敏感去重），serve 启动静默复用第一条仍存在的</td></tr>
     <tr><td>删除会话</td><td>连带货架清理：binding、派生沙箱目录、消息/摘要/附件/标题全部删除，不可恢复</td></tr>
     <tr><td>项目旧数据收编</td><td>打开工作区时自动把旧版 <code>{ws}/.qualia/sessions/</code> 惰性搬进全局桶，搬空后清理空目录</td></tr>
   </table>
 
   <p>会话目录内部：</p>
-  <div class="codewrap"><div class="tree"><span class="d">~/.nanook/sessions/{sid}/</span>
+  <div class="codewrap"><div class="tree"><span class="d">~/.nanuk/sessions/{sid}/</span>
 ├─ <span class="f">session.json</span>   <span class="cm">完整消息历史（含工具步骤、token 计量）</span>
 ├─ <span class="f">memory.json</span>    <span class="cm">上下文压缩摘要（见第 16 节）</span>
 ├─ <span class="f">binding.json</span>   <span class="cm">绑定的项目路径（没有 = 派生沙箱）</span>
@@ -560,7 +560,7 @@ npm run build        <span class="c"># 输出 ui/dist，serve 自动托管；构
     <tr><td><code>material_create_kb</code> / <code>material_edit</code> / <code>material_write</code></td><td>新建库 / 建·改节点 / 写文章内容</td></tr>
     <tr><td><code>memory_save</code> / <code>memory_update</code> / <code>memory_forget</code> / <code>memory_list</code></td><td>长期记忆四件套（见第 14 节）</td></tr>
   </table>
-  <p>资料库存于 <code>~/.nanook/materials/{库id}/</code>（<code>kb.json</code> 元数据 + <code>articles/</code> 文章 + <code>originals/</code> 上传原件），网页「资料库」页与 Agent 工具操作同一份数据。</p>
+  <p>资料库存于 <code>~/.nanuk/materials/{库id}/</code>（<code>kb.json</code> 元数据 + <code>articles/</code> 文章 + <code>originals/</code> 上传原件），网页「资料库」页与 Agent 工具操作同一份数据。</p>
 
   <h3>技能工具（4 个，渐进披露）</h3>
   <ul class="plain">
@@ -610,9 +610,9 @@ npm run build        <span class="c"># 输出 ui/dist，serve 自动托管；构
 <!-- ══════════════ 13 技能 ══════════════ -->
 <section id="s13">
   <h2><span class="no">13</span>技能（Skills）</h2>
-  <p class="lead">技能 = 一组按需注入的领域指令 + 参考资料 + 可执行脚本，装在全局技能目录 <code>~/.nanook/skills/</code> 下，一个子目录一个技能。</p>
+  <p class="lead">技能 = 一组按需注入的领域指令 + 参考资料 + 可执行脚本，装在全局技能目录 <code>~/.nanuk/skills/</code> 下，一个子目录一个技能。</p>
 
-  <div class="codewrap"><div class="tree"><span class="d">~/.nanook/skills/weekly-report/</span>
+  <div class="codewrap"><div class="tree"><span class="d">~/.nanuk/skills/weekly-report/</span>
 ├─ <span class="f">skill.md</span>        <span class="cm">技能主文件（必须小写 skill.md！）</span>
 ├─ <span class="d">references/</span>     <span class="cm">参考资料，全文预读进技能包</span>
 │   └─ <span class="f">template.md</span>
@@ -640,7 +640,7 @@ description: 按固定口径汇总 Git 提交生成本周周报
 <!-- ══════════════ 14 长期记忆 ══════════════ -->
 <section id="s14">
   <h2><span class="no">14</span>长期记忆</h2>
-  <p class="lead">跨会话沉淀，单文件 <code>~/.nanook/memories.json</code>。生效方式：每轮对话把可见记忆渲染成「长期记忆」块拼进系统提示词尾部。</p>
+  <p class="lead">跨会话沉淀，单文件 <code>~/.nanuk/memories.json</code>。生效方式：每轮对话把可见记忆渲染成「长期记忆」块拼进系统提示词尾部。</p>
 
   <table class="tbl">
     <tr><th>维度</th><th>取值</th><th>含义</th></tr>
@@ -663,7 +663,7 @@ description: 按固定口径汇总 Git 提交生成本周周报
 <!-- ══════════════ 15 定时任务 ══════════════ -->
 <section id="s15">
   <h2><span class="no">15</span>定时任务</h2>
-  <p class="lead">cron 驱动的自动任务，存 <code>~/.nanook/schedules.json</code>。到点后<b>新建一个独立会话</b>，以只读模式把 <code>prompt</code> 跑一轮，结果落在该会话里。调度线程 20 秒一跳。</p>
+  <p class="lead">cron 驱动的自动任务，存 <code>~/.nanuk/schedules.json</code>。到点后<b>新建一个独立会话</b>，以只读模式把 <code>prompt</code> 跑一轮，结果落在该会话里。调度线程 20 秒一跳。</p>
 
   <h3>cron 表达式：Spring 六段方言</h3>
   <table class="tbl">
@@ -761,8 +761,8 @@ data:[DONE]
 <!-- ══════════════ 18 数据目录 ══════════════ -->
 <section id="s18">
   <h2><span class="no">18</span>数据目录总览</h2>
-  <p class="lead">全部数据集中在一个家目录（Windows 为 <code>%USERPROFILE%\.nanook\</code>），备份/迁移=拷走这个目录。</p>
-  <div class="codewrap"><div class="tree"><span class="d">~/.nanook/</span>
+  <p class="lead">全部数据集中在一个家目录（Windows 为 <code>%USERPROFILE%\.nanuk\</code>），备份/迁移=拷走这个目录。</p>
+  <div class="codewrap"><div class="tree"><span class="d">~/.nanuk/</span>
 ├─ <span class="f">config.json</span>        <span class="cm">主配置（模型 / MCP / 禁用清单 / 沙箱根）</span>
 ├─ <span class="f">workspaces.json</span>    <span class="cm">最近工作区（≤10 条）</span>
 ├─ <span class="f">AGENT.md</span>           <span class="cm">全局提示词（存在即覆盖项目级）</span>
@@ -784,8 +784,8 @@ data:[DONE]
     <tr><td>编译 / 运行</td><td><code>cargo build --release</code> · <code>cargo run -- serve</code> · <code>cargo run -- --tui</code></td></tr>
     <tr><td>跑测试</td><td><code>cargo test</code>（golden 契约解析 / MCP 客户端（自带 mcp_probe_server.js 探针）/ 网络冒烟 / 技能探针）</td></tr>
     <tr><td>前端开发</td><td><code>cd ui && npm install && npm run dev</code>（5273，/api 代理 9090）；发布 <code>npm run build</code></td></tr>
-    <tr><td>桌面壳</td><td><code>desktop/nanook-desktop</code> 下按 Tauri 2 流程构建（msi / nsis）</td></tr>
-    <tr><td>看后台服务日志</td><td><code>~/.nanook/serve.log</code>（TUI/CLI 拉起的 serve 输出都追加在这）</td></tr>
+    <tr><td>桌面壳</td><td><code>desktop/nanuk-desktop</code> 下按 Tauri 2 流程构建（msi / nsis）</td></tr>
+    <tr><td>看后台服务日志</td><td><code>~/.nanuk/serve.log</code>（TUI/CLI 拉起的 serve 输出都追加在这）</td></tr>
   </table>
   <div class="note">多终端共享：TUI 和 CLI 都是瘦客户端——先开着 serve（或先跑过一次 TUI），再开 <code>--cli</code> 连的是<b>同一个常驻服务</b>，会话互通。注意全局一次只允许一个对话流。</div>
 </section>
@@ -796,26 +796,26 @@ data:[DONE]
 
   <details class="faq"><summary>网页显示「前端未构建」</summary><div class="ans">serve 没找到 <code>ui/dist</code>。进 <code>ui/</code> 执行 <code>npm install && npm run build</code>，刷新即可。从仓库子目录启动也能命中（查找逻辑会逐级向上）。</div></details>
 
-  <details class="faq"><summary>报「未配置模型，请先运行 nanook init」</summary><div class="ans"><code>config.json</code> 缺失或当前模型 <code>apiKey</code> 为空。跑 <code>nanook init</code>，或手编配置后网页设置里保存触发重载。</div></details>
+  <details class="faq"><summary>报「未配置模型，请先运行 nanuk init」</summary><div class="ans"><code>config.json</code> 缺失或当前模型 <code>apiKey</code> 为空。跑 <code>nanuk init</code>，或手编配置后网页设置里保存触发重载。</div></details>
 
   <details class="faq"><summary>报「已有对话进行中」（409 BUSY）</summary><div class="ans">整个服务同一时刻只跑一个对话流（含定时任务触发的轮）。等当前轮结束再发；周期任务撞上忙时会自动顺延到下个周期。</div></details>
 
   <details class="faq"><summary>端口被占用 / 想换端口</summary><div class="ans"><code>-p 9091</code> 换端口启动。TUI/CLI 连接端口要与 serve 一致（都默认 9090）。探活方式：<code>curl http://localhost:9090/ping</code>。</div></details>
 
-  <details class="faq"><summary>TUI/CLI 启动报「serve 启动超时（60s）」</summary><div class="ans">自动拉起的常驻服务没在 60 秒内就绪。看 <code>~/.nanook/serve.log</code> 排查（常见：端口占用、配置 JSON 损坏）。日志本身在 <code>~/.nanook/serve.log</code> 持续追加。</div></details>
+  <details class="faq"><summary>TUI/CLI 启动报「serve 启动超时（60s）」</summary><div class="ans">自动拉起的常驻服务没在 60 秒内就绪。看 <code>~/.nanuk/serve.log</code> 排查（常见：端口占用、配置 JSON 损坏）。日志本身在 <code>~/.nanuk/serve.log</code> 持续追加。</div></details>
 
   <details class="faq"><summary>MCP 服务器连接失败</summary><div class="ans">启动装配时逐个连接，失败只打日志不阻断。检查 <code>url</code> 可达性、<code>headers</code> 鉴权值、<code>${ENV}</code> 是否已设置；<code>stdio</code> 型当前产品配置不接入，会被跳过。</div></details>
 
-  <details class="faq"><summary>技能装了不生效</summary><div class="ans">检查三点：文件名必须小写 <code>skill.md</code>（<code>SKILL.md</code> 会跳过）；目录在 <code>~/.nanook/skills/</code> 下；名字没进 <code>disabledSkills</code>。网页技能页可核对。</div></details>
+  <details class="faq"><summary>技能装了不生效</summary><div class="ans">检查三点：文件名必须小写 <code>skill.md</code>（<code>SKILL.md</code> 会跳过）；目录在 <code>~/.nanuk/skills/</code> 下；名字没进 <code>disabledSkills</code>。网页技能页可核对。</div></details>
 
   <details class="faq"><summary>定时任务 cron 校验失败</summary><div class="ans">这里用 Spring 六段方言（秒 分 时 日 月 周），Unix 五段表达式会校验失败。每天 9 点写 <code>0 0 9 * * *</code>。</div></details>
 
-  <details class="faq"><summary>会话绑定工作区失败</summary><div class="ans">TUI/CLI 会提示「回退默认沙箱」，该会话继续在派生沙箱 <code>~/.nanook/workspaces/{sid}</code> 里工作；确认路径存在后可 <code>/new -w 路径</code> 重建。</div></details>
+  <details class="faq"><summary>会话绑定工作区失败</summary><div class="ans">TUI/CLI 会提示「回退默认沙箱」，该会话继续在派生沙箱 <code>~/.nanuk/workspaces/{sid}</code> 里工作；确认路径存在后可 <code>/new -w 路径</code> 重建。</div></details>
 
   <details class="faq"><summary>Windows 中文乱码</summary><div class="ans">程序已强制 UTF-8 输出；若终端仍乱码，用 Windows Terminal 或先 <code>chcp 65001</code>。程序内部读写文件按 UTF-8 处理并自动探测编码。</div></details>
 </section>
 
-<p style="color:var(--faint);font-size:12px;margin-top:40px">Nanook (Rust) v0.3.0 · 手册内容对照源码核实（src/main.rs · cli.rs · tui.rs · config.rs · server/ · service/ · tools/）· 生成于 2026-12</p>
+<p style="color:var(--faint);font-size:12px;margin-top:40px">Nanuk (Rust) v0.3.0 · 手册内容对照源码核实（src/main.rs · cli.rs · tui.rs · config.rs · server/ · service/ · tools/）· 生成于 2026-12</p>
 
 </main>
 </div>

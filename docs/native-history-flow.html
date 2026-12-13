@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>历史原生消息对改造 · 前后差异流程图</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:'JetBrains Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:14px;line-height:1.65;padding:32px 20px 56px}
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:22px}
+  .sub{color:var(--tx2);margin-top:5px}
+  .one{margin-top:14px;background:var(--panel);border:1px solid var(--hair);border-radius:10px;
+    padding:14px 18px;font-size:15px}
+  .one b{color:var(--ok)}
+  section{margin-top:34px}
+  h2{font-size:17px;margin-bottom:8px}
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:16px}
+
+  .ctl{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  .btn{border:1px solid rgba(255,255,255,.16);background:#1a1e28;color:var(--tx);
+    border-radius:8px;padding:6px 15px;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn:hover{border-color:#4aad8066}
+  .btn.primary{background:#4aad8026;border-color:#4aad8066;color:var(--ok);font-weight:600}
+  .stepno{font-size:13px;color:var(--tx2)}
+  .stepno b{color:var(--tx)}
+  .narr{margin-top:10px;background:#0f1a15;border:1px solid #4aad8033;border-radius:8px;
+    padding:10px 14px;color:#cfe8db;font-size:13.5px;min-height:42px}
+
+  svg{width:100%;height:auto;display:block}
+  #flow g{opacity:1;transition:opacity .35s}
+  #flow.walk g{opacity:.22}
+  #flow.walk g.lit{opacity:1}
+
+  table{width:100%;border-collapse:collapse;margin-top:12px;background:var(--panel);
+    border:1px solid var(--hair);border-radius:12px;overflow:hidden;font-size:13px}
+  th{background:#161a24;color:var(--tx2);font-weight:600;text-align:left;padding:9px 13px;font-size:12px}
+  td{padding:10px 13px;border-top:1px solid var(--hair);vertical-align:top;color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600;white-space:nowrap}
+  td code{font-family:var(--mono);font-size:12px;color:var(--blue);background:#79c0ff12;border-radius:4px;padding:1px 5px}
+  .card{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:13px 16px;margin-top:12px}
+  .card b{color:var(--tx)}
+  .card .d{color:var(--tx2);font-size:13px;margin-top:4px}
+  .warn-card{border-left:3px solid var(--warn)}
+  .legend{display:flex;gap:16px;margin-top:10px;font-size:12px;color:var(--tx2);flex-wrap:wrap}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  footer{margin-top:44px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>历史原生消息对改造 · 前后差异</h1>
+  <div class="sub">回喂格式:旁白文本 → 原生工具消息对 · 缓存命中率:结构性只升不降(AB 兜底:下降不发布)· 待批准 · 源码未动</div>
+  <div class="one">一句话:<b>回喂从「旁白文本」改为「原生工具消息对」,消灭每回合边界的一次性「形态转换 miss」(该回合 token 量按全价重算的那笔);更早历史的命中本来就在、保持不变。命中率结构性只升不降(AB 兜底:下降不发布)。</b></div>
+
+  <section>
+    <h2>图 A · 改造前:为什么每过一个回合边界,缓存就全灭</h2>
+    <div class="panel">
+      <svg id="flow" viewBox="0 0 1000 470" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif">
+        <defs>
+          <marker id="m" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8f97ae"/></marker>
+        </defs>
+        <g id="g-t1">
+          <text x="40" y="34" fill="#e4e9f2" font-size="13" font-weight="600">回合 1 请求</text>
+          <rect x="170" y="14" width="120" height="34" rx="6" fill="#262b38"/>
+          <text x="230" y="36" text-anchor="middle" fill="#8f97ae" font-size="11">系统</text>
+          <rect x="292" y="14" width="180" height="34" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="382" y="36" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">用户 1</text>
+          <rect x="474" y="14" width="360" height="34" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="654" y="36" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">原生工具对 1(当轮临时形态)</text>
+          <text x="850" y="36" fill="#4f566b" font-size="11">→ 全新,缓存写入</text>
+        </g>
+        <g id="g-t2">
+          <text x="40" y="118" fill="#e4e9f2" font-size="13" font-weight="600">回合 2 请求</text>
+          <rect x="170" y="98" width="120" height="34" rx="6" fill="#4aad80"/>
+          <text x="230" y="120" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">系统 ✓命中</text>
+          <rect x="292" y="98" width="180" height="34" rx="6" fill="#4aad80"/>
+          <text x="382" y="120" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">用户 1 ✓命中</text>
+          <rect x="474" y="98" width="380" height="34" rx="6" fill="#e5695e"/>
+          <text x="664" y="120" text-anchor="middle" fill="#fff" font-size="11" font-weight="600">回合 1 首次以旁白形态出现 ✗转换全价</text>
+          <rect x="856" y="98" width="80" height="34" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="896" y="120" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">用户 2 新</text>
+        </g>
+        <g id="g-t2b">
+          <rect x="170" y="140" width="240" height="30" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="290" y="160" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">原生工具对 2(当轮临时形态)</text>
+        </g>
+        <g id="g-t3">
+          <text x="40" y="222" fill="#e4e9f2" font-size="13" font-weight="600">回合 3 请求</text>
+          <rect x="170" y="202" width="120" height="34" rx="6" fill="#4aad80"/>
+          <text x="230" y="224" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">系统 ✓</text>
+          <rect x="292" y="202" width="180" height="34" rx="6" fill="#4aad80"/>
+          <text x="382" y="224" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">用户 1 ✓</text>
+          <rect x="474" y="202" width="250" height="34" rx="6" fill="#4aad80" opacity=".9"/>
+          <text x="599" y="224" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">回合 1 旁白 ✓字节稳定,命中</text>
+          <rect x="726" y="202" width="210" height="34" rx="6" fill="#e5695e"/>
+          <text x="831" y="224" text-anchor="middle" fill="#fff" font-size="11" font-weight="600">回合 2 旁白首现 ✗全价</text>
+        </g>
+        <g id="g-t3b">
+          <rect x="170" y="246" width="240" height="30" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="290" y="266" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">原生工具对 3(当轮临时形态)</text>
+        </g>
+        <g id="g-note">
+          <rect x="170" y="286" width="700" height="66" rx="9" fill="#1a1215" stroke="#d8b26a66"/>
+          <text x="520" y="312" text-anchor="middle" fill="#d8b26a" font-size="13" font-weight="600">精确机制:每回合边界,「该回合的新 token」以旁白形态首现 → 付一次全价;更早的伪历史字节稳定,照常命中</text>
+          <text x="520" y="336" text-anchor="middle" fill="#c9b183" font-size="11.5">经济性存在(用户质疑正确),但每回合都要重付一次「当回合全量」的转换成本——工具重的回合这笔可达 1.3 万+(帽后)乃至天量(无帽)</text>
+        </g>
+        <g id="g-sum">
+          <rect x="170" y="376" width="700" height="84" rx="9" fill="#12151c" stroke="rgba(255,255,255,.16)"/>
+          <text x="500" y="404" text-anchor="middle" fill="#e4e9f2" font-size="13.5" font-weight="600">改造前的缓存账本(回合内 4 轮工具 + 跨 3 个回合)</text>
+          <text x="500" y="430" text-anchor="middle" fill="#c98880" font-size="12">回合内多轮:命中 ✓　|　回合边界:该回合 token 一次性转换全价 ✗(每回合都要付一次)</text>
+          <text x="500" y="450" text-anchor="middle" fill="#d8b26a" font-size="12" font-weight="600">工具越重、回合越多,转换全价的累积占比越大——这就是改造要消灭的那笔账</text>
+        </g>
+      </svg>
+
+      <div class="ctl">
+        <button class="btn primary" id="btnNext">走查下一步 ▸</button>
+        <button class="btn" id="btnReset">重置</button>
+        <span class="stepno">步骤 <b id="stNum">0</b> / 4</span>
+      </div>
+      <div class="narr" id="narr">点「走查下一步」,看改造前每个回合边界发生了什么。</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>图 B · 改造后:前缀只追加、字节不变,命中逐轮累积</h2>
+    <div class="panel">
+      <svg viewBox="0 0 1000 470" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif">
+        <g>
+          <text x="40" y="34" fill="#e4e9f2" font-size="13" font-weight="600">回合 1 请求</text>
+          <rect x="170" y="14" width="120" height="34" rx="6" fill="#262b38"/>
+          <text x="230" y="36" text-anchor="middle" fill="#8f97ae" font-size="11">系统</text>
+          <rect x="292" y="14" width="180" height="34" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="382" y="36" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">用户 1</text>
+          <rect x="474" y="14" width="360" height="34" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="654" y="36" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">原生工具对 1(永久形态)</text>
+          <text x="850" y="36" fill="#4f566b" font-size="11">→ 全新,缓存写入</text>
+        </g>
+        <g>
+          <text x="40" y="118" fill="#e4e9f2" font-size="13" font-weight="600">回合 2 请求</text>
+          <rect x="170" y="98" width="120" height="34" rx="6" fill="#4aad80"/>
+          <text x="230" y="120" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">系统 ✓命中</text>
+          <rect x="292" y="98" width="180" height="34" rx="6" fill="#4aad80"/>
+          <text x="382" y="120" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">用户 1 ✓命中</text>
+          <rect x="474" y="98" width="360" height="34" rx="6" fill="#4aad80"/>
+          <text x="654" y="120" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">原生工具对 1 ✓字节未变,命中</text>
+          <rect x="836" y="98" width="98" height="34" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="885" y="120" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">用户 2 新</text>
+        </g>
+        <g>
+          <rect x="170" y="140" width="664" height="30" rx="6" fill="#4aad80" opacity=".9"/>
+          <text x="502" y="160" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">原生工具对 2 ✓命中</text>
+        </g>
+        <g>
+          <text x="40" y="222" fill="#e4e9f2" font-size="13" font-weight="600">回合 3 请求</text>
+          <rect x="170" y="202" width="120" height="34" rx="6" fill="#4aad80"/>
+          <text x="230" y="224" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">前缀 ✓命中</text>
+          <rect x="292" y="202" width="540" height="34" rx="6" fill="#4aad80" opacity=".9"/>
+          <text x="562" y="224" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">回合 1+2 全部原生对与用户消息 ✓逐字节一致,继续命中</text>
+          <rect x="834" y="202" width="100" height="34" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="884" y="224" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">用户 3 新</text>
+        </g>
+        <g>
+          <rect x="170" y="246" width="330" height="30" rx="6" fill="#79c0ff" opacity=".85"/>
+          <text x="335" y="266" text-anchor="middle" fill="#0b0e15" font-size="11" font-weight="600">原生工具对 3 新增</text>
+        </g>
+        <g>
+          <rect x="170" y="286" width="700" height="66" rx="9" fill="#0f1a15" stroke="#4aad8066"/>
+          <text x="520" y="312" text-anchor="middle" fill="#4aad80" font-size="13" font-weight="600">结构性保证:历史只追加、字节不变 → 每轮请求的前缀 = 上轮请求的前缀</text>
+          <text x="520" y="336" text-anchor="middle" fill="#9fd8bd" font-size="11.5">命中的部分只付缓存读价(通常为原价 1/10),新增部分才按全价——命中率随轮数上升,不存在下降的机制</text>
+        </g>
+        <g>
+          <rect x="170" y="376" width="700" height="64" rx="9" fill="#12151c" stroke="rgba(255,255,255,.16)"/>
+          <text x="500" y="402" text-anchor="middle" fill="#e4e9f2" font-size="13" font-weight="600">同一份账本对照(同任务同轮数)</text>
+          <text x="500" y="426" text-anchor="middle" fill="#9fd8bd" font-size="12">改造前:回合边界 ×3 全灭,长任务命中率趋近 0　→　改造后:命中率 ≈ (总 tokens − 本轮新增) / 总 tokens,随轮数上升</text>
+        </g>
+      </svg>
+      <div class="legend"><span><i style="background:#4aad80"></i>缓存命中(缓存读价)</span><span><i style="background:#79c0ff"></i>新增(全价)</span><span><i style="background:#e5695e"></i>失配重算(全价,且缓存作废)</span><span><i style="background:#262b38"></i>系统提示(稳定)</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>消息形态对照(存档层不动,只改回喂层)</h2>
+    <div class="panel">
+      <table>
+        <tr><th>层</th><th>现状</th><th>改造后</th></tr>
+        <tr><td>会话存档层</td><td colspan="2" class="same" style="color:var(--blue)">不动——仍存 Thought/Action/Observation 步骤与全量原文(界面、审计、压缩全部依赖它)</td></tr>
+        <tr><td>回喂层(给模型)</td><td><code>render_assistant_history</code> 把步骤拼成「[思考]/[行动]/[观察]」旁白文本(agent.rs:1180)</td><td>按步骤重构原生对:<code>assistant(tool_calls=[call_N])</code> + <code>tool(tool_call_id=call_N)</code>,id 按步骤序号稳定合成——逐字节可复现</td></tr>
+        <tr><td>当轮(进行中)</td><td colspan="2" class="same" style="color:var(--blue)">本来就是原生对,零改动</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>改动点与兼容性</h2>
+    <table>
+      <tr><th>#</th><th>位置</th><th>内容</th></tr>
+      <tr><td>1</td><td><code>agent.rs:1180</code></td><td>新增原生对构造函数(与 render_assistant_history 并存,开关切换):步骤 → assistant(tool_calls) + tool 消息对;纯 Thought 归入 assistant content</td></tr>
+      <tr><td>2</td><td><code>agent.rs</code> AgentStep</td><td>+可选字段 <code>tool_call_id</code>(serde 默认空,旧存档兼容):执行时保存厂商原始调用 id;回喂<b>优先用原始 id</b>——与当轮已缓存的请求字节对齐延伸到工具段内部,命中率优于合成 id;旧步骤无 id 回退序号合成</td></tr>
+      <tr><td>2</td><td><code>agent.rs:908</code> initialize_messages</td><td>历史分支按开关选路:原生对(新)/旁白(旧,AB 对照)——**同一会话内全程只用一种,不混排**</td></tr>
+      <tr><td>3</td><td><code>config.rs</code></td><td>+1 字段 <code>historyNativePairs</code>(默认 true;false = 旧旁白,AB 对照开关)</td></tr>
+      <tr><td>4</td><td>兼容</td><td>旧存量会话(步骤数据)两种形态都能回喂——切换不影响老会话;压缩摘要消息为 user 角色,与原生对同构兼容</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>缓存判据(你的约束:命中率不变甚至提高,实测兜底)</h2>
+    <table>
+      <tr><th>档</th><th>配置</th><th>判据</th></tr>
+      <tr><td>命中率对照</td><td>同一多轮工具任务(≥2 回合 × 每回合 ≥2 轮工具),原生/旁白各跑 5 遍采样</td><td>API usage 的 <code>cachedTokens</code> 实测:原生臂命中率 ≥ 旁白臂(结构性预期显著更高);<b>若低于旁白臂 → 不发布,开关回退</b></td></tr>
+      <tr><td>任务效果</td><td>同任务产物断言</td><td>双侧产物全对、轮数不增(工具调用准确率不得退化)</td></tr>
+      <tr><td>协议安全</td><td>全程</td><td>无 400/协议错误(tool 配对完整)</td></tr>
+    </table>
+    <div class="card"><b>统计口径(诚实):</b><span class="d">glm 隐式缓存是尽力而为——同请求连打三次也可能出现「命中/未命中/未命中」(此前实测),单次对比会骗人。判据用 5 遍采样取均值;4 token 级抖动视为正常。zhipu 同源前缀稳定化后有 93.6% 命中率实测先例,原生对正是这个「前缀稳定化」的全量版。</span></div>
+  </section>
+
+  <section>
+    <h2>诚实口径(风险先说)</h2>
+    <div class="card warn-card"><b>与 pi 的两处差异(一致化声明):</b><span class="d">①工具调用 id:已升级为一致——Action 步骤保存厂商原始 id,回喂优先原 id(旧存档回退合成);比 pi 少存的这个字段补上了。②思考块回喂:<b>v1 有意不一致</b>——pi 原样回喂 thinking 块,我们不回喂(与当轮现状一致,非回归);zhipu 请求侧对 reasoning_content 的接受度未验证,先用探针验证再决定是否对齐。</span></div>
+    <div class="card warn-card"><b>修正实录:</b><span class="d">初版图 A 画成「回合边界缓存全灭」,经质疑复核:旁白渲染是确定性的,跨回合伪历史照常命中——「全灭」表述夸大。真实收益 = 消除每回合边界「该回合 token 量」的一次性转换全价(工具重场景显著,纯对话≈0);命中率提升依然结构性成立,但幅度以实测为准。</span></div>
+    <div class="card warn-card"><b>隐式缓存的非确定性:</b><span class="d">zhipu 缓存按推理节点尽力而为,单次采样不可信——判据必须多次采样取均值(已写入上表);结构性论证(append-only)保证方向,统计口径保证幅度。</span></div>
+    <div class="card warn-card"><b>旁白里的时间提示:</b><span class="d">volatile hint(当前时间/语言)只挂在当轮用户消息尾部、不入历史存储——历史渲染确定性已核查;改造后新增一条稳定性清单核查项(摘要消息/时戳/参数漂移逐项过)。</span></div>
+    <div class="card"><b>量级:</b><span class="d">约 1 天:原生对构造函数 + 开关 + 兼容核查;压缩消息、存档层、当轮链路零改动。</span></div>
+  </section>
+
+  <footer>历史原生消息对改造方案 · 待批准 · 源码未动 · 锚点:agent.rs:1180/908 · 判据:cachedTokens 实测 5 遍采样 · 2026-12-14</footer>
+</div>
+
+<script>
+(function(){
+  var steps = [
+    {n:'回合 1:请求全新,原生工具对写入缓存。注意右侧那段是「原生工具对」的临时形态——回合结束后它会消失。', g:['g-t1']},
+    {n:'回合 2:系统与用户 1 照常命中(绿);回合 1 的内容首次以旁白形态出现——这一段付一次转换全价(红)。', g:['g-t2','g-t2b']},
+    {n:'回合 3:更早的旁白历史字节稳定,照常命中(绿);只有回合 2 的内容再付一次转换全价。', g:['g-t3','g-t3b']},
+    {n:'精确机制:每回合边界只付「该回合新 token」的转换全价,更早历史照常命中——经济性存在,但每回合都要重付一次当回合的全量。', g:['g-note']},
+    {n:'账本:回合内命中 ✓;回合边界 = 该回合 token 一次性转换全价 ✗。改造消灭的就是这笔账——原生对跨回合直接命中,转换成本归零。', g:['g-sum']}
+  ];
+  var idx = -1;
+  var flow = document.getElementById('flow'),
+      narr = document.getElementById('narr'),
+      stNum = document.getElementById('stNum'),
+      btnNext = document.getElementById('btnNext'),
+      btnReset = document.getElementById('btnReset');
+  function apply(){
+    var all = flow.querySelectorAll('g');
+    for(var i=0;i<all.length;i++) all[i].classList.remove('lit');
+    if(idx < 0){
+      flow.classList.remove('walk');
+      stNum.textContent = '0';
+      narr.textContent = '点「走查下一步」,看改造前每个回合边界发生了什么。';
+      return;
+    }
+    var s = steps[idx];
+    stNum.textContent = String(idx+1);
+    narr.textContent = s.n;
+    if(s.g.length === 0){
+      flow.classList.remove('walk');
+      return;
+    }
+    flow.classList.add('walk');
+    for(var j=0;j<s.g.length;j++){
+      var el = document.getElementById(s.g[j]);
+      if(el) el.classList.add('lit');
+    }
+  }
+  btnNext.addEventListener('click', function(){
+    idx = idx >= steps.length-1 ? 0 : idx+1;
+    apply();
+  });
+  btnReset.addEventListener('click', function(){ idx = -1; apply(); });
+  apply();
+})();
+</script>
+</body>
+</html>

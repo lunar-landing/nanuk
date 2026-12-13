@@ -174,8 +174,8 @@ async function persist() {
     <div class="glow"></div>
     <div class="inner">
       <div class="hero">
-        <img src="/brand-512.png" alt="Nanook" draggable="false" />
-        <div class="nm">Nanook</div>
+        <img src="/brand-512.png" alt="Nanuk" draggable="false" />
+        <div class="nm">Nanuk</div>
         <div class="sl">{{ t('switcher.brandSlogan') }} · {{ t('ob.localRun') }}</div>
         <div class="trust">
           <GIcon name="shield-check" />

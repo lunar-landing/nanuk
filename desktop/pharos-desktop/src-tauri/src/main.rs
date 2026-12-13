@@ -1,3 +1,3 @@
 fn main() {
-    nanook_desktop_lib::run()
+    nanuk_desktop_lib::run()
 }

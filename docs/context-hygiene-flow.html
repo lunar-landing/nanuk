@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>上下文卫生改造 · 前后逻辑流程图</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --panel2:#0d0f15;
+    --hair:rgba(255,255,255,.07); --hair2:rgba(255,255,255,.12);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:'JetBrains Mono',Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','HarmonyOS Sans SC','Microsoft YaHei',sans-serif;
+    font-size:14px;line-height:1.65;padding:32px 20px 64px;
+  }
+  .wrap{max-width:1200px;margin:0 auto}
+  h1{font-size:24px;font-weight:700;letter-spacing:.5px}
+  .sub{color:var(--tx2);margin-top:6px}
+  .chips{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-family:var(--mono);font-size:12px;color:var(--tx2);
+    border:1px solid var(--hair2);border-radius:6px;padding:2px 9px;background:var(--panel)}
+  .chip b{color:var(--tx);font-weight:600}
+
+  .nav{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+  .nav a{color:var(--tx2);text-decoration:none;font-size:13px;border:1px solid var(--hair);
+    border-radius:7px;padding:5px 12px;background:var(--panel)}
+  .nav a:hover{color:var(--tx);border-color:var(--hair2)}
+
+  section{margin-top:40px}
+  h2{font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}
+  h2 .tag{font-size:11px;font-weight:600;letter-spacing:1px;color:var(--tx2);
+    border:1px solid var(--hair2);border-radius:5px;padding:1px 8px}
+  .desc{color:var(--tx2);margin-top:6px;max-width:860px}
+  .desc b{color:var(--tx)}
+
+  /* 图例 */
+  .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:16px}
+  .lg{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:13px 15px}
+  .lg .ic{width:30px;height:30px;border-radius:7px;margin-bottom:8px;display:flex;align-items:center;justify-content:center}
+  .lg .t{font-weight:600;font-size:13.5px}
+  .lg .d{color:var(--tx2);font-size:12.5px;margin-top:3px}
+  .ic.bucket{background:linear-gradient(180deg,#79c0ff33,#79c0ff11);border:1px solid #79c0ff55}
+  .ic.pipe{background:linear-gradient(180deg,#d8b26a33,#d8b26a11);border:1px solid #d8b26a55}
+  .ic.valve{background:linear-gradient(180deg,#4aad8033,#4aad8011);border:1px solid #4aad8055}
+  .ic.gauge{background:linear-gradient(180deg,#e5695e33,#e5695e11);border:1px solid #e5695e55}
+
+  /* 流程图双栏 */
+  .flows{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px}
+  @media(max-width:960px){.flows{grid-template-columns:1fr}}
+  .flowcard{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:16px}
+  .flowcard.before{border-top:2px solid var(--bad)}
+  .flowcard.after{border-top:2px solid var(--ok)}
+  .fc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .fc-title{font-weight:700;font-size:15px}
+  .fc-badge{font-size:11px;font-weight:700;border-radius:5px;padding:2px 9px;letter-spacing:1px}
+  .before .fc-badge{background:#e5695e1f;color:var(--bad);border:1px solid #e5695e44}
+  .after .fc-badge{background:#4aad801f;color:var(--ok);border:1px solid #4aad8044}
+  .flowcard svg{width:100%;height:auto;display:block}
+  .svgnote{color:var(--tx3);font-size:11.5px;margin-top:8px;font-family:var(--mono)}
+
+  /* 模拟器 */
+  .sim{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:18px;margin-top:16px}
+  .sim-task{color:var(--tx2);font-size:13px}
+  .sim-task b{color:var(--tx)}
+  .sim-ctl{display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap}
+  .btn{border:1px solid var(--hair2);background:#1a1e28;color:var(--tx);border-radius:8px;
+    padding:7px 16px;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn:hover{border-color:#4aad8066;color:#fff}
+  .btn.primary{background:#4aad8026;border-color:#4aad8066;color:var(--ok);font-weight:600}
+  .btn:disabled{opacity:.4;cursor:default}
+  .round-ind{font-family:var(--mono);font-size:13px;color:var(--tx2)}
+  .round-ind b{color:var(--tx);font-size:15px}
+
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+  @media(max-width:960px){.panels{grid-template-columns:1fr}}
+  .p{border:1px solid var(--hair);border-radius:10px;background:var(--panel2);padding:14px}
+  .p.before{border-top:2px solid var(--bad)}
+  .p.after{border-top:2px solid var(--ok)}
+  .p-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .p-title{font-weight:700;font-size:14px}
+  .p-cur{font-family:var(--mono);font-size:12px;color:var(--tx2)}
+  .p-cur b{color:var(--tx);font-size:16px}
+
+  .gauge{position:relative;height:16px;border-radius:8px;background:#1a1e28;
+    border:1px solid var(--hair);overflow:visible;margin-top:4px}
+  .gauge .fill{position:absolute;left:0;top:0;bottom:0;border-radius:8px;
+    background:linear-gradient(90deg,#79c0ff44,#79c0ff66);transition:width .5s ease}
+  .gauge .fill.hot{background:linear-gradient(90deg,#d8b26a66,#e5695e88)}
+  .tick{position:absolute;top:-5px;bottom:-5px;width:0}
+  .tick i{position:absolute;top:-16px;left:50%;transform:translateX(-50%);
+    font-style:normal;font-size:10px;font-family:var(--mono);white-space:nowrap}
+  .tick.line42{border-left:2px dashed var(--ok)}
+  .tick.line42 i{color:var(--ok)}
+  .tick.line60{border-left:2px dashed var(--bad)}
+  .tick.line60 i{color:var(--bad)}
+
+  .rows{margin-top:12px;font-size:12.5px}
+  .row{display:grid;grid-template-columns:34px 1fr 62px;gap:8px;align-items:center;
+    padding:5px 8px;border-radius:6px;color:var(--tx3)}
+  .row.cur{background:#4aad8014;color:var(--tx)}
+  .row.cur .add{color:var(--ok)}
+  .row.past{color:var(--tx2)}
+  .row .rn{font-family:var(--mono);color:var(--tx3)}
+  .row.cur .rn,.row.past .rn{color:inherit}
+  .row .add{font-family:var(--mono);text-align:right}
+  .evt{margin-top:4px;border-radius:6px;padding:7px 10px;font-size:12.5px;line-height:1.55}
+  .evt.bad{background:#e5695e14;border:1px solid #e5695e44;color:#f0b6b0}
+  .evt.ok{background:#4aad8014;border:1px solid #4aad8044;color:#9fd8bd}
+  .evt.info{background:#79c0ff12;border:1px solid #79c0ff33;color:#b5d6f2}
+  .evt b{font-weight:700}
+  .ghost{color:var(--tx3);font-size:12px;padding:8px;line-height:1.6}
+
+  /* 落点表 */
+  table{width:100%;border-collapse:collapse;margin-top:16px;background:var(--panel);
+    border:1px solid var(--hair);border-radius:12px;overflow:hidden;font-size:13px}
+  th{background:#161a24;color:var(--tx2);font-weight:600;text-align:left;
+    padding:10px 14px;font-size:12px;letter-spacing:.5px}
+  td{padding:11px 14px;border-top:1px solid var(--hair);vertical-align:top;color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600;white-space:nowrap}
+  td code{font-family:var(--mono);font-size:12px;color:var(--blue);background:#79c0ff12;
+    border-radius:4px;padding:1px 5px}
+  .note{margin-top:14px;color:var(--tx3);font-size:12.5px}
+  .note b{color:var(--tx2)}
+
+  footer{margin-top:48px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>上下文卫生改造 · 前后逻辑流程</h1>
+  <div class="sub">工具结果统一截断 + 循环中段水位检查 —— 同一个 agent 循环,两种命运</div>
+  <div class="chips">
+    <span class="chip">现状 read 无上限 <b>file.rs:95-119</b></span>
+    <span class="chip">bash 全量收尾 <b>file.rs:605-612</b></span>
+    <span class="chip">结果原样进对话 <b>agent.rs:878</b></span>
+    <span class="chip">压缩只在回合开始 <b>context.rs:74</b></span>
+    <span class="chip">中段无检查 · 流中失败即 Fatal <b>agent.rs:525-529</b></span>
+    <span class="chip">兜底滑窗 <b>context.rs:211</b></span>
+    <span class="chip">刻度失真 chars×2 <b>context.rs:64</b></span>
+  </div>
+  <div class="nav">
+    <a href="#legend">图例</a><a href="#flows">前后流程图</a><a href="#sim">逐轮模拟</a><a href="#plan">落点与工时</a>
+  </div>
+
+  <!-- ============ 图例 ============ -->
+  <section id="legend">
+    <h2>四个元素 <span class="tag">隐喻 → 机制</span></h2>
+    <p class="desc">上下文是<b>一只容量有限的桶</b>;工具结果是大水管;截断层是阀门;水位检查是每轮看一眼刻度。</p>
+    <div class="legend">
+      <div class="lg"><div class="ic bucket"></div><div class="t">水桶 = 上下文窗口</div><div class="d">演示预算 60k token(实际按模型派生),超过即 API 拒绝,整轮 Fatal</div></div>
+      <div class="lg"><div class="ic pipe"></div><div class="t">水管 = 工具结果</div><div class="d">read / bash / grep 的返回值,当前不设防,一次大日志即可灌半桶</div></div>
+      <div class="lg"><div class="ic valve"></div><div class="t">阀门 = 统一截断层</div><div class="d">所有结果进对话前过同一道闸:超限掐尾 +「省略 N 行」+ offset 提示,掐默认不掐能力</div></div>
+      <div class="lg"><div class="ic gauge"></div><div class="t">刻度 = 水位检查</div><div class="d">每轮工具后用 API 真实 usage 看水位,过触发线(70%)就地压缩,不等溢出</div></div>
+    </div>
+  </section>
+
+  <!-- ============ 前后流程图 ============ -->
+  <section id="flows">
+    <h2>改造前后流程图 <span class="tag">同一循环 · 两种命运</span></h2>
+    <p class="desc">左图红标处就是病灶:水管无阀门、整轮只有开班时看一次水位、出事后两条死路。右图只加两件东西——<b>阀门</b>和<b>每轮一次的水位检查</b>,复用已有压缩机器。</p>
+    <div class="flows">
+
+      <!-- 改造前 -->
+      <div class="flowcard before">
+        <div class="fc-head"><span class="fc-title">改造前 · 现状</span><span class="fc-badge">两条死路</span></div>
+        <svg viewBox="0 0 560 668" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif">
+          <defs>
+            <marker id="ab" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#8f97ae"/>
+            </marker>
+            <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#e5695e"/>
+            </marker>
+          </defs>
+          <!-- 节点 1 -->
+          <rect x="40" y="14" width="480" height="52" rx="9" fill="#12151c" stroke="rgba(255,255,255,.14)"/>
+          <text x="280" y="36" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">用户消息 · 开始回合</text>
+          <text x="280" y="55" text-anchor="middle" fill="#4f566b" font-size="11">此时是全回合唯一一次看水位的机会</text>
+          <line x1="280" y1="66" x2="280" y2="92" stroke="#8f97ae" marker-end="url(#ab)"/>
+          <!-- 节点 2 -->
+          <rect x="40" y="94" width="480" height="52" rx="9" fill="#12151c" stroke="rgba(255,255,255,.14)"/>
+          <text x="280" y="116" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">回合开始 · 压缩一次(如有必要)</text>
+          <text x="280" y="135" text-anchor="middle" fill="#4f566b" font-size="11">context.rs:74 — 之后整回合再无人检查</text>
+          <line x1="280" y1="146" x2="280" y2="172" stroke="#8f97ae" marker-end="url(#ab)"/>
+          <!-- 节点 3 -->
+          <rect x="40" y="174" width="480" height="46" rx="9" fill="#12151c" stroke="rgba(255,255,255,.14)"/>
+          <text x="280" y="202" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">调用模型(全量历史 + 全部工具结果)</text>
+          <line x1="280" y1="220" x2="280" y2="246" stroke="#8f97ae" marker-end="url(#ab)"/>
+          <!-- 节点 4 -->
+          <rect x="40" y="248" width="480" height="56" rx="9" fill="#1a1512" stroke="#d8b26a66"/>
+          <text x="280" y="271" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">工具执行:read 全文件 / bash 全量输出</text>
+          <text x="280" y="292" text-anchor="middle" fill="#d8b26a" font-size="11">file.rs:95-119 无上限 · file.rs:605-612 read_to_end — 水管无阀门</text>
+          <line x1="280" y1="304" x2="280" y2="330" stroke="#8f97ae" marker-end="url(#ab)"/>
+          <!-- 节点 5 -->
+          <rect x="40" y="332" width="480" height="52" rx="9" fill="#1a1215" stroke="#e5695e66"/>
+          <text x="280" y="354" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">结果原样 push 进 messages</text>
+          <text x="280" y="373" text-anchor="middle" fill="#e5695e" font-size="11">agent.rs:878 — 没有统一截断关卡,大小随工具心情</text>
+          <!-- 回环箭头 -->
+          <path d="M 520 358 C 548 358 548 197 522 197" fill="none" stroke="#8f97ae" stroke-dasharray="5 4" marker-end="url(#ab)"/>
+          <text x="546" y="282" text-anchor="middle" fill="#d8b26a" font-size="11" transform="rotate(90 546 282)">循环 N 轮 · 中段零检查</text>
+          <line x1="280" y1="384" x2="280" y2="418" stroke="#e5695e" marker-end="url(#ar)"/>
+          <text x="290" y="406" fill="#e5695e" font-size="11">某轮工具结果偏大 → 累计逼近/越过 60k</text>
+          <!-- 结局 A -->
+          <rect x="40" y="420" width="480" height="76" rx="9" fill="#1a1215" stroke="#e5695e88"/>
+          <text x="280" y="444" text-anchor="middle" fill="#e5695e" font-size="14" font-weight="600">死路 A:下一次模型调用超窗 → API 拒绝 → Fatal</text>
+          <text x="280" y="465" text-anchor="middle" fill="#c98880" font-size="11.5">agent.rs:525-529 流中失败不重试 · 落盘只在 finish</text>
+          <text x="280" y="484" text-anchor="middle" fill="#c98880" font-size="11.5">已跑完的前几轮工具结果全部丢弃,任务原地蒸发</text>
+          <line x1="280" y1="496" x2="280" y2="530" stroke="#8f97ae" stroke-dasharray="4 4"/>
+          <text x="290" y="519" fill="#4f566b" font-size="11">若侥幸未爆窗,则走另一条慢性死路</text>
+          <!-- 结局 B -->
+          <rect x="40" y="532" width="480" height="72" rx="9" fill="#1a1512" stroke="#d8b26a66"/>
+          <text x="280" y="556" text-anchor="middle" fill="#d8b26a" font-size="14" font-weight="600">死路 B:兜底滑窗 · 事后猛砍历史</text>
+          <text x="280" y="577" text-anchor="middle" fill="#b09a6d" font-size="11.5">context.rs:211 — 不是提前从容压缩,而是溢出边缘粗暴倒掉半桶水</text>
+          <text x="280" y="594" text-anchor="middle" fill="#b09a6d" font-size="11.5">模型失去早期上下文,任务质量骤降</text>
+          <!-- 底注 -->
+          <text x="280" y="640" text-anchor="middle" fill="#4f566b" font-size="11.5">阀门缺失 × 水位失察 × 失败即弃 = 长任务结构性翻车</text>
+        </svg>
+        <div class="svgnote">红 = 结构性风险点 · 黄 = 高危依赖 · 灰虚线 = 循环回边</div>
+      </div>
+
+      <!-- 改造后 -->
+      <div class="flowcard after">
+        <div class="fc-head"><span class="fc-title">改造后 · 目标</span><span class="fc-badge">无死路</span></div>
+        <svg viewBox="0 0 560 668" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif">
+          <defs>
+            <marker id="nb" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#8f97ae"/>
+            </marker>
+            <marker id="ng" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#4aad80"/>
+            </marker>
+          </defs>
+          <!-- 节点 1 -->
+          <rect x="40" y="14" width="480" height="50" rx="9" fill="#12151c" stroke="rgba(255,255,255,.14)"/>
+          <text x="280" y="45" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">用户消息 · 开始回合</text>
+          <line x1="280" y1="64" x2="280" y2="92" stroke="#8f97ae" marker-end="url(#nb)"/>
+          <!-- 节点 2 -->
+          <rect x="40" y="94" width="480" height="46" rx="9" fill="#12151c" stroke="rgba(255,255,255,.14)"/>
+          <text x="280" y="122" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">调用模型(全量历史 + 已帽化的工具结果)</text>
+          <line x1="280" y1="140" x2="280" y2="168" stroke="#8f97ae" marker-end="url(#nb)"/>
+          <!-- 节点 3 -->
+          <rect x="40" y="170" width="480" height="46" rx="9" fill="#12151c" stroke="rgba(255,255,255,.14)"/>
+          <text x="280" y="198" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">工具执行(read / bash / grep …)</text>
+          <line x1="280" y1="216" x2="280" y2="244" stroke="#8f97ae" marker-end="url(#nb)"/>
+          <!-- 节点 4 阀门 -->
+          <rect x="40" y="246" width="480" height="60" rx="9" fill="#0f1a15" stroke="#4aad8077"/>
+          <text x="280" y="270" text-anchor="middle" fill="#4aad80" font-size="14" font-weight="600">统一截断层 · 阀门(新增)</text>
+          <text x="280" y="292" text-anchor="middle" fill="#9fd8bd" font-size="11.5">超限掐尾 +「此处省略 N 行」+ 提示带 offset/limit 再读 — 掐默认不掐能力</text>
+          <line x1="280" y1="306" x2="280" y2="332" stroke="#8f97ae" marker-end="url(#nb)"/>
+          <!-- 节点 5 -->
+          <rect x="40" y="334" width="480" height="46" rx="9" fill="#12151c" stroke="rgba(255,255,255,.14)"/>
+          <text x="280" y="362" text-anchor="middle" fill="#e4e9f2" font-size="14" font-weight="600">结果(已帽化)push 进 messages</text>
+          <line x1="280" y1="380" x2="280" y2="408" stroke="#8f97ae" marker-end="url(#nb)"/>
+          <!-- 节点 6 菱形 水位检查 -->
+          <polygon points="280,410 470,466 280,522 90,466" fill="#0f1a15" stroke="#4aad8077"/>
+          <text x="280" y="458" text-anchor="middle" fill="#4aad80" font-size="14" font-weight="600">水位检查(新增 · 每轮一次)</text>
+          <text x="280" y="480" text-anchor="middle" fill="#9fd8bd" font-size="11.5">用 API 真实 usage(替代 chars×2)对比触发线 70%</text>
+          <!-- 否 → 回模型 -->
+          <path d="M 90 466 C 30 466 30 117 36 117" fill="none" stroke="#8f97ae" marker-end="url(#nb)"/>
+          <text x="52" y="450" fill="#8f97ae" font-size="11">未超线 → 回到模型继续</text>
+          <!-- 是 → 压缩 -->
+          <line x1="470" y1="466" x2="510" y2="466" stroke="#4aad80" marker-end="url(#ng)"/>
+          <!-- 压缩节点 -->
+          <rect x="350" y="540" width="230" height="66" rx="9" fill="#0f1a15" stroke="#4aad8077"/>
+          <text x="465" y="566" text-anchor="middle" fill="#4aad80" font-size="13.5" font-weight="600">就地压缩(复用现有机器)</text>
+          <text x="465" y="588" text-anchor="middle" fill="#9fd8bd" font-size="11">旧工具结果拧成摘要,水位回落,继续</text>
+          <path d="M 465 540 C 465 505 448 488 420 472" fill="none" stroke="#4aad80" stroke-dasharray="5 4" marker-end="url(#ng)"/>
+          <path d="M 280 522 L 280 540" fill="none" stroke="#4aad80" marker-end="url(#ng)"/>
+          <text x="288" y="536" fill="#4aad80" font-size="11">超线 → 先压缩再继续</text>
+          <!-- 收尾 -->
+          <line x1="280" y1="522" x2="280" y2="600" stroke="#8f97ae" stroke-dasharray="0"/>
+          <rect x="140" y="600" width="280" height="44" rx="9" fill="#0f1a15" stroke="#4aad8077"/>
+          <text x="280" y="627" text-anchor="middle" fill="#9fd8bd" font-size="13.5" font-weight="600">正常收尾 · 产出完整落盘</text>
+          <text x="280" y="662" text-anchor="middle" fill="#4f566b" font-size="11.5">阀门 + 水位线 = 长任务从「赌命」变「巡检」</text>
+        </svg>
+        <div class="svgnote">绿 = 新增两件套 · 其余骨架零改动(循环/工具/压缩机器全部复用)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 逐轮模拟 ============ -->
+  <section id="sim">
+    <h2>同一任务的逐轮模拟 <span class="tag">数字互相咬合</span></h2>
+    <p class="sim-task">任务:「重构该模块并跑测试」— 预计 10 轮工具。基础占用 <b>8k</b>(system + 对话),窗口 <b>60k</b>,触发线 <b>42k(70%)</b>。
+    改造前每轮工具结果均值 <b>+12k</b>(无阀门);改造后每轮被截断帽化 <b>+5k</b>。点「单步」逐轮看两条命运。</p>
+    <div class="sim">
+      <div class="sim-ctl">
+        <button class="btn primary" id="btnNext">单步 ▸</button>
+        <button class="btn" id="btnAuto">自动播放</button>
+        <button class="btn" id="btnReset">重置</button>
+        <span class="round-ind">轮次 <b id="roundNum">0</b> / 10</span>
+      </div>
+      <div class="panels">
+        <div class="p before">
+          <div class="p-head"><span class="p-title">改造前 · 无阀门无巡检</span><span class="p-cur">水位 <b id="bCur">8k</b> / 60k</span></div>
+          <div class="gauge">
+            <div class="fill" id="bFill" style="width:11.4%"></div>
+            <div class="tick line42" style="left:60%"><i>触发线42k</i></div>
+            <div class="tick line60" style="left:85.7%"><i>窗口60k</i></div>
+          </div>
+          <div class="rows" id="bRows"></div>
+        </div>
+        <div class="p after">
+          <div class="p-head"><span class="p-title">改造后 · 阀门 + 水位线</span><span class="p-cur">水位 <b id="aCur">8k</b> / 60k</span></div>
+          <div class="gauge">
+            <div class="fill" id="aFill" style="width:11.4%"></div>
+            <div class="tick line42" style="left:60%"><i>触发线42k</i></div>
+            <div class="tick line60" style="left:85.7%"><i>窗口60k</i></div>
+          </div>
+          <div class="rows" id="aRows"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 落点 ============ -->
+  <section id="plan">
+    <h2>落点与工时 <span class="tag">证据行号 → 做法</span></h2>
+    <table>
+      <tr><th>改动点</th><th>现状证据</th><th>做法</th><th>量级</th></tr>
+      <tr><td>统一截断层</td><td><code>agent.rs:878</code> 结果原样 push;<code>file.rs:95-119</code> read 无上限;<code>file.rs:605-612</code> bash 全量</td>
+        <td>单一截断函数(字符帽 + token 帽双阈),所有工具出口统一过闸;尾部附「省略 N 行 + offset/limit 再读」提示</td><td>约半天</td></tr>
+      <tr><td>循环水位检查</td><td><code>context.rs:74</code> 压缩只在回合开始;循环中段零检查</td>
+        <td>循环体每轮末取 API 真实 usage,≥触发线(70~80%)就地调用现有压缩(context.rs 机器复用)</td><td>约 2 小时</td></tr>
+      <tr><td>水位刻度校准</td><td><code>context.rs:64</code> chars×2 估算,英文/代码高估 3-4×</td>
+        <td>刻度改用 API usage;chars×2 降级为首轮前估算兜底(现有上轮 prompt_tokens 兜底已具备)</td><td>约 1 小时</td></tr>
+      <tr><td>不在本项范围</td><td><code>agent.rs:525-529</code> Fatal 不重试;<code>file.rs:441</code> grep 单匹配;<code>agent.rs:829-839</code> 并行批无 select</td>
+        <td>属 P2(健壮性组)另行处理,本项不顺带改</td><td>—</td></tr>
+    </table>
+    <p class="note"><b>验收判据</b>:构造「大文件读取 + 长构建日志」任务各跑一遍——改造前必然死路 A 或触发滑窗;改造后同任务全程水位 ≤ 触发线附近、压缩事件可见、正常收尾产出完整。图中数字为演示量级(真实大文件可远超 12k/轮),机制与比例不失真。</p>
+  </section>
+
+  <footer>Nanuk harness P0 · 上下文卫生两件套 · 前后逻辑对照 — 依据 12-13 harness 弱项审计(file:line 实证)绘制 · 静态单文件 · 2026-12-13</footer>
+</div>
+
+<script>
+(function(){
+  var BASE = 8, WIN = 60, LINE = 42, SCALE = 70;
+
+  var before = [
+    {tool:'read 大文件', add:12, note:'无上限,整文件进对话'},
+    {tool:'bash 构建日志', add:12, note:'read_to_end 全量收取'},
+    {tool:'read 源码', add:12, note:'又一个无帽水管'},
+    {tool:'bash 测试输出', add:12, note:'累计 56k,已贴窗口边缘——但没人看刻度'},
+    {tool:'grep + read', add:12, fatal:true, note:'累计 68k > 60k:下一次模型调用携带超窗载荷 → API 拒绝 → Fatal'}
+  ];
+
+  var after = [
+    {tool:'read 大文件', add:5, cap:true, note:'截断:前 N 行 + 「省略 X 行,可带 offset 再读」'},
+    {tool:'bash 构建日志', add:5, cap:true, note:'截断:头部 + 尾部各留一段,中段省略'},
+    {tool:'read 源码', add:5, note:'正常帽化'},
+    {tool:'bash 测试输出', add:5, cap:true, note:'正常帽化'},
+    {tool:'grep + read', add:5, note:'正常帽化'},
+    {tool:'edit 修改', add:5, note:'正常帽化'},
+    {tool:'bash 复验', add:5, cap:true, note:'累计 43k ≥ 触发线 42k——下一轮前会被巡检逮住'},
+    {tool:'水位检查', add:5, compact:{from:43, to:16}, note:'巡检触发:就地压缩,旧工具结果拧成摘要 43k→16k,再执行本轮'},
+    {tool:'edit 修改', add:5, note:'压缩后继续,水位健康'},
+    {tool:'bash 复验', add:5, done:true, note:'正常收尾,产出完整落盘'}
+  ];
+
+  function cum(list){
+    var c = BASE, out = [];
+    for(var i=0;i<list.length;i++){
+      var r = list[i];
+      if(r.compact){ out.push({round:r, start:r.compact.from, end:r.compact.to + r.add}); continue; }
+      out.push({round:r, start:c, end:c + r.add});
+      c = c + r.add;
+    }
+    return out;
+  }
+  // 修正: after r8 压缩轮的 start 用 43,后续轮从压缩后水位续算
+  function cumAfter(list){
+    var c = BASE, out = [];
+    for(var i=0;i<list.length;i++){
+      var r = list[i];
+      if(r.compact){
+        out.push({round:r, start:r.compact.from, end:r.compact.to + r.add});
+        c = r.compact.to + r.add;
+      }else{
+        out.push({round:r, start:c, end:c + r.add});
+        c = c + r.add;
+      }
+    }
+    return out;
+  }
+
+  var B = cum(before), A = cumAfter(after);
+  var TOTAL = 10;
+
+  var bRows = document.getElementById('bRows'),
+      aRows = document.getElementById('aRows'),
+      bFill = document.getElementById('bFill'),
+      aFill = document.getElementById('aFill'),
+      bCur = document.getElementById('bCur'),
+      aCur = document.getElementById('aCur'),
+      roundNum = document.getElementById('roundNum'),
+      btnNext = document.getElementById('btnNext'),
+      btnAuto = document.getElementById('btnAuto'),
+      btnReset = document.getElementById('btnReset');
+
+  var step = 0, timer = null;
+
+  function pct(v){ return Math.min(v / SCALE * 100, 100); }
+  function setGauge(fill, cur, v){
+    fill.style.width = pct(v) + '%';
+    fill.className = 'fill' + (v > LINE ? ' hot' : '');
+    cur.textContent = v + 'k';
+  }
+
+  function rowHTML(o, i, state){
+    var cls = state === 'cur' ? 'row cur' : 'row past';
+    var label = o.round.tool + '(+' + o.round.add + 'k)';
+    var extra = '';
+    if(o.round.compact) label = '压缩 ' + o.round.compact.from + 'k→' + o.round.compact.to + 'k,本轮 +5k';
+    if(o.round.cap) label += ' · 截断';
+    return '<div class="' + cls + '"><span class="rn">R' + (i+1) + '</span><span>' + label +
+           '</span><span class="add">' + o.end + 'k</span></div>';
+  }
+
+  function render(){
+    roundNum.textContent = step;
+    // BEFORE
+    var bh = '', bEnd = BASE, bState = 'alive';
+    for(var i=0;i<B.length;i++){
+      if(i < step){
+        bh += rowHTML(B[i], i, 'past');
+        bEnd = B[i].end;
+        if(B[i].round.fatal) bState = 'dead';
+      }else if(i === step && bState === 'alive'){
+        bh += rowHTML(B[i], i, 'cur');
+        bEnd = B[i].end;
+        break;
+      }else{ break; }
+    }
+    if(bState === 'dead'){
+      bh += '<div class="evt bad"><b>R5 Fatal:</b>下一次模型调用携带 68k &gt; 60k 窗口 → API 拒绝 → 整轮终止,' +
+            '前 4 轮产出全部丢弃(落盘只在 finish)。剩余 5 轮不再执行。</div>';
+      setGauge(bFill, bCur, 68);
+      bFill.style.width = pct(68) + '%';
+    }else{
+      if(bEnd > LINE && step > 0 && step <= B.length){
+        bh += '<div class="evt info">水位 <b>' + bEnd + 'k</b>' + (bEnd >= WIN ? ' 已越窗' : ' 逼近窗口——但整回合再无人看刻度') + '</div>';
+      }
+      setGauge(bFill, bCur, bEnd);
+    }
+    bRows.innerHTML = bh;
+
+    // AFTER
+    var ah = '', aEnd = BASE, aDone = false, aCompacted = false;
+    for(var j=0;j<A.length && j < step;j++){
+      ah += rowHTML(A[j], j, 'past');
+      aEnd = A[j].end;
+      if(A[j].round.compact) aCompacted = true;
+      if(A[j].round.done) aDone = true;
+    }
+    if(step < A.length && !aDone){
+      ah += rowHTML(A[step], step, 'cur');
+      aEnd = A[step].end;
+      if(A[step].round.compact){
+        ah += '<div class="evt ok"><b>巡检触发:</b>水位 ' + A[step].round.compact.from + 'k ≥ 触发线 42k → 就地压缩至 ' +
+              A[step].round.compact.to + 'k(复用现有压缩机器),再执行本轮 → ' + aEnd + 'k</div>';
+      }
+    }
+    if(aDone){
+      ah += '<div class="evt ok"><b>正常收尾:</b>10 轮全部完成,产出完整落盘;全程峰值 43k,压缩 1 次,水位始终受控。</div>';
+      setGauge(aFill, aCur, aEnd);
+    }else{
+      if(aCompacted){
+        ah += '<div class="evt ok" style="opacity:.75">已发生过 1 次就地压缩——这就是「巡检」vs「赌命」的区别</div>';
+      }
+      setGauge(aFill, aCur, aEnd);
+    }
+    aRows.innerHTML = ah;
+
+    btnNext.disabled = step >= TOTAL;
+    if(step >= TOTAL && timer){ clearInterval(timer); timer = null; btnAuto.textContent = '自动播放'; }
+  }
+
+  function next(){
+    if(step < TOTAL){ step++; render(); }
+  }
+  btnNext.addEventListener('click', function(){ if(timer){ clearInterval(timer); timer=null; btnAuto.textContent='自动播放'; } next(); });
+  btnAuto.addEventListener('click', function(){
+    if(timer){ clearInterval(timer); timer = null; btnAuto.textContent = '自动播放'; return; }
+    btnAuto.textContent = '暂停';
+    timer = setInterval(next, 1100);
+    if(step >= TOTAL){ step = 0; render(); }
+  });
+  btnReset.addEventListener('click', function(){
+    if(timer){ clearInterval(timer); timer=null; btnAuto.textContent='自动播放'; }
+    step = 0; render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

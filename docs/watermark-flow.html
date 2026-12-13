@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>水位检查(阶段2)· 方案流程图</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:'JetBrains Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:14px;line-height:1.65;padding:32px 20px 56px}
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:22px}
+  .sub{color:var(--tx2);margin-top:5px}
+  .one{margin-top:14px;background:var(--panel);border:1px solid var(--hair);border-radius:10px;
+    padding:14px 18px;font-size:15px}
+  .one b{color:var(--ok)}
+  section{margin-top:34px}
+  h2{font-size:17px;margin-bottom:8px}
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:16px}
+
+  .ctl{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  .btn{border:1px solid rgba(255,255,255,.16);background:#1a1e28;color:var(--tx);
+    border-radius:8px;padding:6px 15px;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn:hover{border-color:#4aad8066}
+  .btn.primary{background:#4aad8026;border-color:#4aad8066;color:var(--ok);font-weight:600}
+  .stepno{font-size:13px;color:var(--tx2)}
+  .stepno b{color:var(--tx)}
+  .narr{margin-top:10px;background:#0f1a15;border:1px solid #4aad8033;border-radius:8px;
+    padding:10px 14px;color:#cfe8db;font-size:13.5px;min-height:42px}
+
+  svg{width:100%;height:auto;display:block}
+  .flowcls g{opacity:1;transition:opacity .35s}
+  .flowcls.walk g{opacity:.22}
+  .flowcls.walk g.lit{opacity:1}
+
+  table{width:100%;border-collapse:collapse;margin-top:12px;background:var(--panel);
+    border:1px solid var(--hair);border-radius:12px;overflow:hidden;font-size:13px}
+  th{background:#161a24;color:var(--tx2);font-weight:600;text-align:left;padding:9px 13px;font-size:12px}
+  td{padding:10px 13px;border-top:1px solid var(--hair);vertical-align:top;color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600;white-space:nowrap}
+  td code{font-family:var(--mono);font-size:12px;color:var(--blue);background:#79c0ff12;border-radius:4px;padding:1px 5px}
+  .card{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:13px 16px;margin-top:12px}
+  .card b{color:var(--tx)}
+  .card .d{color:var(--tx2);font-size:13px;margin-top:4px}
+  .warn-card{border-left:3px solid var(--warn)}
+  footer{margin-top:44px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>水位检查(阶段 2)· 方案流程图</h1>
+  <div class="sub">图 A 答「什么时候压缩」· 图 B 答「怎么压缩」· 待批准 · 源码未动</div>
+  <div class="one">一句话:<b>每轮工具跑完、下一次模型调用之前,拿本轮真实 token 读数和触发线比一下(预算 64,000 × 70% = 44,800):超线就压缩本轮旧工具结果,没超就静静进下一轮。</b></div>
+
+  <section>
+    <h2>改动点(全部带源码锚点)</h2>
+    <table>
+      <tr><th>#</th><th>位置</th><th>内容</th></tr>
+      <tr><td>1</td><td><code>config.rs</code></td><td>+2 字段:<code>contextWatermarkEnabled</code>(默认 true,布尔开关/AB 开关)、<code>contextWatermarkPercent</code>(默认 70,钳 10~90)</td></tr>
+      <tr><td>2</td><td><code>agent.rs:451</code></td><td>UsageAccumulator 旁记录 <code>last_prompt_tokens</code>——每轮模型响应自带真实 usage,不再靠 chars×2 估算</td></tr>
+      <tr><td>3</td><td><code>agent.rs:901</code></td><td>工具批结束、<code>iteration += 1</code> 之前插入水位检查(一个 if + 一个分支)</td></tr>
+      <tr><td>4</td><td><code>agent.rs</code> 新函数</td><td><code>condense_turn_tools</code>:一次摘要调用,把本轮旧工具消息内容替换为要点摘要——<b>消息骨架保留,tool_calls↔tool 配对不破,API 协议不炸</b></td></tr>
+      <tr><td>5</td><td><code>context.rs:170</code></td><td>复用既有 COMPRESS 帧发射器——触发时输入框显示「压缩中」,前端零改动</td></tr>
+      <tr><td>6</td><td><code>service/chat.rs</code></td><td>两处 <code>set_watermark(enabled, percent)</code> 接线(仿 set_tool_caps,ensure_agent + switch_model)</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>图 A · 什么时候压缩(点「走查」逐步看)</h2>
+    <div class="panel">
+      <svg id="flow" class="flowcls" viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif">
+        <defs>
+          <marker id="m" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8f97ae"/></marker>
+          <marker id="mg" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4aad80"/></marker>
+        </defs>
+
+        <g id="g-n1">
+          <rect x="360" y="14" width="280" height="46" rx="9" fill="#12151c" stroke="rgba(255,255,255,.16)"/>
+          <text x="500" y="34" text-anchor="middle" fill="#e4e9f2" font-size="13.5" font-weight="600">调用模型(全量历史 + 已帽工具结果)</text>
+          <text x="500" y="52" text-anchor="middle" fill="#4f566b" font-size="11">ReAct 循环既有骨架,零改动</text>
+        </g>
+        <line x1="500" y1="60" x2="500" y2="82" stroke="#8f97ae" marker-end="url(#m)"/>
+
+        <g id="g-n2">
+          <rect x="360" y="88" width="280" height="50" rx="9" fill="#0d1420" stroke="#79c0ff66"/>
+          <text x="500" y="109" text-anchor="middle" fill="#79c0ff" font-size="13.5" font-weight="600">响应到达:记下本轮真实读数(新增)</text>
+          <text x="500" y="128" text-anchor="middle" fill="#a8c8e8" font-size="11">usage.prompt_tokens,例:38,400(不再估算)</text>
+        </g>
+        <line x1="500" y1="138" x2="500" y2="160" stroke="#8f97ae" marker-end="url(#m)"/>
+
+        <g id="g-d0">
+          <polygon points="500,166 650,222 500,278 350,222" fill="#0d0f15" stroke="rgba(255,255,255,.2)"/>
+          <text x="500" y="218" text-anchor="middle" fill="#e4e9f2" font-size="13.5" font-weight="600">响应里有工具调用吗?</text>
+          <text x="500" y="240" text-anchor="middle" fill="#4f566b" font-size="11">既有分支,零改动</text>
+        </g>
+
+        <path d="M 650 222 L 736 222" fill="none" stroke="#8f97ae" marker-end="url(#m)"/>
+        <text x="684" y="210" fill="#8f97ae" font-size="12" font-weight="600">没有(纯回答)</text>
+        <g id="g-end">
+          <rect x="740" y="196" width="230" height="52" rx="9" fill="#12151c" stroke="rgba(255,255,255,.16)"/>
+          <text x="855" y="218" text-anchor="middle" fill="#e4e9f2" font-size="13.5" font-weight="600">收尾:回答落盘</text>
+          <text x="855" y="238" text-anchor="middle" fill="#4f566b" font-size="11">既有流程,零改动</text>
+        </g>
+
+        <path d="M 500 280 L 500 296" fill="none" stroke="#8f97ae" marker-end="url(#m)"/>
+        <text x="508" y="292" fill="#8f97ae" font-size="12" font-weight="600">有</text>
+        <g id="g-n4">
+          <rect x="360" y="300" width="280" height="52" rx="9" fill="#12151c" stroke="rgba(255,255,255,.16)"/>
+          <text x="500" y="322" text-anchor="middle" fill="#e4e9f2" font-size="13.5" font-weight="600">工具批执行(阶段 1 截断已有)</text>
+          <text x="500" y="342" text-anchor="middle" fill="#4f566b" font-size="11">每次结果 ≤ 2000 行 / 50KB(空间防御,已落地)</text>
+        </g>
+        <line x1="500" y1="352" x2="500" y2="368" stroke="#8f97ae" marker-end="url(#m)"/>
+
+        <g id="g-n5">
+          <rect x="360" y="372" width="280" height="44" rx="9" fill="#12151c" stroke="rgba(255,255,255,.16)"/>
+          <text x="500" y="392" text-anchor="middle" fill="#e4e9f2" font-size="13.5" font-weight="600">结果进对话</text>
+          <text x="500" y="410" text-anchor="middle" fill="#4f566b" font-size="11">观察原文入会话存档;模型侧已帽化</text>
+        </g>
+
+        <!-- 插入点标注带 -->
+        <rect x="60" y="448" width="880" height="150" rx="12" fill="none" stroke="#4aad8055" stroke-dasharray="8 5"/>
+        <text x="76" y="470" fill="#4aad80" font-size="12.5" font-weight="700">新增插入点:每轮工具跑完之后 · 下一次模型调用之前(全库唯一一处)</text>
+
+        <g id="g-d1">
+          <rect x="300" y="486" width="400" height="96" rx="10" fill="#0f1a15" stroke="#4aad8077"/>
+          <text x="500" y="510" text-anchor="middle" fill="#4aad80" font-size="14" font-weight="700">水位检查(每轮一次)</text>
+          <text x="500" y="536" text-anchor="middle" fill="#cfe8db" font-size="12.5">本轮读数 ≥ 触发线吗? 例:38,400 vs 44,800 → 否</text>
+          <text x="500" y="560" text-anchor="middle" fill="#9fd8bd" font-size="11.5">触发线 = 预算 64,000 × 70%(128k 模型预算减半;比例可配)</text>
+        </g>
+
+        <path d="M 300 534 L 30 534 L 30 37 L 356 37" fill="none" stroke="#8f97ae" marker-end="url(#m)"/>
+        <text x="120" y="500" fill="#8f97ae" font-size="12" font-weight="600">否 · 下一轮</text>
+        <text x="120" y="520" fill="#4f566b" font-size="11">(例:38,400 &lt; 44,800;小任务永远走这边)</text>
+
+        <path d="M 700 534 L 736 534" fill="none" stroke="#4aad80" marker-end="url(#mg)"/>
+        <text x="706" y="520" fill="#4aad80" font-size="12" font-weight="700">是 · 压缩</text>
+        <g id="g-gob">
+          <rect x="740" y="506" width="190" height="56" rx="9" fill="#0f1a15" stroke="#4aad8066" stroke-dasharray="6 4"/>
+          <text x="835" y="530" text-anchor="middle" fill="#4aad80" font-size="13" font-weight="700">执行压缩</text>
+          <text x="835" y="550" text-anchor="middle" fill="#9fd8bd" font-size="11">怎么做 → 见下图 B(①~⑥)</text>
+        </g>
+        <path d="M 930 534 L 968 534 L 968 610" fill="none" stroke="#4aad80" stroke-dasharray="6 4"/>
+        <text x="500" y="630" text-anchor="middle" fill="#4f566b" font-size="12">图 A · 什么时候压缩:插入点每轮唯一;读数取真实 usage;触发线 = 预算 × 比例(默认 70%,可配)</text>
+      </svg>
+
+      <div class="ctl">
+        <button class="btn primary" id="btnNext">走查下一步 ▸</button>
+        <button class="btn" id="btnReset">重置</button>
+        <span class="stepno">步骤 <b id="stNum">0</b> / 5</span>
+      </div>
+      <div class="narr" id="narr">点「走查下一步」:主图回答「什么时候压缩」——插入点在每轮工具跑完之后;「怎么压缩」见图 B,每个框左上角有步号。</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>图 B · 怎么压缩(六步子流程,数字入框;例:8 轮任务,读过 6 个文件)</h2>
+    <div class="panel">
+      <svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif">
+        <defs>
+          <marker id="m2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8f97ae"/></marker>
+        </defs>
+        <g>
+          <rect x="330" y="14" width="340" height="50" rx="9" fill="#0f1a15" stroke="#4aad8066"/>
+          <text x="500" y="35" text-anchor="middle" fill="#4aad80" font-size="13.5" font-weight="700">① 发 COMPRESS 帧(给界面,不给模型)</text>
+          <text x="500" y="54" text-anchor="middle" fill="#9fd8bd" font-size="11">输入框显示「压缩中…」——让你知道程序没卡死;复用既有机制,前端零改动</text>
+        </g>
+        <line x1="500" y1="64" x2="500" y2="84" stroke="#8f97ae" marker-end="url(#m2)"/>
+        <g>
+          <rect x="330" y="88" width="340" height="50" rx="9" fill="#12151c" stroke="rgba(255,255,255,.16)"/>
+          <text x="500" y="109" text-anchor="middle" fill="#e4e9f2" font-size="13.5" font-weight="700">② 收集:本轮全部工具结果消息</text>
+          <text x="500" y="128" text-anchor="middle" fill="#4f566b" font-size="11">例:6 条(6 次 read),合计约 30 万字符</text>
+        </g>
+        <line x1="500" y1="138" x2="500" y2="158" stroke="#8f97ae" marker-end="url(#m2)"/>
+        <g>
+          <rect x="330" y="162" width="340" height="56" rx="9" fill="#12151c" stroke="rgba(255,255,255,.16)"/>
+          <text x="500" y="184" text-anchor="middle" fill="#e4e9f2" font-size="13.5" font-weight="700">③ 拼成材料,发一次摘要调用(真模型)</text>
+          <text x="500" y="206" text-anchor="middle" fill="#4f566b" font-size="11">提示词:压缩成要点,数值 / 文件路径 / 报错原文保留</text>
+        </g>
+        <line x1="500" y1="218" x2="500" y2="238" stroke="#8f97ae" marker-end="url(#m2)"/>
+        <g>
+          <rect x="330" y="242" width="340" height="66" rx="9" fill="#0d1420" stroke="#79c0ff66"/>
+          <text x="500" y="266" text-anchor="middle" fill="#79c0ff" font-size="13.5" font-weight="700">④ 得到要点摘要(约 300 字)</text>
+          <text x="500" y="288" text-anchor="middle" fill="#a8c8e8" font-size="11">「config.toml:port=7520;db.sql:3 张表;</text>
+          <text x="500" y="303" text-anchor="middle" fill="#a8c8e8" font-size="11">构建报错:缺 tauri-cli;已改 main.rs 第 12 行」</text>
+        </g>
+        <line x1="500" y1="308" x2="500" y2="328" stroke="#8f97ae" marker-end="url(#m2)"/>
+        <g>
+          <rect x="120" y="332" width="760" height="130" rx="10" fill="#0f1a15" stroke="#4aad8066"/>
+          <text x="500" y="356" text-anchor="middle" fill="#4aad80" font-size="13.5" font-weight="700">⑤ 替换:6 条消息的「壳」一根手指都不动,内容各换成摘要对应行</text>
+          <text x="150" y="382" fill="#e5695e" font-size="12" font-family="Consolas,monospace">替换前:tool: &lt;config.toml 全文 8000 字&gt; · &lt;db.sql 全文 20000 字&gt; · … 6 条 ≈ 30 万字符</text>
+          <text x="150" y="406" fill="#9fd8bd" font-size="12" font-family="Consolas,monospace">替换后:tool: [已压缩] port=7520 · [已压缩] 3 张表 · … 6 条 ≈ 3,000 字符</text>
+          <text x="150" y="434" fill="#4f566b" font-size="11">调用者、调用 id、先后顺序全部原样——模型看到「工具都执行过,结论如下」;存档里仍是全量原文</text>
+        </g>
+        <line x1="500" y1="462" x2="500" y2="482" stroke="#8f97ae" marker-end="url(#m2)"/>
+        <g>
+          <rect x="330" y="486" width="340" height="50" rx="9" fill="#0f1a15" stroke="#4aad8066"/>
+          <text x="500" y="507" text-anchor="middle" fill="#4aad80" font-size="13.5" font-weight="700">⑥ 完成 → 回主图「下一轮」</text>
+          <text x="500" y="526" text-anchor="middle" fill="#9fd8bd" font-size="11">30 万字符 ≈ 3,000;水位已回落,任务继续</text>
+        </g>
+
+        <rect x="740" y="88" width="230" height="130" rx="10" fill="#12151c" stroke="#d8b26a66" stroke-dasharray="6 4"/>
+        <text x="855" y="112" text-anchor="middle" fill="#d8b26a" font-size="12.5" font-weight="700">为什么不直接删旧消息?</text>
+        <text x="855" y="136" text-anchor="middle" fill="#b09a6d" font-size="11">协议硬规矩:每次工具调用</text>
+        <text x="855" y="153" text-anchor="middle" fill="#b09a6d" font-size="11">必须紧跟一条它的结果消息;</text>
+        <text x="855" y="170" text-anchor="middle" fill="#b09a6d" font-size="11">删掉 = 断链 = 下一次请求</text>
+        <text x="855" y="187" text-anchor="middle" fill="#b09a6d" font-size="11">API 直接报错,回合报废。</text>
+        <text x="855" y="207" text-anchor="middle" fill="#c9b183" font-size="11">所以只换内容,不删骨架。</text>
+
+        <text x="500" y="600" text-anchor="middle" fill="#4f566b" font-size="12">图 B · 怎么压缩:六步,只在水位触发时发生;摘要调用计入 usage;被压原文仍在会话存档(界面可查全文)</text>
+      </svg>
+    </div>
+  </section>
+
+  <section>
+    <h2>开关与 AB 判据(沿用既定节奏:单点改动 · 独立开关 · 独立判据)</h2>
+    <table>
+      <tr><th>档</th><th>配置</th><th>判据</th></tr>
+      <tr><td>① 强制触发档</td><td>percent = 10 + 小任务</td><td>压缩必然触发:COMPRESS 帧在场 + 任务完成 + 产物正确 + 消息骨架完整(API 不报错)</td></tr>
+      <tr><td>② 零误伤档</td><td>默认 70 + 小任务</td><td>零触发:逐 token 与关阀臂完全一致</td></tr>
+      <tr><td>③ 自然长回合对照</td><td>默认 70 + 多轮大结果任务</td><td>开阀臂峰值 tokens 显著低于关阀臂,压缩事件 ≥1 次,双侧产物全对</td></tr>
+    </table>
+    <div class="card"><b>AB 脚手架现状:</b><span class="d">审批自动应答、逐格落盘、真实 usage 采集三轮已建好——本轮只加一个「多轮大结果」任务与 COMPRESS 帧断言,验证成本极低。</span></div>
+  </section>
+
+  <section>
+    <h2>诚实口径(风险先说)</h2>
+    <div class="card warn-card"><b>摘要调用有一次额外模型开销:</b><span class="d">仅触发时发生(长回合才有);小任务零成本。摘要调用期间取消令牌同样生效,不阻塞停止。</span></div>
+    <div class="card warn-card"><b>摘要丢细节风险:</b><span class="d">被压缩的工具观察,原文仍全量在会话存档(界面可查),丢的只是「模型后续轮次」里的细节——这正是压缩的取舍本身,与阶段 1「存档留全量」同一口径。</span></div>
+    <div class="card"><b>与阶段 1 的关系:</b><span class="d">截断 = 空间防御(单次 ≤ 2000 行/50KB,AB 实证 -91%);水位 = 时间防御(累计 ≤ 预算 70%)。两层合璧,长回合从「赌命」变「巡检」。</span></div>
+    <div class="card"><b>量级:</b><span class="d">新代码 ≈ 一个 if + 一个 condense 函数 + 2 个 config 字段 + 2 处接线;压缩机器 / COMPRESS 帧 / 取消令牌全部复用。约 2 小时。</span></div>
+  </section>
+
+  <footer>水位检查(阶段 2)方案 · 待批准 · 源码未动 · 锚点:agent.rs:451/901 · context.rs:170 · 2026-12-14</footer>
+</div>
+
+<script>
+(function(){
+  var steps = [
+    {n:'模型调用,响应自带真实读数(例 38,400 tokens)——水位用的就是这个数,不再靠 chars×2 估算。', g:['g-n1','g-n2']},
+    {n:'没有工具调用(纯回答)→ 直接收尾落盘,小任务大多走这条道,全程碰不到压缩。', g:['g-d0','g-end']},
+    {n:'有工具调用 → 执行批。阶段 1 的截断已把每次结果帽在 2000 行/50KB,结果进对话(存档留全量)。', g:['g-d0','g-n4','g-n5']},
+    {n:'水位检查:本轮读数 38,400 < 触发线 44,800 → 否,直接下一轮。小任务永远走这边,零打扰。', g:['g-d1']},
+    {n:'若某轮读数冲到 52,000 ≥ 44,800 → 是,进入压缩子流程——怎么做按图 B 的 ①~⑥ 执行,压完水位回落,回到模型继续干活。', g:['g-d1','g-gob']}
+  ];
+  var idx = -1;
+  var flow = document.getElementById('flow'),
+      narr = document.getElementById('narr'),
+      stNum = document.getElementById('stNum'),
+      btnNext = document.getElementById('btnNext'),
+      btnReset = document.getElementById('btnReset');
+  function apply(){
+    var all = flow.querySelectorAll('g');
+    for(var i=0;i<all.length;i++) all[i].classList.remove('lit');
+    if(idx < 0){
+      flow.classList.remove('walk');
+      stNum.textContent = '0';
+      narr.textContent = '点「走查下一步」:主图回答「什么时候压缩」——插入点在每轮工具跑完之后;「怎么压缩」见图 B,每个框左上角有步号。';
+      return;
+    }
+    var s = steps[idx];
+    stNum.textContent = String(idx+1);
+    narr.textContent = s.n;
+    if(s.g.length === 0){
+      flow.classList.remove('walk');
+      return;
+    }
+    flow.classList.add('walk');
+    for(var j=0;j<s.g.length;j++){
+      var el = document.getElementById(s.g[j]);
+      if(el) el.classList.add('lit');
+    }
+  }
+  btnNext.addEventListener('click', function(){
+    idx = idx >= steps.length-1 ? 0 : idx+1;
+    apply();
+  });
+  btnReset.addEventListener('click', function(){ idx = -1; apply(); });
+  apply();
+})();
+</script>
+</body>
+</html>

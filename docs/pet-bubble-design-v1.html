@@ -194,7 +194,7 @@
 
   <div class="tail">
     <h2>落地口径（与原型 pet-prototype-v2.html 同构）</h2>
-    <p><b>窗口</b>：pet 窗宽 360px；高度随任务数自适应（基础约 240px，每任务气泡 +72px，上限 3 任务）。可拖动（grab/move/release 三段式）、位置记忆 ~/.nanook/pet-pos.json。</p>
+    <p><b>窗口</b>：pet 窗宽 360px；高度随任务数自适应（基础约 240px，每任务气泡 +72px，上限 3 任务）。可拖动（grab/move/release 三段式）、位置记忆 ~/.nanuk/pet-pos.json。</p>
     <p><b>数据两步走</b>：第一步左区显示当前任务标题（现 /api/chat/busy 即可）；第二步真·实时消息需 /api/chat/live 端点按任务数组返回 {title, answerTail, steps}——气泡结构已按实时消息做好，数据先以标题占位。</p>
     <p><b>交互</b>：✕ 停止钮只停本卡任务（POST /api/chat/stop 指定 sessionId）→ 本卡绿勾 2s 隐去；双击卡隐藏全部气泡；全部结束整列收起。</p>
     <div class="cta">拍板即落：回复 <code>应用</code>（第一步：标题占位版）或 <code>应用 + live</code>（两步全量），含窗口尺寸改造与实机回归。</div>

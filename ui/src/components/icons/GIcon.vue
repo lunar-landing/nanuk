@@ -30,6 +30,7 @@ const paths: Record<string, string> = {
   terminal: '<path d="M5.5 7.5 10 12l-4.5 4.5M12.5 16.5H18"/>',
   // ── 导航与视图 ──
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M15.8 15.8 20.5 20.5"/>',
+  'chart-line': '<path d="M3.5 3.5v15a2 2 0 0 0 2 2h15"/><path d="M7 15.5l3.5-4.5 3.5 3 4.5-6"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 15-6.706L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.706L3 16"/><path d="M3 21v-5h5"/>',
   panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
   list: '<path d="M9 6.5h10.5M9 12h10.5M9 17.5h10.5M5 6.5h.01M5 12h.01M5 17.5h.01"/>',

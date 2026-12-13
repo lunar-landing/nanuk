@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nanook 全产品原型 · v0.3.0</title>
+<title>Nanuk 全产品原型 · v0.3.0</title>
 <style>
 /* ═══════════ 设计 token（与实机 ui/src/styles/index.css 同源，夜=现行值 / 日=石墨档） ═══════════ */
 :root{
@@ -388,7 +388,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 
 <div class="shell">
 <nav class="proto">
-  <div class="proto-brand">Nanook 全产品原型</div>
+  <div class="proto-brand">Nanuk 全产品原型</div>
   <div class="proto-ver">v0.3.0 · 单文件 · 零依赖</div>
   <button class="theme-toggle" onclick="document.body.classList.toggle('light-theme')">
     <svg class="ic"><use href="#i-moon"/></svg><span>切换 日间 / 夜间</span>
@@ -416,7 +416,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 
 <main class="proto-main">
 <header class="hero">
-  <h1>Nanook 全产品原型</h1>
+  <h1>Nanuk 全产品原型</h1>
   <div class="sub">本地 AI 编码助手 · Tauri 桌面壳 + serve 常驻服务 · 本原型与实机共用同一套设计 token，右上角切换日/夜主题全画板联动</div>
   <div class="statrow">
     <span class="stat"><b>14</b> 块画板</span>
@@ -474,7 +474,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s1">
   <div class="board-head"><h2>主界面 · 欢迎态</h2><span class="board-tag">入口：会话列表为空 / 新建草稿未发首条 · 迷你统计条常驻</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk</span></div>
     <div class="screen">
       <aside class="sb">
         <div class="sb-head"><span class="sb-title">会话</span><div class="sb-acts">
@@ -496,11 +496,11 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
       </aside>
       <div class="welcome">
         <div class="w-logo"><svg class="ic"><use href="#i-bolt"/></svg></div>
-        <div class="w-title">Nanook</div>
+        <div class="w-title">Nanuk</div>
         <div style="color:var(--text-secondary);font-size:12.5px">本地 AI 编码助手 · 工作区内的每一次改动都可审查</div>
         <div class="w-stats"><span>今日 <b>12.4k</b> tokens</span><span><b>3</b> 个会话</span><span>上下文 <b>0%</b></span></div>
         <div class="w-input"><div class="input-wrap">
-          <textarea class="ta" rows="1" placeholder="向 Nanook 提问，或描述你想写的代码…"></textarea>
+          <textarea class="ta" rows="1" placeholder="向 Nanuk 提问，或描述你想写的代码…"></textarea>
           <div class="tools-row">
             <span class="sandbox"><svg class="ic"><use href="#i-folder-plus"/></svg>沙箱</span>
             <button class="tool-ib"><svg class="ic"><use href="#i-clip"/></svg></button>
@@ -521,7 +521,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s2">
   <div class="board-head"><h2>对话 · 气泡视图</h2><span class="board-tag">用户=右对齐气泡 · AI=平铺排版 · 思考可折叠 · 工具胶囊可展开观察</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk</span></div>
     <div class="screen">
       <div class="chat">
         <div class="chat-flow">
@@ -575,7 +575,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s3">
   <div class="board-head"><h2>对话 · 终端视图</h2><span class="board-tag">入口：个性设置「视图模式」切换 · 块间空行 · ⎿ 工具汇总 · 轮末用量</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk</span></div>
     <div class="screen">
       <div class="term">
         <div class="t-prompt">❯ <span style="color:var(--terminal-idle)">qualia-rs · deepseek-chat · 智能体</span></div>
@@ -606,7 +606,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s4">
   <div class="board-head"><h2>输入区 · 全形态</h2><span class="board-tag">附件条 / 技能 chips / 压缩中 / 生成中停止态，一行看全</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk</span></div>
     <div class="screen scroll" style="padding:26px 40px;display:flex;flex-direction:column;gap:26px;background:var(--bg-app)">
       <div>
         <div style="font-size:11px;color:var(--text-muted);margin-bottom:7px">① 附件 + 已选技能 + 就绪</div>
@@ -668,7 +668,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s5">
   <div class="board-head"><h2>工作空间面板</h2><span class="board-tag">入口：输入区左侧 chip 区 / 空态引导 · 文件 / 审查 / 浏览器 三 tab</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk</span></div>
     <div class="screen">
       <div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:12px;background:var(--bg-app)">← 聊天区（见 02 画板）</div>
       <aside class="wspanel" style="width:360px">
@@ -704,7 +704,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s6">
   <div class="board-head"><h2>资料中心 · 列表页</h2><span class="board-tag">入口：侧栏底部书本图标 · 整栏覆盖 · IDF 现场检索</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook · 资料中心</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk · 资料中心</span></div>
     <div class="screen">
       <aside class="sb">
         <div class="sb-head"><span class="sb-title">会话</span><div class="sb-acts"><button><svg class="ic"><use href="#i-plus"/></svg></button></div></div>
@@ -725,7 +725,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
             </div>
           </div>
           <div class="grid">
-            <div class="card"><h4>Nanook 产品手册</h4><div class="d">产品定位、四形态说明、SSE 帧契约与常见问答</div><div class="meta"><span class="chip blue">12 篇</span><span>3 天前更新</span></div></div>
+            <div class="card"><h4>Nanuk 产品手册</h4><div class="d">产品定位、四形态说明、SSE 帧契约与常见问答</div><div class="meta"><span class="chip blue">12 篇</span><span>3 天前更新</span></div></div>
             <div class="card"><h4>Rust 异步编程笔记</h4><div class="d">tokio 运行时、mpsc 通道、取消与超时模式摘录</div><div class="meta"><span class="chip blue">8 篇</span><span>昨天更新</span></div></div>
             <div class="card"><h4>团队协作规范</h4><div class="d">提交信息、分支命名、评审要求的约定文档</div><div class="meta"><span class="chip blue">5 篇</span><span>上周更新</span></div></div>
           </div>
@@ -740,7 +740,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s7">
   <div class="board-head"><h2>资料中心 · 详情阅读</h2><span class="board-tag">左目录树 · 右文章渲染 · 支持在线编辑与原件下载</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook · Nanook 产品手册</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk · Nanuk 产品手册</span></div>
     <div class="screen">
       <div class="fullview"><div class="mt-layout">
         <div class="mt-tree">
@@ -757,15 +757,15 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
           <h3>产品定位与形态</h3>
           <div class="fm"><span>更新于 12-06</span><span>·</span><span class="chip">原文 PDF 2.1MB</span><span class="chip blue"><svg class="ic"><use href="#i-copy"/></svg>下载原件</span><span class="chip"><svg class="ic"><use href="#i-pen"/></svg>编辑</span></div>
           <div class="md">
-            <p>Nanook 是一个本地运行的 AI 编码助手：一份 axum 常驻服务承载 REST + SSE 与网页端，引擎内核是 ReAct 循环——模型边思考边调用工具迭代完成任务。</p>
+            <p>Nanuk 是一个本地运行的 AI 编码助手：一份 axum 常驻服务承载 REST + SSE 与网页端，引擎内核是 ReAct 循环——模型边思考边调用工具迭代完成任务。</p>
             <h4>四种形态</h4>
             <ul><li>Web 网页端（主形态）</li><li>Desktop：Tauri 壳内嵌 serve</li><li>TUI / CLI：瘦客户端走 HTTP</li></ul>
-            <p>所有形态共享同一份核心引擎与 <code>~/.nanook</code> 全局桶，网页与 TUI 可同时连同一服务看到同一份会话。</p>
+            <p>所有形态共享同一份核心引擎与 <code>~/.nanuk</code> 全局桶，网页与 TUI 可同时连同一服务看到同一份会话。</p>
           </div>
         </div>
       </div></div>
     </div>
-    <div class="note-strip"><b>存储：</b>纯文件库 <code>~/.nanook/materials/{kbId}/</code>（kb.json + articles/**.md + originals/**），删库即删目录，无数据库。</div>
+    <div class="note-strip"><b>存储：</b>纯文件库 <code>~/.nanuk/materials/{kbId}/</code>（kb.json + articles/**.md + originals/**），删库即删目录，无数据库。</div>
   </div>
 </section>
 
@@ -773,7 +773,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s8">
   <div class="board-head"><h2>定时任务中心</h2><span class="board-tag">入口：侧栏底部时钟图标 · 到点自动新建独立会话只读执行</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook · 定时任务</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk · 定时任务</span></div>
     <div class="screen">
       <aside class="sb">
         <div class="sb-head"><span class="sb-title">会话</span><div class="sb-acts"><button><svg class="ic"><use href="#i-plus"/></svg></button></div></div>
@@ -826,7 +826,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s9">
   <div class="board-head"><h2>技能管理</h2><span class="board-tag">已装列表 + 详情 + 市场（skills.sh）· 渐进披露：模型先选后加载</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook · 技能</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk · 技能</span></div>
     <div class="screen">
       <div class="fullview"><div class="page">
         <div class="page-head">
@@ -859,7 +859,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s10">
   <div class="board-head"><h2>记忆管理</h2><span class="board-tag">入口：设置 → 扩展 → 记忆 · 列表 / 图谱双视图 · 注入 system prompt</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook · 记忆</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk · 记忆</span></div>
     <div class="screen" style="flex-direction:column">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 26px 8px">
         <div style="display:flex;gap:10px;align-items:center"><h3 style="font-size:16px">记忆</h3><div class="seg"><span class="on"><svg class="ic"><use href="#i-list"/></svg> 列表</span><span><svg class="ic"><use href="#i-graph"/></svg> 图谱</span></div></div>
@@ -892,7 +892,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s11">
   <div class="board-head"><h2>空态全家福</h2><span class="board-tag">四页统一口径：插画 + 标题 + 引导 + CTA · 插画色已 token 化（--art-*）双主题两档</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook · 空态</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk · 空态</span></div>
     <div class="screen scroll">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border-color);width:100%">
         <div class="empty-hero" style="background:var(--bg-app);min-height:300px">
@@ -918,7 +918,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
             <circle cx="90" cy="66" r="2.5" style="fill:var(--art-dim)"/><circle cx="108" cy="66" r="2.5" style="fill:var(--art-dim)"/><circle cx="90" cy="80" r="2.5" style="fill:var(--art-dim)"/>
             <rect x="120" y="72" width="20" height="15" rx="4" fill="rgba(74,222,128,0.14)" stroke="rgba(74,222,128,0.4)"/><circle cx="130" cy="79" r="3" fill="#4ade80"/>
           </svg>
-          <div class="t">还没有定时任务</div><div class="h">创建 cron 任务，Nanook 会按周期自动开新会话执行并把结果送回会话列表</div>
+          <div class="t">还没有定时任务</div><div class="h">创建 cron 任务，Nanuk 会按周期自动开新会话执行并把结果送回会话列表</div>
           <button class="btn solid"><svg class="ic"><use href="#i-plus"/></svg>新建任务</button>
         </div>
         <div class="empty-hero" style="background:var(--bg-app);min-height:300px;border-top:1px solid var(--border-color)">
@@ -929,7 +929,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
             <path d="M108 62 L70 78 L108 94 L146 78 Z" style="fill:var(--art-fill);stroke:var(--art-line-3)"/>
             <path d="M108 46 L70 62 L108 78 L146 62 Z" fill="rgba(74,222,128,0.2)" stroke="#4ade80"/>
           </svg>
-          <div class="t">还没有安装技能</div><div class="h">从市场安装，或把 skill.md 目录放进 ~/.nanook/skills 后重新扫描</div>
+          <div class="t">还没有安装技能</div><div class="h">从市场安装，或把 skill.md 目录放进 ~/.nanuk/skills 后重新扫描</div>
           <button class="btn solid"><svg class="ic"><use href="#i-refresh"/></svg>重新扫描</button>
         </div>
         <div class="empty-hero" style="background:var(--bg-app);min-height:300px;border-top:1px solid var(--border-color)">
@@ -940,7 +940,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
             <circle cx="108" cy="55" r="4" style="fill:var(--art-dim)"/><path d="M108 61v7l6 4" style="stroke:var(--art-dim)" stroke-width="2.4" stroke-linecap="round" fill="none"/>
             <circle cx="48" cy="88" r="3" style="fill:var(--art-dim)"/><circle cx="168" cy="88" r="3" style="fill:var(--art-dim)"/><circle cx="78" cy="100" r="2.4" style="fill:var(--art-dim)"/><circle cx="140" cy="100" r="2.4" style="fill:var(--art-dim)"/>
           </svg>
-          <div class="t">记忆是空的</div><div class="h">告诉 Nanook「记住……」，偏好与项目约定会跨会话生效</div>
+          <div class="t">记忆是空的</div><div class="h">告诉 Nanuk「记住……」，偏好与项目约定会跨会话生效</div>
           <button class="btn solid"><svg class="ic"><use href="#i-plus"/></svg>新建记忆</button>
         </div>
       </div>
@@ -953,7 +953,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s12">
   <div class="board-head"><h2>设置弹窗 + 底部悬浮菜单</h2><span class="board-tag">设置钮 → 右侧浮层（快捷三项）→ 系统设置开大弹窗（导航分组搜索）</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook · 设置</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk · 设置</span></div>
     <div class="screen">
       <div style="flex:1;display:flex;flex-direction:column;background:var(--bg-app)" class="flyout-demo">
         <aside class="sb">
@@ -994,7 +994,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
               <div class="cfg-card"><svg class="ic"><use href="#i-robot"/></svg><div><div class="n">glm-4.6</div><div class="m">智谱 · glm-4.6 · coding-plan</div></div><div class="tail"><span class="chip">zk••••••</span><button class="btn ghost">编辑</button><button class="btn ghost" style="color:var(--error)">删除</button></div></div>
               <div class="hr"></div>
               <h3 style="font-size:13px">全局系统提示词（AGENT.md）</h3>
-              <div class="code-wrap"><div class="code-head"><span>~/.nanook/AGENT.md</span><span>保存即热生效</span></div><div class="code-body">回答使用中文；改动文件前先说明计划；测试优先。</div></div>
+              <div class="code-wrap"><div class="code-head"><span>~/.nanuk/AGENT.md</span><span>保存即热生效</span></div><div class="code-body">回答使用中文；改动文件前先说明计划；测试优先。</div></div>
               <button class="btn solid"><svg class="ic"><use href="#i-plus"/></svg>添加模型</button>
             </div>
           </div>
@@ -1009,7 +1009,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
 <section class="board-sec" id="s13">
   <div class="board-head"><h2>浮层组件</h2><span class="board-tag">工作区切换器 / 新建任务弹窗 / 图片灯箱 · z 层级见设计语言页</span></div>
   <div class="board">
-    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanook · 浮层</span></div>
+    <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">Nanuk · 浮层</span></div>
     <div class="screen" style="background:var(--bg-app)">
       <div style="flex:1;position:relative">
         <div class="ws-switcher">
@@ -1027,7 +1027,7 @@ textarea.ta{width:100%;background:transparent;border:none;outline:none;color:var
             <h4>新建任务</h4>
             <div class="fld"><label>任务标题</label><input placeholder="给任务起个名字，如「每日晨报」"></div>
             <div class="fld"><label>执行周期（cron，6 段）</label><input value="0 9 * * *"></div>
-            <div class="fld"><label>任务提示词</label><input placeholder="到点后 Nanook 按这段提示词独立执行"></div>
+            <div class="fld"><label>任务提示词</label><input placeholder="到点后 Nanuk 按这段提示词独立执行"></div>
             <div class="fld" style="display:flex;align-items:center;gap:8px"><label style="margin:0">启用</label><span class="sw on"></span></div>
             <div class="dlg-acts"><button class="btn ghost">取消</button><button class="btn solid">创建</button></div>
           </div>

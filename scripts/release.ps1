@@ -1,15 +1,15 @@
-﻿# Nanook 发版脚本：版本同步 → 前端构建 → 签名打包 NSIS → 传 Gitee 发行版 → 刷新更新清单 → 推送
+﻿# Nanuk 发版脚本：版本同步 → 前端构建 → 签名打包 NSIS → 传 Gitee 发行版 → 刷新更新清单 → 推送
 # 用法：
 #   .\scripts\release.ps1 -Version 0.4.0 -Notes "修复若干问题"          # 全流程（需 env:GITEE_TOKEN）
 #   .\scripts\release.ps1 -Version 0.4.0 -Notes "..." -SkipGitee        # 只构建到本地，不发布
 # 前置：
 #   Gitee 个人访问令牌（env:GITEE_TOKEN 或 -Token，权限含 releases）；
-#   签名私钥 C:\Users\85408\.nanook-keys\nanook.key（丢失则历史装包版无法再升级，务必备份）。
+#   签名私钥 C:\Users\85408\.nanuk-keys\nanuk.key（丢失则历史装包版无法再升级，务必备份）。
 param(
   [Parameter(Mandatory = $true)][string]$Version,
   [string]$Notes = "",
   [string]$Token = $env:GITEE_TOKEN,
-  [string]$KeyPath = "C:\Users\85408\.nanook-keys\nanook.key",
+  [string]$KeyPath = "C:\Users\85408\.nanuk-keys\nanuk.key",
   [switch]$SkipUiBuild,
   [switch]$SkipGitee
 )
@@ -18,7 +18,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $tauriDir = Join-Path $root 'desktop\pharos-desktop\src-tauri'
 $tag = "v$Version"
 $org = 'lunarlanding'
-$repo = 'nanook'
+$repo = 'nanuk'
 $api = "https://gitee.com/api/v5/repos/$org/$repo"
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "版本号须为 x.y.z 形式：$Version" }
@@ -58,7 +58,7 @@ Push-Location $tauriDir
 node "$root\ui\node_modules\@tauri-apps\cli\tauri.js" build --bundles nsis
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'tauri build 失败' }
 Pop-Location
-$setup = Join-Path $tauriDir "target\release\bundle\nsis\Nanook_${Version}_x64-setup.exe"
+$setup = Join-Path $tauriDir "target\release\bundle\nsis\Nanuk_${Version}_x64-setup.exe"
 $sig = "$setup.sig"
 if (-not (Test-Path $setup)) { throw "未找到安装包产物：$setup" }
 if (-not (Test-Path $sig)) { throw "未找到签名文件（TAURI_SIGNING_PRIVATE_KEY 是否生效）：$sig" }
@@ -72,7 +72,7 @@ if ($SkipGitee) {
 Write-Host "== 4/6 发布 Gitee 发行版 $tag =="
 # Gitee release 接口只认表单编码（JSON body 会丢 name/body），access_token 走查询参数
 function New-Release {
-  $body = "tag_name=$tag&name=Nanook $tag&target_commitish=master&body=$([uri]::EscapeDataString($Notes))&prerelease=false"
+  $body = "tag_name=$tag&name=Nanuk $tag&target_commitish=master&body=$([uri]::EscapeDataString($Notes))&prerelease=false"
   Invoke-RestMethod -Method Post -Uri "$api/releases?access_token=$Token" -Body $body -ContentType 'application/x-www-form-urlencoded; charset=utf-8'
 }
 $release = $null
@@ -103,7 +103,7 @@ $manifest = [ordered]@{
   platforms = [ordered]@{
     'windows-x86_64' = [ordered]@{
       signature = $sigText
-      url       = "https://gitee.com/$org/$repo/releases/download/$tag/Nanook_${Version}_x64-setup.exe"
+      url       = "https://gitee.com/$org/$repo/releases/download/$tag/Nanuk_${Version}_x64-setup.exe"
     }
   }
 }

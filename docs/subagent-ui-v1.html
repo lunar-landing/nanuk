@@ -5290,7 +5290,7 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
     <span class="pp-sp"></span>
     <button class="pp-btn" id="themeBtn">切换日间</button>
   </div>
-  <div class="pp-sub">三块界面、两类子智能体：<b>① 聊天委派（进程内）</b>——自定义 md / 内置预设，主 agent 在思考折叠区以「委派行」派子循环，只回结论；<b>② 外部子智能体</b>——Claude Code / Codex 等第三方 CLI 以无头子进程受委派，JSONL 事件流桥接进同一套委派行，审批可桥回 Nanook；<b>③ 设置 · 智能体页</b>——技能页同族 kv 卡族统一管理自定义 / 预设 / 外部三类，详情看定义 md 或适配器配置与运行记录。全部可点。</div>
+  <div class="pp-sub">三块界面、两类子智能体：<b>① 聊天委派（进程内）</b>——自定义 md / 内置预设，主 agent 在思考折叠区以「委派行」派子循环，只回结论；<b>② 外部子智能体</b>——Claude Code / Codex 等第三方 CLI 以无头子进程受委派，JSONL 事件流桥接进同一套委派行，审批可桥回 Nanuk；<b>③ 设置 · 智能体页</b>——技能页同族 kv 卡族统一管理自定义 / 预设 / 外部三类，详情看定义 md 或适配器配置与运行记录。全部可点。</div>
 
   <!-- ═══════════ 板 1 · 聊天委派视图 ═══════════ -->
   <div class="sa-board-h"><h2>① 聊天视图 · task 委派</h2><span class="n">思考折叠区内新增「委派行」，与工具 chip 同族语言</span></div>
@@ -5357,7 +5357,7 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
                     <div class="think-chips">
                       <button class="tool-chip"><svg class="chip-ico g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M15.8 15.8 20.5 20.5"/></svg><span class="chip-verb">搜索</span><span class="chip-arg">verify_token|expires_at</span><span class="chip-ms">21ms</span><span class="chip-st ok"></span></button>
                       <button class="tool-chip"><svg class="chip-ico g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M15.8 15.8 20.5 20.5"/></svg><span class="chip-verb">读取</span><span class="chip-arg">session.rs</span><span class="chip-ms">35ms</span><span class="chip-st ok"></span></button>
-                      <button class="tool-chip" id="saBashChip"><svg class="chip-ico g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5M12 17h7"/></svg><span class="chip-verb">终端</span><span class="chip-arg">cargo test -p nanook-auth</span><span class="chip-ms" id="saBashMs">18.6s</span><span class="chip-st ok" id="saBashSt"></span></button>
+                      <button class="tool-chip" id="saBashChip"><svg class="chip-ico g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5M12 17h7"/></svg><span class="chip-verb">终端</span><span class="chip-arg">cargo test -p nanuk-auth</span><span class="chip-ms" id="saBashMs">18.6s</span><span class="chip-st ok" id="saBashSt"></span></button>
                     </div>
                     <div class="think-text" id="saLastThink">三个问题确认完毕，按严重度整理结论返回主 agent。</div>
                     <div class="sa-result" id="saResult">
@@ -5381,7 +5381,7 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
             <!-- 审批卡：子智能体发起（perm 态显示） -->
             <div class="perm-card bash" id="permCard" style="display:none">
               <div class="pc-head"><svg class="g-icon" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4zM12 10v4M12 17h.01"/></svg>子智能体请求权限<span class="sa-from"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4.5M9.5 13h.01M14.5 13h.01"/></svg>来自 code-reviewer</span></div>
-              <div class="pc-path">cargo test -p nanook-auth</div>
+              <div class="pc-path">cargo test -p nanuk-auth</div>
               <div class="pc-meta">bash · 执行 · 审批期间子循环挂起，主会话同步等待</div>
               <div class="pc-btns">
                 <button class="pc-btn once" data-act="allow">允许一次</button>
@@ -5397,7 +5397,7 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
           </div></div>
         </div>
         <div class="input-area"><div class="input-hold"><div class="input-wrapper">
-          <textarea rows="1" placeholder="问 Nanook…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <textarea rows="1" placeholder="问 Nanuk…（Enter 发送，Shift+Enter 换行）"></textarea>
           <div class="input-tools"><span class="spring"></span><button class="send-btn" title="发送"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div>
         </div></div></div>
       </section>
@@ -5443,7 +5443,7 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
                 <span class="th-count" id="xThCount">· 3</span>
               </div>
               <div class="think-body" id="xThinkBody" style="display:none">
-                <div class="think-text">用户点名 claude code。这是写测试任务，委派外部智能体 claude-code：无头子进程、自带模型与工具，写操作审批桥接回 Nanook。</div>
+                <div class="think-text">用户点名 claude code。这是写测试任务，委派外部智能体 claude-code：无头子进程、自带模型与工具，写操作审批桥接回 Nanuk。</div>
 
                 <!-- ★ 外部委派行：terminal 图标 + 「外部」徽标，其余与进程内委派行同族 -->
                 <div class="sa-row">
@@ -5458,13 +5458,13 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
                     <svg class="sa-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
                   </button>
                   <div class="sa-body" id="xSaBody" style="display:none">
-                    <div class="sa-meta"><span>进程 <b>claude -p · stream-json · PID 48213</b></span><span>工作目录 <b>会话工作区</b></span><span>权限 <b>桥接 Nanook 审批</b></span><span>超时 <b>10m</b></span></div>
-                    <!-- 外部进程自己的事件流：JSONL 逐行投影成终端块（它用自己的工具与模型，Nanook 只翻译不接管） -->
+                    <div class="sa-meta"><span>进程 <b>claude -p · stream-json · PID 48213</b></span><span>工作目录 <b>会话工作区</b></span><span>权限 <b>桥接 Nanuk 审批</b></span><span>超时 <b>10m</b></span></div>
+                    <!-- 外部进程自己的事件流：JSONL 逐行投影成终端块（它用自己的工具与模型，Nanuk 只翻译不接管） -->
                     <div class="sa-stream" id="xStream">
                       <div class="ln"><span class="mk">⏺</span><span class="ev">Read</span><span>src/auth.rs（1,024 行）</span></div>
-                      <div class="ln"><span class="mk">⏺</span><span class="ev">Bash</span><span>cargo test -p nanook-auth → 14 passed, 2 failed</span></div>
+                      <div class="ln"><span class="mk">⏺</span><span class="ev">Bash</span><span>cargo test -p nanuk-auth → 14 passed, 2 failed</span></div>
                       <div class="ln"><span class="mk">⏺</span><span class="ev">Edit</span><span>tests/auth_boundary.rs（+7 用例：过期令牌 / 失败缓存 / 跨时区）</span></div>
-                      <div class="ln"><span class="mk ok">✓</span><span class="ev">Bash</span><span>cargo test -p nanook-auth → 23 passed, 0 failed</span></div>
+                      <div class="ln"><span class="mk ok">✓</span><span class="ev">Bash</span><span>cargo test -p nanuk-auth → 23 passed, 0 failed</span></div>
                     </div>
                     <div class="tc-running" id="xRunning" style="display:none"><svg class="g-icon" style="width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.8" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/></svg>claude-code 子进程运行中…（事件流实时投影，已 12 个事件）</div>
                     <div class="sa-result" id="xResult">
@@ -5478,7 +5478,7 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
               </div>
             </div>
 
-            <!-- 审批卡：外部 CLI 的写操作经权限桥接浮到 Nanook（perm 态显示） -->
+            <!-- 审批卡：外部 CLI 的写操作经权限桥接浮到 Nanuk（perm 态显示） -->
             <div class="perm-card" id="xPermCard" style="display:none">
               <div class="pc-head"><svg class="g-icon" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4zM12 10v4M12 17h.01"/></svg>外部子智能体请求权限<span class="sa-from"><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M12 17h7"/></svg>来自 claude-code · 权限桥接</span></div>
               <div class="pc-path">Edit tests/auth_boundary.rs</div>
@@ -5491,13 +5491,13 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
             </div>
 
             <div id="xAnswerWrap">
-              <div class="bubble"><p>claude-code 已完成边界测试：新增 <strong>7 个用例</strong>（过期令牌复用、失败缓存清理、跨时区过期判断等），<code>cargo test -p nanook-auth</code> 23 passed 全绿。改动只落在 <code>tests/auth_boundary.rs</code>，未触碰被测代码。完整事件流在上方「委派 claude-code」行内可展开。</p></div>
+              <div class="bubble"><p>claude-code 已完成边界测试：新增 <strong>7 个用例</strong>（过期令牌复用、失败缓存清理、跨时区过期判断等），<code>cargo test -p nanuk-auth</code> 23 passed 全绿。改动只落在 <code>tests/auth_boundary.rs</code>，未触碰被测代码。完整事件流在上方「委派 claude-code」行内可展开。</p></div>
               <div class="msg-foot"><div class="time">22:14</div><div class="msg-actions"><button class="ma-btn"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>复制</span></button></div></div>
             </div>
           </div></div>
         </div>
         <div class="input-area"><div class="input-hold"><div class="input-wrapper">
-          <textarea rows="1" placeholder="问 Nanook…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <textarea rows="1" placeholder="问 Nanuk…（Enter 发送，Shift+Enter 换行）"></textarea>
           <div class="input-tools"><span class="spring"></span><button class="send-btn" title="发送"><svg class="g-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div>
         </div></div></div>
       </section>
@@ -5540,7 +5540,7 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
           <div class="sa-field"><label>工具白名单（tools · 不选=继承主会话全套，task 除外）</label><div class="sa-tools-pick" id="edTools"></div></div>
           <div class="sa-two">
             <div class="sa-field"><label>迭代上限（maxTurns · 可选）</label><input type="number" id="edTurns" placeholder="缺省 30" min="1" max="200"/></div>
-            <div class="sa-field"><label>保存位置</label><select id="edScope"><option value="global">全局 ~/.nanook/agents/</option><option value="project">项目 .nanook/agents/</option></select></div>
+            <div class="sa-field"><label>保存位置</label><select id="edScope"><option value="global">全局 ~/.nanuk/agents/</option><option value="project">项目 .nanuk/agents/</option></select></div>
           </div>
           <div class="sa-field"><label>系统提示词（正文 · 整段作为子智能体 system prompt）</label><textarea id="edBody" placeholder="你是……收到任务后……输出格式……" spellcheck="false"></textarea></div>
         </div>
@@ -5551,10 +5551,10 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
             <div class="sa-field"><label>工作目录</label><select id="edWorkdir"><option value="workspace">会话工作区</option><option value="worktree">独立 git worktree（写隔离）</option></select></div>
           </div>
           <div class="sa-two">
-            <div class="sa-field"><label>权限策略</label><select id="edPerm"><option value="bridge">桥接 Nanook 审批（推荐）</option><option value="readonly">CLI 只读沙箱</option><option value="self">CLI 自管（预授权白名单）</option></select></div>
+            <div class="sa-field"><label>权限策略</label><select id="edPerm"><option value="bridge">桥接 Nanuk 审批（推荐）</option><option value="readonly">CLI 只读沙箱</option><option value="self">CLI 自管（预授权白名单）</option></select></div>
             <div class="sa-field"><label>超时（分钟）</label><input type="number" id="edTimeout" placeholder="缺省 10" min="1" max="120"/></div>
           </div>
-          <div class="sa-banner"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8h.01"/></svg>外部智能体用 CLI 自己的模型与工具，Nanook 只解析事件流、桥接审批；保存为 ~/.nanook/agents/&lt;name&gt;.toml 适配器配置（进程内智能体才是 md）。</div>
+          <div class="sa-banner"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8h.01"/></svg>外部智能体用 CLI 自己的模型与工具，Nanuk 只解析事件流、桥接审批；保存为 ~/.nanuk/agents/&lt;name&gt;.toml 适配器配置（进程内智能体才是 md）。</div>
         </div>
         <div class="sa-modal-foot">
           <button class="sa-btn" id="edCancel">取消</button>
@@ -5572,13 +5572,13 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
       <div class="pp-card"><div class="k">子运行面板</div><div class="v">左缘 2px 标线 + 缩进 = 子上下文视觉隔离；内部是子 agent 自己的思考段 + 工具 chip 时序流 + 结论行；「查看结论」展开返回全文</div></div>
       <div class="pp-card"><div class="k">状态三态</div><div class="v">run=旋转环（蓝）/ ok=绿点 / err=红点，与工具 chip 完全同口径；运行中主会话 think-head 转轮不停</div></div>
       <div class="pp-card"><div class="k">审批来源</div><div class="v">子智能体触发的审批走现有 perm-card 挂起链，头部加「来自 code-reviewer」徽标；应答后子循环恢复，主会话同步等待</div></div>
-      <div class="pp-card"><div class="k">定义文件</div><div class="v">~/.nanook/agents/*.md（全局）+ .nanook/agents/*.md（项目，同名优先）；frontmatter：name/description/tools/model/maxTurns；正文=system prompt</div></div>
+      <div class="pp-card"><div class="k">定义文件</div><div class="v">~/.nanuk/agents/*.md（全局）+ .nanuk/agents/*.md（项目，同名优先）；frontmatter：name/description/tools/model/maxTurns；正文=system prompt</div></div>
       <div class="pp-card"><div class="k">预设智能体</div><div class="v">Explore / Plan / general-purpose 内置（include_str! 嵌入），可禁用不可编辑不可删；卡片带「内置」标，详情只读</div></div>
-      <div class="pp-card"><div class="k">外部委派行</div><div class="v">第三方 CLI（claude code / codex）同族委派行：terminal 图标 + 「外部」徽标；子面板是进程元信息（命令/PID/工作目录/权限策略）+ 它自己的事件流终端块，Nanook 只翻译不接管</div></div>
+      <div class="pp-card"><div class="k">外部委派行</div><div class="v">第三方 CLI（claude code / codex）同族委派行：terminal 图标 + 「外部」徽标；子面板是进程元信息（命令/PID/工作目录/权限策略）+ 它自己的事件流终端块，Nanuk 只翻译不接管</div></div>
       <div class="pp-card"><div class="k">流桥接</div><div class="v">claude -p --output-format stream-json / codex exec --json 的 JSONL 逐行解析 → 统一 SUBAGENT 帧 → 终端块投影；退出码 + 末条 result 文本回灌主 agent，过程不入主上下文</div></div>
-      <div class="pp-card"><div class="k">权限桥接</div><div class="v">外部 CLI 写操作经 --permission-prompt-tool（claude）/ approval-policy（codex）桥回 Nanook perm-card，来源徽标注明「外部 · 权限桥接」；也可选 CLI 只读沙箱或预授权自管</div></div>
+      <div class="pp-card"><div class="k">权限桥接</div><div class="v">外部 CLI 写操作经 --permission-prompt-tool（claude）/ approval-policy（codex）桥回 Nanuk perm-card，来源徽标注明「外部 · 权限桥接」；也可选 CLI 只读沙箱或预授权自管</div></div>
       <div class="pp-card"><div class="k">可用性检测</div><div class="v">启动时 PATH 探测 CLI 存在与版本：卡片 chip 显示「已检测 vX」或「未检测到」；未检测到的外部卡禁用委派并给安装指引，不报错不阻塞其他智能体</div></div>
-      <div class="pp-card"><div class="k">适配器配置</div><div class="v">外部智能体定义 = ~/.nanook/agents/&lt;name&gt;.toml（command/protocol/workdir/permission/timeout），与进程内 md 同目录不同扩展名；详情页展示配置 kv 行而非 md 源码</div></div>
+      <div class="pp-card"><div class="k">适配器配置</div><div class="v">外部智能体定义 = ~/.nanuk/agents/&lt;name&gt;.toml（command/protocol/workdir/permission/timeout），与进程内 md 同目录不同扩展名；详情页展示配置 kv 行而非 md 源码</div></div>
     </div>
   </div>
 
@@ -5600,7 +5600,7 @@ body.light-theme .kv-chip.sa-det.off{color:#dc2626;}
     <p><b>④ 新建入口</b>：表单编辑器写回 md（推荐，md 仍是唯一真值源）—— 或只给「打开 agents 目录」手写</p>
     <p><b>⑤ 运行记录 tab</b>：v1 就要（推荐，委派可追溯）—— 或 v2 再加</p>
     <p><b>⑥ 外部适配范围</b>：v1 进程内 + 外部适配一起做（推荐，task 工具统一入口，外部只是执行器不同）—— 或 v1 只做进程内，外部 v2</p>
-    <p><b>⑦ 外部权限桥接</b>：默认桥回 Nanook 审批卡（推荐，审批口径统一）—— 或默认 CLI 只读沙箱、写任务才桥接</p>
+    <p><b>⑦ 外部权限桥接</b>：默认桥回 Nanuk 审批卡（推荐，审批口径统一）—— 或默认 CLI 只读沙箱、写任务才桥接</p>
     <p><b>⑧ 外部工作目录</b>：默认会话工作区（推荐，简单直接）—— 或写任务默认独立 git worktree（Orca 式隔离，防双写冲突，但 merge 回主工作区是额外链路）</p>
     <p><b>⑨ 预置外部卡</b>：claude-code / codex 两枚预置适配器（推荐，检测到即可用）—— 或只留「新建外部」入口由用户自填命令</p>
   </div>
@@ -5754,7 +5754,7 @@ const AGENTS = [
   },
   {
     name: 'claude-code', kind: 'external', enabled: true, detected: 'v2.1.302',
-    desc: 'Anthropic Claude Code CLI。写测试/修 bug/重构类执行任务可委派；自带模型与工具，无头子进程运行，审批桥接回 Nanook。',
+    desc: 'Anthropic Claude Code CLI。写测试/修 bug/重构类执行任务可委派；自带模型与工具，无头子进程运行，审批桥接回 Nanuk。',
     command: 'claude -p "{task}" --output-format stream-json --verbose',
     protocol: 'claude-stream-json', workdir: 'workspace', permPolicy: 'bridge', timeout: 10,
     runs: [{ t: '12-12 22:10', task: '为登录模块补边界条件测试并跑绿', d: '3m48s' }],
@@ -5778,11 +5778,11 @@ function mdOf(a) {
   return lines.join('\n')
 }
 function pathOf(a) {
-  if (a.kind === 'external') return `~/.nanook/agents/${a.name}.toml`
-  return a.scope === 'project' ? `.nanook/agents/${a.name}.md` : a.scope === 'global' ? `~/.nanook/agents/${a.name}.md` : `内置（Nanook 维护）`
+  if (a.kind === 'external') return `~/.nanuk/agents/${a.name}.toml`
+  return a.scope === 'project' ? `.nanuk/agents/${a.name}.md` : a.scope === 'global' ? `~/.nanuk/agents/${a.name}.md` : `内置（Nanuk 维护）`
 }
 function enabledCount() { return AGENTS.filter(a => a.enabled).length }
-const PERM_LABEL = { bridge: '桥接 Nanook 审批', readonly: 'CLI 只读沙箱', self: 'CLI 自管（预授权）' }
+const PERM_LABEL = { bridge: '桥接 Nanuk 审批', readonly: 'CLI 只读沙箱', self: 'CLI 自管（预授权）' }
 const WD_LABEL = { workspace: '会话工作区', worktree: '独立 git worktree' }
 
 function renderList() {
@@ -5902,8 +5902,8 @@ function renderDetail() {
     </header>
     <div class="kv-body kd-body"><div class="kd-col">
       ${kdTab === 'md' ? `
-        ${a.kind === 'preset' ? `<div class="sa-banner">${SVG(P.lock)}内置预设由 Nanook 维护：可禁用，不可编辑、不可删除。自定义请「新建智能体」。</div>` : ''}
-        ${ext ? `<div class="sa-banner">${SVG(P.terminal)}外部智能体 = 第三方 CLI 无头子进程：定义是适配器配置（toml）而非 md；它用自己的模型与工具，Nanook 解析事件流并桥接审批。</div>${cfgRows}` : `
+        ${a.kind === 'preset' ? `<div class="sa-banner">${SVG(P.lock)}内置预设由 Nanuk 维护：可禁用，不可编辑、不可删除。自定义请「新建智能体」。</div>` : ''}
+        ${ext ? `<div class="sa-banner">${SVG(P.terminal)}外部智能体 = 第三方 CLI 无头子进程：定义是适配器配置（toml）而非 md；它用自己的模型与工具，Nanuk 解析事件流并桥接审批。</div>${cfgRows}` : `
         <div class="kd-card">
           <div class="kd-cap">${SVG(P.file)}<span>${pathOf(a)}</span></div>
           <div class="sa-md-src">${md}</div>
@@ -5973,7 +5973,7 @@ $('#edSave').addEventListener('click', () => {
     if (editing) Object.assign(editing, data)
     else AGENTS.unshift({ kind: 'external', enabled: true, detected: null, runs: [], ...data })
     $('#edMask').classList.remove('on')
-    toast(`已保存 ~/.nanook/agents/${name}.toml 适配器（原型演示，未动真实文件）`)
+    toast(`已保存 ~/.nanuk/agents/${name}.toml 适配器（原型演示，未动真实文件）`)
   } else {
     const body = $('#edBody').value.trim()
     if (!body) { toast('name / description / 正文三者必填'); return }
@@ -5986,7 +5986,7 @@ $('#edSave').addEventListener('click', () => {
     if (editing) Object.assign(editing, data)
     else AGENTS.unshift({ kind: 'custom', enabled: true, runs: [], ...data })
     $('#edMask').classList.remove('on')
-    toast(`已保存 ${data.scope === 'project' ? '.nanook/agents' : '~/.nanook/agents'}/${name}.md（md 为唯一真值源）`)
+    toast(`已保存 ${data.scope === 'project' ? '.nanuk/agents' : '~/.nanuk/agents'}/${name}.md（md 为唯一真值源）`)
   }
   if (detailName) renderDetail(); else renderList()
 })

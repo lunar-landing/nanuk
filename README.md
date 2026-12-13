@@ -1,12 +1,12 @@
 <div align="center">
 
-# Nanook
+# Nanuk
 
 **本地优先的 AI 编码助手（Rust 单二进制）**
 
 *ReAct 智能体 × MCP 工具链，一套后端四种形态：桌面 · Web · TUI · CLI*
 
-[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://gitee.com/lunarlanding/nanook/releases)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://gitee.com/lunarlanding/nanuk/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-stable-orange.svg)](https://www.rust-lang.org/)
 [![Tauri](https://img.shields.io/badge/Tauri-2-green.svg)](https://tauri.app/)
@@ -21,7 +21,7 @@
 
 ## 概览
 
-Nanook 是一个本地优先的 AI 编码助手：单个 Rust 二进制默认以 serve 模式常驻，提供 REST/SSE 服务与 Web 界面，同一后端承载 TUI / CLI 两种终端形态，桌面形态由 Tauri 2 壳（`nanook-desktop`）承载。
+Nanuk 是一个本地优先的 AI 编码助手：单个 Rust 二进制默认以 serve 模式常驻，提供 REST/SSE 服务与 Web 界面，同一后端承载 TUI / CLI 两种终端形态，桌面形态由 Tauri 2 壳（`nanuk-desktop`）承载。
 
 - **ReAct 智能体循环**：内置 read / write / edit / glob / grep / bash / web_fetch 工具，支持 MCP 工具接入，迭代上限可配（默认 100，范围 1~1000）
 - **多模型接入**：内置智谱 / DashScope / OpenAI / DeepSeek / Claude / Moonshot（Kimi）/ 火山方舟（豆包）/ SiliconFlow / Gemini / OpenRouter / Ollama 本地 十一家预设，另有自定义 OpenAI 兼容端点
@@ -29,14 +29,14 @@ Nanook 是一个本地优先的 AI 编码助手：单个 Rust 二进制默认以
 - **完整产品面**：多会话管理、工作区绑定与切换、附件（图片/PDF/Word/文本）、资料中心、长期记忆、定时任务（6 段 cron）、技能市场（联网搜索一键安装）、AGENT.md 基准提示词、编辑重发 / 继续 / 导出 Markdown
 - **桌面宠物**：悬浮桌面的任务伙伴（默认「牛哞」，可切经典白熊），按任务状态自动切换待机 / 思考 / 干活动画，头顶多气泡实时滚动每个并行任务的输入与回答，支持拖拽记忆位置、单卡停止、右键菜单
 - **桌面通知与在线更新**：会话回复 / 定时任务完成弹系统通知；内置更新检查（Gitee Release + 签名安装包），设置→关于一键升级
-- **本地优先**：数据全部落在 `~/.nanook/`，无云端依赖；前端资源全部 npm 本地化，桌面版离线可用
+- **本地优先**：数据全部落在 `~/.nanuk/`，无云端依赖；前端资源全部 npm 本地化，桌面版离线可用
 
 ## 界面一览
 
 **欢迎页与多会话管理**——按时间分组的会话列表、全局搜索（Ctrl+K）、用量热力条：
 
 <picture>
-  <img src="docs/images/welcome-dark.png" alt="欢迎页：Nanook 北极熊标识、居中输入台、近 30 日用量热力条与按时间分组的会话列表" width="960">
+  <img src="docs/images/welcome-dark.png" alt="欢迎页：Nanuk 北极熊标识、居中输入台、近 30 日用量热力条与按时间分组的会话列表" width="960">
 </picture>
 
 **工作区面板**——文件树 / 审查 / 浏览器三页签，随会话绑定工作区：
@@ -66,11 +66,11 @@ Nanook 是一个本地优先的 AI 编码助手：单个 Rust 二进制默认以
 环境要求：Rust 稳定工具链（edition 2021）；前端开发或构建桌面安装包时需要 Node.js `^20.19.0 || >=22.12.0`。
 
 ```bash
-git clone https://gitee.com/lunarlanding/nanook.git
-cd nanook
+git clone https://gitee.com/lunarlanding/nanuk.git
+cd nanuk
 cargo build --release
-./target/release/nanook init    # 初始化向导：选厂商 + 填 API Key + 定模型
-./target/release/nanook         # 默认 serve 模式，浏览器打开 http://localhost:9090
+./target/release/nanuk init    # 初始化向导：选厂商 + 填 API Key + 定模型
+./target/release/nanuk         # 默认 serve 模式，浏览器打开 http://localhost:9090
 ```
 
 公共参数：`-w, --workspace <路径>` 指定工作区（serve 模式缺省复用最近打开的工作区），`-p, --port <端口>` 默认 9090。
@@ -81,10 +81,10 @@ cargo build --release
 
 | 形态 | 启动方式 | 说明 |
 | --- | --- | --- |
-| serve（默认） | `nanook` 或 `nanook serve` | REST/SSE API + Web 页面 + 定时任务调度常驻服务 |
-| TUI | `nanook --tui` | 终端交互界面，输出排版对齐 Java 版 TUI |
-| CLI | `nanook --cli` | 交互式 REPL |
-| 桌面 | `nanook-desktop` 安装包 | Tauri 2 壳，窗口 + WebView 内嵌 serve 与页面 |
+| serve（默认） | `nanuk` 或 `nanuk serve` | REST/SSE API + Web 页面 + 定时任务调度常驻服务 |
+| TUI | `nanuk --tui` | 终端交互界面，输出排版对齐 Java 版 TUI |
+| CLI | `nanuk --cli` | 交互式 REPL |
+| 桌面 | `nanuk-desktop` 安装包 | Tauri 2 壳，窗口 + WebView 内嵌 serve 与页面 |
 
 ## 构建
 
@@ -99,16 +99,16 @@ npm run build     # 产物输出 ui/dist
 
 Vue 3 + Vite + TypeScript + Pinia + vue-i18n，构建前自动跑 vue-tsc 类型检查；FontAwesome / highlight.js / 字体均为 npm 本地资源，无 CDN 依赖。Web 界面支持明暗双主题与中英双语。
 
-### 桌面壳（desktop/nanook-desktop）
+### 桌面壳（desktop/nanuk-desktop）
 
-Tauri 2 工程，`src-tauri` 以路径依赖引用本仓库 `nanook` crate，在进程内嵌 serve 服务；窗口加载内嵌端口，页面由磁盘伺服 `ui/dist`——改前端只需 `npm run build` 后刷新窗口，改 Rust 才需要重建桌面壳。用 Tauri CLI 执行 `cargo tauri build` 可产出 msi / nsis 安装包（Windows）。
+Tauri 2 工程，`src-tauri` 以路径依赖引用本仓库 `nanuk` crate，在进程内嵌 serve 服务；窗口加载内嵌端口，页面由磁盘伺服 `ui/dist`——改前端只需 `npm run build` 后刷新窗口，改 Rust 才需要重建桌面壳。用 Tauri CLI 执行 `cargo tauri build` 可产出 msi / nsis 安装包（Windows）。
 
 ## 数据与配置
 
-全局数据根在 `~/.nanook/`：
+全局数据根在 `~/.nanuk/`：
 
 ```
-~/.nanook/
+~/.nanuk/
   config.json     # 全局配置（模型厂商 / Key / 参数，init 向导写入；含桌面宠物偏好）
   AGENT.md        # 基准提示词，新会话生效
   skills/         # 已安装技能

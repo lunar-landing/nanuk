@@ -4,11 +4,11 @@
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
-use nanook::config;
-use nanook::serve_client::{ServeClient, ServeManager};
+use nanuk::config;
+use nanuk::serve_client::{ServeClient, ServeManager};
 
 #[derive(Parser)]
-#[command(name = "nanook", version = nanook::VERSION, about = "Nanook - AI 编码助手（本地开发智能助手）")]
+#[command(name = "nanuk", version = nanuk::VERSION, about = "Nanuk - AI 编码助手（本地开发智能助手）")]
 struct Cli {
     /// 工作区路径（CLI 模式默认当前目录，serve 模式默认复用最近打开的工作区）
     #[arg(short, long)]
@@ -26,6 +26,10 @@ struct Cli {
     #[arg(long)]
     tui: bool,
 
+    /// serve 开放局域网访问（默认仅绑定 127.0.0.1 本机回环）
+    #[arg(long)]
+    lan: bool,
+
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -40,10 +44,13 @@ enum Command {
         /// 服务端口（默认 9090）
         #[arg(short, long, default_value_t = 9090)]
         port: u16,
+        /// 开放局域网访问（默认仅绑定 127.0.0.1 本机回环）
+        #[arg(long)]
+        lan: bool,
     },
     /// 初始化配置（交互式向导：选择模型厂商 + API Key）
     Init,
-    /// 启动桌面形态说明（桌面壳为独立安装包：见 nanook-desktop）
+    /// 启动桌面形态说明（桌面壳为独立安装包：见 nanuk-desktop）
     Desktop,
 }
 
@@ -51,15 +58,15 @@ fn main() {
     // 强制 UTF-8 输出（对齐 Java CLI/TUI 强制 UTF-8，规避中文 Windows GBK 乱码）
     let cli = Cli::parse();
     match cli.command {
-        Some(Command::Serve { workspace, port }) => {
+        Some(Command::Serve { workspace, port, lan }) => {
             let ws = workspace.or_else(config::latest_valid);
-            run_serve(ws, port);
+            run_serve(ws, port, lan);
         }
         Some(Command::Init) => {
             run_init();
         }
         Some(Command::Desktop) => {
-            println!("桌面形态由 nanook-desktop 安装包承载（Tauri 壳内嵌本程序 serve）。");
+            println!("桌面形态由 nanuk-desktop 安装包承载（Tauri 壳内嵌本程序 serve）。");
             println!("命令行当前形态：serve / --tui / --cli。");
         }
         None => {
@@ -71,19 +78,19 @@ fn main() {
                 run_cli_repl(&ws, cli.port);
             } else {
                 let ws = cli.workspace.or_else(config::latest_valid);
-                run_serve(ws, cli.port);
+                run_serve(ws, cli.port, cli.lan);
             }
         }
     }
 }
 
-fn run_serve(workspace: Option<PathBuf>, port: u16) {
+fn run_serve(workspace: Option<PathBuf>, port: u16, bind_lan: bool) {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .expect("构建 tokio 运行时失败");
     rt.block_on(async move {
-        if let Err(e) = nanook::server::start(workspace, port).await {
+        if let Err(e) = nanuk::server::start(workspace, port, bind_lan).await {
             eprintln!("启动 serve 服务失败: {}", e);
             std::process::exit(1);
         }
@@ -96,7 +103,7 @@ fn run_tui(workspace: &std::path::Path, port: u16) {
         std::process::exit(1);
     }
     let serve = ServeClient::new(format!("http://localhost:{}", port));
-    if let Err(e) = nanook::tui::TuiApp::new(workspace.to_path_buf(), serve).run() {
+    if let Err(e) = nanuk::tui::TuiApp::new(workspace.to_path_buf(), serve).run() {
         eprintln!("错误: {}", e);
         std::process::exit(1);
     }
@@ -108,7 +115,7 @@ fn run_cli_repl(workspace: &std::path::Path, port: u16) {
         std::process::exit(1);
     }
     let serve = ServeClient::new(format!("http://localhost:{}", port));
-    if let Err(e) = nanook::cli::run_repl(workspace.to_path_buf(), serve) {
+    if let Err(e) = nanuk::cli::run_repl(workspace.to_path_buf(), serve) {
         eprintln!("错误: {}", e);
         std::process::exit(1);
     }
@@ -117,7 +124,7 @@ fn run_cli_repl(workspace: &std::path::Path, port: u16) {
 /// init 向导（对齐 InitCommand：11 预设厂商 + 自定义）
 fn run_init() {
     use std::io::Write;
-    println!("Nanook 初始化配置向导");
+    println!("Nanuk 初始化配置向导");
     println!();
     println!("选择模型厂商：");
     println!("  1. dashscope（通义千问）");
@@ -171,7 +178,7 @@ fn run_init() {
         Ok(_) => {
             println!();
             println!("配置已写入 {}", config::global_config_file().display());
-            println!("运行 nanook（默认 serve 模式）开始使用。");
+            println!("运行 nanuk（默认 serve 模式）开始使用。");
         }
         Err(e) => {
             eprintln!("写入配置失败: {}", e);

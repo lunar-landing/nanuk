@@ -1,5 +1,5 @@
 //! axum 服务（serve 形态本体；桌面/TUI/CLI 进程内嵌或经 ServeClient 共用）。
-//! 60 REST 端点 + SSE 双通道 + 静态资源（ui/dist），bind 全部网卡（1:1 对齐 Java 版）。
+//! 60 REST 端点 + SSE 双通道 + 静态资源（ui/dist）；默认仅绑定本机回环，`--lan` 显式开放局域网。
 
 use anyhow::Result;
 use axum::extract::DefaultBodyLimit;
@@ -51,7 +51,7 @@ async fn serve_index() -> Response {
             .into_response(),
         Err(_) => (
             StatusCode::OK,
-            Html("<h1>Nanook</h1><p>前端未构建：请先在 ui/ 下执行 npm run build。</p>".to_string()),
+            Html("<h1>Nanuk</h1><p>前端未构建：请先在 ui/ 下执行 npm run build。</p>".to_string()),
         )
             .into_response(),
     }
@@ -104,6 +104,7 @@ pub fn build_router() -> Router {
         .route("/api/chat/archived", get(api::archived_list))
         .route("/api/chat/context", get(api::chat_context))
         .route("/api/chat/stats/tokens", get(api::chat_token_stats))
+        .route("/api/usage", get(api::get_usage))
         .route("/api/chat/tools", get(api::chat_tools))
         .route("/api/chat/stream", get(api::stream_get).post(api::stream_post))
         .route("/api/chat/stop", post(api::chat_stop))
@@ -165,18 +166,26 @@ pub fn build_router() -> Router {
 }
 
 /// 启动 serve（阻塞；对齐 WebApplication.start：打印横幅 + 常驻）
-pub async fn start(workspace: Option<std::path::PathBuf>, port: u16) -> Result<()> {
+/// bind_lan=false 默认仅绑定 127.0.0.1（安全三件套：不再全网卡暴露）；--lan 显式开放局域网
+pub async fn start(workspace: Option<std::path::PathBuf>, port: u16, bind_lan: bool) -> Result<()> {
+    // 存量会话用量回补（后台线程，不阻塞启动；stamp 单工人 + (session,ts) 去重防重复记账）
+    std::thread::spawn(|| match crate::service::chat::backfill_usage_ledger() {
+        Ok(0) => {}
+        Ok(n) => println!("[usage] 已回补存量会话用量 {n} 条"),
+        Err(e) => eprintln!("[usage] 回补失败: {e}"),
+    });
     // 最近工作区静默复用；无则空启动由页面选择
     let ws = workspace.or_else(crate::config::latest_valid);
     service::chat::set_startup_workspace(ws).await;
     service::schedule::start_scheduler();
 
-    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], port));
+    let addr = std::net::SocketAddr::from((if bind_lan { [0, 0, 0, 0] } else { [127, 0, 0, 1] }, port));
     println!("正在启动 serve 服务...");
     println!("Workspace: {}", service::current_workspace().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "未指定（请在页面中选择）".into()));
     println!("端口: {}", port);
+    println!("绑定: {} {}", addr.ip(), if bind_lan { "(局域网可达)" } else { "(仅本机;--lan 开放局域网)" });
     println!();
-    println!("Nanook 已启动：http://localhost:{}", port);
+    println!("Nanuk 已启动：http://localhost:{}", port);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, build_router()).await?;

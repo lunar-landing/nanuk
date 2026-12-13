@@ -10,17 +10,18 @@ use std::sync::RwLock;
 use crate::model::ChatCompletions;
 use crate::util::now_millis;
 
-/// Nanook 主目录：~/.nanook（全局桶根）
-pub fn nanook_home() -> PathBuf {
-    let new_home = dirs_home().join(".nanook");
+/// Nanuk 主目录：~/.nanuk（全局桶根）
+pub fn nanuk_home() -> PathBuf {
+    let new_home = dirs_home().join(".nanuk");
     let _ = std::fs::create_dir_all(&new_home);
-    // 旧版（Pharos 时代）数据目录迁移：逐项 move、可续跑（目录被锁时跳过项下次启动补齐）。
+    // 旧版（Nanook 时代）数据目录迁移：逐项 move、可续跑（目录被锁时跳过项下次启动补齐）。
     // 只迁数据项；运行时临时件（desktop.lock/serve.log/icon-diag.txt 等）留旧目录不迁。
-    let old_home = dirs_home().join(".pharos");
+    // 更早的 Pharos（~/.pharos）一轮迁移已历史完成，剩余件仅作备份不再迁。
+    let old_home = dirs_home().join(".nanook");
     if old_home.is_dir() {
         const MIGRATE: &[&str] = &[
             "AGENT.md", "config.json", "desktop.json", "memories.json", "schedules.json",
-            "workspaces.json", "tui-history.txt", "sessions", "skills", "materials",
+            "workspaces.json", "tui-history.txt", "sessions", "skills", "materials", "usage",
         ];
         let mut moved_any = false;
         for item in MIGRATE {
@@ -37,7 +38,7 @@ pub fn nanook_home() -> PathBuf {
             }
         }
         if moved_any {
-            eprintln!("[nanook] 已从 {} 迁移数据 → {}", old_home.display(), new_home.display());
+            eprintln!("[nanuk] 已从 {} 迁移数据 → {}", old_home.display(), new_home.display());
         }
     }
     new_home
@@ -56,7 +57,7 @@ fn dirs_home() -> PathBuf {
 }
 
 pub fn global_config_dir() -> PathBuf {
-    nanook_home()
+    nanuk_home()
 }
 
 pub fn global_config_file() -> PathBuf {
@@ -95,8 +96,12 @@ pub struct ModelConfig {
     pub model: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
+    /// 上下文窗口 tokens（可选;监控页按此窗口与价格估算成本）
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_window: Option<i64>,
+    /// 每百万 tokens 单价（可选;填了「用量」页才显示花费估算）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_per_mtok: Option<f64>,
 }
 
 /// MCP 服务器配置（对齐 CodeAgentMcpServerConfig）
@@ -142,7 +147,7 @@ impl Default for PetConfig {
 }
 
 /// 主配置（对齐 CodeAgentConfig 字段面）
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -165,6 +170,63 @@ pub struct Config {
     /// 桌面宠物（缺省 = None，壳层按 PetConfig::default 处理）
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pet: Option<PetConfig>,
+    /// 工具结果行数帽（truncate v2 双帽之一；0 = 关闭该帽；AB 对照开关）
+    #[serde(default = "default_tool_max_lines")]
+    pub tool_result_max_lines: usize,
+    /// 工具结果字节帽（truncate v2 双帽之一；0 = 关闭该帽；AB 对照开关）
+    #[serde(default = "default_tool_max_bytes")]
+    pub tool_result_max_bytes: usize,
+    /// 上下文切点压缩开关（阶段 2 水位检查；false = 关，AB 对照开关）
+    #[serde(default = "default_true")]
+    pub compact_enabled: bool,
+    /// 触发保留区 tokens：真实读数 > 窗口 − reserve 时压缩（pi 同构；调整它 = 调整触发点）
+    #[serde(default = "default_compact_reserve")]
+    pub compact_reserve_tokens: u32,
+    /// 历史原生消息对回喂开关（阶段 3；false = 旧旁白形态，AB 对照开关）
+    #[serde(default = "default_true")]
+    pub history_native_pairs: bool,
+    /// 压缩时保留最近原文 tokens（pi keepRecentTokens；近期细节零丢失）
+    #[serde(default = "default_compact_keep_recent")]
+    pub compact_keep_recent_tokens: u32,
+}
+
+fn default_tool_max_lines() -> usize {
+    crate::truncate::DEFAULT_MAX_LINES
+}
+
+fn default_tool_max_bytes() -> usize {
+    crate::truncate::DEFAULT_MAX_BYTES
+}
+
+fn default_compact_reserve() -> u32 {
+    crate::compact::DEFAULT_COMPACT_RESERVE
+}
+
+fn default_compact_keep_recent() -> u32 {
+    crate::compact::DEFAULT_COMPACT_KEEP_RECENT
+}
+
+impl Default for Config {
+    /// 手工 Default：双帽缺省开 + 切点压缩缺省开（derive 出来是 0/false，fresh 装机会静默失去防护）
+    fn default() -> Self {
+        Self {
+            workspace_path: None,
+            default_model: String::new(),
+            models: Vec::new(),
+            mcp_servers: Vec::new(),
+            disabled_skills: Vec::new(),
+            disabled_tools: Vec::new(),
+            derived_workspace_dir: None,
+            max_iterations: None,
+            pet: None,
+            tool_result_max_lines: crate::truncate::DEFAULT_MAX_LINES,
+            tool_result_max_bytes: crate::truncate::DEFAULT_MAX_BYTES,
+            compact_enabled: true,
+            compact_reserve_tokens: crate::compact::DEFAULT_COMPACT_RESERVE,
+            compact_keep_recent_tokens: crate::compact::DEFAULT_COMPACT_KEEP_RECENT,
+            history_native_pairs: true,
+        }
+    }
 }
 
 impl Config {
@@ -178,7 +240,36 @@ impl Config {
         let text = std::fs::read_to_string(&path).with_context(|| format!("读取配置失败: {}", path.display()))?;
         let mut cfg: Config = serde_json::from_str(&text).unwrap_or_default();
         cfg.resolve_env_vars();
+        cfg.decrypt_secrets();
         Ok(cfg)
+    }
+
+    /// 敏感字段解密（加载入口）：dpapi: 前缀值解回明文；明文向后兼容原样
+    fn decrypt_secrets(&mut self) {
+        for m in &mut self.models {
+            if !m.api_key.is_empty() {
+                m.api_key = crate::secrets::decrypt_if_enc(&m.api_key);
+            }
+        }
+        for s in &mut self.mcp_servers {
+            for v in s.headers.values_mut() {
+                if !v.is_empty() {
+                    *v = crate::secrets::decrypt_if_enc(v);
+                }
+            }
+        }
+    }
+
+    /// 敏感字段加密（存盘入口）：明文值加密为 dpapi: 前缀；空值/已加密/${ENV} 原样
+    fn encrypt_secrets(&mut self) {
+        for m in &mut self.models {
+            m.api_key = crate::secrets::encrypt_if_plain(&m.api_key);
+        }
+        for s in &mut self.mcp_servers {
+            for v in s.headers.values_mut() {
+                *v = crate::secrets::encrypt_if_plain(v);
+            }
+        }
     }
 
     /// ${ENV_VAR} 替换：模型 apiKey、MCP url 与 headers（未命中占位保留原样）
@@ -209,7 +300,10 @@ impl Config {
     }
 
     pub fn save(&self) -> Result<()> {
-        let text = crate::util::to_json_tab(&serde_json::to_value(self)?);
+        // 存盘前加密敏感字段（api_key / mcp headers）：只动序列化副本，内存保持明文
+        let mut out = self.clone();
+        out.encrypt_secrets();
+        let text = crate::util::to_json_tab(&serde_json::to_value(out)?);
         crate::util::atomic_write(&global_config_file(), &text)
     }
 
@@ -234,10 +328,10 @@ pub fn create_model_for(m: &ModelConfig) -> ChatCompletions {
 }
 
 fn migrate_legacy_config() {
-    // Nanook 一次性迁移：旧 ~/.qualia/code → ~/.nanook（逐项合并：仅当目标项缺失时 copy；
+    // Nanuk 一次性迁移：旧 ~/.qualia/code → ~/.nanuk（逐项合并：仅当目标项缺失时 copy；
     // copy 而非 move——旧目录原样保留作备份；逐项+缺失守卫天然幂等，不怕并发进程先建新目录）
     let old_dir = legacy_home().join("code");
-    let new_dir = nanook_home();
+    let new_dir = nanuk_home();
     if old_dir.is_dir() {
         let _ = std::fs::create_dir_all(&new_dir);
         if let Ok(rd) = std::fs::read_dir(&old_dir) {
@@ -445,6 +539,7 @@ pub fn build_init_config(provider: &str, api_key: &str, model: &str, base_url: &
             model: model.to_string(),
             base_url: if base_url.is_empty() { None } else { Some(base_url.to_string()) },
             context_window: None,
+            price_per_mtok: None,
         });
     }
     Config {
@@ -457,6 +552,12 @@ pub fn build_init_config(provider: &str, api_key: &str, model: &str, base_url: &
         workspace_path: None,
         max_iterations: None,
         pet: None,
+        tool_result_max_lines: crate::truncate::DEFAULT_MAX_LINES,
+        tool_result_max_bytes: crate::truncate::DEFAULT_MAX_BYTES,
+        compact_enabled: true,
+        compact_reserve_tokens: crate::compact::DEFAULT_COMPACT_RESERVE,
+        compact_keep_recent_tokens: crate::compact::DEFAULT_COMPACT_KEEP_RECENT,
+        history_native_pairs: true,
     }
 }
 

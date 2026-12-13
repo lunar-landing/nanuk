@@ -1,16 +1,16 @@
 [package]
-name = "nanook"
+name = "nanuk"
 version = "0.3.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "Nanook - AI coding assistant (Rust rewrite, 1:1 of Java 0.2.0)"
+description = "Nanuk - AI coding assistant (Rust rewrite, 1:1 of Java 0.2.0)"
 
 [lib]
-name = "nanook"
+name = "nanuk"
 path = "src/lib.rs"
 
 [[bin]]
-name = "nanook"
+name = "nanuk"
 path = "src/main.rs"
 
 [dependencies]
@@ -52,3 +52,6 @@ clap = { version = "4", features = ["derive"] }
 reedline = "0.38"
 crossterm = "0.28"
 unicode-width = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

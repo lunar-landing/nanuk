@@ -1,6 +1,6 @@
 /* ===== CSS 变量 (深色主题 默认) ===== */
 :root {
-    --bg-app: #080a10;
+    --bg-app: #0b0e15;
     --bg-surface: rgba(255, 255, 255, 0.05);
     /* 遗留定值：侧栏/壳面/工作区面板已改纵向渐变（顶色 夜#12151c / 日#f3f5f8 = DWM 标题栏染色，
        「三方同顶色」契约见 desktop lib.rs apply_shell_theme）；本 token 仅剩次要消费者 */
@@ -105,7 +105,7 @@
     --mat-ok: #7fb392;
     --mat-warn: #d8b26a;
     /* 列表页舞台底：与 --bg-app 同源统一（用户要求各页背景一致），卡片靠描边/浮层分离 */
-    --mat-stage: #080a10;
+    --mat-stage: #0b0e15;
     /* 画布点阵底色：不能用 --mat-line，日间它与 --mat-stage 几乎同调会隐形，双主题各定一档 */
     --mat-dot: #22262e;
     /* 画布结构线（归属边 / 关系边 / 幽灵底纹）：夜间沿用 --mat-line，日间由 .light-theme 压深 */
@@ -4134,3 +4134,191 @@ body:not(.light-theme) .bind-menu {
 .pc-btn.perm:hover { background: var(--bg-hover); }
 .pc-btn.deny { color: var(--deny, #d4574c); border-color: rgba(212,87,76,0.4); }
 .pc-btn.deny:hover { background: rgba(212,87,76,0.08); }
+
+/* ===== 交互停靠面板 InteractionDock（输入框正上方；2026-12-13 拍板 A1 条型审批 + S2 序号行反问，docs/perm-dock-board-v1） ===== */
+/* 夜=深空玻璃（--bg-pop 半透+层叠影）/ 日=纸面纯白实卡；点缀绿=--terminal-success（夜 #7ee787/日 #0f7b4f） */
+.ix-dock {
+    position: relative;
+    margin-bottom: 8px;
+    background: var(--bg-pop);
+    border: 1px solid var(--border-line-2);
+    border-radius: 12px;
+    padding: 11px 13px 12px;
+    box-shadow: var(--shadow-pop);
+    animation: ix-in 0.18s ease-out;
+}
+@keyframes ix-in {
+    from { opacity: 0; transform: translateY(7px); }
+    to { opacity: 1; transform: none; }
+}
+body.light-theme .ix-dock { border-color: var(--border-color); }
+
+.ix-dock .ix-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: #e8b4a4;
+}
+.ix-dock .ix-title .g-icon { width: 14px; height: 14px; color: #e8b4a4; }
+body.light-theme .ix-dock .ix-title { color: #9a4b3f; }
+body.light-theme .ix-dock .ix-title .g-icon { color: #9a4b3f; }
+/* 反问标题=点缀绿（沿用旧反问卡基调） */
+.ix-dock .ix-title.ask { color: var(--terminal-success); }
+.ix-dock .ix-title.ask .g-icon { color: var(--terminal-success); }
+
+/* 对象行：类型章 + 等宽单行截断 + 全文开关 */
+.ix-dock .ix-obj {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 9px;
+    background: var(--bg-inline-code);
+    border-radius: 7px;
+    padding: 6px 10px;
+    min-width: 0;
+}
+.ix-dock .ix-badge {
+    flex: none;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    padding: 1.5px 7px;
+    border-radius: 5px;
+    color: var(--text-secondary);
+    border: 1px solid var(--border-line-2);
+}
+body.light-theme .ix-dock .ix-badge { border-color: var(--border-color); }
+.ix-dock .ix-path {
+    flex: 1;
+    min-width: 0;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ix-dock .ix-full {
+    flex: none;
+    font-size: 11px;
+    color: var(--terminal-success);
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 5px;
+    user-select: none;
+}
+.ix-dock .ix-full:hover { background: color-mix(in srgb, var(--terminal-success) 10%, transparent); }
+
+/* 全文浮窗（--bg-pop 实心规格，cmdk 配方） */
+.ix-dock .ix-pop {
+    position: absolute;
+    right: 10px;
+    bottom: calc(100% + 8px);
+    z-index: 6;
+    background: var(--bg-pop);
+    border: 1px solid var(--border-line-2);
+    border-radius: 10px;
+    box-shadow: var(--shadow-pop);
+    padding: 10px 12px;
+    max-width: 92%;
+}
+body.light-theme .ix-dock .ix-pop { border-color: var(--border-color); }
+.ix-dock .ix-pop-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+.ix-dock .ix-pop-x { cursor: pointer; opacity: 0.7; display: flex; }
+.ix-dock .ix-pop-x:hover { opacity: 1; }
+.ix-dock .ix-pop-x .g-icon { width: 12px; height: 12px; }
+.ix-dock .ix-pop-b {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    word-break: break-all;
+    line-height: 1.65;
+}
+
+/* 行动区：允许一次=主钮（绿 soft 实底）/ 完全允许=次钮（描边）/ 拒绝=弱化红靠右 */
+.ix-dock .ix-acts { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+.ix-dock .ix-btn {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    background: none;
+    font-family: inherit;
+}
+.ix-dock .ix-btn.primary {
+    background: color-mix(in srgb, var(--terminal-success) 14%, transparent);
+    color: var(--terminal-success);
+    border-color: color-mix(in srgb, var(--terminal-success) 42%, transparent);
+}
+.ix-dock .ix-btn.primary:hover { filter: brightness(1.12); }
+.ix-dock .ix-btn.ghost { color: var(--text-secondary); border-color: var(--border-line-2); }
+.ix-dock .ix-btn.ghost:hover { color: var(--text-primary); }
+body.light-theme .ix-dock .ix-btn.ghost { border-color: var(--border-color); }
+.ix-dock .ix-btn.quiet { color: #e07b71; margin-left: auto; padding: 6px 10px; font-weight: 500; }
+.ix-dock .ix-btn.quiet:hover { background: rgba(224, 123, 113, 0.10); }
+body.light-theme .ix-dock .ix-btn.quiet { color: #c93a2e; }
+body.light-theme .ix-dock .ix-btn.quiet:hover { background: rgba(201, 58, 46, 0.07); }
+.ix-dock .ix-hint { font-size: 11px; color: var(--text-muted); margin-left: 2px; }
+
+/* 反问（S2 序号行）：问题 + 竖排序号选项 + 自由输入 */
+.ix-dock .ix-q { font-size: 12.5px; color: var(--text-primary); line-height: 1.65; margin-top: 8px; }
+.ix-dock .ix-list { display: flex; flex-direction: column; margin-top: 8px; }
+.ix-dock .ix-opt {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+    font-size: 12px;
+    border: none;
+    background: none;
+    color: var(--text-secondary);
+    padding: 8px 10px;
+    border-radius: 8px;
+    transition: color 0.12s ease, background 0.12s ease;
+}
+.ix-dock .ix-opt .n {
+    flex: none;
+    width: 16px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    transition: color 0.12s ease;
+}
+.ix-dock .ix-opt .tx { flex: 1; min-width: 0; white-space: normal; word-break: break-word; line-height: 1.55; }
+.ix-dock .ix-opt:hover { background: rgba(255, 255, 255, 0.06); color: var(--text-primary); }
+.ix-dock .ix-opt:hover .n { color: var(--terminal-success); }
+body.light-theme .ix-dock .ix-opt:hover { background: #eef1f4; }
+.ix-dock .ix-free { display: flex; gap: 7px; margin-top: 10px; }
+.ix-dock .ix-free input {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    font-family: inherit;
+    padding: 6px 11px;
+    border-radius: 8px;
+    background: none;
+    border: 1px solid var(--border-line-2);
+    color: var(--text-primary);
+    outline: none;
+}
+.ix-dock .ix-free input::placeholder { color: var(--text-muted); }
+.ix-dock .ix-free input:focus { border-color: color-mix(in srgb, var(--terminal-success) 42%, transparent); }
+body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
+.ix-dock .ix-free .ix-btn { padding: 5px 13px; border-radius: 8px; }
+.ix-dock .ix-free .ix-btn:disabled { opacity: 0.4; cursor: default; }

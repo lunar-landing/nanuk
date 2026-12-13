@@ -1,8 +1,8 @@
 /**
  * 桌面应用在线更新（装包版专用）：
  * - 检查/安装走桌面壳自定义命令（Rust 侧 updater 插件：拉 Gitee 更新清单 → ed25519 验签 →
- *   下载签名安装包 → NSIS 静默升级 → 重启新版本）；下载进度经 nanook-update-progress 事件回推。
- * - 启动后台检查命中新版本时，Rust 推 nanook-update-available，此处转 toast 引导去 设置→关于。
+ *   下载签名安装包 → NSIS 静默升级 → 重启新版本）；下载进度经 nanuk-update-progress 事件回推。
+ * - 启动后台检查命中新版本时，Rust 推 nanuk-update-available，此处转 toast 引导去 设置→关于。
  * - 纯浏览器（serve 模式）无 Tauri 全局：检测/监听全部静默跳过（走手动下载安装包的路子）。
  */
 import { i18n } from '@/i18n'
@@ -38,7 +38,7 @@ export async function installUpdate(onProgress?: (pct: number | null) => void): 
   // 先挂进度监听再发起（安装完成后进程会被替换，unlisten 仅在异常路径执行）
   const unlisten: Promise<() => void> | undefined = t?.event?.listen
     ? Promise.resolve(
-        t.event.listen('nanook-update-progress', (e: { payload?: { downloaded: number; total: number | null } }) => {
+        t.event.listen('nanuk-update-progress', (e: { payload?: { downloaded: number; total: number | null } }) => {
           const p = e?.payload
           if (!p || !onProgress) return
           onProgress(p.total ? Math.min(100, Math.round((p.downloaded / p.total) * 100)) : null)
@@ -60,7 +60,7 @@ export function startUpdateListener() {
   const listen = tauri()?.event?.listen
   if (typeof listen !== 'function') return
   listening = true
-  void listen('nanook-update-available', (e: { payload?: UpdateMeta }) => {
+  void listen('nanuk-update-available', (e: { payload?: UpdateMeta }) => {
     const m = e?.payload
     if (!m) return
     const t = i18n.global.t

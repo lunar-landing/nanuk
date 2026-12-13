@@ -63,13 +63,16 @@ pub struct AgentStep {
     pub tool_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_args: Option<Map<String, Value>>,
+    /// 厂商原始工具调用 id(阶段3:历史原生对回喂用;旧存档缺省 None→回喂回退序号合成)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_call_id: Option<String>,
 }
 
 impl AgentStep {
     fn thought(text: impl Into<String>) -> Self {
-        AgentStep { content: Some(text.into()), step_type: StepType::Thought, timestamp: 0, tool_name: None, tool_args: None }
+        AgentStep { content: Some(text.into()), step_type: StepType::Thought, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
     }
-    fn action(tool_name: impl Into<String>, args: Map<String, Value>) -> Self {
+    fn action(tool_call_id: Option<String>, tool_name: impl Into<String>, args: Map<String, Value>) -> Self {
         let name = tool_name.into();
         AgentStep {
             content: Some(format!("调用工具: {}", name)),
@@ -77,13 +80,14 @@ impl AgentStep {
             timestamp: 0,
             tool_name: Some(name),
             tool_args: Some(args),
+            tool_call_id,
         }
     }
     fn observation(text: impl Into<String>) -> Self {
-        AgentStep { content: Some(text.into()), step_type: StepType::Observation, timestamp: 0, tool_name: None, tool_args: None }
+        AgentStep { content: Some(text.into()), step_type: StepType::Observation, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
     }
     fn error(text: impl Into<String>) -> Self {
-        AgentStep { content: Some(text.into()), step_type: StepType::Error, timestamp: 0, tool_name: None, tool_args: None }
+        AgentStep { content: Some(text.into()), step_type: StepType::Error, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
     }
     /// 压缩进度步骤（只入流不入历史：聊天区不渲染，前端驱动输入框压缩状态）
     pub(crate) fn compress(text: impl Into<String>, progress: Value) -> Self {
@@ -93,19 +97,20 @@ impl AgentStep {
             timestamp: 0,
             tool_name: None,
             tool_args: Some(progress.as_object().cloned().unwrap_or_default()),
+            tool_call_id: None,
         }
     }
     /// 用户停止标记步骤（无正文；历史回显与模型历史渲染均忽略此类型）
     pub(crate) fn stopped() -> Self {
-        AgentStep { content: None, step_type: StepType::Stopped, timestamp: 0, tool_name: None, tool_args: None }
+        AgentStep { content: None, step_type: StepType::Stopped, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
     }
     /// 文件越界审批决定记录（如「D:\x.json 写入 — 永久信任此目录」）
     pub(crate) fn approval(text: impl Into<String>) -> Self {
-        AgentStep { content: Some(text.into()), step_type: StepType::Approval, timestamp: 0, tool_name: None, tool_args: None }
+        AgentStep { content: Some(text.into()), step_type: StepType::Approval, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
     }
     /// 深度思考步骤（推理模型 reasoning 流的本轮固化文本）
     pub(crate) fn reasoning(text: impl Into<String>) -> Self {
-        AgentStep { content: Some(text.into()), step_type: StepType::Reasoning, timestamp: 0, tool_name: None, tool_args: None }
+        AgentStep { content: Some(text.into()), step_type: StepType::Reasoning, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
     }
 }
 
@@ -230,6 +235,7 @@ pub const REACT_PROMPT_NO_SKILLS: &str = r#"
 
 - 决定调用工具时，先用一两句话向用户说明接下来要做什么，再发起工具调用;
 - 说明文字使用与用户提问一致的语言（中文需细分简体中文和繁体中文），长度控制在 100 个字符以内;
+- ask_user 反问工具一次只能调用一个；需要问多件事时，必须等每个回答返回后逐轮分别发起;
 - 严格按工具定义的参数名与类型传参，必填参数不可省略;
 - 工具结果未满足需求时，可调整参数重试或改用其他工具;
 - 已有足够信息时直接回答用户，不要为回答而调用无关工具;
@@ -316,6 +322,18 @@ pub struct Agent {
     pub event_bus: Arc<AgentEventBus>,
     /// ReAct 循环最大轮数（系统设置可调，默认 100）
     pub max_iterations: AtomicUsize,
+    /// 工具结果双帽（truncate v2；config 可调，双 0 = 关；AB 对照开关）
+    pub tool_max_lines: AtomicUsize,
+    pub tool_max_bytes: AtomicUsize,
+    /// 切点压缩（阶段 2，pi 同构；config 可调；AB 对照开关）
+    pub compact_enabled: std::sync::atomic::AtomicBool,
+    pub compact_window: std::sync::atomic::AtomicI64,
+    pub compact_reserve: std::sync::atomic::AtomicI64,
+    pub compact_keep_recent: std::sync::atomic::AtomicI64,
+    /// 上一轮模型响应的真实 prompt tokens（水位读数；响应自带 usage，不再估算）
+    pub last_prompt_tokens: std::sync::atomic::AtomicI64,
+    /// 历史原生消息对回喂（阶段 3；false = 旧旁白形态，AB 对照开关）
+    pub history_native: std::sync::atomic::AtomicBool,
 }
 
 /// 流帧：普通帧 = AgentResponse；Fatal = 流级错误（服务层转「发生错误: 」+ 结束）
@@ -340,6 +358,14 @@ impl Agent {
             context,
             event_bus,
             max_iterations: AtomicUsize::new(100),
+            tool_max_lines: AtomicUsize::new(crate::truncate::DEFAULT_MAX_LINES),
+            tool_max_bytes: AtomicUsize::new(crate::truncate::DEFAULT_MAX_BYTES),
+            compact_enabled: std::sync::atomic::AtomicBool::new(true),
+            compact_window: std::sync::atomic::AtomicI64::new(0),
+            compact_reserve: std::sync::atomic::AtomicI64::new(crate::compact::DEFAULT_COMPACT_RESERVE as i64),
+            compact_keep_recent: std::sync::atomic::AtomicI64::new(crate::compact::DEFAULT_COMPACT_KEEP_RECENT as i64),
+            last_prompt_tokens: std::sync::atomic::AtomicI64::new(0),
+            history_native: std::sync::atomic::AtomicBool::new(true),
         })
     }
 
@@ -365,6 +391,25 @@ impl Agent {
 
     pub fn max_context_tokens(&self) -> i64 {
         self.context.max_context_tokens.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// 工具结果双帽写入（config: toolResultMaxLines/Bytes；双 0 = 关闭截断）
+    pub fn set_tool_caps(&self, lines: usize, bytes: usize) {
+        self.tool_max_lines.store(lines, std::sync::atomic::Ordering::SeqCst);
+        self.tool_max_bytes.store(bytes, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// 切点压缩配置写入（config: compactEnabled/ReserveTokens/KeepRecentTokens；enabled=false=关）
+    pub fn set_compact_cfg(&self, enabled: bool, window: i64, reserve: u32, keep_recent: u32) {
+        self.compact_enabled.store(enabled, std::sync::atomic::Ordering::SeqCst);
+        self.compact_window.store(window, std::sync::atomic::Ordering::SeqCst);
+        self.compact_reserve.store(reserve as i64, std::sync::atomic::Ordering::SeqCst);
+        self.compact_keep_recent.store(keep_recent as i64, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// 历史回喂形态写入（阶段 3:true=原生消息对,false=旧旁白;AB 对照开关）
+    pub fn set_history_native(&self, v: bool) {
+        self.history_native.store(v, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// 流式入口（对齐 callStream(sessionId, input, attachments, options)）
@@ -437,10 +482,21 @@ impl Agent {
         let mut iteration: usize = 0;
         let mut all_steps: Vec<AgentStep> = Vec::new();
         let mut acc = UsageAccumulator::default();
+        // 阶段 2 水位读数:上一轮响应真实 prompt tokens + 响应后新增消息的估算尾部
+        let mut last_prompt: i64 = 0;
+        let mut len_after_resp: usize = messages.len();
+        let mut overflow_retried = false;
+        // 阶段监控计数器(回合级,收尾随 usage 落盘)
+        let mut n_trunc: u32 = 0;
+        let mut n_compact: u32 = 0;
+        let mut n_overflow: u32 = 0;
 
         loop {
             // 取消检查（工具批执行/上轮收尾期间到达的停止）
             if *cancel_rx.borrow() {
+                if acc.prompt > 0 {
+                    self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
+                }
                 self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
                 return;
             }
@@ -463,6 +519,26 @@ impl Agent {
                 return;
             }
 
+            // ── 水位检查（阶段 2，pi 同构）：真实读数 > 窗口 − 保留区 → 切点压缩，保留最近原文 ──
+            if self.compact_enabled.load(Ordering::SeqCst) {
+                let window = self.compact_window.load(Ordering::SeqCst);
+                if window > 0 {
+                    let reserve = self.compact_reserve.load(Ordering::SeqCst);
+                    let keep = self.compact_keep_recent.load(Ordering::SeqCst) as i64;
+                    let trailing: i64 = messages[len_after_resp..]
+                        .iter()
+                        .map(|m| m.content.chars().count() as i64 / 4)
+                        .sum();
+                    let reading = last_prompt + trailing;
+                    if reading > window - reserve {
+                        if self.condense_turn(&mut messages, keep, &mut cancel_rx, tx).await {
+                            n_compact += 1;
+                            len_after_resp = messages.len();
+                        }
+                    }
+                }
+            }
+
             // 组装本轮工具签名（readOnly 只留只读工具；无技能时摘除技能加载类工具）
             let tool_specs = self.registry.to_tool_specs(read_only);
 
@@ -479,6 +555,7 @@ impl Agent {
             }
 
             // Act：流式调用 + 流内聚合；连接失败幂等重试（本迭代尚未发出任何内容，重试不产生重复，P2-1）
+            len_after_resp = messages.len();
             let t0 = std::time::Instant::now();
             let client = self.model.read().unwrap().clone();
             let mut rx_model = None;
@@ -488,6 +565,34 @@ impl Agent {
                     Ok(r) => rx_model = Some(r),
                     Err(e) => {
                         attempt += 1;
+                        let err_text = e.to_string();
+                        // 上下文超限:反应式兜底(pi overflow 口径)——切点压缩后重置重试预算,整轮仅一次
+                        if !overflow_retried
+                            && crate::compact::looks_like_context_overflow(&err_text)
+                            && self.compact_enabled.load(Ordering::SeqCst)
+                            && self.compact_window.load(Ordering::SeqCst) > 0
+                        {
+                            overflow_retried = true;
+                            n_overflow += 1;
+                            let _ = tx.send(StreamFrame::Frame(AgentResponse {
+                                response_type: "step".into(),
+                                steps: vec![AgentStep::thought("上下文超限：执行切点压缩后重试")],
+                                ..Default::default()
+                            }));
+                            if self
+                                .condense_turn(
+                                    &mut messages,
+                                    self.compact_keep_recent.load(Ordering::SeqCst) as i64,
+                                    &mut cancel_rx,
+                                    tx,
+                                )
+                                .await
+                            {
+                                len_after_resp = messages.len();
+                                attempt = 0;
+                                continue;
+                            }
+                        }
                         if attempt > 2 {
                             let _ = tx.send(StreamFrame::Fatal(format!("模型连接失败（已重试 {} 次）：{}", attempt - 1, e)));
                             return;
@@ -569,6 +674,9 @@ impl Agent {
 
             // 停止到达于模型流式期间：已见 tool_calls 时意图文本归属思考段（原会撤回），回答留空
             if cancelled {
+                if acc.prompt > 0 {
+                    self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
+                }
                 if saw_tool_calls {
                     if !content_buffer.is_empty() {
                         all_steps.push(AgentStep::thought(content_buffer.clone()));
@@ -582,6 +690,10 @@ impl Agent {
 
             // 累加用量
             acc.add(stream_usage.as_ref());
+            if let Some(u) = &stream_usage {
+                last_prompt = u.prompt_tokens;
+            }
+            len_after_resp = messages.len();
             // AfterModelCallEvent（纯观测）
             {
                 let ev = AfterModelCallEvent {
@@ -612,6 +724,7 @@ impl Agent {
 
             // 无工具调用 → 最终回答收尾
             if call_aggregator.is_empty() {
+                self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
                 self.finish_answer(tx, session_id, &answer_buffer, &reasoning_buffer, &all_steps, &acc, start, &fs_before);
                 return;
             }
@@ -656,6 +769,9 @@ impl Agent {
             // (call_id, 模型侧结果, 观察文本) 与 tool_calls 同序
             let mut outcomes: Vec<(String, String, String)> = Vec::with_capacity(tool_calls.len());
             let mut plans: Vec<ExecPlan> = Vec::new();
+            // 反问独占守卫：一批 tool_calls 只允许一个 ask_user（2026-12-13 实录：模型一批连发 4 个反问，
+            // 批内串行挂起成连环审讯，用户中途停止观感即「卡死」）。多余的反问不发卡不执行，错误观察喂回模型自纠
+            let mut ask_seen = false;
 
             for call in &tool_calls {
                 let id = call.id.clone().unwrap_or_default();
@@ -684,7 +800,7 @@ impl Agent {
                     Some(msg) => outcomes.push((id, msg.clone(), msg)),
                     None => {
                         let args = parsed_args.unwrap();
-                        let action = AgentStep::action(tool_name.clone(), args.clone());
+                        let action = AgentStep::action(if id.is_empty() { None } else { Some(id.clone()) }, tool_name.clone(), args.clone());
                         all_steps.push(action.clone());
                         let _ = tx.send(StreamFrame::Frame(AgentResponse {
                             response_type: "step".into(),
@@ -704,6 +820,12 @@ impl Agent {
                             let mut skip = false;
                             // ── ask_user 反问（表单卡）：不走真实执行，挂起等用户应答，答案作为工具结果回注 ──
                             if tool_name == "ask_user" {
+                                if ask_seen {
+                                    let msg = "错误：一次只能发起一个 ask_user 反问。请先等当前反问得到回答，再在下一轮单独调用。".to_string();
+                                    outcomes.push((id, msg.clone(), msg));
+                                    continue;
+                                }
+                                ask_seen = true;
                                 let question = ev.args.get("question").and_then(|v| v.as_str()).unwrap_or("（模型未提供问题）").to_string();
                                 let options: Vec<String> = ev.args.get("options").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
                                 let rid = uuid::Uuid::new_v4().to_string();
@@ -735,6 +857,8 @@ impl Agent {
                                     _ = wait_stop_true(&mut cancel_rx) => "（用户已停止本轮）".to_string(),
                                     _ = tokio::time::sleep(std::time::Duration::from_secs(600)) => "（用户暂时不在，请基于已有信息继续，不要再反问）".to_string(),
                                 };
+                                // 挂起收尾即清 PENDING 残留（应答臂已在 resolve 内移除，此处兜停止/超时臂）
+                                crate::service::permission::remove(session_id, &rid);
                                 let ap = AgentStep::approval(format!("反问 · {} — {}", question, answer));
                                 all_steps.push(ap.clone());
                                 let _ = tx.send(StreamFrame::Frame(AgentResponse {
@@ -781,6 +905,8 @@ impl Agent {
                                     _ = wait_stop_true(&mut cancel_rx) => { eprintln!("[sandbox] 挂起完成：停止信号臂"); "deny".to_string() },
                                     _ = tokio::time::sleep(std::time::Duration::from_secs(600)) => { eprintln!("[sandbox] 挂起完成：600s 超时臂"); "审批超时".to_string() },
                                 };
+                                // 挂起收尾即清 PENDING 残留（同 ask_user：兜停止/超时臂）
+                                crate::service::permission::remove(session_id, &rid);
                                     let answer = decision;
                                 let decision_text = match answer.as_str() {
                                     "allow" => "允许一次",
@@ -814,6 +940,9 @@ impl Agent {
 
             // 挂起期间用户停止 → 部分产出落盘后收尾（不再执行本批工具）
             if *cancel_rx.borrow() {
+                if acc.prompt > 0 {
+                    self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
+                }
                 self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
                 return;
             }
@@ -822,6 +951,9 @@ impl Agent {
             // 停止已到达则不再启动新一批工具；串行批内停止 → 弃等当前工具并收尾（内层任务自然结束）
             let parallel = plans.len() > 1 && plans.iter().all(|p| p.tool.is_read_only());
             if *cancel_rx.borrow() {
+                if acc.prompt > 0 {
+                    self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
+                }
                 self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
                 return;
             }
@@ -864,7 +996,18 @@ impl Agent {
                     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut after)));
                 }
                 let observation = after.result.clone();
-                let result_for_model = flatten_ragflow_json(&after.result);
+                let flattened = flatten_ragflow_json(&after.result);
+                // truncate v2 门控：只截「给模型的副本」，观察步骤(observation)与会话存档保留全量真值
+                let result_for_model = crate::truncate::apply_gate(
+                    &p.tool_name,
+                    &flattened,
+                    &p.exec_args,
+                    self.tool_max_lines.load(Ordering::SeqCst),
+                    self.tool_max_bytes.load(Ordering::SeqCst),
+                );
+                if result_for_model != flattened {
+                    n_trunc += 1;
+                }
 
                 // OBSERVATION 步骤（保留原始结果；模型侧用展平文本）
                 let obs = AgentStep::observation(observation);
@@ -888,6 +1031,110 @@ impl Agent {
         }
     }
 
+    /// 切点压缩（pi 同构）：保留最近 keep_recent tokens 原文，更早部分摘要成一份结构化摘要。
+    /// 切点永不落在 tool 消息上（调用↔结果配对不破）；摘要失败/取消返回 false，上下文不动。
+    /// 摘要撞 length/空输出/无结构 → 拒绝采用（防坏摘要污染上下文，pi :587-595 同款防护）。
+    async fn condense_turn(
+        &self,
+        messages: &mut Vec<ChatMessage>,
+        keep_recent: i64,
+        cancel_rx: &mut tokio::sync::watch::Receiver<bool>,
+        tx: &mpsc::UnboundedSender<StreamFrame>,
+    ) -> bool {
+        let cut = crate::compact::find_cut_index(messages, keep_recent);
+        if cut <= 1 {
+            return false;
+        }
+        let before: i64 = messages[1..].iter().map(|m| crate::compact::est_msg(m)).sum();
+        let convo = crate::compact::serialize_for_summary(&messages[1..cut]);
+
+        let prompt = format!(
+            "{}\n\n<conversation>\n{}\n</conversation>",
+            crate::compact::SUMMARIZE_PROMPT,
+            convo
+        );
+        let client = self.model.read().unwrap().clone();
+        let mut rx = match client.chat_stream(vec![ChatMessage::user(prompt)], Vec::new()).await {
+            Ok(r) => r,
+            Err(_) => return false,
+        };
+        let mut out = String::new();
+        loop {
+            tokio::select! {
+                item = rx.recv() => match item {
+                    Some(Ok(chunk)) => {
+                        if !chunk.content.is_empty() {
+                            out.push_str(&chunk.content);
+                        }
+                    }
+                    Some(Err(_)) => return false,
+                    None => break,
+                },
+                _ = wait_cancelled(cancel_rx) => { return false; }
+            }
+        }
+        let trimmed = out.trim();
+        if trimmed.is_empty() || trimmed.chars().count() > 20_000 {
+            return false;
+        }
+        if !trimmed.contains("## ") {
+            return false; // 结构化模板缺失（疑似答非所问）→ 拒绝
+        }
+
+        let after: i64 = messages[cut..].iter().map(|m| crate::compact::est_msg(m)).sum::<i64>()
+            + (trimmed.chars().count() as i64 / 4)
+            + 48;
+        let summary_msg = ChatMessage::user(format!(
+            "[历史压缩摘要 · 早前 {} 条消息已压缩为要点]\n{}\n\n(以上为要点；工具结果原文已归档于会话记录，如需细节请用工具重读)",
+            cut - 1,
+            trimmed
+        ));
+        let mut next = Vec::with_capacity(2 + (messages.len() - cut));
+        next.push(messages[0].clone());
+        next.push(summary_msg);
+        next.extend_from_slice(&messages[cut..]);
+        let saved = before - after;
+        *messages = next;
+        let _ = tx.send(StreamFrame::Frame(AgentResponse {
+            response_type: "step".into(),
+            steps: vec![AgentStep::compress(
+                format!("上下文压缩（切点 {}）：≈{} → ≈{} tokens", cut, before, after),
+                serde_json::json!({"phase": "done", "cut": cut, "from": before, "to": after}),
+            )],
+            ..Default::default()
+        }));
+        // 读数同步回落（下一次模型调用会以真实 usage 刷新）
+        let cur = self.last_prompt_tokens.load(Ordering::SeqCst);
+        self.last_prompt_tokens.store((cur - saved).max(0), Ordering::SeqCst);
+        true
+    }
+
+    /// 阶段监控:回合收尾落一条 usage 到本地 jsonl(监控页数据源;Fatal 例外不落,如实)
+    fn record_usage_turn(
+        &self,
+        session_id: &str,
+        turns: u32,
+        acc: &UsageAccumulator,
+        start: std::time::Instant,
+        n_trunc: u32,
+        n_compact: u32,
+        n_overflow: u32,
+    ) {
+        let model = self.model.read().unwrap().model_name.clone();
+        crate::usage::record_turn(
+            session_id,
+            &model,
+            turns,
+            acc.prompt,
+            acc.completion,
+            acc.cached.unwrap_or(0),
+            start.elapsed().as_millis() as i64,
+            n_trunc,
+            n_compact,
+            n_overflow,
+        );
+    }
+
     /// 消息排布：静态 msg[0] → 历史（摘要+只追加）→ 当轮 user（易变挂尾部）
     /// tx 非空时上下文压缩的 COMPRESS 进度帧透传到流（输入框压缩状态的数据源）
     /// regenerate=true：不追加当轮 user 消息（历史尾已是失败轮的用户消息，直接续跑）
@@ -903,9 +1150,13 @@ impl Agent {
     ) -> Vec<ChatMessage> {
         let mut out = vec![ChatMessage::system(self.build_system_prompt(read_only))];
 
+        // 阶段 3:历史回喂形态开关——原生消息对(默认)/旧旁白(AB 对照);同一会话全程只用一种
+        let native_history = self.history_native.load(Ordering::SeqCst);
         for msg in self.context.get_context_messages(session_id, progress).await {
             if msg.is_user() {
                 out.push(ChatMessage::user(msg.content));
+            } else if native_history {
+                out.extend(render_native_from_steps(&msg.content, &msg.parse_steps()));
             } else {
                 out.push(ChatMessage::assistant(render_assistant_history(&msg)));
             }
@@ -1162,6 +1413,95 @@ fn build_document_block(attachments: &[Attachment]) -> String {
     block
 }
 
+/// 阶段 3:历史步骤 → 原生工具消息对（assistant(tool_calls) + tool,id 优先用存档的
+/// 厂商原始 id,旧步骤回退序号合成——每轮字节稳定,前缀缓存逐轮累积）。
+/// 思考块有意不回喂（v1 偏差,与当轮现状一致;zhipu 兼容性探针后定）。
+pub fn render_native_from_steps(final_answer: &str, steps: &[AgentStep]) -> Vec<ChatMessage> {
+    let mut out: Vec<ChatMessage> = Vec::new();
+    let mut pending: Vec<ToolCallPayload> = Vec::new();
+    let mut group_ids: Vec<String> = Vec::new();
+    let mut group_idx = 0usize;
+    let mut thought = String::new();
+    let mut seq = 0usize;
+
+    fn flush_thought(out: &mut Vec<ChatMessage>, thought: &mut String) {
+        if !thought.is_empty() {
+            out.push(ChatMessage::assistant(std::mem::take(thought)));
+        }
+    }
+
+    for step in steps {
+        match step.step_type {
+            StepType::Thought | StepType::Reasoning => {
+                if let Some(c) = &step.content {
+                    thought.push_str(c);
+                    thought.push('\n');
+                }
+            }
+            StepType::Action => {
+                // 思考不在此处刷出:挂到本批 assistant(tool_calls) 的 content 上(首次观察时发射)
+                seq += 1;
+                let id = step
+                    .tool_call_id
+                    .clone()
+                    .unwrap_or_else(|| format!("call_{}", seq));
+                let args = serde_json::to_string(&step.tool_args.clone().unwrap_or_default()).unwrap_or_default();
+                pending.push(ToolCallPayload { id: Some(id), index: None, name: step.tool_name.clone(), arguments: args });
+            }
+            StepType::Observation => {
+                let content = step.content.clone().unwrap_or_default();
+                if group_idx >= group_ids.len() && !pending.is_empty() {
+                    let mut am = ChatMessage::assistant_with_tool_calls(std::mem::take(&mut pending));
+                    if !thought.is_empty() {
+                        am.content = std::mem::take(&mut thought);
+                    }
+                    group_ids = am.tool_calls.iter().map(|t| t.id.clone().unwrap_or_default()).collect();
+                    group_idx = 0;
+                    out.push(am);
+                }
+                if group_idx < group_ids.len() {
+                    let id = group_ids[group_idx].clone();
+                    group_idx += 1;
+                    out.push(ChatMessage::tool(id, content));
+                } else {
+                    // 管线不产生(观察必跟动作);兜底落为助手文本,不造协议孤儿
+                    flush_thought(&mut out, &mut thought);
+                    out.push(ChatMessage::assistant(format!("[观察] {}", content)));
+                }
+            }
+            StepType::Error => {
+                thought.push_str("\n[错误] ");
+                if let Some(c) = &step.content {
+                    thought.push_str(c);
+                }
+            }
+            _ => {} // Compress/Stopped/Approval 不回喂
+        }
+    }
+    // 收尾:未配对的 pending 动作补占位观察(保协议配对),零散思考落为文本
+    if !pending.is_empty() {
+        let ids: Vec<String> = pending.iter().map(|t| t.id.clone().unwrap_or_default()).collect();
+        let mut am = ChatMessage::assistant_with_tool_calls(pending);
+        if !thought.is_empty() {
+            am.content = std::mem::take(&mut thought);
+        }
+        out.push(am);
+        for id in ids {
+            out.push(ChatMessage::tool(id, "[无结果记录]".to_string()));
+        }
+    }
+    flush_thought(&mut out, &mut thought);
+    if !final_answer.is_empty() {
+        out.push(ChatMessage::assistant(final_answer.to_string()));
+    }
+    out
+}
+
+/// 原生对回喂入口(阶段 3)
+pub fn render_assistant_history_native(msg: &crate::memory::MemoryMessage) -> Vec<ChatMessage> {
+    render_native_from_steps(&msg.content, &msg.parse_steps())
+}
+
 /// 历史助手渲染：最终回答 + [思考]/[行动]/[观察]（观察走展平）
 pub fn render_assistant_history(msg: &crate::memory::MemoryMessage) -> String {
     let mut sb = String::new();
@@ -1305,4 +1645,86 @@ fn clean_heading(v: &str) -> String {
 fn log_info(msg: &str) {
     // 服务期日志经 tracing 输出；此处用 eprintln 兜底（M0 阶段无 tracing 初始化也可观察）
     eprintln!("[INFO] {}", msg);
+}
+
+#[cfg(test)]
+mod native_history_tests {
+    use super::*;
+    use crate::model::Role;
+
+    fn action(id: Option<&str>, name: &str) -> AgentStep {
+        let args: Map<String, Value> = serde_json::from_str(r#"{"path":"config.toml"}"#).unwrap();
+        AgentStep {
+            content: Some(format!("调用工具: {}", name)),
+            step_type: StepType::Action,
+            timestamp: 0,
+            tool_name: Some(name.into()),
+            tool_args: Some(args),
+            tool_call_id: id.map(|s| s.to_string()),
+        }
+    }
+    fn obs(t: &str) -> AgentStep {
+        AgentStep { content: Some(t.into()), step_type: StepType::Observation, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
+    }
+    fn thought(t: &str) -> AgentStep {
+        AgentStep { content: Some(t.into()), step_type: StepType::Thought, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
+    }
+
+    #[test]
+    fn pairing_order_and_ids() {
+        let steps = vec![action(Some("call_a"), "read"), action(Some("call_b"), "grep"), obs("o1"), obs("o2")];
+        let out = render_native_from_steps("done", &steps);
+        assert_eq!(out.len(), 4);
+        assert_eq!(out[0].role, Role::Assistant);
+        assert_eq!(out[0].tool_calls.len(), 2);
+        assert_eq!(out[0].tool_calls[0].id.as_deref(), Some("call_a"));
+        assert_eq!(out[0].tool_calls[1].id.as_deref(), Some("call_b"));
+        assert_eq!(out[1].role, Role::Tool);
+        assert_eq!(out[1].tool_call_id.as_deref(), Some("call_a"));
+        assert_eq!(out[1].content, "o1");
+        assert_eq!(out[2].tool_call_id.as_deref(), Some("call_b"));
+        assert_eq!(out[2].content, "o2");
+        assert_eq!(out[3].role, Role::Assistant);
+        assert_eq!(out[3].content, "done", "最终回答殿后");
+    }
+
+    #[test]
+    fn synthesized_ids_when_missing() {
+        let steps = vec![action(None, "read"), obs("o")];
+        let out = render_native_from_steps("done", &steps);
+        assert_eq!(out[0].tool_calls[0].id.as_deref(), Some("call_1"));
+        assert_eq!(out[1].tool_call_id.as_deref(), Some("call_1"));
+    }
+
+    #[test]
+    fn stored_id_preferred_over_synthesized() {
+        let steps = vec![action(Some("call_xyz"), "read"), obs("o")];
+        let out = render_native_from_steps("", &steps);
+        assert_eq!(out[0].tool_calls[0].id.as_deref(), Some("call_xyz"));
+    }
+
+    #[test]
+    fn thought_attaches_to_call_assistant() {
+        let steps = vec![thought("先读文件"), action(Some("c"), "read"), obs("data")];
+        let out = render_native_from_steps("", &steps);
+        assert!(out[0].content.contains("先读文件"));
+        assert_eq!(out[0].tool_calls.len(), 1);
+        assert_eq!(out[1].role, Role::Tool);
+    }
+
+    #[test]
+    fn thought_only_becomes_assistant_text() {
+        let steps = vec![thought("只是想一下")];
+        let out = render_native_from_steps("", &steps);
+        assert_eq!(out.len(), 1);
+        assert!(out[0].tool_calls.is_empty());
+        assert!(out[0].content.contains("只是想一下"));
+    }
+
+    #[test]
+    fn final_answer_goes_last() {
+        let steps = vec![action(Some("c"), "read"), obs("data")];
+        let out = render_native_from_steps("最终回答", &steps);
+        assert_eq!(out.last().unwrap().content, "最终回答");
+    }
 }

@@ -1,8 +1,8 @@
 //! 路径唯一权威：全局桶布局 / binding.json / 派生沙箱迁移（对齐 WorkspaceDataStore.java）。
 //!
-//! 布局：会话数据全部在 `~/.nanook/sessions/{sid}/`（session.json/memory.json/
+//! 布局：会话数据全部在 `~/.nanuk/sessions/{sid}/`（session.json/memory.json/
 //! title.txt/binding.json/files/）；Agent 根 = binding.json 指向的项目路径（有绑定）或
-//! `~/.nanook/workspaces/{sid}` 派生沙箱（无绑定）。项目目录零会话数据写入。
+//! `~/.nanuk/workspaces/{sid}` 派生沙箱（无绑定）。项目目录零会话数据写入。
 
 use anyhow::Result;
 use std::fs;

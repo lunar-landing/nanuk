@@ -140,7 +140,7 @@ impl ChatService {
         let cfg = self.config()?;
         let model = cfg
             .create_default_model()?
-            .ok_or_else(|| anyhow!("未配置模型，请先运行 'nanook init' 初始化配置"))?;
+            .ok_or_else(|| anyhow!("未配置模型，请先运行 'nanuk init' 初始化配置"))?;
         let model_arc = Arc::new(model);
 
         let registry = Arc::new(ToolRegistry::new());
@@ -206,8 +206,8 @@ impl ChatService {
             }
         }
 
-        // 系统提示词基准：项目级 .nanook/AGENT.md（旧项目回退 .qualia/AGENT.md）→ 全局 AGENT.md 覆盖
-        let mut base = std::fs::read_to_string(self.root.join(".nanook").join("AGENT.md"))
+        // 系统提示词基准：项目级 .nanuk/AGENT.md（旧项目回退 .qualia/AGENT.md）→ 全局 AGENT.md 覆盖
+        let mut base = std::fs::read_to_string(self.root.join(".nanuk").join("AGENT.md"))
             .or_else(|_| std::fs::read_to_string(self.root.join(".qualia").join("AGENT.md")))
             .unwrap_or_default();
         if let Some(global) = config::read_global_agent_md() {
@@ -217,6 +217,17 @@ impl ChatService {
         self.recompose_system_prompt(&agent);
         // 压缩预算跟随模型窗口：window/2（16k~120k 钳制），未配置窗口按 128k 估（P1-1）
         agent.set_max_context_tokens(self.compression_budget_for(cfg.default_model.as_str()));
+        // 工具结果双帽（truncate v2）：config 可调，双 0 = 关（AB 对照开关）
+        agent.set_tool_caps(cfg.tool_result_max_lines, cfg.tool_result_max_bytes);
+        // 切点压缩配置（阶段 2）：触发线 = 窗口 − 保留区（pi 同构），保留最近原文
+        agent.set_compact_cfg(
+            cfg.compact_enabled,
+            self.context_window_for(cfg.default_model.as_str()),
+            cfg.compact_reserve_tokens,
+            cfg.compact_keep_recent_tokens,
+        );
+        // 历史原生消息对回喂（阶段 3）：false = 旧旁白形态（AB 对照开关）
+        agent.set_history_native(cfg.history_native_pairs);
         *self.agent.write().unwrap() = Some(agent.clone());
         Ok(agent)
     }
@@ -245,12 +256,15 @@ impl ChatService {
 
     /// 压缩预算：模型窗口的一半（16k~120k 钳制），未配置窗口的模型按 128k 估（P1-1）
     fn compression_budget_for(&self, model_name: &str) -> i64 {
-        let window = self
-            .config()
+        (self.context_window_for(model_name) / 2).clamp(16_000, 120_000)
+    }
+
+    /// 模型上下文窗口（未配置按 128k 估）——切点压缩触发线的基数（阶段 2）
+    fn context_window_for(&self, model_name: &str) -> i64 {
+        self.config()
             .ok()
             .and_then(|cfg| cfg.models.iter().find(|m| m.name == model_name).and_then(|m| m.context_window))
-            .unwrap_or(128_000);
-        (window / 2).clamp(16_000, 120_000)
+            .unwrap_or(128_000)
     }
 
     /// 上下文构成占比（压缩详情弹层）：系统提示词 / 工具 / skills / 消息 四类估算。
@@ -344,6 +358,16 @@ impl ChatService {
             *agent.model.write().unwrap() = (*client).clone();
             // 换模型同步压缩预算（新窗口模型不沿用旧预算）
             agent.set_max_context_tokens(self.compression_budget_for(name));
+            // 换模型同步工具结果双帽与切点压缩（config 可能已热改/窗口随模型变）
+            agent.set_tool_caps(cfg.tool_result_max_lines, cfg.tool_result_max_bytes);
+            agent.set_compact_cfg(
+                cfg.compact_enabled,
+                self.context_window_for(name),
+                cfg.compact_reserve_tokens,
+                cfg.compact_keep_recent_tokens,
+            );
+            // 历史回喂形态同步
+            agent.set_history_native(cfg.history_native_pairs);
         }
         Ok(())
     }
@@ -809,6 +833,62 @@ pub fn scan_token_stats(days: u32) -> Result<Vec<Value>> {
     Ok(out)
 }
 
+/// 存量会话账本回补：历史消息里存有每条回答的 token 数（prompt/completion/totalTokens），
+/// 但用量记账上线之前没有 usage 落账——启动时把上线前的回答按其时间戳合成 usage 条目。
+/// 口径：每条 assistant 回答 = 1 轮；模型未随消息落盘记 "history"；缓存/截断/压缩无历史口径记 0。
+/// 防重：切线 = 现账本最早 ts（上线后的回合已由实时记账覆盖）+ (session, ts) 去重 + stamp 单工人。
+pub fn backfill_usage_ledger() -> Result<usize> {
+    if !crate::usage::claim_backfill() {
+        return Ok(0); // 另一进程已认领/已完成
+    }
+    let cut = crate::usage::earliest_ts().unwrap_or_else(crate::util::now_millis);
+    let mut seen: std::collections::HashSet<(String, i64)> = crate::usage::read_entries()
+        .iter()
+        .filter_map(|v| {
+            let s = v.get("session")?.as_str()?.to_string();
+            let t = v.get("ts")?.as_i64()?;
+            Some((s, t))
+        })
+        .collect();
+    let mem = bucket();
+    let mut n = 0usize;
+    for sid in mem.list_session_dirs() {
+        for m in mem.get_session_history(&sid) {
+            if m.is_user() {
+                continue;
+            }
+            let Some(total) = m.total_tokens else { continue };
+            if m.created_at <= 0 || m.created_at >= cut {
+                continue;
+            }
+            let key = (m.session_id.clone(), m.created_at);
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.insert(key);
+            let (prompt, completion) = match (m.prompt_tokens, m.completion_tokens) {
+                (Some(p), Some(c)) => (p, c),
+                _ => (total, 0), // 旧格式只落了总数
+            };
+            crate::usage::record_turn_at(
+                m.created_at,
+                &m.session_id,
+                "history",
+                1,
+                prompt,
+                completion,
+                0,
+                m.duration_ms.unwrap_or(0),
+                0,
+                0,
+                0,
+            );
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
 /// 绑定（无实例版；LOCKED = 已有对话）
 pub fn bind_free(session_id: &str, workspace: Option<&str>, create: bool) -> Result<SessionInfo> {
     let mem = bucket();
@@ -917,7 +997,7 @@ mod ws_block_tests {
 
     #[test]
     fn workspace_block_lists_root_and_entries() {
-        let dir = std::env::temp_dir().join(format!("nanook_ws_block_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nanuk_ws_block_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("README.md"), "x").unwrap();

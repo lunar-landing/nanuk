@@ -8,9 +8,9 @@ import TokenHeatmap from '@/components/TokenHeatmap.vue'
     <div class="hero-head">
       <div class="hero-logo">
         <!-- 品牌 logo：北极熊（四角圆角 20%，与桌面图标/ICO 同源 icons/bear-source.png） -->
-        <img src="/brand-512.png" alt="Nanook" draggable="false" />
+        <img src="/brand-512.png" alt="Nanuk" draggable="false" />
       </div>
-      <div class="hero-title">Nanook</div>
+      <div class="hero-title">Nanuk</div>
     </div>
     <div class="hero-sub">{{ $t('welcome.sub') }}</div>
     <!-- 输入框挂载锚点（ChatArea 以 querySelector 定位后 Teleport） -->

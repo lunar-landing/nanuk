@@ -16,6 +16,7 @@ import ModeSelector from '@/components/ModeSelector.vue'
 import PermSelector from '@/components/PermSelector.vue'
 import ContextMeter from '@/components/ContextMeter.vue'
 import QueuedPanel from '@/components/QueuedPanel.vue'
+import InteractionDock from '@/components/InteractionDock.vue'
 import type { ContextInfo, PendingAttachment, SkillInfo } from '@/types'
 
 const MAX_ATTACHMENTS = 4
@@ -422,6 +423,9 @@ function onFileChange() {
         </button>
       </div>
     </div>
+
+    <!-- 交互停靠面板：审批/反问挂起时出现在输入框正上方（A1 条型 + S2 序号行，docs/perm-dock-board-v1） -->
+    <InteractionDock />
 
     <div class="input-wrapper">
       <!-- 待发送队列：卡片内部首段，与输入区同背景/边框/阴影/hover（v3 极简稿） -->

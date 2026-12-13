@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>「用量」页设计稿 v4 · 筛选 / 分组 / 产品级样式</title>
+<style>
+  :root{
+    --bg:#0b0e15; --panel:#12151c; --panel2:#161a24; --hair:rgba(255,255,255,.08);
+    --tx:#e4e9f2; --tx2:#8f97ae; --tx3:#4f566b;
+    --ok:#4aad80; --warn:#d8b26a; --bad:#e5695e; --blue:#79c0ff;
+    --mono:'JetBrains Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#080a10;color:var(--tx);
+    font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:14px;line-height:1.65;padding:28px 16px 50px}
+  .wrap{max-width:1000px;margin:0 auto}
+  .approve{background:#1a1512;border:1px solid #d8b26a66;border-radius:8px;padding:8px 14px;margin-bottom:16px;
+    color:#d8b26a;font-size:12.5px;font-weight:600;display:inline-block}
+  h1{font-size:19px;margin-bottom:4px}
+  .sub{color:var(--tx2);font-size:13px;margin-bottom:16px}
+
+  /* ── 应用仿真壳 ── */
+  .app{display:grid;grid-template-columns:170px 1fr;background:#0d0f15;
+    border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden;min-height:720px}
+  .menu{background:#12151c;border-right:1px solid var(--hair);padding:12px 8px}
+  .menu .g{color:var(--tx3);font-size:10.5px;padding:8px 10px 4px;letter-spacing:.5px}
+  .mi{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;
+    font-size:12.5px;color:var(--tx2);cursor:default;transition:background .15s}
+  .mi:hover{background:rgba(255,255,255,.04)}
+  .mi.on{background:#4aad8026;color:var(--ok);font-weight:600}
+  .mi .ic{width:16px;text-align:center;opacity:.8}
+  .page{padding:20px 24px}
+  .page h3{font-size:17px;margin-bottom:4px}
+  .page .pd{color:var(--tx2);font-size:12.5px;margin-bottom:16px}
+
+  /* ── 筛选行 ── */
+  .filters{display:flex;flex-wrap:wrap;gap:18px;align-items:center;background:var(--panel);
+    border:1px solid var(--hair);border-radius:12px;padding:12px 16px;margin-bottom:14px}
+  .fgroup{display:flex;align-items:center;gap:8px}
+  .fgroup .fl{font-size:12px;color:var(--tx3);flex-shrink:0}
+  .dd{position:relative}
+  .dd-t{background:var(--panel2);border:1px solid var(--hair);color:var(--tx);font-size:12px;
+    padding:6px 14px;border-radius:8px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:10px}
+  .dd-t:hover{border-color:#4aad8044}
+  .dd-p{position:absolute;top:calc(100% + 4px);left:0;min-width:180px;background:var(--panel2);
+    border:1px solid rgba(255,255,255,.14);border-radius:9px;z-index:10;overflow:hidden;
+    box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  .dd-o{display:block;width:100%;text-align:left;background:transparent;border:none;color:var(--tx2);
+    font-size:12px;padding:8px 14px;cursor:pointer;font-family:inherit}
+  .dd-o:hover{background:rgba(255,255,255,.05)}
+  .dd-o.on{color:var(--ok);font-weight:600}
+  .dd-more{padding:6px 14px 8px;font-size:10.5px;color:var(--tx3);border-top:1px solid var(--hair)}
+  .seg{display:flex;background:#1a1e28;border-radius:8px;padding:3px;gap:2px}
+  .seg button{border:none;background:transparent;color:var(--tx2);font-size:12px;
+    padding:5px 13px;border-radius:6px;cursor:pointer;font-family:inherit;transition:all .15s}
+  .seg button.on{background:#4aad8026;color:var(--ok);font-weight:600}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:1px solid var(--hair2,rgba(255,255,255,.16));background:transparent;color:var(--tx2);
+    font-size:12px;border-radius:14px;padding:4px 13px;cursor:pointer;font-family:inherit;transition:all .15s;
+    display:flex;align-items:center;gap:6px}
+  .chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .chip.on{border-color:#4aad8066;background:#4aad8018;color:var(--tx)}
+  .chip .cdot{background:#79c0ff}
+  .chip.on .cdot.glm{background:#79c0ff}
+  .chip .cdot.ds{background:#4aad80}
+
+  /* ── KPI ── */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .kpi{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:14px 16px;
+    transition:border-color .15s}
+  .kpi:hover{border-color:#4aad8044}
+  .kpi .v{font-family:var(--mono);font-size:21px;font-weight:700}
+  .kpi .v.plain{color:var(--tx)}.kpi .v.blue{color:var(--blue)}.kpi .v.ok{color:var(--ok)}
+  .kpi .l{font-size:11.5px;color:var(--tx2);margin-top:2px}
+  .kpi .s{font-size:10.5px;color:var(--tx3);margin-top:2px;font-family:var(--mono)}
+
+  /* ── 面板 ── */
+  .panel{background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+  .panel h4{font-size:12.5px;color:var(--tx2);font-weight:600;margin-bottom:10px;
+    display:flex;justify-content:space-between;align-items:center}
+  .panel h4 .hint{color:var(--tx3);font-weight:400;font-size:11px}
+  svg text{font-family:var(--mono)}
+
+  .save{background:#0f1a15;border:1px solid #4aad8044;border-radius:12px;padding:14px 18px;margin-bottom:14px}
+  .save .t{color:var(--ok);font-weight:700;font-size:14.5px}
+  .save p{color:#cfe8db;font-size:13px;margin-top:5px}
+  .save b{color:#fff}
+
+  /* ── 表 ── */
+  .sess table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}
+  .sess th{background:transparent;color:var(--tx3);padding:7px 10px;text-align:left;font-size:11px;font-weight:600}
+  .sess td{padding:7px 10px;border-top:1px solid rgba(255,255,255,.04);color:var(--tx2)}
+  .sess td:first-child{color:var(--tx)}
+  .sess tr:hover td{background:rgba(255,255,255,.03)}
+  .hit-hi{color:var(--ok)} .hit-no{color:var(--tx3)}
+  .badge{font-size:10px;padding:1px 7px;border-radius:8px;font-family:inherit}
+  .badge.glm{background:#79c0ff22;color:var(--blue)}
+  .badge.ds{background:#4aad8022;color:var(--ok)}
+
+  .note{margin-top:12px;color:var(--tx3);font-size:12.5px}
+  .annotations{margin-top:28px}
+  .annotations h2{font-size:15px}
+  .annotations table{font-size:12.5px}
+  .annotations td{padding:8px 12px}
+  .card{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:13px 16px;margin-top:12px}
+  .card b{color:var(--tx)}
+  .card .d{color:var(--tx2);font-size:13px;margin-top:4px}
+  .warn-card{border-left:3px solid var(--warn)}
+  footer{margin-top:36px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="approve">⏸ 待批准 · 源码未动 · 设计稿 v4(交互 mock:筛选/分组/切换可实际操作,数据为本轮实测会话)</div>
+  <h1>「用量」页设计稿 v4</h1>
+  <div class="sub">新增:模型筛选 chips · 时间范围 · 分组切换(按天/按会话/按模型)· 样式整体产品级打磨</div>
+  <div class="one" style="background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:13px 18px;font-size:14.5px">
+    交互说明:<b>下面的 mock 是活的</b>——点模型 chips 过滤、点时间范围切换、点分组方式换图表,全部真实联动(数据为本轮 44+ 会话实测)。
+  </div>
+
+  <div class="app">
+    <div class="menu">
+      <div class="g">服务</div>
+      <div class="mi"><span class="ic">◆</span>模型</div>
+      <div class="mi"><span class="ic">◆</span>MCP</div>
+      <div class="mi"><span class="ic">◆</span>知识库</div>
+      <div class="g">个性化</div>
+      <div class="mi on"><span class="ic">◆</span>用量</div>
+      <div class="mi"><span class="ic">◆</span>外观</div>
+      <div class="mi"><span class="ic">◆</span>通知</div>
+      <div class="g">扩展</div>
+      <div class="mi"><span class="ic">◆</span>技能</div>
+      <div class="mi"><span class="ic">◆</span>归档</div>
+      <div class="mi"><span class="ic">◆</span>系统</div>
+    </div>
+    <div class="page">
+      <h3>用量</h3>
+      <div class="pd">所有数据仅存本机,不上传;统计自 2026-12-14(功能上线日)起</div>
+
+      <div class="filters">
+        <div class="fgroup"><span class="fl">时间</span>
+          <div class="seg" id="fRange">
+            <button data-r="today" class="on">今日</button>
+            <button data-r="week">本周</button>
+            <button data-r="month">本月</button>
+            <button data-r="year">本年</button>
+          </div>
+        </div>
+        <div class="fgroup"><span class="fl">模型</span>
+          <div class="dd" id="fModel">
+            <button class="dd-t" id="ddTrigger">全部模型 <span style="color:var(--tx3)">▾</span></button>
+            <div class="dd-p" id="ddPanel" style="display:none">
+              <button class="dd-o on" data-m="all">全部模型</button>
+              <button class="dd-o" data-m="glm">glm-5.3-flash</button>
+              <button class="dd-o" data-m="ds">deepseek-flash</button>
+              <div class="dd-more">…模型可配置多个,列表自动扩展</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="save">
+        <div class="t">本月为你节省约 ¥21.9</div>
+        <p>缓存命中 <b>9.1 万 tokens</b>(重复内容直接走缓存);自动精简 <b>6 次</b>——过长的工具输出只保留关键部分,其中最大的一次任务从 <b>49.7 万 tokens 压到 4.7 万</b>。</p>
+      </div>
+
+      <div class="panel">
+        <h4><span id="chartTitle">每日消耗(tokens)</span><span class="hint">悬停查看数值 · 随筛选与分组联动</span></h4>
+        <svg id="chart" viewBox="0 0 900 240" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif"></svg>
+      </div>
+
+      <div class="panel sess">
+        <h4><span>会话明细</span><span class="hint">随筛选联动 · 最近优先</span></h4>
+        <table>
+          <tr><th>会话</th><th>模型</th><th>日期</th><th>轮</th><th>prompt</th><th>cached</th><th>命中率</th><th>截断</th><th>压缩</th></tr>
+          <tbody id="sessRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="annotations">
+    <h2>落地契约(与 v3 共用,不变)</h2>
+    <table>
+      <tr><th>#</th><th>位置</th><th>内容</th></tr>
+      <tr><td>1</td><td><code>agent.rs</code> finish_answer / finish_stopped</td><td>回合收尾落 usage 一条(session/模型/轮数/prompt/completion/cached/耗时 + 截断/压缩/超窗计数 + <b>防御指纹</b>{截断开关+帽值,水位开关+保留区,原生对开关,版本})→ <code>~/.nanuk/usage/usage-YYYYMM.jsonl</code></td></tr>
+      <tr><td>2</td><td><code>server/api.rs</code></td><td><code>GET /api/usage/summary · /sessions · /trend</code>(本地聚合,支持 model/range/group 参数)</td></tr>
+      <tr><td>3</td><td><code>stores/settings.ts</code></td><td>「用量」tab + 价格表配置(可留空=隐藏花费)</td></tr>
+    </table>
+    <div class="card"><b>指纹自动分段(沿用):</b><span class="d">每条用量记录自带当轮防御指纹,指纹一变趋势自动切新段——筛选器的「模型 chips」与指纹分段互补:chips 管「看谁的」,指纹管「什么形态」。</span></div>
+  </div>
+
+  <div class="card warn-card" style="margin-top:20px"><b>诚实口径:</b><span class="d">mock 数据 = 本轮 44+ 会话实测聚合;真实页面数据自「用量采集」上线日起累积(存量会话无记录)。成本为估算(按价格表),可隐藏。</span></div>
+
+  <footer>「用量」页设计稿 v4 · 筛选/分组/产品级样式 · 待批准 · 源码未动 · 2026-12-14</footer>
+</div>
+</div>
+
+<script>
+(function(){
+  // ── 会话数据(本轮实测,逐格真实) ──
+  const S = [
+    {name:'大型日志分析(关阀)', m:'glm', mn:'glm-5.3-flash', day:'12-12', in7:false, turns:1, prompt:744063, cached:0, trunc:0, comp:0},
+    {name:'大型日志分析(关阀·二)', m:'glm', mn:'glm-5.3-flash', day:'12-12', in7:false, turns:1, prompt:373659, cached:0, trunc:0, comp:0},
+    {name:'多文件代码重构(开阀)', m:'glm', mn:'glm-5.3-flash', day:'12-13', in7:true, turns:1, prompt:46795, cached:0, trunc:14, comp:0},
+    {name:'读取改写(开阀)', m:'glm', mn:'glm-5.3-flash', day:'12-13', in7:true, turns:1, prompt:10200, cached:0, trunc:1, comp:0},
+    {name:'水位 W3-t2(截断关+水位开)', m:'glm', mn:'glm-5.3-flash', day:'12-14', in7:true, turns:2, prompt:14435, cached:0, trunc:0, comp:1},
+    {name:'水位 W3-t1', m:'glm', mn:'glm-5.3-flash', day:'12-14', in7:true, turns:1, prompt:10172, cached:0, trunc:0, comp:0},
+    {name:'缓存对照 native ×5', m:'ds', mn:'deepseek-flash', day:'12-14', in7:true, turns:2, prompt:8118, cached:7245, trunc:1, comp:0},
+    {name:'缓存对照 pseudo ×2', m:'ds', mn:'deepseek-flash', day:'12-14', in7:true, turns:1, prompt:7486, cached:6912, trunc:0, comp:0},
+    {name:'安全矩阵会话', m:'glm', mn:'glm-5.3-flash', day:'12-14', in7:true, turns:1, prompt:6513, cached:0, trunc:0, comp:0},
+    {name:'小问答 ×3', m:'glm', mn:'glm-5.3-flash', day:'12-13', in7:true, turns:3, prompt:6506, cached:0, trunc:0, comp:0},
+    {name:'缓存探针 ×4', m:'glm', mn:'glm-5.3-flash', day:'12-14', in7:true, turns:4, prompt:6820, cached:0, trunc:0, comp:0},
+    {name:'监控设计会话', m:'glm', mn:'glm-5.3-flash', day:'12-14', in7:true, turns:1, prompt:6600, cached:0, trunc:0, comp:0},
+    {name:'DeepSeek 双回合 run5', m:'ds', mn:'deepseek-flash', day:'12-14', in7:true, turns:2, prompt:8384, cached:7424, trunc:0, comp:0},
+    {name:'DeepSeek 双回合 run3', m:'ds', mn:'deepseek-flash', day:'12-14', in7:true, turns:2, prompt:8575, cached:7552, trunc:0, comp:0}
+  ];
+  const PRICE = { glm: 1.0, ds: 2.0 }; // ¥/M 示例单价
+  const state = { range: "today", model: "all" };
+
+  function filtered(){
+    // mock:今日 = 12-14;本周 = 12-13~14;本月/本年 = 全部(真实实现按时间戳过滤)
+    return S.filter(s => {
+      if (state.model !== 'all' && s.m !== state.model) return false;
+      if (state.range === 'today') return s.day === '12-14';
+      if (state.range === 'week') return s.day === '12-13' || s.day === '12-14';
+      return true;
+    });
+  }
+  function fmt(n){ return n >= 10000 ? (n/10000).toFixed(1) + '万' : n.toLocaleString(); }
+  function cost(n, m){ return (n / 1e6 * PRICE[m]).toFixed(2); }
+
+  function renderKpis(list){
+    const calls = list.reduce((s,x)=>s+x.turns,0);
+    const tok = list.reduce((s,x)=>s+x.prompt,0);
+    const spent = list.reduce((s,x)=>s+Number(cost(x.prompt,x.m)),0).toFixed(2);
+    const hit = list.filter(x=>x.cached>0);
+    const ratio = hit.length ? Math.round(hit.reduce((s,x)=>s + x.cached/x.prompt*100,0)/hit.length) + '%' : '—';
+    document.getElementById('kpis').innerHTML = `
+      <div class="kpi"><div class="v plain">${list.length}</div><div class="l">会话</div><div class="s">筛选范围内</div></div>
+      <div class="kpi"><div class="v blue">${calls}</div><div class="l">AI 处理次数</div><div class="s">含工具执行</div></div>
+      <div class="kpi"><div class="v plain">${fmt(tok)}</div><div class="l">消耗 tokens</div><div class="s">≈ ${Math.round(tok/2).toLocaleString()} 字</div></div>
+      <div class="kpi"><div class="v ok">¥${spent}</div><div class="l">估算花费</div><div class="s">按示例单价 ¥1~2/M</div></div>`;
+  }
+
+  function renderChart(){
+    // 固定按天聚合(趋势的天然粒度);按会话=明细表、按模型=分布条,各有固定归属
+    const list = filtered();
+    const map = {};
+    list.forEach(x => { map[x.day] = (map[x.day]||0) + x.prompt; });
+    const groups = Object.keys(map).sort().map(d => ({ label: d.slice(3), v: map[d], cold: Number('20'+d.slice(0,2)) < 26 }));
+    const max = Math.max(...groups.map(g=>g.v), 1);
+    const W=900, H=240, L=70, B=40, T=16;
+    const iw = W-L-20, ih = H-T-B;
+    const step = iw / Math.max(groups.length,1);
+    const bw = Math.min(56, step*0.6);
+    let s = `<line x1="${L}" y1="${T+ih}" x2="${W-10}" y2="${T+ih}" stroke="rgba(255,255,255,.14)"/>`;
+    for (const gy of [T+ih/3, T+ih*2/3]) s += `<line x1="${L}" y1="${gy}" x2="${W-10}" y2="${gy}" stroke="rgba(255,255,255,.05)"/>`;
+    groups.forEach((g,i)=>{
+      const h = (g.v/max)*ih;
+      const x = L + i*step + (step-bw)/2;
+      s += `<rect x="${x.toFixed(1)}" y="${(T+ih-h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="4" fill="${g.cold ? '#e5695e' : '#4aad80'}" opacity=".88"><title>${g.label}: ${g.v.toLocaleString()} tokens</title></rect>`;
+      s += `<text x="${(x+bw/2).toFixed(1)}" y="${(T+ih+16).toFixed(1)}" text-anchor="middle" fill="#8f97ae" font-size="10.5">${g.label}</text>`;
+      s += `<text x="${(x+bw/2).toFixed(1)}" y="${(T+ih-h-6).toFixed(1)}" text-anchor="middle" fill="#8f97ae" font-size="10" font-family="Consolas,monospace">${(g.v/1000).toFixed(1)}k</text>`;
+    });
+    document.getElementById('chartTitle').textContent = '每日消耗(tokens)';
+    document.getElementById('chart').innerHTML = s;
+  }
+
+  function renderTable(){
+    const list = filtered().slice().sort((a,b)=>b.prompt-a.prompt);
+    document.getElementById('sessRows').innerHTML = list.map(x=>{
+      const hit = x.cached > 0 ? Math.round(x.cached/x.prompt*100) + '%' : '—';
+      const hitCls = x.cached > 0 ? 'hit-hi' : 'hit-no';
+      return `<tr><td>${x.name}</td><td><span class="badge ${x.m}">${x.mn}</span></td><td>${x.day}</td><td>${x.turns}</td><td>${x.prompt.toLocaleString()}</td><td>${x.cached ? x.cached.toLocaleString() : '—'}</td><td class="${hitCls}">${hit}</td><td>${x.trunc}</td><td>${x.comp}</td></tr>`;
+    }).join('') || '<tr><td colspan="9" style="color:var(--tx3)">当前筛选无会话</td></tr>';
+  }
+
+  function renderAll(){
+    const list = filtered();
+    renderKpis(list);
+    renderChart();
+    renderTable();
+  }
+
+  document.querySelectorAll('#fRange button').forEach(b=>{
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('#fRange button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+      state.range = b.dataset.r;
+      renderAll();
+    });
+  });
+  document.querySelectorAll('#fModel .chip').forEach(c=>{
+    c.addEventListener('click',()=>{
+      document.querySelectorAll('#fModel .chip').forEach(x=>x.classList.remove('on'));
+      c.classList.add('on');
+      state.model = c.dataset.m;
+      renderAll();
+    });
+  });
+
+  // 模型下拉
+  const ddPanel = document.getElementById('ddPanel');
+  const ddTrigger = document.getElementById('ddTrigger');
+  ddTrigger.addEventListener('click', e => {
+    e.stopPropagation();
+    ddPanel.style.display = ddPanel.style.display === 'none' ? 'block' : 'none';
+  });
+  document.addEventListener('click', () => { ddPanel.style.display = 'none'; });
+  ddPanel.querySelectorAll('.dd-o').forEach(o => {
+    o.addEventListener('click', () => {
+      ddPanel.querySelectorAll('.dd-o').forEach(x => x.classList.remove('on'));
+      o.classList.add('on');
+      state.model = o.dataset.m;
+      ddTrigger.innerHTML = o.textContent + ' <span style="color:var(--tx3)">▾</span>';
+      ddPanel.style.display = 'none';
+      renderAll();
+    });
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

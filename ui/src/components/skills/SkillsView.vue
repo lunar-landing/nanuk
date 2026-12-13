@@ -89,7 +89,7 @@ const extraMeta = computed(() =>
   Object.entries(detail.value?.meta ?? {}).filter(([k]) => k !== 'name' && k !== 'description' && k !== 'version'),
 )
 /** 技能目录绝对路径（名称 tooltip 与 reveal 动作同源） */
-const detailPath = computed(() => `~/.nanook/skills/${detail.value?.dir ?? ''}`)
+const detailPath = computed(() => `~/.nanuk/skills/${detail.value?.dir ?? ''}`)
 /** 脚本扩展名 → hljs 语言类（未收录走 code 占位） */
 const LANG_BY_EXT: Record<string, string> = {
   py: 'python',
@@ -377,7 +377,7 @@ function formatInstalls(n: number): string {
           >
             <div class="kv-top">
               <span class="kv-tile"><GIcon name="database" /></span>
-              <span class="kv-nm" :title="s.dir ? `~/.nanook/skills/${s.dir}` : s.name">{{ s.name }}</span>
+              <span class="kv-nm" :title="s.dir ? `~/.nanuk/skills/${s.dir}` : s.name">{{ s.name }}</span>
               <button
                 type="button"
                 class="sv-switch"

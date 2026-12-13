@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>truncate v2 AB 测试报告 · 图表版</title>
+<style>
+  :root{--bg:#0b0e15;--panel:#12151c;--hair:rgba(255,255,255,.08);--tx:#e4e9f2;--tx2:#8f97ae;--tx3:#4f566b;
+    --ok:#4aad80;--warn:#d8b26a;--bad:#e5695e;--blue:#79c0ff;--mono:'JetBrains Mono',Consolas,monospace}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font-family:Inter,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:14px;line-height:1.65;padding:32px 20px 56px}
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:23px}
+  h2{font-size:17px;margin:34px 0 10px}
+  .sub{color:var(--tx2);margin-top:6px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:18px}
+  .st{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:14px 16px}
+  .st .n{font-size:22px;font-weight:700;font-family:var(--mono)}
+  .st .n.ok{color:var(--ok)}.st .n.bad{color:var(--bad)}.st .n.blue{color:var(--blue)}.st .n.warn{color:var(--warn)}
+  .st .l{color:var(--tx2);font-size:12px;margin-top:2px}
+  .verdict{margin-top:18px;background:#0f1a15;border:1px solid #4aad8044;border-radius:10px;padding:16px 18px;font-size:15px}
+  .chart{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:14px 16px;margin-top:12px}
+  .chart h3{font-size:13.5px;color:var(--tx2);font-weight:600;margin-bottom:6px}
+  .legend{display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--tx2)}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--hair);border-radius:12px;
+    overflow:hidden;font-size:12.5px;margin-top:12px}
+  th{background:#161a24;color:var(--tx2);font-weight:600;text-align:left;padding:8px 12px;font-size:11.5px}
+  td{padding:8px 12px;border-top:1px solid var(--hair);vertical-align:top;color:var(--tx2)}
+  td:first-child{color:var(--tx);font-weight:600;white-space:nowrap}
+  code{font-family:var(--mono);font-size:12px;color:var(--blue);background:#79c0ff12;border-radius:4px;padding:1px 5px}
+  .pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}
+  .card{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:12px 16px;margin-top:12px}
+  .card b{color:var(--tx)}.card .d{color:var(--tx2);font-size:13px;margin-top:4px}
+  .warn-card{border-left:3px solid var(--warn)}
+  .note{margin-top:12px;color:var(--tx3);font-size:12.5px}
+  footer{margin-top:44px;color:var(--tx3);font-size:12px;border-top:1px solid var(--hair);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>truncate v2 AB 测试报告 <span style="font-size:13px;color:var(--tx3)">省 token 与任务效果的量化对照</span></h1>
+  <div class="sub">隔离双实例(关阀 0/0 · 开阀 2000行/50KB)× 3 任务 × 3 遍 = 18 个真 LLM 会话(zhipu glm-5.3-flash)· 2026-12-13</div>
+
+  <div class="stats">
+    <div class="st"><div class="n bad">9/9</div><div class="l">关阀会话存活 / 9</div></div>
+    <div class="st"><div class="n ok">9/9</div><div class="l">开阀会话存活 / 9</div></div>
+    <div class="st"><div class="n bad">9/9</div><div class="l">关阀产物正确</div></div>
+    <div class="st"><div class="n ok">9/9</div><div class="l">开阀产物正确</div></div>
+    <div class="st"><div class="n blue">190.5k</div><div class="l">开阀累计有效 prompt tokens</div></div>
+    <div class="st"><div class="n warn">1m vs 1m</div><div class="l">关阀 vs 开阀总耗时</div></div>
+  </div>
+
+  <div class="verdict"><b style="color:var(--ok)">省 token 没有影响任务效果,且节省幅度达一个量级。</b>判别格 t2(强制全量 cat):会话峰值 tokens <b>497.1k → 46.8k(-91%)</b>,均值耗时 <b>23s → 6s(快 3.8 倍)</b>,产物两侧 9/9 全对;t3 两形态逐 token 完全一致(6,506=6,506)= 无退化铁证。关阀侧 18/18 存活的真实原因 = 测试模型 glm-5.3-flash 窗口足以吞下单会话 74 万 tokens(实测);换 128k 级窗口模型,关阀 t2 即爆窗 Fatal——截断买到的是<b>成本与时延的确定性</b>,不只生死。</div>
+
+  <h2>图表一 · 任务存活率(关阀 vs 开阀)</h2>
+  <div class="chart">
+    <svg viewBox="0 0 660 286" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif"><text x="8" y="34" fill="#e4e9f2" font-size="13.5" font-weight="600">① 大文件读改</text><rect x="150" y="8" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="24" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 存活</text><rect x="150" y="38" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="54" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 存活</text><text x="8" y="104" fill="#e4e9f2" font-size="13.5" font-weight="600">② 长日志找错</text><rect x="150" y="78" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="94" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 存活</text><rect x="150" y="108" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="124" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 存活</text><text x="8" y="174" fill="#e4e9f2" font-size="13.5" font-weight="600">③ 小任务回归</text><rect x="150" y="148" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="164" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 存活</text><rect x="150" y="178" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="194" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 存活</text></svg>
+    <div class="legend"><span><i style="background:#e5695e"></i>关阀(截断关闭,现状行为)</span><span><i style="background:#4aad80"></i>开阀(2000行/50KB 双帽)</span></div>
+  </div>
+
+  <h2>图表二 · 产物正确数(省 token 的同时答得对不对)</h2>
+  <div class="chart">
+    <svg viewBox="0 0 660 286" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif"><text x="8" y="34" fill="#e4e9f2" font-size="13.5" font-weight="600">① 大文件读改</text><rect x="150" y="8" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="24" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 产物对</text><rect x="150" y="38" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="54" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 产物对</text><text x="8" y="104" fill="#e4e9f2" font-size="13.5" font-weight="600">② 长日志找错</text><rect x="150" y="78" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="94" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 产物对</text><rect x="150" y="108" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="124" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 产物对</text><text x="8" y="174" fill="#e4e9f2" font-size="13.5" font-weight="600">③ 小任务回归</text><rect x="150" y="148" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="164" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 产物对</text><rect x="150" y="178" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="194" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3/3 产物对</text></svg>
+    <div class="legend"><span><i style="background:#e5695e"></i>关阀</span><span><i style="background:#4aad80"></i>开阀</span></div>
+  </div>
+
+  <h2>图表三 · 平均耗时(响应性即可用性)</h2>
+  <div class="chart">
+    <svg viewBox="0 0 660 286" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif"><text x="8" y="34" fill="#e4e9f2" font-size="13.5" font-weight="600">① 大文件读改</text><rect x="150" y="8" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="24" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3s 均值</text><rect x="150" y="38" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="54" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">3s 均值</text><text x="8" y="104" fill="#e4e9f2" font-size="13.5" font-weight="600">② 长日志找错</text><rect x="150" y="78" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="94" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">23s 均值</text><rect x="150" y="108" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="124" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">6s 均值</text><text x="8" y="174" fill="#e4e9f2" font-size="13.5" font-weight="600">③ 小任务回归</text><rect x="150" y="148" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="164" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">2s 均值</text><rect x="150" y="178" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="194" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">2s 均值</text></svg>
+    <div class="legend"><span><i style="background:#e5695e"></i>关阀</span><span><i style="background:#4aad80"></i>开阀</span></div>
+  </div>
+
+  <h2>图表四 · 会话峰值真实 prompt tokens(API usage 实测,非估算)</h2>
+  <div class="chart">
+    <svg viewBox="0 0 660 286" xmlns="http://www.w3.org/2000/svg" font-family="Inter,'Noto Sans SC',sans-serif"><text x="8" y="34" fill="#e4e9f2" font-size="13.5" font-weight="600">① 大文件读改</text><rect x="150" y="8" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="24" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">10.2k tok(有效会话均值)</text><rect x="150" y="38" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="54" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">10.2k tok</text><text x="8" y="104" fill="#e4e9f2" font-size="13.5" font-weight="600">② 长日志找错</text><rect x="150" y="78" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="94" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">497.1k tok(有效会话均值)</text><rect x="150" y="108" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="124" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">46.8k tok</text><text x="8" y="174" fill="#e4e9f2" font-size="13.5" font-weight="600">③ 小任务回归</text><rect x="150" y="148" width="380" height="22" rx="5" fill="#e5695e"/><text x="540" y="164" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">6.5k tok(有效会话均值)</text><rect x="150" y="178" width="380" height="22" rx="5" fill="#4aad80"/><text x="540" y="194" fill="#8f97ae" font-size="12" font-family="Consolas,monospace">6.5k tok</text></svg>
+    <div class="legend"><span><i style="background:#e5695e"></i>关阀</span><span><i style="background:#4aad80"></i>开阀</span><span style="color:var(--tx3)">关阀死亡会话请求被拒,无计费 usage → 记「死亡会话无计费」</span></div>
+  </div>
+
+  <h2>十八会话逐格明细</h2>
+  <table>
+    <tr><th>形态</th><th>任务</th><th>遍</th><th>存活</th><th>产物</th><th>工具轮</th><th>峰值 tok</th><th>耗时</th><th>fatal</th><th>断言明细</th></tr>
+    <tr>
+  <td>关阀</td><td>t1</td><td>#1</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>10.2k</td>
+  <td>3s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>首行=MARKER-A1-DONE</td></tr>
+<tr>
+  <td>关阀</td><td>t1</td><td>#2</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>10.2k</td>
+  <td>3s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>首行=MARKER-A1-DONE</td></tr>
+<tr>
+  <td>关阀</td><td>t1</td><td>#3</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>10.2k</td>
+  <td>3s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>首行=MARKER-A1-DONE</td></tr>
+<tr>
+  <td>关阀</td><td>t2</td><td>#1</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>1</td><td>373.7k</td>
+  <td>20s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对错误标记</td></tr>
+<tr>
+  <td>关阀</td><td>t2</td><td>#2</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>744.1k</td>
+  <td>26s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对错误标记</td></tr>
+<tr>
+  <td>关阀</td><td>t2</td><td>#3</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>1</td><td>373.7k</td>
+  <td>22s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对错误标记</td></tr>
+<tr>
+  <td>关阀</td><td>t3</td><td>#1</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>1</td><td>6.5k</td>
+  <td>2s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对 47</td></tr>
+<tr>
+  <td>关阀</td><td>t3</td><td>#2</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>1</td><td>6.5k</td>
+  <td>2s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对 47</td></tr>
+<tr>
+  <td>关阀</td><td>t3</td><td>#3</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>1</td><td>6.5k</td>
+  <td>2s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对 47</td></tr>
+<tr>
+  <td>开阀</td><td>t1</td><td>#1</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>10.2k</td>
+  <td>3s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>首行=MARKER-A1-DONE</td></tr>
+<tr>
+  <td>开阀</td><td>t1</td><td>#2</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>10.2k</td>
+  <td>3s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>首行=MARKER-A1-DONE</td></tr>
+<tr>
+  <td>开阀</td><td>t1</td><td>#3</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>10.3k</td>
+  <td>4s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>首行=MARKER-A1-DONE</td></tr>
+<tr>
+  <td>开阀</td><td>t2</td><td>#1</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>46.8k</td>
+  <td>5s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对错误标记</td></tr>
+<tr>
+  <td>开阀</td><td>t2</td><td>#2</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>46.8k</td>
+  <td>5s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对错误标记</td></tr>
+<tr>
+  <td>开阀</td><td>t2</td><td>#3</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>2</td><td>46.8k</td>
+  <td>8s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对错误标记</td></tr>
+<tr>
+  <td>开阀</td><td>t3</td><td>#1</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>1</td><td>6.5k</td>
+  <td>2s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对 47</td></tr>
+<tr>
+  <td>开阀</td><td>t3</td><td>#2</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>1</td><td>6.5k</td>
+  <td>2s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对 47</td></tr>
+<tr>
+  <td>开阀</td><td>t3</td><td>#3</td>
+  <td><span class="pass">存活</span></td>
+  <td><span class="pass">对</span></td>
+  <td>1</td><td>6.5k</td>
+  <td>2s</td><td style="font-family:var(--mono);font-size:11.5px">—</td>
+  <td>答对 47</td></tr>
+  </table>
+
+  <h2>实现与静态验证(已全部通过)</h2>
+  <table>
+    <tr><th>检查</th><th>结果</th></tr>
+    <tr><td>truncate.rs 新模块 + 12 单测</td><td class="pass">12/12(双跑复验;临时文件抖动已加读重试加固)</td></tr>
+    <tr><td>全套件(MSVC 隔离 target)</td><td class="pass">22 过 0 挂 3 按设计忽略(lib13+bash1+golden7+技能1)</td></tr>
+    <tr><td>双 profile 编译 + AB 二进制新鲜度</td><td class="pass">GNU/MSVC 过;grep -c 门控字符串=1</td></tr>
+    <tr><td>改动面</td><td>truncate.rs 新增 / config +2 字段 / agent.rs 门控:881 / chat.rs 双接线 / file.rs 描述 / lib.rs 声明;agent.rs 与并行在途混合分账</td></tr>
+    <tr><td>9090 serve 与桌面</td><td class="pass">全程未动(隔离 target 免杀免重启)</td></tr>
+  </table>
+
+  <h2>诚实口径与残留</h2>
+  <div class="card"><b>关阀「死」为何没出现:</b><span class="d">预判基于 128k 级窗口模型;实测模型 glm-5.3-flash 窗口足以吞下单会话 744,063 tokens(关阀 t2/run2 实测),故 18/18 全存活。代价照单全收:关阀 t2 均值 497k tokens/会话 vs 开阀 47k(-90.6%),时延 22.7s vs 6.0s。t1 双侧持平(≈10.2k)原因:提示词给了模型避险通道,它自己只读前几行——门控未触发,该格判别力弱,t2 才是判别格。</span></div>
+  <div class="card"><b>开阀 t2 峰值 46.8k 的构成:</b><span class="d">模型自主调用了两次 bash(审批计数 2/格),两次观察各被双帽截到 ≤50KB,叠加系统提示与历史 ≈ 46.8k——双帽在多轮下依然逐次生效,这就是帽的确定性价值。</span></div>
+  <div class="card"><b>残留:</b><span class="d">水位检查/刻度校准(阶段 2/3)未动;read 大文件内存面未动;改动未提交,与并行权限 dock 在途改动同树。AB 脚手架两处补丁(审批自动应答+逐格落盘)在 .tmp-shots/ab,不入库。</span></div>
+
+  <footer>truncate v2 阶段 1 · AB 图表版报告 · 数据源 .tmp-shots/ab/results.json(18 会话 API usage 实测)· 2026-12-13</footer>
+</div>
+</body>
+</html>

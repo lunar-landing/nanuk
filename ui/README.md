@@ -1,6 +1,6 @@
-# nanook-ui
+# nanuk-ui
 
-Vue 3 + Vite + TypeScript + Pinia 单页前端（Nanook 的 UI 工程，位于项目根，与后端目录平级；替代旧 `src/main/resources/static` 原生 JS 实现）。
+Vue 3 + Vite + TypeScript + Pinia 单页前端（Nanuk 的 UI 工程，位于项目根，与后端目录平级；替代旧 `src/main/resources/static` 原生 JS 实现）。
 
 ## 开发
 
@@ -19,7 +19,7 @@ npm run build
 ```
 
 - 产物输出到 `qualia-code/target/classes/static/`（`vite.config.ts` 的 `build.outDir`），直接被 Spring Boot 以 `classpath:/static/` 服务
-- `base: './'` 相对路径，兼容桌面版（nanook-desktop WebView）file:// 加载
+- `base: './'` 相对路径，兼容桌面版（nanuk-desktop WebView）file:// 加载
 - 构建前自动跑 `type-check`（vue-tsc），类型错误会阻断构建
 - FontAwesome / highlight.js 均为 npm 本地资源，无 CDN 依赖（桌面版离线可用）
 
