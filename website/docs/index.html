@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文档 · Nanuk</title>
+<meta name="description" content="Nanuk 文档中心：快速开始、四种形态、模型接入、MCP 与技能市场、记忆与定时任务、用量账本与数据安全。">
+<link rel="icon" type="image/png" href="../assets/nanuk-logo.png">
+<link rel="stylesheet" href="style.css">
+<style>
+.docs-head{padding:56px 0 10px}
+.docs-head h1{font-size:36px;font-weight:800;letter-spacing:-.02em;margin:0 0 8px}
+.docs-head .lead{color:var(--text-2);font-size:15.5px;max-width:600px}
+.doc-list{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:34px}
+.doc-card{border:1px solid var(--divider);border-radius:13px;background:var(--bg);padding:24px 26px;transition:border-color .16s ease,transform .16s ease;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.doc-card:hover{border-color:var(--brand);transform:translateY(-2px)}
+.doc-card .no{font-family:var(--mono);font-size:12px;font-weight:700;background:linear-gradient(90deg,var(--accentA),var(--accentB));-webkit-background-clip:text;background-clip:text;color:transparent}
+.doc-card b{font-size:16.5px;color:var(--text-1)}
+.doc-card p{margin:0;font-size:13.5px;color:var(--text-2);flex:1}
+.doc-card .meta{font-family:var(--mono);font-size:11px;color:var(--text-3)}
+@media(max-width:800px){.doc-list{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap-wide nav">
+    <a class="brand" href="../index.html"><img src="../assets/nanuk-logo.png" alt="Nanuk logo">Nanuk<span class="gd"> 文档</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html" class="active">文档中心</a></li>
+      <li><a href="../index.html">首页</a></li>
+      <li><a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub</a></li>
+    </ul>
+    <div class="nav-right">
+      <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
+      <a class="gh-btn" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">下载</a>
+      <button class="menu-btn icon-btn" id="menuBtn">☰</button>
+    </div>
+  </div>
+</header>
+<nav class="mobile-menu" id="mobileMenu">
+  <a href="index.html">文档中心</a><a href="../index.html">首页</a><a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub</a>
+</nav>
+
+<section class="docs-head wrap-wide">
+  <p class="crumb" style="padding:0"><a href="../index.html">首页</a><span class="sep">/</span>文档中心</p>
+  <h1>文档中心</h1>
+  <p class="lead">从安装到进阶——六篇教程覆盖 Nanuk 的日常使用。所有内容与开源仓库同步维护。</p>
+</section>
+
+<div class="wrap-wide">
+  <div class="doc-list">
+    <a class="doc-card" href="quickstart.html">
+      <span class="no">01 · QUICKSTART</span>
+      <b>快速开始</b>
+      <p>下载安装包或源码构建，nanuk init 三步完成配置，跑通第一个任务。</p>
+      <span class="meta">约 3 分钟 · 入门必读</span>
+    </a>
+    <a class="doc-card" href="forms.html">
+      <span class="no">02 · FORMS</span>
+      <b>四种形态</b>
+      <p>serve 常驻、浏览器 Web、SSH 友好的 TUI、管道友好的 CLI——同一内核随场景切换。</p>
+      <span class="meta">约 4 分钟</span>
+    </a>
+    <a class="doc-card" href="models.html">
+      <span class="no">03 · MODELS</span>
+      <b>模型接入</b>
+      <p>11 家厂商预设 + 任意 OpenAI 兼容端点；向导三步：选厂商、填 Key、定模型。</p>
+      <span class="meta">约 4 分钟</span>
+    </a>
+    <a class="doc-card" href="mcp-skills.html">
+      <span class="no">04 · MCP &amp; SKILLS</span>
+      <b>MCP 与技能市场</b>
+      <p>挂载标准 MCP 服务扩展工具边界，技能市场一键安装社区能力。</p>
+      <span class="meta">约 5 分钟</span>
+    </a>
+    <a class="doc-card" href="memory-cron.html">
+      <span class="no">05 · MEMORY &amp; CRON</span>
+      <b>记忆与定时任务</b>
+      <p>跨会话长期记忆随项目沉淀；cron 式定时任务常驻执行并桌面通知回执。</p>
+      <span class="meta">约 4 分钟</span>
+    </a>
+    <a class="doc-card" href="usage-security.html">
+      <span class="no">06 · USAGE &amp; SECURITY</span>
+      <b>用量账本与数据安全</b>
+      <p>token 按月归档、上下文自动压缩省 98.9%；数据不出 ~/.nanuk，Key 加密不落盘。</p>
+      <span class="meta">约 5 分钟</span>
+    </a>
+  </div>
+</div>
+
+<footer class="doc-foot wrap-wide">
+  <span>© 2026 Nanuk Authors · Apache-2.0</span>
+  <span><a href="../index.html">首页</a> · <a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub</a> · <a href="https://gitee.com/lunarlanding/nanuk" target="_blank" rel="noopener">Gitee</a></span>
+</footer>
+
+<script>
+(function(){
+  function apply(t){document.documentElement.classList.toggle("dark",t==="dark");var b=document.getElementById("themeBtn");if(b)b.textContent=t==="dark"?"☀️":"🌙"}
+  var q=new URLSearchParams(location.search).get("theme");
+  var saved=null;try{saved=localStorage.getItem("nanuk-site-theme")}catch(e){}
+  apply(q||saved||"dark");
+  var tb=document.getElementById("themeBtn");
+  if(tb)tb.addEventListener("click",function(){var t=document.documentElement.classList.contains("dark")?"light":"dark";apply(t);try{localStorage.setItem("nanuk-site-theme",t)}catch(e){}});
+  var mb=document.getElementById("menuBtn");
+  if(mb){var mm=document.getElementById("mobileMenu");mb.addEventListener("click",function(){mm.classList.toggle("show");mb.textContent=mm.classList.contains("show")?"✕":"☰"});}
+})();
+</script>
+</body>
+</html>
