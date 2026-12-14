@@ -11,8 +11,10 @@
 .docs-head{padding:56px 0 10px}
 .docs-head h1{font-size:36px;font-weight:800;letter-spacing:-.02em;margin:0 0 8px}
 .docs-head .lead{color:var(--text-2);font-size:15.5px;max-width:600px}
+.pill{display:inline-block;font-family:var(--mono);font-size:11px;color:var(--brand);border:1px solid var(--divider);border-radius:999px;padding:4px 14px;letter-spacing:.14em;margin-bottom:16px;text-transform:uppercase}
 .doc-list{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:34px}
 .doc-card{border:1px solid var(--divider);border-radius:13px;background:var(--bg);padding:24px 26px;transition:border-color .16s ease,transform .16s ease;display:flex;flex-direction:column;gap:8px;min-height:150px}
+html.dark .doc-card{background:linear-gradient(180deg,#141821,#101419);border-color:rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
 .doc-card:hover{border-color:var(--brand);transform:translateY(-2px)}
 .doc-card .no{font-family:var(--mono);font-size:12px;font-weight:700;background:linear-gradient(90deg,var(--accentA),var(--accentB));-webkit-background-clip:text;background-clip:text;color:transparent}
 .doc-card b{font-size:16.5px;color:var(--text-1)}
@@ -41,6 +43,7 @@
 
 <section class="docs-head wrap-wide">
   <p class="crumb" style="padding:0"><a href="../index.html">首页</a><span class="sep">/</span>文档中心</p>
+  <span class="pill">DOCS · 文档中心</span>
   <h1>文档中心</h1>
   <p class="lead">从安装到进阶——六篇教程覆盖 Nanuk 的日常使用。所有内容与开源仓库同步维护。</p>
 </section>
