@@ -46,6 +46,22 @@ fn is_local_url(s: &str) -> bool {
     s.starts_with("http://127.0.0.1") || s.starts_with("http://localhost")
 }
 
+/// 拉系统浏览器（外链拦截 + 服务不可达降级）：CREATE_NO_WINDOW 压掉 cmd 闪窗，
+/// 「start ""  <url>」安全形式防 URL 被当窗口标题吃掉
+#[cfg(windows)]
+fn open_in_browser(url: &str) {
+    use std::os::windows::process::CommandExt;
+    let _ = std::process::Command::new("cmd")
+        .args(["/c", "start", "", url])
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .spawn();
+}
+
+#[cfg(not(windows))]
+fn open_in_browser(url: &str) {
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
 pub fn run() {
     let _lock = match acquire_single_instance() {
         Ok(g) => g,
@@ -95,7 +111,7 @@ pub fn run() {
                 }
             }
             if !std::net::TcpStream::connect(format!("127.0.0.1:{}", port)).is_ok() {
-                let _ = std::process::Command::new("cmd").args(["/c", "start", &probe_base]).spawn();
+                open_in_browser(&probe_base);
                 std::process::exit(0);
             }
 
@@ -115,7 +131,7 @@ pub fn run() {
                     if is_local_url(s) {
                         true
                     } else {
-                        let _ = std::process::Command::new("cmd").args(["/c", "start", "", s]).spawn();
+                        open_in_browser(s);
                         false
                     }
                 })
