@@ -6,7 +6,7 @@
 
 *ReAct 智能体 × MCP 工具链，一套后端四种形态：桌面 · Web · TUI · CLI*
 
-[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://gitee.com/lunarlanding/nanuk/releases)
+[![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/lunar-landing/nanuk/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-stable-orange.svg)](https://www.rust-lang.org/)
 [![Tauri](https://img.shields.io/badge/Tauri-2-green.svg)](https://tauri.app/)
@@ -32,6 +32,12 @@ Nanuk 是一个本地优先的 AI 编码助手：单个 Rust 二进制默认以 
 - **本地优先**：数据全部落在 `~/.nanuk/`，无云端依赖；前端资源全部 npm 本地化，桌面版离线可用
 
 ## 界面一览
+
+**桌面全景**——会话任务交付与工作区面板并排：改稿说明、文件多签、PPT 页预览一屏完成：
+
+<picture>
+  <img src="docs/images/desktop-dark.png" alt="桌面全景：左侧会话流（任务完成与文件变更说明），右侧工作区面板打开《Nanuk-项目年报.pptx》逐页预览" width="960">
+</picture>
 
 **欢迎页与多会话管理**——按时间分组的会话列表、全局搜索（Ctrl+K）、用量热力条：
 
