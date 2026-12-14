@@ -1,11 +1,11 @@
 {
-  "version": "0.1.0",
-  "notes": "nanuk v0.1.0 — 第一个公开发布版本",
-  "pub_date": "2026-12-14T01:45:16Z",
+  "version": "0.1.1",
+  "notes": "前端内嵌自包含：发行版单文件即可运行，修新机「前端未构建」白屏；桌面安装包 17.5MB。",
+  "pub_date": "2026-12-14T08:02:29Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZXpkbkh2M2NrTEtVaGovVjdOYVRMejd4bFlGUWJ3VWlEbWU0ZHB5WXhzSllVUGh6L2dVNFNFK3A2b2x0YVd0b1Q2WU9TM01wbEh2OW1qWitVWHl4UHc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjEyNjM4CWZpbGU6TmFudWtfMC4xLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4wCktKMlZKOUF6NDRQVjBVU0xJL3UxUnJINk5jS0hid1lRTHJ1L29xOE1waG5raytKVjhHc2JEUnd0UTdCSlV4VzFVc0h5eDlWdUdIaFVDRmczaEhQK0RRPT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.1.0/Nanuk_0.1.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZS9HaUIzMjUvZEZMaGVXbmsyK0wwaWFLNWtDdnRSbVZpZk0rWWNVQUR5NFMxTDY5allHTU5wUlFhMVVFVHozMjBvTGIzK0NoRVQ4clN0T25EWUZSdHdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjM1MTg5CWZpbGU6TmFudWtfMC4xLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4xCmsycDJXVlBWN2d0SEF4dWNxMVJ1VVJSb0VsQ1dTS3R0NG5kQVQ0Znc2SHh5WUgwcDRpZlAzTVRZSG5NOTgrWVVkMlQ0WU1DMys3ZHRYcjFlUkNWL0RRPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.1.1/Nanuk_0.1.1_x64-setup.exe"
     }
   }
 }
