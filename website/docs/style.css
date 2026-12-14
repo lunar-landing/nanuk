@@ -100,3 +100,8 @@ footer.doc-foot a:hover{color:var(--brand)}
   .dside .grp{display:none}
   .dside a{padding:6px 10px}
 }
+
+/* ===== 版本公告条（与首页同款） ===== */
+.announce{font-size:12.5px;padding:8px 24px;text-align:center;color:var(--text-2);background:var(--bg-soft);border-bottom:1px solid var(--divider)}
+.announce a{color:var(--brand);font-weight:600}
+.announce .v{font-family:var(--mono);font-size:12px}
