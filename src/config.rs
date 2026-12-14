@@ -583,3 +583,30 @@ pub fn mask_key(key: &str) -> String {
 pub fn ts() -> i64 {
     now_millis()
 }
+
+#[cfg(test)]
+mod config_tests {
+    use super::*;
+
+    /// FEAT-01 回归锁：maxContextTokens 键 camelCase 往返 + 旧配置文件缺键兼容
+    #[test]
+    fn max_context_tokens_roundtrip() {
+        // 缺省 None 且序列化时整键消失（skip_serializing_if，配置文件零噪音）
+        let c = Config::default();
+        assert!(c.max_context_tokens.is_none());
+        let v = serde_json::to_value(&c).unwrap();
+        assert!(v.get("maxContextTokens").is_none());
+
+        // 设置后 camelCase 往返保真
+        let mut c = Config::default();
+        c.max_context_tokens = Some(80_000);
+        let v = serde_json::to_value(&c).unwrap();
+        assert_eq!(v["maxContextTokens"], 80_000);
+        let back: Config = serde_json::from_value(v).unwrap();
+        assert_eq!(back.max_context_tokens, Some(80_000));
+
+        // 旧配置文件（无此键）反序列化不受影响
+        let legacy: Config = serde_json::from_str("{}").unwrap();
+        assert!(legacy.max_context_tokens.is_none());
+    }
+}
