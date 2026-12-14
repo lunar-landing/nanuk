@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>文档 · Nanuk</title>
-<meta name="description" content="Nanuk 文档中心：快速开始、四种形态、模型接入、MCP 与技能市场、记忆与定时任务、用量账本与数据安全。">
+<meta name="description" content="Nanuk 文档中心：快速开始、四种形态、会话管理、模型接入、扩展能力、记忆定时、用量安全、会话压缩、全局提示、命令参考、常见问题与更新日志。">
 <link rel="icon" type="image/png" href="../assets/nanuk-logo.png">
 <link rel="stylesheet" href="style.css">
 <style>
@@ -53,22 +53,28 @@ html.dark .doc-card{background:linear-gradient(180deg,#141821,#101419);border-co
   <p class="crumb" style="padding:0"><a href="../index.html">首页</a><span class="sep">/</span>文档中心</p>
   <span class="pill">DOCS · 文档中心</span>
   <h1>文档中心</h1>
-  <p class="lead">从安装到进阶——六篇教程覆盖 Nanuk 的日常使用。所有内容与开源仓库同步维护。</p>
+  <p class="lead">从安装到进阶——十一篇教程覆盖 Nanuk 的日常使用。所有内容与开源仓库同步维护。</p>
 </section>
 
 <div class="wrap-wide doc-layout">
     <aside class="dside">
     <div class="grp">文档 · DOCS</div>
-    <a href="index.html">文档中心</a>
+    <a href="index.html" class="active">文档中心</a>
     <div class="grp">入门 · START</div>
     <a href="quickstart.html">快速开始</a>
     <a href="forms.html">四种形态</a>
+    <a href="sessions.html">会话管理</a>
     <div class="grp">接入 · CONNECT</div>
     <a href="models.html">模型接入</a>
     <a href="mcp-skills.html">扩展能力</a>
     <div class="grp">进阶 · ADVANCED</div>
     <a href="memory-cron.html">记忆定时</a>
     <a href="usage-security.html">用量安全</a>
+    <a href="compact.html">会话压缩</a>
+    <a href="agent-md.html">全局提示</a>
+    <div class="grp">参考 · REFERENCE</div>
+    <a href="cli-reference.html">命令参考</a>
+    <a href="faq.html">常见问题</a>
     <div class="grp">更新 · CHANGELOG</div>
     <a href="changelog.html">更新日志</a>
   </aside>
@@ -79,20 +85,30 @@ html.dark .doc-card{background:linear-gradient(180deg,#141821,#101419);border-co
       <div class="grp-cards">
       <a class="doc-card" href="quickstart.html"><span class="no">01</span><b>快速开始</b><span>下载安装包或源码构建，nanuk init 三步完成配置，跑通第一个任务。</span></a>
       <a class="doc-card" href="forms.html"><span class="no">02</span><b>四种形态</b><span>桌面壳 / serve / TUI / CLI——同一内核随场景切换。</span></a>
+      <a class="doc-card" href="sessions.html"><span class="no">03</span><b>会话管理</b><span>新建切换、重命名导出、归档零删除，WAL 存史不丢数据。</span></a>
       </div>
     </div>
     <div class="grp-block">
       <h2>接入 · CONNECT</h2>
       <div class="grp-cards">
-      <a class="doc-card" href="models.html"><span class="no">03</span><b>模型接入</b><span>11 家厂商预设 + OpenAI 兼容端点。</span></a>
-      <a class="doc-card" href="mcp-skills.html"><span class="no">04</span><b>扩展能力</b><span>MCP 挂载 + 技能市场一键安装。</span></a>
+      <a class="doc-card" href="models.html"><span class="no">04</span><b>模型接入</b><span>11 家厂商预设 + OpenAI 兼容端点。</span></a>
+      <a class="doc-card" href="mcp-skills.html"><span class="no">05</span><b>扩展能力</b><span>MCP 挂载 + 技能市场一键安装。</span></a>
       </div>
     </div>
     <div class="grp-block">
       <h2>进阶 · ADVANCED</h2>
       <div class="grp-cards">
-      <a class="doc-card" href="memory-cron.html"><span class="no">05</span><b>记忆定时</b><span>长期记忆随项目沉淀，cron 任务常驻执行并通知回执。</span></a>
-      <a class="doc-card" href="usage-security.html"><span class="no">06</span><b>用量安全</b><span>token 按月归档可回溯；数据不出 ~/.nanuk。</span></a>
+      <a class="doc-card" href="memory-cron.html"><span class="no">06</span><b>记忆定时</b><span>长期记忆随项目沉淀，cron 任务常驻执行并通知回执。</span></a>
+      <a class="doc-card" href="usage-security.html"><span class="no">07</span><b>用量安全</b><span>token 按月归档可回溯；数据不出 ~/.nanuk。</span></a>
+      <a class="doc-card" href="compact.html"><span class="no">08</span><b>会话压缩</b><span>撞窗前自动摘要，实测 47,826 → 516 tokens（-98.9%）。</span></a>
+      <a class="doc-card" href="agent-md.html"><span class="no">09</span><b>全局提示</b><span>AGENT.md 基准提示词，在线编辑保存即热生效。</span></a>
+      </div>
+    </div>
+    <div class="grp-block">
+      <h2>参考 · REFERENCE</h2>
+      <div class="grp-cards">
+      <a class="doc-card" href="cli-reference.html"><span class="no">10</span><b>命令参考</b><span>全部参数与子命令，四形态共用一个服务。</span></a>
+      <a class="doc-card" href="faq.html"><span class="no">11</span><b>常见问题</b><span>平台、更新、密钥安全、端口、迁移——十条高频解答。</span></a>
       </div>
     </div>
     <p class="same-note">版本演进与发布记录见左侧「更新日志」时间线。</p>
