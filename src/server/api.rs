@@ -1599,13 +1599,11 @@ pub async fn material_original(AxPath(id): AxPath<String>, Query(q): Query<Mater
 // ───────────────────────── memories ─────────────────────────
 
 pub async fn list_memories() -> Response {
-    let memories: Vec<Value> = crate::service::longterm::list()
-        .iter()
-        .map(|m| serde_json::to_value(m).unwrap_or(json!({})))
-        .collect();
+    // 单次读盘解析同时取 memories + scopes（PERF-02：此前两次整表加载）
+    let (memories, project_scopes) = crate::service::longterm::list_json_and_scopes();
     ok_json(json!({
         "memories": memories,
-        "projectScopes": crate::service::longterm::project_scopes(),
+        "projectScopes": project_scopes,
     }))
 }
 

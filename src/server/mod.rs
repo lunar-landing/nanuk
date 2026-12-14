@@ -231,9 +231,20 @@ pub fn frames_to_sse(
     rx: tokio::sync::mpsc::UnboundedReceiver<crate::agent::StreamFrame>,
     sid: String,
 ) -> Sse<impl futures::Stream<Item = Result<Event, Infallible>>> {
+    Sse::new(frame_data_stream(rx, sid).map(|d| Ok(Event::default().data(d))))
+        .keep_alive(KeepAlive::default())
+}
+
+/// 帧流 → 事件 data 字符串流。不变量：全局恰一个 [DONE]——
+/// 正常收尾由 chain 统一补，Fatal 只发「发生错误:」不再自带 [DONE]
+/// （旧实现 Fatal 分支自带 + chain 再补 = 客户端收到双 [DONE]，BUG-01）
+fn frame_data_stream(
+    rx: tokio::sync::mpsc::UnboundedReceiver<crate::agent::StreamFrame>,
+    sid: String,
+) -> impl futures::Stream<Item = String> {
     let stream = tokio_stream::wrappers::UnboundedReceiverStream::new(rx);
     let mapped = stream.flat_map(move |frame| {
-        let events: Vec<Result<Event, Infallible>> = match frame {
+        let events: Vec<String> = match frame {
             crate::agent::StreamFrame::Frame(r) => {
                 if r.response_type == "answer_delta" {
                     if let Some(a) = &r.answer {
@@ -244,21 +255,16 @@ pub fn frames_to_sse(
                         crate::service::live_push(&sid, "reasoning", rc);
                     }
                 }
-                let payload = serde_json::to_string(&r).unwrap_or_default();
-                vec![Ok(Event::default().data(payload))]
+                vec![serde_json::to_string(&r).unwrap_or_default()]
             }
             crate::agent::StreamFrame::Fatal(msg) => {
                 crate::service::live_clear(&sid);
-                vec![
-                    Ok(Event::default().data(format!("发生错误: {}", msg))),
-                    Ok(Event::default().data("[DONE]")),
-                ]
+                vec![format!("发生错误: {}", msg)]
             }
         };
         futures::stream::iter(events)
     });
-    let with_done = mapped.chain(futures::stream::iter(vec![Ok(Event::default().data("[DONE]"))]));
-    Sse::new(with_done).keep_alive(KeepAlive::default())
+    mapped.chain(futures::stream::iter(vec!["[DONE]".to_string()]))
 }
 
 /// 统一错误响应：{message, code}（前端 ApiError 依赖 BUSY/NOT_FOUND 语义）
@@ -292,4 +298,45 @@ pub fn parse_range(headers: &HeaderMap, total: u64) -> Option<(u64, u64)> {
         return None;
     }
     Some((start, end))
+}
+
+#[cfg(test)]
+mod sse_tests {
+    use super::frame_data_stream;
+    use crate::agent::StreamFrame;
+
+    fn run(frames: Vec<StreamFrame>) -> Vec<String> {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        for f in frames {
+            tx.send(f).unwrap();
+        }
+        drop(tx);
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async move {
+                use futures::StreamExt;
+                frame_data_stream(rx, "test-sid".into())
+                    .collect::<Vec<_>>()
+                    .await
+            })
+    }
+
+    /// BUG-01 回归锁：Fatal 路径全局恰一个 [DONE]（旧实现 Fatal 自带 + chain 补 = 两个）
+    #[test]
+    fn fatal_emits_exactly_one_done() {
+        let out = run(vec![StreamFrame::Fatal("模型连接失败".into())]);
+        assert_eq!(
+            out,
+            vec!["发生错误: 模型连接失败".to_string(), "[DONE]".to_string()]
+        );
+    }
+
+    /// 空流也必须以恰一个 [DONE] 收尾（chain 兜底语义）
+    #[test]
+    fn empty_stream_still_ends_with_single_done() {
+        let out = run(vec![]);
+        assert_eq!(out, vec!["[DONE]".to_string()]);
+    }
 }

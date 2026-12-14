@@ -254,8 +254,12 @@ impl ChatService {
         agent.set_system_prompt(composed);
     }
 
-    /// 压缩预算：模型窗口的一半（16k~120k 钳制），未配置窗口的模型按 128k 估（P1-1）
+    /// 压缩预算：显式 maxContextTokens 优先（FEAT-01，4k~2M 钳制）；
+    /// 未配置按模型窗口的一半（16k~120k 钳制），未配置窗口的模型按 128k 估（P1-1）
     fn compression_budget_for(&self, model_name: &str) -> i64 {
+        if let Some(v) = self.config().ok().and_then(|c| c.max_context_tokens) {
+            return v.clamp(4_000, 2_000_000);
+        }
         (self.context_window_for(model_name) / 2).clamp(16_000, 120_000)
     }
 
@@ -715,10 +719,6 @@ pub fn scan_sessions() -> Vec<SessionInfo> {
                     .map(|m| truncate_plain(&m.content, 20))
                     .unwrap_or_else(|| "会话".to_string())
             });
-        let preview: Vec<serde_json::Value> = msgs
-            .iter()
-            .map(|m| serde_json::json!({"role": if m.is_user() { "user" } else { "assistant" }, "content": m.content}))
-            .collect();
         let archived_at = data_store::session_archived_at(&sid);
         out.push(SessionInfo {
             id: sid.clone(),
@@ -728,7 +728,9 @@ pub fn scan_sessions() -> Vec<SessionInfo> {
             locked: !msgs.is_empty(),
             archived: archived_at.is_some(),
             archived_at,
-            messages: preview,
+            // 列表不携消息预览（PERF-01：此前每会话全量 messages 序列化，单次响应白扛 ~92KB，
+            // 前端零消费方；skip_serializing_if 让字段从列表 JSON 整体消失。单会话 GET 不受影响）
+            messages: Vec::new(),
         });
     }
     out.sort_by(|a, b| b.created_at.cmp(&a.created_at));

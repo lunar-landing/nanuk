@@ -75,6 +75,26 @@ pub fn list() -> Vec<Memory> {
     load_store().memories
 }
 
+/// 列表接口专用：一次读盘解析同时产出 (memories JSON, project scopes)。
+/// （此前 list() + project_scopes() 各自整表读盘解析，大库时双倍 IO/解析成本，PERF-02）
+pub fn list_json_and_scopes() -> (Vec<serde_json::Value>, Vec<String>) {
+    let store = load_store();
+    let mut scopes: Vec<String> = store
+        .memories
+        .iter()
+        .filter(|m| m.scope != "global")
+        .map(|m| m.scope.clone())
+        .collect();
+    scopes.sort();
+    scopes.dedup();
+    let items: Vec<serde_json::Value> = store
+        .memories
+        .iter()
+        .map(|m| serde_json::to_value(m).unwrap_or(serde_json::Value::Null))
+        .collect();
+    (items, scopes)
+}
+
 /// scope 归一化：global / 工作区绝对路径（对齐 normalizeScope）
 pub fn normalize_scope(ws: &str) -> String {
     if ws.trim().is_empty() {

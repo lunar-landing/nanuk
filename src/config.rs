@@ -182,6 +182,10 @@ pub struct Config {
     /// 触发保留区 tokens：真实读数 > 窗口 − reserve 时压缩（pi 同构；调整它 = 调整触发点）
     #[serde(default = "default_compact_reserve")]
     pub compact_reserve_tokens: u32,
+    /// 压缩预算显式覆盖（maxContextTokens）：设置后压缩触发线直接用它；
+    /// None = 按模型窗口派生（窗口/2，16k~120k 钳制）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_context_tokens: Option<i64>,
     /// 历史原生消息对回喂开关（阶段 3；false = 旧旁白形态，AB 对照开关）
     #[serde(default = "default_true")]
     pub history_native_pairs: bool,
@@ -223,6 +227,7 @@ impl Default for Config {
             tool_result_max_bytes: crate::truncate::DEFAULT_MAX_BYTES,
             compact_enabled: true,
             compact_reserve_tokens: crate::compact::DEFAULT_COMPACT_RESERVE,
+            max_context_tokens: None,
             compact_keep_recent_tokens: crate::compact::DEFAULT_COMPACT_KEEP_RECENT,
             history_native_pairs: true,
         }
@@ -556,6 +561,7 @@ pub fn build_init_config(provider: &str, api_key: &str, model: &str, base_url: &
         tool_result_max_bytes: crate::truncate::DEFAULT_MAX_BYTES,
         compact_enabled: true,
         compact_reserve_tokens: crate::compact::DEFAULT_COMPACT_RESERVE,
+        max_context_tokens: None,
         compact_keep_recent_tokens: crate::compact::DEFAULT_COMPACT_KEEP_RECENT,
         history_native_pairs: true,
     }

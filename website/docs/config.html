@@ -92,6 +92,7 @@
       <tr><td><code>maxIterations</code></td><td>100</td><td>ReAct 循环单轮最大迭代数</td></tr>
       <tr><td><code>compactEnabled</code></td><td>true</td><td>会话切点压缩总开关（详见<a href="compact.html">会话压缩</a>）</td></tr>
       <tr><td><code>compactReserveTokens</code></td><td>16384</td><td>触发保留区：真实读数 &gt; 窗口 − 此值时压缩，调它=调触发点</td></tr>
+      <tr><td><code>maxContextTokens</code></td><td>自动</td><td>压缩预算显式覆盖（tokens）：设置后压缩触发线直接用它；缺省按模型窗口一半派生（16k~120k 钳制）</td></tr>
       <tr><td><code>compactKeepRecentTokens</code></td><td>20000</td><td>压缩时保留最近的原文 tokens，近期细节零丢失</td></tr>
       <tr><td><code>toolResultMaxLines</code></td><td>2000</td><td>工具结果行数帽（0 = 关）</td></tr>
       <tr><td><code>toolResultMaxBytes</code></td><td>51200</td><td>工具结果字节帽 50KB（0 = 关）</td></tr>
