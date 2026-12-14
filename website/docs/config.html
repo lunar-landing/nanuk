@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>配置文件 · Nanuk 文档</title>
+<meta name="description" content="Nanuk 配置文件参考：~/.nanuk/config.json 核心配置逐键说明——模型、MCP、压缩、工具帽、宠物。">
+<link rel="icon" type="image/png" href="../assets/nanuk-logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="announce">🎉 <span class="v">v0.1.0</span> 已发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
+
+<header class="site">
+  <div class="wrap-wide nav">
+    <a class="brand" href="../index.html"><img src="../assets/nanuk-logo.png" alt="Nanuk logo">Nanuk</a>
+    <ul class="nav-links"><li><a href="../index.html">首页</a></li><li><a class="active" href="index.html">文档</a></li></ul>
+    <div class="nav-right">
+      <a class="gh-btn" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">★ GitHub</a>
+      <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
+      <a class="gh-btn" style="background:var(--brand);color:#fff;border-color:var(--brand)" href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">获取安装包</a>
+      <button class="menu-btn icon-btn" id="menuBtn">☰</button>
+    </div>
+  </div>
+</header>
+<nav class="mobile-menu" id="mobileMenu"><a href="index.html">文档中心</a><a href="../index.html">首页</a></nav>
+
+<div class="wrap-wide doc-layout">
+  <aside class="dside">
+    <div class="grp">文档 · DOCS</div>
+    <a href="index.html">文档中心</a>
+    <div class="grp">入门 · START</div>
+    <a href="quickstart.html">快速开始</a>
+    <a href="forms.html">四种形态</a>
+    <a href="sessions.html">会话管理</a>
+    <div class="grp">接入 · CONNECT</div>
+    <a href="models.html">模型接入</a>
+    <a href="mcp-skills.html">扩展能力</a>
+    <div class="grp">进阶 · ADVANCED</div>
+    <a href="memory-cron.html">记忆定时</a>
+    <a href="usage-security.html">用量安全</a>
+    <a href="compact.html">会话压缩</a>
+    <a href="agent-md.html">全局提示</a>
+    <div class="grp">参考 · REFERENCE</div>
+    <a href="cli-reference.html">命令参考</a>
+    <a href="config.html" class="active">配置文件</a>
+    <a href="faq.html">常见问题</a>
+    <div class="grp">更新 · CHANGELOG</div>
+    <a href="changelog.html">更新日志</a>
+  </aside>
+
+  <main class="dmain">
+  <section>
+    <span class="pill">11 · CONFIG</span>
+  <h1 class="doc-title">配置文件</h1>
+  <p class="doc-lead">全部配置集中在 <code>~/.nanuk/config.json</code>——模型、扩展、压缩、工具帽、宠物，一个文件管完。设置页改的就是它。</p>
+  <p class="doc-meta">适用于 v0.1.0 · 键名 camelCase · 缺省值自动补全</p>
+
+  <div class="doc">
+    <h2 class="doc-h2">1 · 文件在哪</h2>
+    <ul>
+      <li>路径：<code>~/.nanuk/config.json</code>；文件缺失时按空配置启动，不报错，缺省值自动兜底。</li>
+      <li>旧版迁移：<code>~/.qualia/qualia-code.json</code>（更早还有 <code>~/.nanook</code>）自动迁入，配置类旧值优先。</li>
+      <li>任意字符串值支持 <code>${ENV_VAR}</code> 环境变量展开——例如把 Key 放环境变量里再引用。</li>
+    </ul>
+
+    <h2 class="doc-h2">2 · 模型（models）</h2>
+    <table>
+      <tr><th>键</th><th>说明</th></tr>
+      <tr><td><code>defaultModel</code></td><td>当前使用的模型名（对应 models[].name）</td></tr>
+      <tr><td><code>models[].name</code></td><td>显示名</td></tr>
+      <tr><td><code>models[].provider</code></td><td>厂商（11 家预设 + OpenAI 兼容端点）</td></tr>
+      <tr><td><code>models[].type</code></td><td>计费类型：pay-as-you-go / token-plan / coding-plan / free / enterprise</td></tr>
+      <tr><td><code>models[].apiKey</code></td><td>密钥——存盘时 DPAPI 静态加密（<code>dpapi:</code> 前缀），不落盘明文</td></tr>
+      <tr><td><code>models[].baseUrl</code></td><td>可选，OpenAI 兼容端点覆盖</td></tr>
+      <tr><td><code>models[].contextWindow</code></td><td>可选，上下文窗口 tokens；填了「用量」页按此窗口与价格估算成本，也作为压缩触发基数</td></tr>
+      <tr><td><code>models[].pricePerMtok</code></td><td>可选，每百万 tokens 单价；填了用量页才显示花费估算</td></tr>
+    </table>
+
+    <h2 class="doc-h2">3 · 扩展（mcpServers / 开关）</h2>
+    <table>
+      <tr><th>键</th><th>说明</th></tr>
+      <tr><td><code>mcpServers[]</code></td><td>MCP 服务：name / transport（streamable-http · http-sse · stdio）/ url / headers（值同样 DPAPI 加密）/ enabled</td></tr>
+      <tr><td><code>disabledSkills[]</code></td><td>停用的技能名清单</td></tr>
+      <tr><td><code>disabledTools[]</code></td><td>停用的工具名清单</td></tr>
+    </table>
+
+    <h2 class="doc-h2">4 · 运行与压缩（高级）</h2>
+    <table>
+      <tr><th>键</th><th>缺省</th><th>说明</th></tr>
+      <tr><td><code>maxIterations</code></td><td>100</td><td>ReAct 循环单轮最大迭代数</td></tr>
+      <tr><td><code>compactEnabled</code></td><td>true</td><td>会话切点压缩总开关（详见<a href="compact.html">会话压缩</a>）</td></tr>
+      <tr><td><code>compactReserveTokens</code></td><td>16384</td><td>触发保留区：真实读数 &gt; 窗口 − 此值时压缩，调它=调触发点</td></tr>
+      <tr><td><code>compactKeepRecentTokens</code></td><td>20000</td><td>压缩时保留最近的原文 tokens，近期细节零丢失</td></tr>
+      <tr><td><code>toolResultMaxLines</code></td><td>2000</td><td>工具结果行数帽（0 = 关）</td></tr>
+      <tr><td><code>toolResultMaxBytes</code></td><td>51200</td><td>工具结果字节帽 50KB（0 = 关）</td></tr>
+      <tr><td><code>historyNativePairs</code></td><td>true</td><td>历史原生消息对回喂（false = 旧旁白形态）</td></tr>
+    </table>
+
+    <h2 class="doc-h2">5 · 桌面（pet）</h2>
+    <table>
+      <tr><th>键</th><th>缺省</th><th>说明</th></tr>
+      <tr><td><code>pet.enabled</code></td><td>true</td><td>宠物窗显隐总开关</td></tr>
+      <tr><td><code>pet.size</code></td><td>medium</td><td>尺寸档：small / medium / large</td></tr>
+      <tr><td><code>pet.opacity</code></td><td>1.0</td><td>窗口不透明度（0.4 ~ 1.0）</td></tr>
+      <tr><td><code>pet.bubble</code></td><td>true</td><td>顶部任务气泡</td></tr>
+      <tr><td><code>pet.character</code></td><td>niumou</td><td>形象：niumou 牛哞 / bear 经典白熊</td></tr>
+    </table>
+
+    <h2 class="doc-h2">6 · 怎么改</h2>
+    <p>日常项走<strong>设置页</strong>（模型 / MCP / 技能与工具开关 / 宠物 / AGENT.md），保存即生效。高级项（压缩、双帽、maxIterations）可直接编辑本文件——<strong>重启 nanuk 后按新值生效</strong>。设置页也有配置文件直达入口（查看 / 打开 / 在资源管理器中显示）。</p>
+
+    <h2 class="doc-h2">7 · 数据目录地图</h2>
+    <p><code>~/.nanuk</code> 里除了 config.json 还有这些，各管一摊：</p>
+    <table>
+      <tr><th>条目</th><th>内容</th></tr>
+      <tr><td><code>AGENT.md</code></td><td>全局基准提示词（见<a href="agent-md.html">全局提示</a>）</td></tr>
+      <tr><td><code>desktop.json</code></td><td>桌面壳自身配置</td></tr>
+      <tr><td><code>memories.json</code> / <code>schedules.json</code></td><td>长期记忆 / 定时任务</td></tr>
+      <tr><td><code>workspaces.json</code></td><td>项目（工作区）历史与归档标记</td></tr>
+      <tr><td><code>sessions/</code></td><td>会话 WAL 存史</td></tr>
+      <tr><td><code>skills/</code> / <code>materials/</code></td><td>技能 / 资料库</td></tr>
+      <tr><td><code>usage/</code></td><td>用量账本（按月 jsonl）</td></tr>
+      <tr><td><code>tui-history.txt</code></td><td>TUI 输入历史</td></tr>
+    </table>
+  </div>
+
+  <div class="pager">
+    <a href="cli-reference.html"><span class="dir">← 上一篇</span>命令参考</a>
+    <a class="next" href="faq.html"><span class="dir">下一篇 →</span>常见问题</a>
+  </div>
+</section>
+  </main>
+</div>
+
+<footer class="doc-foot wrap-wide">
+  <span>© 2026 Nanuk Authors · Apache-2.0</span>
+  <span><a href="../index.html">首页</a> · <a href="index.html">文档中心</a> · <a href="https://github.com/lunar-landing/nanuk/issues" target="_blank" rel="noopener">反馈问题</a></span>
+</footer>
+
+<script>
+(function(){
+  function apply(t){document.documentElement.classList.toggle("dark",t==="dark");var b=document.getElementById("themeBtn");if(b)b.textContent=t==="dark"?"☀️":"🌙"}
+  var q=new URLSearchParams(location.search).get("theme");
+  var saved=null;try{saved=localStorage.getItem("nanuk-site-theme")}catch(e){}
+  apply(q||saved||"dark");
+  var tb=document.getElementById("themeBtn");
+  if(tb)tb.addEventListener("click",function(){var t=document.documentElement.classList.contains("dark")?"light":"dark";apply(t);try{localStorage.setItem("nanuk-site-theme",t)}catch(e){}});
+  var mb=document.getElementById("menuBtn");
+  if(mb){var mm=document.getElementById("mobileMenu");mb.addEventListener("click",function(){mm.classList.toggle("show");mb.textContent=mm.classList.contains("show")?"✕":"☰"});}
+})();
+</script>
+</body>
+</html>
