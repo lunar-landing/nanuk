@@ -1,11 +1,11 @@
 {
-  "version": "0.1.1",
-  "notes": "前端内嵌自包含：发行版单文件即可运行，修新机「前端未构建」白屏；桌面安装包 17.5MB。",
-  "pub_date": "2026-12-14T08:02:29Z",
+  "version": "0.1.2",
+  "notes": "SSE 契约修复（双[DONE]）· 会话列表瘦身 93% · 桌面零黑窗 · maxContextTokens 可配置。",
+  "pub_date": "2026-12-14T18:46:16Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZS9HaUIzMjUvZEZMaGVXbmsyK0wwaWFLNWtDdnRSbVZpZk0rWWNVQUR5NFMxTDY5allHTU5wUlFhMVVFVHozMjBvTGIzK0NoRVQ4clN0T25EWUZSdHdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjM1MTg5CWZpbGU6TmFudWtfMC4xLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4xCmsycDJXVlBWN2d0SEF4dWNxMVJ1VVJSb0VsQ1dTS3R0NG5kQVQ0Znc2SHh5WUgwcDRpZlAzTVRZSG5NOTgrWVVkMlQ0WU1DMys3ZHRYcjFlUkNWL0RRPT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.1.1/Nanuk_0.1.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZThQdWd1bU9WWUZoNzNlY2p1eDZkZWVLc2Q0RlRDbnZEak1aUDgzYms4ellzbHZtdGFKVjF3R2tMU2xDUG9kTzI1NVl3UmMybGtrVmZ4T0kwT2V4K2dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjczOTAwCWZpbGU6TmFudWtfMC4xLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4yCmtoczVTMGNTeGlMcmg0cWEvR2JMWlVQOVl0a1N2UmovR01JQUUxZUo4aEIxR0N3cUFQREFIKzkraFlWeFlXS29VL1dRZjdYelhOMzVyYVNVSDRySEJBPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.1.2/Nanuk_0.1.2_x64-setup.exe"
     }
   }
 }
