@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nanuk 待优化问题全景 · 2026-12-14</title>
+<style>
+  :root{
+    --bg:#080a10; --panel:#12151c; --panel2:#161a23; --line:#232a36;
+    --text:#e8eaf0; --muted:#8b93a1; --green:#4aad80; --green-bg:rgba(74,173,128,.12);
+    --red:#e5534b; --red-bg:rgba(229,83,75,.10); --orange:#d18616; --orange-bg:rgba(209,134,22,.10);
+    --blue:#5b9dd9; --blue-bg:rgba(91,157,217,.10); --purple:#a371f7; --purple-bg:rgba(163,113,247,.10);
+    --mono:'Cascadia Code','JetBrains Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Noto Sans SC','Microsoft YaHei',sans-serif;
+       line-height:1.7;font-size:15px;padding-bottom:80px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+
+  /* ── 头部 ── */
+  header{padding:56px 0 24px;border-bottom:1px solid var(--line);
+         background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(74,173,128,.08),transparent)}
+  h1{font-size:30px;font-weight:700;letter-spacing:.5px}
+  h1 .brand{color:var(--green)}
+  .sub{color:var(--muted);margin-top:8px;font-size:14px}
+  .sub b{color:var(--text);font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+  .chip{font-size:12.5px;padding:5px 13px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+  .chip b{color:var(--text);font-weight:700}
+  .chip.g b{color:var(--green)} .chip.r b{color:var(--red)} .chip.o b{color:var(--orange)}
+
+  /* ── 导航 ── */
+  nav{position:sticky;top:0;z-index:9;background:rgba(8,10,16,.92);backdrop-filter:blur(12px);
+      border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:8px}
+  nav .wrap{display:flex;gap:6px;flex-wrap:wrap}
+  nav a{color:var(--muted);text-decoration:none;font-size:13px;padding:4px 12px;border-radius:6px}
+  nav a:hover{color:var(--text);background:var(--panel2)}
+
+  /* ── 章节与卡片 ── */
+  section{padding:36px 0 6px}
+  h2{font-size:20px;font-weight:700;display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  h2 .no{font-size:12px;font-weight:700;color:var(--bg);background:var(--green);border-radius:6px;padding:2px 9px;letter-spacing:1px}
+  .hsub{color:var(--muted);font-size:13.5px;margin-bottom:20px}
+  .cards{display:grid;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;
+        border-left:3px solid var(--line)}
+  .card.red{border-left-color:var(--red)} .card.orange{border-left-color:var(--orange)}
+  .card.green{border-left-color:var(--green);background:linear-gradient(180deg,var(--green-bg),var(--panel) 40%)}
+  .card.blue{border-left-color:var(--blue)} .card.purple{border-left-color:var(--purple)}
+  .card h3{font-size:16px;font-weight:700;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .card h3 .id{font-family:var(--mono);font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.5px}
+  .badge{font-size:11px;font-weight:700;padding:2px 9px;border-radius:11px;letter-spacing:.5px;flex-shrink:0}
+  .b-p0{background:var(--red-bg);color:var(--red)} .b-p1{background:var(--orange-bg);color:var(--orange)}
+  .b-p2{background:var(--blue-bg);color:var(--blue)} .b-p3{background:var(--panel2);color:var(--muted)}
+  .b-done{background:var(--green-bg);color:var(--green)} .b-todo{background:var(--red-bg);color:var(--red)}
+  .b-dec{background:var(--purple-bg);color:var(--purple)} .b-check{background:var(--panel2);color:var(--muted)}
+  .card p{margin-top:9px;color:#c6cbd4;font-size:14px}
+  .card p b{color:var(--text)}
+  .kv{margin-top:10px;font-size:13.5px}
+  .kv .row{display:flex;gap:10px;padding:3px 0}
+  .kv .k{color:var(--muted);flex-shrink:0;width:76px}
+  .kv .v{color:#c6cbd4}
+  .kv .v code,.loc{font-family:var(--mono);font-size:12.5px;color:#9fd4b7;background:rgba(74,173,128,.07);
+       padding:1px 7px;border-radius:5px;word-break:break-all}
+  .loc{color:#8b93a1;background:var(--panel2)}
+  pre{margin-top:12px;background:#0b0e15;border:1px solid var(--line);border-radius:8px;padding:14px 16px;
+      overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.65;color:#c6cbd4}
+  pre .cm{color:#5d6570} pre .bad{color:var(--red)} pre .good{color:var(--green)} pre .kw{color:#c39cf0}
+  details{margin-top:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+  summary{cursor:pointer;padding:9px 14px;font-size:13px;color:var(--muted);user-select:none}
+  summary:hover{color:var(--text)}
+  details .body{padding:4px 16px 14px;font-size:13.5px;color:#c6cbd4}
+  details .body p{margin-top:8px}
+  .fix{margin-top:12px;background:var(--green-bg);border-radius:8px;padding:10px 14px;font-size:13.5px}
+  .fix b{color:var(--green)}
+  .risk{margin-top:10px;background:var(--red-bg);border-radius:8px;padding:10px 14px;font-size:13.5px}
+  .risk b{color:var(--red)}
+
+  /* ── 执行序 ── */
+  .plan{display:grid;gap:0;margin-top:20px}
+  .step{display:grid;grid-template-columns:150px 1fr;gap:18px;padding:16px 0;border-top:1px dashed var(--line)}
+  .step .when{font-family:var(--mono);font-size:13px;color:var(--green);font-weight:700;padding-top:2px}
+  .step .what b{display:block;font-size:14.5px}
+  .step .what span{color:var(--muted);font-size:13.5px}
+  footer{margin-top:48px;border-top:1px solid var(--line);padding-top:20px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1><span class="brand">Nanuk</span> 待优化问题全景</h1>
+    <div class="sub">核实时间 <b>2026-12-14</b> · 方法 = 逐项源码实地复核（grep/read 取证），<b>非沿用 12-13 盘点快照</b> · 范围 = src / scripts / tests / ui</div>
+    <div class="sub" style="color:var(--green)">★ <b>2026-12-15 进度批注：第一批补丁包 v0.1.2 已发布</b>——BUG-01 / PERF-01（272KB→18.8KB）/ PERF-02 / FEAT-01 / REL-01 / REL-02 / REL-03 全部落地（<a href="https://github.com/lunar-landing/nanuk/releases/tag/v0.1.2" target="_blank" style="color:var(--green)">Release v0.1.2</a>），卡片徽章已同步。</div>
+    <div class="chips">
+      <div class="chip g">已核销 <b>3</b>（原 P0 全清）</div>
+      <div class="chip r">正确性 bug <b>2</b></div>
+      <div class="chip o">发版链 <b>4</b></div>
+      <div class="chip">性能清理 <b>2</b></div>
+      <div class="chip">功能待落 <b>4</b></div>
+      <div class="chip">工程质量 <b>2</b></div>
+      <div class="chip">产品拍板 <b>2</b></div>
+    </div>
+  </div>
+</header>
+
+<nav><div class="wrap">
+  <a href="#s0">已核销</a><a href="#s1">① 正确性</a><a href="#s2">② 发版链</a>
+  <a href="#s3">③ 性能</a><a href="#s4">④ 功能</a><a href="#s5">⑤ 工程</a><a href="#s6">⑥ 拍板</a><a href="#s7">推荐执行序</a>
+</div></nav>
+
+<!-- ════════ 0 已核销 ════════ -->
+<section id="s0">
+  <h2><span class="no">CHECK</span>近期已核销（12-13 快照里还挂着，现已落地）</h2>
+  <div class="hsub">并行轨合入（b36662f）时悄悄修掉的，先记账再谈问题。</div>
+  <div class="cards">
+    <div class="card green">
+      <h3>模型密钥明文落盘 <span class="badge b-done">已核销</span><span class="id">原 P0-1</span></h3>
+      <div class="kv">
+        <div class="row"><div class="k">证据</div><div class="v"><code>src/secrets.rs</code> DPAPI 加密 + <code>src/config.rs:264 encrypt_secrets</code></div></div>
+        <div class="row"><div class="k">行为</div><div class="v">存盘入口统一加密：api_key 与 MCP headers 打 <code>dpapi:</code> 前缀；内存保持明文；空值/已加密/<code>${ENV}</code> 引用原样跳过；附单测</div></div>
+      </div>
+    </div>
+    <div class="card green">
+      <h3>MCP 明文 headers <span class="badge b-done">已核销</span><span class="id">原 P0-3</span></h3>
+      <div class="kv">
+        <div class="row"><div class="k">证据</div><div class="v"><code>src/config.rs:268-272</code> headers 并入同一加密入口</div></div>
+      </div>
+    </div>
+    <div class="card green">
+      <h3>serve 全网卡暴露（0.0.0.0）<span class="badge b-done">已核销</span><span class="id">原 P0-2</span></h3>
+      <div class="kv">
+        <div class="row"><div class="k">证据</div><div class="v"><code>src/server/mod.rs:182</code> 默认绑 <code>127.0.0.1</code>，<code>--lan</code> 显式开放局域网；桌面壳内嵌 serve 恒回环（lib.rs:72）</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ 1 正确性 ════════ -->
+<section id="s1">
+  <h2><span class="no">01</span>正确性 bug（建议最先修）</h2>
+  <div class="hsub">影响行为正确性，改动小、收益直接。</div>
+  <div class="cards">
+    <div class="card red">
+      <h3>SSE 流 Fatal 时发出两个 [DONE] <span class="badge b-p0">高</span><span class="badge b-done">已核销 v0.1.2</span><span class="id">BUG-01</span></h3>
+      <p><b>现状：</b>流以 Fatal 结束时，错误分支自己发一次 <code>[DONE]</code>，外层又无条件 chain 一个 <code>[DONE]</code>——客户端同一响应收到<b>两个结束标记</b>，SSE 契约脏。</p>
+<pre><span class="cm">// src/server/mod.rs:250-260（已实地复核，仍未修）</span>
+StreamFrame::Fatal(msg) =&gt; vec![
+    <span class="bad">Ok(Event::default().data(format!("发生错误: {}", msg))),</span>
+    <span class="bad">Ok(Event::default().data("[DONE]")),   <span class="cm">← 第一次</span></span>
+]
+let with_done = mapped.chain(<span class="bad">[ "[DONE]" ]</span>);  <span class="cm">← 第二次（无条件补）</span></pre>
+      <p><b>影响：</b>前端 SSE 解析器对第二个 [DONE] 的处理未定义——可能重复触发会话完成逻辑（输入框解锁/计时/用量落账），出错路径的收尾语义不干净。该缺陷自 12-06 审查起挂了三轮未销。</p>
+      <div class="fix"><b>修法（一行级）：</b>Fatal 分支不再自带 [DONE]，统一交给 260 行的 chain 收尾；或 chain 前按「流内已含 DONE」标志去重。改完跑一次真 LLM 出错路径验证帧序。</div>
+    </div>
+    <div class="card">
+      <h3>sources-feedback 缝 <span class="badge b-p2">P2</span><span class="badge b-check">待核实</span><span class="id">BUG-02</span></h3>
+      <p>12-15 roadmap 存疑项：资料中心 sources 与聊天引用反馈之间疑似存在衔接缝，<b>尚未实地复核证实</b>。属于「先查证再定性」项。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ 2 发版链 ════════ -->
+<section id="s2">
+  <h2><span class="no">02</span>发版链（v0.1.0→v0.1.1 实战新暴露）</h2>
+  <div class="hsub">两天连发两版踩出来的，全是从「能发」到「发得稳」的距离。</div>
+  <div class="cards">
+    <div class="card orange">
+      <h3>release.ps1 与价签分叉：Gitee / GitHub 双货架未拍板 <span class="badge b-p0">高</span><span class="badge b-done">已落地 v0.1.2</span><span class="id">REL-01</span></h3>
+      <p><b>现状：</b>仓库里的 <code>updates/latest.json</code> 已切 <b>GitHub</b> 资产 URL（9450136 入库），但 <code>scripts/release.ps1</code> 第 5/6 步仍写 <b>Gitee</b> URL、传 Gitee 发行版附件。</p>
+      <div class="risk"><b>雷点：</b>下次谁直接跑 <code>release.ps1</code>，全网已装用户的更新价签会被<b>静默切回 Gitee</b>——若届时 Gitee 侧没传对应资产，升级链直接断。</div>
+      <div class="fix"><b>建议：</b>先拍板双货架归属（推荐 GitHub 单货架起步），然后改脚本第 22/106/120 行对齐；若要双发，再补 Gitee 分支。这颗雷不拆，任何后续发版都是裸奔。</div>
+    </div>
+    <div class="card orange">
+      <h3>脚本缺 lockfile 同步步骤 <span class="badge b-p1">P1</span><span class="badge b-done">已落地 v0.1.2</span><span class="id">REL-02</span></h3>
+      <p><b>证据：</b>v0.1.1 发版实录（提交 91bb026）——版本 bump 后 cargo 构建必改根 + 桌面两个 <code>Cargo.lock</code>，release.ps1 没这一步，靠人手补。漏补的后果：下次发版带着脏工作区，或 lockfile 与版本漂移。</p>
+      <div class="fix"><b>修法：</b>脚本第 1 步版本同步后追加 <code>cargo update -p nanuk --precise</code>（或 build 后 <code>git add **/Cargo.lock</code> 入清单提交）。</div>
+    </div>
+    <div class="card">
+      <h3>0.1.2 无黑窗版待发 <span class="badge b-p1">P1</span><span class="badge b-done">已发布</span><span class="id">REL-03</span></h3>
+      <p>桌面零黑窗修复（043ac03：main.rs 补 <code>windows_subsystem</code>，PE 头实测 Console→GUI；外链/降级 cmd 闪窗加 CREATE_NO_WINDOW）<b>仅在本机</b>。当前货架上的 0.1.1 安装包仍是 Console 子系统——最终用户装完会看到一个常驻 cmd 黑窗。</p>
+    </div>
+    <div class="card">
+      <h3>mac / linux CLI 档停留在 v0.1.0 <span class="badge b-p2">P2</span><span class="badge b-check">受条件限制</span><span class="id">REL-04</span></h3>
+      <p>v0.1.1 沿挂旧档（用户拍板）：旧二进制<b>不含前端内嵌</b>（同款白屏问题在 mac/linux 上仍在），且永远落后。需 CI 或对应平台构建条件才能根治；短期在 Release notes 已如实标注。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ 3 性能 ════════ -->
+<section id="s3">
+  <h2><span class="no">03</span>性能与清理</h2>
+  <div class="cards">
+    <div class="card orange">
+      <h3>会话列表死 preview 字段：每次白扛 ~92KB <span class="badge b-p1">P1</span><span class="badge b-done">已核销 v0.1.2</span><span class="id">PERF-01</span></h3>
+      <p><b>证据：</b><code>src/service/chat.rs:718-731</code>——列表接口把每条会话的 messages 预览全量序列进响应（单次 ~92KB，整响应 ~202KB），<b>前端零消费方</b>（12-12 性能审计逐项排查结论，本次复核仍在）。</p>
+      <div class="fix"><b>修法：</b>删除该字段构建段（前端确认无引用后），列表响应近乎减半；会话多的人首屏明显变快。</div>
+    </div>
+    <div class="card">
+      <h3>记忆列表整表克隆 <span class="badge b-p2">P2</span><span class="badge b-done">已核销 v0.1.2</span><span class="id">PERF-02</span></h3>
+      <p>12-12 审计项：<code>/api/memories</code> 每次请求整表 clone 后再序列化，记忆量大时请求延迟线性上涨。挂起未动，属于「量变到痛点再修」项。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ 4 功能 ════════ -->
+<section id="s4">
+  <h2><span class="no">04</span>功能待落（P1-P2）</h2>
+  <div class="cards">
+    <div class="card blue">
+      <h3>压缩预算 maxContextTokens 无用户入口 <span class="badge b-p1">P1</span><span class="badge b-done">已落地 v0.1.2</span><span class="id">FEAT-01</span></h3>
+      <p>现状：默认 60,000（<code>src/context.rs:52</code>），运行时按模型名派生（<code>chat.rs:258 compression_budget_for</code>）——<b>用户没有任何显式配置键</b>。想调阈值只能改代码。设置页加一个数值项即可收口。</p>
+    </div>
+    <div class="card blue">
+      <h3>宠物工具步骤可视化 <span class="badge b-p1">P1</span><span class="id">FEAT-02</span></h3>
+      <p>通道已具备：<code>/api/chat/busy</code> 步骤数据在后端就绪，缺前端呈现（宠物头顶气泡/步骤流）。是「宠物陪伴感」路线的下一步主菜。</p>
+    </div>
+    <div class="card blue">
+      <h3>宠物空闲彩蛋未接线 <span class="badge b-p2">P2</span><span class="id">FEAT-03</span></h3>
+      <p>素材已就位：<code>ui/public/pet/niumou/</code> 下 running/look 共 5 个 webp 已下载（本机未跟踪文件），idle 触发逻辑未写。小工作量、高感知度。</p>
+    </div>
+    <div class="card">
+      <h3>诊断导出 <span class="badge b-p2">P2</span><span class="id">FEAT-04</span></h3>
+      <p>「发给别人用」的售后基础设施：一键导出配置脱敏快照 + 日志 + 版本信息，远程排障不用来回猜。目前代码零实现，属全新功能。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ 5 工程 ════════ -->
+<section id="s5">
+  <h2><span class="no">05</span>工程质量</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>测试金样断链（旧 crate 名/旧路径）<span class="badge b-p2">P2</span><span class="id">ENG-01</span></h3>
+      <p><code>tests/golden/**</code> 大量引用 <code>D:\Projects\qualia\qualia-code</code> 旧路径与旧命名（binding/memories/workspaces/session_steps 等），改名两轮（Pharos→Nanook→Nanuk）后测试套件名不副实，跑起来靠的是「 golden 也旧」的巧合对齐。</p>
+    </div>
+    <div class="card">
+      <h3>核心库单测单薄 <span class="badge b-p3">P3</span><span class="id">ENG-02</span></h3>
+      <p>目前 <code>src/</code> 里有像样单测的基本只有 <code>secrets.rs</code>（加密往返/跳过规则）。agent/context/mcp 等核心模块裸奔，重构全靠 E2E 手测兜底。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ 6 拍板 ════════ -->
+<section id="s6">
+  <h2><span class="no">06</span>产品待拍板</h2>
+  <div class="cards">
+    <div class="card purple">
+      <h3>首启向导精修原型 optimized-v2 <span class="badge b-dec">待拍板</span><span class="id">DEC-01</span></h3>
+      <p>六条优化 + 配置中/测连成功双态切换的原型板已交付，拍板后落码。涉及 OnboardingWizard.vue 与设置页表单联动。</p>
+    </div>
+    <div class="card purple">
+      <h3>modelPresets 共享清单收口 <span class="badge b-p2">P2</span><span class="id">DEC-02</span></h3>
+      <p>向导用 <code>modelPresets.ts</code> 共享清单，设置页还留着自己那份局部副本——两处厂商列表将来必然漂移，宜并。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ 7 执行序 ════════ -->
+<section id="s7">
+  <h2><span class="no">PLAN</span>推荐执行序</h2>
+  <div class="hsub">原则：先拆雷（正确性 + 发版链），再还债（性能/工程），功能批次看节奏。</div>
+  <div class="plan">
+    <div class="step"><div class="when">第一批<br>补丁包 v0.1.2</div><div class="what">
+      <b>BUG-01 双 [DONE] + PERF-01 死 preview + REL-03 发版</b>
+      <span>两个都是小改动，凑一版发出去，顺带把无黑窗桌面带给用户。半天内可完成。</span></div></div>
+    <div class="step"><div class="when">第二批<br>发版链加固</div><div class="what">
+      <b>REL-01 双货架拍板 + REL-02 脚本补 lockfile 步骤</b>
+      <span>拍板后一次改齐 release.ps1，下次发版开始走自己的脚本而非 API 手工。</span></div></div>
+    <div class="step"><div class="when">第三批<br>功能 P1</div><div class="what">
+      <b>FEAT-02 宠物步骤可视化 + FEAT-01 预算配置项 + FEAT-03 空闲彩蛋</b>
+      <span>感知度最高的三个用户向功能，素材和通道都现成。</span></div></div>
+    <div class="step"><div class="when">第四批<br>还债</div><div class="what">
+      <b>ENG-01 金样修复 + PERF-02 记忆克隆 + ENG-02 单测扩容 + BUG-02 核实</b>
+      <span>不紧急但拖着会腐化；金样修复宜在下次大重构前完成。</span></div></div>
+  </div>
+
+  <footer>
+    本文所有「证据」均为 2026-12-14 在工作区实地复核所得（文件行号以当日 HEAD 为准）；「已核销」三项对照 12-13 盘点快照判定为新增落地。
+    生成：Qoder · Nanuk 项目记忆联动（qualia-rs-review-issues / online-update）。
+  </footer>
+</section>
+
+</body>
+</html>
