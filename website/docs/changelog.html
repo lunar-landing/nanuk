@@ -25,7 +25,7 @@
 </head>
 <body>
 
-<div class="announce">🎉 <span class="v">v0.1.2</span> 已发布：SSE 契约修复 · 会话列表瘦身 · 无黑窗桌面 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
+<div class="announce">🎉 <span class="v">v0.1.3</span> 已发布：跨会话写互斥 · 原子落盘 · grep 行级帽 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
 
 <header class="site">
   <div class="wrap-wide nav">
@@ -73,6 +73,18 @@
 
   <div class="tl-wrap">
     <div class="tl">
+      <div class="tl-node">
+        <div class="dt">2026-12-15 <span class="vt">v0.1.3</span></div>
+        <div class="tt">写互斥队列 · 跨会话并发写不再踩踏</div>
+        <ul>
+          <li>新增文件写互斥队列（对齐 pi file-mutation-queue）：跨会话并发的 write/edit/delete 命中同一路径强制串行，不同路径照常并行（8 任务并发 edit 零丢失照妖镜单测）</li>
+          <li>edit 的读→改→写整体进临界区，消灭跨 await 的 TOCTOU 竞态窗口</li>
+          <li>write/insert 落盘改原子写（temp+rename）：中途崩溃不再留半截文件</li>
+          <li>Windows 大小写归一键：a.txt 与 A.TXT 进同一队列（新建文件无真实大小写可言）</li>
+          <li>grep 工具超长匹配行 500 字符帽（对齐 pi truncateLine），防单行吃满字节预算</li>
+          <li>边界口径：bash 内部 shell 写不经队列，由 fsdiff 快照差集兜底（与 pi 同）</li>
+        </ul>
+      </div>
       <div class="tl-node">
         <div class="dt">2026-12-14 <span class="vt">v0.1.2</span></div>
         <div class="tt">补丁包 · SSE 契约修复 + 列表瘦身 + 无黑窗桌面</div>
