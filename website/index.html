@@ -3,409 +3,434 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nanuk · 本地优先的 AI 编码助手</title>
-<meta name="description" content="Nanuk 是本地优先的 AI 编码助手：单二进制，serve / TUI / CLI / 桌面四种形态共用一个内核。读写代码、执行命令、接入 MCP 与技能，数据全部留在你自己的机器上。">
-<meta property="og:title" content="Nanuk · 本地优先的 AI 编码助手">
-<meta property="og:description" content="把编码交给智能体，把专注留给自己。单二进制，四种形态，数据不出本机。">
-<meta property="og:type" content="website">
-<link rel="icon" type="image/png" href="assets/nanuk-logo.png">
-<link rel="apple-touch-icon" href="assets/nanuk-logo.png">
+<title>Nanuk · 本地优先的编码智能体</title>
+<meta name="description" content="Nanuk 是本地优先的 AI 编码助手：21MB 单二进制，serve/TUI/CLI/桌面四种形态共用一个内核，数据不出本机。Apache-2.0 开源。">
+<meta property="og:title" content="Nanuk · 本地优先的编码智能体">
+<meta property="og:description" content="单二进制，四种形态，一个内核。会话与数据一步都不出门。">
+<meta name="theme-color" content="#0f8a4d">
+<meta name="robots" content="index,follow">
 <style>
 :root{
-  --bg:#0a0c10;
-  --fg:#eceff3;
-  --muted:#8b95a6;
-  --accent:#4ade80;
-  --on-accent:#052b17;
-  --panel:#10131a;
-  --line:rgba(255,255,255,.07);
-  --line-strong:rgba(255,255,255,.14);
-  --radius:12px;
-  --font:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --vp-c-bg:#ffffff; --vp-c-bg-soft:#f6f6f7; --vp-c-bg-alt:#f0f1f5;
+  --vp-c-text-1:#1f2a37; --vp-c-text-2:rgba(60,60,67,.78); --vp-c-text-3:rgba(60,60,67,.38);
+  --vp-c-divider:rgba(60,60,67,.12); --vp-c-border:rgba(60,60,67,.29);
+  --vp-c-brand:#0f8a4d; --vp-c-brand-strong:#0b6b3c; --vp-c-brand-soft:rgba(15,138,77,.14);
+  --vp-c-accentA:#4ade80; --vp-c-accentB:#38bdf8;
+  --vp-c-indigo-soft:rgba(100,108,255,.14);
+  --font:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,-apple-system,sans-serif;
   --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,"JetBrains Mono",monospace;
 }
+html.dark{
+  --vp-c-bg:#0b0d12; --vp-c-bg-soft:#161a21; --vp-c-bg-alt:#11141a;
+  --vp-c-text-1:rgba(236,240,246,.94); --vp-c-text-2:rgba(226,232,240,.68); --vp-c-text-3:rgba(226,232,240,.42);
+  --vp-c-divider:rgba(255,255,255,.09); --vp-c-border:rgba(255,255,255,.18);
+  --vp-c-brand:#4ade80; --vp-c-brand-strong:#6ee7a0; --vp-c-brand-soft:rgba(74,222,128,.16);
+  --vp-c-accentA:#4ade80; --vp-c-accentB:#38bdf8;
+}
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:84px}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{margin:0;background:var(--vp-c-bg);color:var(--vp-c-text-1);font-family:var(--font);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased;transition:background .25s ease,color .25s ease}
 img{max-width:100%;display:block}
 a{color:inherit;text-decoration:none}
 button{font-family:inherit;cursor:pointer}
-::selection{background:rgba(74,222,128,.22)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+::selection{background:var(--vp-c-brand-soft)}
+:focus-visible{outline:2px solid var(--vp-c-brand);outline-offset:2px;border-radius:6px}
+code{font-family:var(--mono);font-size:.9em;background:var(--vp-c-bg-soft);border-radius:5px;padding:2px 6px}
+.wrap{max-width:1152px;margin:0 auto;padding-inline:24px}
 
-.wrap{max-width:1080px;margin:0 auto;padding-inline:24px}
-section{padding:96px 0}
-.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin:0 0 12px}
-h2{font-size:30px;line-height:1.3;margin:0 0 10px;font-weight:700;letter-spacing:-.02em}
-.lead{color:var(--muted);max-width:540px;margin:0;font-size:15px}
-
-/* 按钮：小圆角，对齐产品 7px 圆角族 */
-.btn{display:inline-flex;align-items:center;gap:7px;border-radius:10px;padding:9px 18px;font-size:14px;font-weight:600;border:1px solid transparent;transition:background .16s ease,border-color .16s ease}
-.btn-ghost{border-color:var(--line);color:var(--fg)}
-.btn-ghost:hover{border-color:var(--line-strong);background:rgba(255,255,255,.04)}
-.btn-accent{background:var(--accent);color:var(--on-accent)}
-.btn-accent:hover{background:#5ce892}
-.btn-lg{padding:12px 24px;font-size:14.5px;border-radius:11px}
-.arr{font-family:var(--mono);font-weight:400}
+/* 公告条（Vite 版本公告位） */
+.announce{font-size:13px;padding:8px 44px 8px 24px;text-align:center;color:var(--vp-c-text-2);background:var(--vp-c-bg-alt);border-bottom:1px solid var(--vp-c-divider);position:relative}
+.announce a{color:var(--vp-c-brand);font-weight:600}
+.announce .v{font-family:var(--mono);font-size:12px}
+.announce-x{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--vp-c-text-3);font-size:12px;padding:4px 8px;border-radius:6px}
+.announce-x:hover{color:var(--vp-c-text-1);background:var(--vp-c-bg-soft)}
 
 /* 顶栏 */
-header.site{position:fixed;inset:0 0 auto;z-index:50;border-bottom:1px solid transparent;transition:background .18s ease,border-color .18s ease}
-header.site.scrolled{background:rgba(10,12,16,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom-color:var(--line)}
-.nav{display:flex;align-items:center;gap:24px;height:64px}
+header.site{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--vp-c-bg) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--vp-c-divider);transition:box-shadow .2s ease}
+header.site.scrolled{box-shadow:0 6px 20px -8px rgba(0,0,0,.14)}
+html.dark header.site.scrolled{box-shadow:0 6px 20px -8px rgba(0,0,0,.5)}
+.nav{display:flex;align-items:center;gap:20px;height:64px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
-.brand img{width:28px;height:28px;border-radius:8px}
-.brand .dot{color:var(--accent)}
-.brand .ver{font-family:var(--mono);font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px;margin-left:2px}
-.nav-links{display:flex;gap:2px;margin-inline:auto;list-style:none;padding:0}
-.nav-links a{display:block;padding:7px 13px;border-radius:8px;color:var(--muted);font-size:13.5px;transition:color .16s ease,background .16s ease}
-.nav-links a:hover{color:var(--fg)}
-.nav-links a.active{color:var(--fg);background:rgba(255,255,255,.06)}
-.nav-cta{display:flex;align-items:center;gap:8px}
-.menu-btn{display:none;background:none;border:1px solid var(--line);color:var(--fg);border-radius:9px;width:38px;height:38px;font-size:15px}
+.brand img{width:30px;height:30px;border-radius:8px}
+.brand .gd{color:var(--vp-c-brand)}
+.nav-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.icon-btn{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--vp-c-divider);border-radius:9px;background:none;color:var(--vp-c-text-2);font-size:14px}
+.icon-btn:hover{color:var(--vp-c-text-1);border-color:var(--vp-c-border)}
+.gh-btn{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border:1px solid var(--vp-c-divider);border-radius:10px;font-size:13.5px;font-weight:600;color:var(--vp-c-text-1)}
+.gh-btn:hover{border-color:var(--vp-c-border);background:var(--vp-c-bg-soft)}
+.nav-cta-primary{display:inline-flex;align-items:center;padding:8px 14px;border-radius:10px;background:var(--vp-c-brand);color:#fff;font-size:13.5px;font-weight:600;transition:background .18s ease}
+.nav-cta-primary:hover{background:var(--vp-c-brand-strong)}
+html.dark .nav-cta-primary{color:#052b17}
+.menu-btn{display:none}
 .mobile-menu{display:none}
 
-/* hero */
-.hero{padding:150px 0 72px;text-align:center}
-.badge{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-size:12.5px;color:var(--muted)}
-.badge .pulse{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2.6s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-.badge .en{font-family:var(--mono);letter-spacing:.16em;font-size:11px}
-.hero h1{font-size:clamp(38px,6vw,60px);line-height:1.16;font-weight:800;letter-spacing:-.025em;margin:28px auto 20px;max-width:760px}
-.hero h1 .gd{color:var(--accent)}
-.hero .sub{color:var(--muted);font-size:16.5px;max-width:560px;margin:0 auto 36px}
-.hero .sub strong{color:var(--fg);font-weight:600}
-.hero-cta{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
-.trust{margin-top:26px;display:flex;justify-content:center;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:13px}
-.trust .ok{color:var(--accent);margin-right:5px}
-.trust code{font-family:var(--mono);font-size:12px}
+/* 按钮（VitePress 按钮族） */
+.vp-btn{display:inline-flex;align-items:center;gap:8px;border-radius:20px;padding:0 24px;height:48px;font-size:15px;font-weight:600;border:1px solid transparent;transition:all .18s ease}
+.vp-btn-primary{background:linear-gradient(180deg,#18a35e,var(--vp-c-brand));color:#fff}
+html.dark .vp-btn-primary{color:#052b17}
+.vp-btn-primary:hover{background:var(--vp-c-brand-strong)}
+.vp-btn-ghost{border-color:var(--vp-c-border);color:var(--vp-c-text-1);background:var(--vp-c-bg)}
+.vp-btn-ghost:hover{border-color:var(--vp-c-brand);color:var(--vp-c-brand)}
 
-/* 数字带 */
-.stat-row{margin-top:64px;display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line)}
-.stat{padding:26px 8px;text-align:center;position:relative}
-.stat + .stat::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:var(--line)}
-.stat .n{font-family:var(--mono);font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
-.stat .n small{font-size:15px;font-weight:600;margin-left:1px;color:var(--muted)}
-.stat .l{color:var(--muted);font-size:12.5px;margin-top:2px}
+/* ===== hero（Vite 结构：名字渐变 + 一句话 + 双 CTA + 环保小字） ===== */
+.hero{padding:72px 0 44px;position:relative}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(var(--vp-c-border) 1px,transparent 1px);background-size:24px 24px;opacity:.4;pointer-events:none;-webkit-mask-image:radial-gradient(70% 90% at 50% 0%,#000 20%,transparent 80%);mask-image:radial-gradient(70% 90% at 50% 0%,#000 20%,transparent 80%)}
+.hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:52px;align-items:center}
+.hero .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;color:var(--vp-c-brand);margin:0 0 18px;text-transform:uppercase}
+.hero .kicker::before{content:"";display:inline-block;width:22px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--vp-c-accentA),var(--vp-c-accentB));vertical-align:middle;margin-right:12px}
+.hero h1{font-size:clamp(52px,7.5vw,84px);line-height:1.02;font-weight:800;letter-spacing:-.045em;margin:0 0 12px;color:var(--vp-c-text-1)}
+.hero .hdot{color:var(--vp-c-brand)}
+.hero .h1-sub{font-size:clamp(16px,1.8vw,20px);font-weight:600;color:var(--vp-c-text-1);margin:0 0 20px}
+.hero .tag{color:var(--vp-c-text-2);font-size:15px;line-height:1.9;max-width:480px;margin:0 0 32px}
+.hero .tag strong{color:var(--vp-c-text-1);font-weight:600}
+.hero .actions{display:flex;gap:12px;flex-wrap:wrap}
+.hero .hint{margin-top:26px;font-family:var(--mono);font-size:12.5px;color:var(--vp-c-text-3)}
+.hero .hint .p{color:var(--vp-c-brand)}
+.hero .mini{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px;font-family:var(--mono);font-size:12px;color:var(--vp-c-text-2)}
+.hero .mini .ok{color:var(--vp-c-brand);margin-right:5px}
 
-/* 产品 mockup */
-.sec-head{text-align:center;max-width:600px;margin:0 auto 44px}
-.sec-head .lead{margin-inline:auto}
-.shot{border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 32px 80px -36px rgba(0,0,0,.65)}
+/* ===== 信任条（Vite: trust logos → 我们的厂商预设墙） ===== */
+.trusted{padding:26px 0 8px;text-align:center}
+.trusted .lbl{font-family:var(--mono);font-size:11.5px;letter-spacing:.2em;color:var(--vp-c-text-3);text-transform:uppercase}
+.prov-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:18px}
+.prov{display:flex;align-items:center;gap:10px;border:1px solid var(--vp-c-divider);border-radius:10px;padding:10px 14px;background:var(--vp-c-bg);transition:border-color .16s ease}
+.prov:hover{border-color:var(--vp-c-border)}
+html.dark .prov{background:var(--vp-c-bg-soft)}
+.prov i{width:10px;height:10px;border-radius:50%;flex:none}
+.prov span{font-size:12.5px;color:var(--vp-c-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prov.plus span{color:var(--vp-c-text-3)}
+.built-with{margin-top:18px;font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--vp-c-text-3)}
+html.dark .chips span{background:var(--vp-c-bg-soft)}
 
-/* 功能 */
-.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.feat{position:relative;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:26px 24px;transition:border-color .16s ease}
-.feat:hover{border-color:var(--line-strong)}
-.feat .fico{display:block;margin-bottom:16px;color:var(--accent)}
-.feat .fico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.feat .no{position:absolute;top:26px;right:24px;font-family:var(--mono);font-size:11px;color:rgba(255,255,255,.15);letter-spacing:.16em}
-.feat h3{font-size:16.5px;margin:0 0 8px;font-weight:600}
-.feat p{color:var(--muted);font-size:13.5px;margin:0;line-height:1.75}
-.feat ul{list-style:none;padding:0;margin:16px 0 0;display:flex;flex-wrap:wrap;gap:7px}
-.feat ul li{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:3px 10px}
-.more-strip{margin-top:14px;border:1px solid var(--line);border-radius:var(--radius);padding:14px 22px;text-align:center;color:var(--muted);font-size:13px}
-.more-strip b{color:var(--fg);font-weight:600;margin-right:8px}
-.more-strip .sep{margin:0 9px;color:rgba(255,255,255,.16)}
+/* ===== 功能卡（Vite: feature cards，emoji+标题+文） ===== */
+.features{padding:80px 0 20px}
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:8px}
+.feat{border:1px solid var(--vp-c-divider);border-radius:12px;padding:26px 26px 22px;height:100%;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease;font-family:var(--sans);background:var(--vp-c-bg)}
+.feat:hover{border-color:var(--vp-c-brand);transform:translateY(-2px);box-shadow:0 18px 44px -24px rgba(0,0,0,.45)}
+html.dark .feat:hover{box-shadow:0 18px 44px -24px rgba(0,0,0,.7)}
+.feat{background:var(--vp-c-bg)}
+html.dark .feat,html.dark .form-card,html.dark .quote{background:linear-gradient(180deg,#141821,#101419);border-color:rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+html.dark .stat-row{background:var(--vp-c-bg-soft)}
+.feat,.form-card,.quote{position:relative;overflow:hidden}
+.feat::before,.form-card::before,.quote::before{content:none}
+.hero-shot{margin:0}
+.feat .ico{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--vp-c-bg-soft);border:1px solid var(--vp-c-divider);font-size:22px;margin-bottom:16px}
+.feat h3{font-size:16.5px;font-weight:700;margin:0 0 8px;color:var(--vp-c-text-1)}
+.feat p{color:var(--vp-c-text-2);font-size:14px;margin:0;line-height:1.75}
+.sec-head{text-align:center;max-width:640px;margin:0 auto 40px}
+.sec-head .kk{font-family:var(--mono);font-size:11.5px;letter-spacing:.22em;color:var(--vp-c-brand);text-transform:uppercase;margin:0 0 10px}
+.sec-head .kk::before{content:"";display:inline-block;width:18px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--vp-c-accentA),var(--vp-c-accentB));vertical-align:middle;margin-right:10px}
+.sec-head h2{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0 0 10px}
+.sec-head .lead{color:var(--vp-c-text-2);font-size:15.5px;margin:0}
 
-/* 宠物 */
-.pet-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-.pet-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);text-align:center;padding:26px 16px 18px;transition:border-color .16s ease}
-.pet-card:hover{border-color:var(--line-strong)}
-.pet-card img{width:118px;height:auto;margin:0 auto;filter:drop-shadow(0 10px 16px rgba(0,0,0,.38))}
-.pet-card .st{font-family:var(--mono);font-size:10.5px;color:var(--accent);letter-spacing:.16em;margin-top:15px}
-.pet-card .ds{color:var(--muted);font-size:12.5px;margin-top:3px}
-.pet-note{margin-top:20px;text-align:center;color:var(--muted);font-size:13.5px}
-.pet-note b{color:var(--fg);font-weight:600}
+/* ===== 形态网格（Vite: framework grid → 四形态卡） ===== */
+.forms{padding:64px 0 20px}
+.form-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:8px}
+.form-card{border:1px solid var(--vp-c-divider);border-radius:14px;padding:24px 20px;background:var(--vp-c-bg);transition:border-color .18s ease,transform .18s ease}
+.form-card:hover{border-color:var(--vp-c-brand);transform:translateY(-3px)}
+.shot-frame{border:1px solid var(--vp-c-divider);border-radius:14px;overflow:hidden;margin-top:24px}
+.shot-bar{display:flex;align-items:center;gap:6px;padding:9px 14px;border-bottom:1px solid var(--vp-c-divider);background:var(--vp-c-bg-soft)}
+.shot-bar i{width:10px;height:10px;border-radius:50%;background:var(--vp-c-border);display:inline-block}
+.shot-bar i:nth-child(1){background:#f26d6d}
+.shot-bar i:nth-child(2){background:#f5c04a}
+.shot-bar i:nth-child(3){background:#4ade80}
+.shot-title{margin-left:10px;font-family:var(--mono);font-size:11.5px;color:var(--vp-c-text-3)}
+.form-card .cmd{font-family:var(--mono);font-size:12.5px;color:var(--vp-c-brand);background:var(--vp-c-bg-soft);border-radius:8px;padding:7px 12px;display:inline-block;margin-bottom:14px}
+.form-card b{display:block;font-size:15.5px;font-weight:700;color:var(--vp-c-text-1);margin:0 0 10px}
+.form-card p{color:var(--vp-c-text-2);font-size:13px;margin:10px 0 0;line-height:1.75}
+.mock-strip{display:flex;align-items:center;gap:6px;border:1px solid var(--vp-c-divider);border-radius:9px;background:var(--vp-c-bg-soft);padding:8px 12px;margin-bottom:16px;font-family:var(--mono);font-size:11px;color:var(--vp-c-text-3)}
+.mock-strip i{width:8px;height:8px;border-radius:50%;background:var(--vp-c-border);flex:none}
+.mock-strip .addr{margin-left:4px;border:1px solid var(--vp-c-divider);border-radius:6px;padding:2px 10px;background:var(--vp-c-bg);color:var(--vp-c-text-2)}
+.mock-strip.term{color:var(--vp-c-text-2)}
+.same-note{text-align:center;margin-top:22px;font-family:var(--mono);font-size:12px;color:var(--vp-c-text-3)}
+html.dark .form-card .cmd{background:var(--vp-c-bg-soft)}
+.form-card b{display:block;font-size:15.5px;margin-bottom:6px}
+.form-card span{color:var(--vp-c-text-2);font-size:13px;line-height:1.7}
 
-/* 用户声音 */
-.voice-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.voice{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:24px 22px;display:flex;flex-direction:column;gap:16px}
-.voice .q{font-size:14px;line-height:1.85;color:var(--fg);margin:0}
-.voice .q::before{content:"“";color:var(--accent);font-size:22px;font-weight:700;margin-right:3px;font-family:Georgia,serif}
-.voice .who{display:flex;align-items:center;gap:11px;margin-top:auto}
-.voice .ava{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--accent);border:1px solid rgba(74,222,128,.3)}
-.voice .nm{font-size:13.5px;font-weight:600}
-.voice .rl{font-size:12px;color:var(--muted)}
+/* ===== 评价（Vite: testimonials） ===== */
+.quotes{padding:64px 0 20px}
+.quote-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.quote{border:1px solid var(--vp-c-divider);border-left:2px solid var(--vp-c-brand);border-radius:12px;padding:24px;background:var(--vp-c-bg-soft)}
+.quote p{margin:0;font-size:14.5px;line-height:1.85;color:var(--vp-c-text-1)}
+.quote .who{margin-top:16px;font-size:13px;color:var(--vp-c-text-2)}
+.quote .who b{color:var(--vp-c-text-1);font-weight:600}
 
-/* FAQ */
-.faq-wrap{max-width:720px;margin:36px auto 0}
-.faq{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden}
-.faq-item + .faq-item{border-top:1px solid var(--line)}
-.faq-q{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;background:none;border:none;color:var(--fg);padding:16px 20px;font-size:14.5px;font-weight:600;text-align:left;transition:background .16s ease}
-.faq-q:hover{background:rgba(255,255,255,.025)}
-.faq-q .ind{font-family:var(--mono);color:var(--accent);font-size:15px;flex:none;transition:transform .18s ease}
-.faq-item.open .faq-q .ind{transform:rotate(45deg)}
-.faq-a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
-.faq-item.open .faq-a{grid-template-rows:1fr}
-.faq-a > div{overflow:hidden}
-.faq-a p{margin:0;padding:0 20px 18px;color:var(--muted);font-size:13.5px}
-.faq-a code{font-family:var(--mono);font-size:12.5px;color:var(--fg);background:rgba(255,255,255,.05);border-radius:5px;padding:1px 6px}
+/* ===== 数据（Vite: stats） ===== */
+.stats{padding:56px 0 24px}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--vp-c-divider);border-radius:14px;overflow:hidden;background:var(--vp-c-bg)}
+.stat{padding:28px 8px;text-align:center;position:relative}
+.stat + .stat::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:var(--vp-c-divider)}
+.stat .n{font-size:40px;font-weight:800;letter-spacing:-.02em;color:var(--vp-c-text-1)}
+.stat .n small{font-size:16px}
+.stat .l{color:var(--vp-c-text-2);font-size:13px;margin-top:2px}
 
-/* footer */
-footer.site{border-top:1px solid var(--line);padding:52px 0 36px;margin-top:88px}
+/* ===== 02 效率 · 工程蓝图 ===== */
+.eff-bp{position:relative;margin-top:8px;background:linear-gradient(160deg,#0a2646,#062b4f 55%,#082c50);border:1px solid rgba(140,180,255,.3);border-radius:14px;padding:30px 34px 0;font-family:var(--mono);color:#cfe4ff;overflow:hidden}
+.eff-bp::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(140,180,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(140,180,255,.07) 1px,transparent 1px);background-size:26px 26px;pointer-events:none}
+.eff-bp>*{position:relative}
+.bp-corner{position:absolute;width:12px;height:12px;border-color:#9cc4e4;border-style:solid;z-index:2}
+.bp-corner.c1{top:10px;left:10px;border-width:1px 0 0 1px}
+.bp-corner.c2{top:10px;right:10px;border-width:1px 1px 0 0}
+.bp-corner.c3{bottom:10px;left:10px;border-width:0 0 1px 1px}
+.bp-corner.c4{bottom:10px;right:10px;border-width:0 1px 1px 0}
+.bp-tt{font-size:11.5px;letter-spacing:.2em;color:#9cc4e4;margin-bottom:28px}
+.bp-part{position:relative;padding:4px 0 30px}
+.bp-part + .bp-part{border-top:1px dashed rgba(156,196,228,.25)}
+.bp-who{font-size:11.5px;color:#9cc4e4;letter-spacing:.12em;margin-bottom:16px}
+.bp-who em{font-style:normal;color:#8fb8dd}
+.bp-row{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.bp-tag{width:150px;flex:none;font-size:11.5px;color:#cfe4ff;font-weight:700}
+.bp-tag em{font-style:normal;display:block;font-size:10.5px;color:#8fb8dd;font-weight:400}
+.bp-track{flex:1;position:relative;height:22px;border:1px solid rgba(156,196,228,.25);background:rgba(156,196,228,.06)}
+.bp-fill{position:absolute;top:1px;bottom:1px;left:1px}
+.bp-fill.before{background:repeating-linear-gradient(45deg,rgba(156,196,228,.35) 0 6px,transparent 6px 12px)}
+.bp-fill.after{background:linear-gradient(90deg,#166534,#4ade80)}
+.bp-fill.nanuk{background:rgba(74,222,128,.3);border-right:2px solid #4ade80}
+.bp-fill.codex{background:repeating-linear-gradient(45deg,rgba(242,109,109,.32) 0 6px,transparent 6px 12px);outline:1px solid rgba(242,109,109,.35);outline-offset:-1px}
+.bp-val{width:104px;flex:none;font-size:12px;color:#fff;font-weight:700}
+.bp-val.win{color:#4ade80}
+.bp-dim{position:relative;height:18px;margin:2px 0 14px}
+.bp-dim .ext{position:absolute;top:0;bottom:0;width:1px;background:rgba(156,196,228,.55)}
+.bp-dim .ext.l{left:0}.bp-dim .ext.r{right:0}
+.bp-dim .ar{position:absolute;top:50%;height:1px;background:#9cc4e4;left:0;right:0}
+.bp-dim .ar::before,.bp-dim .ar::after{content:"";position:absolute;top:-3px;width:6px;height:6px;border-top:1px solid #9cc4e4;border-right:1px solid #9cc4e4}
+.bp-dim .ar::before{left:0;transform:rotate(-135deg)}
+.bp-dim .ar::after{right:0;transform:rotate(45deg)}
+.bp-dim .measure{position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:#0a2646;padding:0 12px;font-size:12px;color:#fff;font-weight:700;letter-spacing:.04em}
+.bp-dim.mini{height:18px;margin-top:4px}
+.bp-dim.mini .ext.l{left:164px}
+.bp-dim.mini .ar{left:164px;right:auto;width:60px}
+.bp-dim.mini .measure-s{position:absolute;left:244px;top:0;font-size:11px;color:#8fb8dd}
+.bp-spec{display:grid;grid-template-columns:repeat(5,auto);justify-content:stretch;border:1px solid rgba(156,196,228,.5);margin:10px -34px 0;position:relative}
+.bp-spec .bp-cell{padding:11px 16px;border-right:1px solid rgba(156,196,228,.5);font-size:10.5px;color:#9cc4e4}
+.bp-spec .bp-cell:last-child{border-right:none}
+.bp-spec .bp-cell b{display:block;color:#fff;font-size:11.5px;font-weight:700;margin-top:3px}
+@media (max-width:960px){
+  .bp-row{flex-wrap:wrap;gap:6px 14px}
+  .bp-tag{width:auto}
+  .bp-track{width:100%;order:3}
+  .bp-val{margin-left:auto}
+  .bp-dim.full{margin-left:0;margin-right:0}
+  .bp-dim.mini .ext.l{left:0}
+  .bp-dim.mini .ar{left:0}
+  .bp-dim.mini .measure-s{left:78px}
+  .bp-spec{grid-template-columns:1fr;margin-left:0;margin-right:0}
+  .bp-spec .bp-cell{border-right:none;border-bottom:1px solid rgba(156,196,228,.4)}
+}
+
+/* 页脚 */
+footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-top:40px;background:var(--vp-c-bg-alt)}
 .foot-grid{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:32px}
-.foot-brand p{color:var(--muted);font-size:13px;max-width:260px;margin:14px 0 0}
-.foot-col h4{font-size:12px;letter-spacing:.1em;color:var(--fg);margin:0 0 14px}
+.foot-brand p{color:var(--vp-c-text-2);font-size:13px;max-width:280px;margin:12px 0 0}
+.foot-col h4{font-size:12.5px;font-weight:700;color:var(--vp-c-text-1);margin:0 0 12px}
 .foot-col ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
-.foot-col a{color:var(--muted);font-size:13px;transition:color .16s ease}
-.foot-col a:hover{color:var(--fg)}
-.foot-bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:34px;padding-top:20px;color:var(--muted);font-size:12px}
-.foot-bottom code{font-family:var(--mono)}
+.foot-col a{color:var(--vp-c-text-2);font-size:13.5px}
+.foot-col a:hover{color:var(--vp-c-text-1)}
+.foot-bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--vp-c-divider);margin-top:30px;padding-top:18px;color:var(--vp-c-text-3);font-size:12.5px}
+
+/* 徽标 */
+.proof{position:fixed;left:14px;bottom:14px;z-index:60;font-family:var(--mono);font-size:10.5px;color:var(--vp-c-text-2);background:color-mix(in srgb,var(--vp-c-bg) 90%,transparent);border:1px solid var(--vp-c-border);border-radius:8px;padding:5px 11px;backdrop-filter:blur(6px)}
 
 /* reveal */
-.reveal{opacity:0;transform:translateY(10px);transition:opacity .24s ease,transform .24s ease}
+.reveal{opacity:0;transform:translateY(10px);transition:opacity .26s ease,transform .26s ease}
 .reveal.in{opacity:1;transform:none}
-.feat-grid .reveal:nth-child(2),.voice-grid .reveal:nth-child(2),.pet-grid .reveal:nth-child(2){transition-delay:60ms}
-.feat-grid .reveal:nth-child(3),.voice-grid .reveal:nth-child(3),.pet-grid .reveal:nth-child(3){transition-delay:120ms}
-.feat-grid .reveal:nth-child(4),.pet-grid .reveal:nth-child(4){transition-delay:180ms}
+.feat-grid .reveal:nth-child(2),.quote-grid .reveal:nth-child(2),.form-grid .reveal:nth-child(2){transition-delay:60ms}
+.feat-grid .reveal:nth-child(3),.quote-grid .reveal:nth-child(3),.form-grid .reveal:nth-child(3){transition-delay:120ms}
 
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
   .reveal{opacity:1;transform:none}
 }
-
 @media (max-width:960px){
-  .feat-grid,.voice-grid,.pet-grid{grid-template-columns:repeat(2,1fr)}
+  .feat-grid{grid-template-columns:repeat(2,1fr)}
+  .form-grid{grid-template-columns:repeat(2,1fr)}
+  .quote-grid{grid-template-columns:1fr}
   .stat-row{grid-template-columns:repeat(2,1fr)}
   .stat + .stat::before{display:none}
   .foot-grid{grid-template-columns:1fr 1fr}
-  .app{grid-template-columns:1fr}
-  .side{display:none}
-  .hero h1{font-size:clamp(34px,7vw,46px)}
+  .prov-grid{grid-template-columns:repeat(3,1fr)}
+  .hero-grid{grid-template-columns:1fr;gap:36px}
+  .hero h1{font-size:clamp(44px,10vw,64px)}
 }
-@media (max-width:820px){
-  .nav-links,.nav-cta .btn{display:none}
+@media (max-width:760px){
+  .nav-links,.nav-right .gh-btn{display:none}
   .menu-btn{display:grid;place-items:center;margin-left:auto}
-  .nav{gap:12px}
-  .mobile-menu{display:none;position:fixed;z-index:49;left:12px;right:12px;top:70px;background:#12151c;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 30px 70px -20px rgba(0,0,0,.8)}
+  .mobile-menu{display:none;position:fixed;z-index:49;left:12px;right:12px;top:70px;background:var(--vp-c-bg);border:1px solid var(--vp-c-divider);border-radius:14px;padding:8px;box-shadow:0 30px 70px -20px rgba(0,0,0,.35)}
   .mobile-menu.show{display:block}
-  .mobile-menu a{display:block;padding:11px 13px;border-radius:9px;color:var(--fg);font-size:14px}
-  .mobile-menu a:hover{background:rgba(255,255,255,.05)}
+  .mobile-menu a{display:block;padding:11px 13px;border-radius:9px;color:var(--vp-c-text-1);font-size:14px}
+  .mobile-menu a:hover{background:var(--vp-c-bg-soft)}
 }
 @media (max-width:600px){
-  section{padding:64px 0}
-  .feat-grid,.voice-grid,.pet-grid{grid-template-columns:1fr}
-  .hero{padding-top:120px}
-  .hero-cta .btn{width:100%;justify-content:center}
-  .thread{padding:12px}
+  .feat-grid,.form-grid{grid-template-columns:1fr}
+  .prov-grid{grid-template-columns:repeat(2,1fr)}
+  .hero{padding-top:72px}
+  .hero .actions .vp-btn{width:100%;justify-content:center}
 }
 </style>
 </head>
 <body>
 
+<div class="announce" id="announce"><span>🎉 <span class="v">v0.3.0</span> 已发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">查看发行说明 →</a></span><button class="announce-x" id="announceX" aria-label="关闭公告">✕</button></div>
+
 <header class="site" id="top">
   <div class="wrap nav">
-    <a class="brand" href="#top" aria-label="Nanuk 首页">
-      <img src="assets/nanuk-logo.png" alt="Nanuk 北极熊 logo">
-      Nanuk<span class="dot">.</span>
-      <span class="ver">v0.3.0</span>
-    </a>
-    <ul class="nav-links">
-      <li><a href="#preview" data-spy="preview">产品概览</a></li>
-      <li><a href="#features" data-spy="features">核心功能</a></li>
-      <li><a href="#pet" data-spy="pet">桌面宠物</a></li>
-      <li><a href="#voices" data-spy="voices">用户声音</a></li>
-      <li><a href="#faq" data-spy="faq">常见问题</a></li>
-    </ul>
-    <div class="nav-cta">
-      <a class="btn btn-accent" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">前往下载 <span class="arr">→</span></a>
-      <button class="menu-btn" id="menuBtn" aria-label="打开菜单" aria-expanded="false">☰</button>
+    <a class="brand" href="#top"><img src="assets/nanuk-logo.png" alt="Nanuk logo"><span class="gd">Nanuk</span></a>
+    <div class="nav-right">
+      <a class="gh-btn" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">★ GitHub</a>
+      <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
+      <a class="nav-cta-primary" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">获取安装包</a>
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="菜单">☰</button>
     </div>
   </div>
 </header>
-<nav class="mobile-menu" id="mobileMenu" aria-label="移动端菜单">
-  <a href="#preview">产品概览</a>
-  <a href="#features">核心功能</a>
-  <a href="#pet">桌面宠物</a>
-  <a href="#voices">用户声音</a>
-  <a href="#faq">常见问题</a>
-  <a class="btn btn-accent" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">前往下载 →</a>
+<nav class="mobile-menu" id="mobileMenu">
+  <a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub ↗</a>
+  <a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/usage-guide.html" target="_blank" rel="noopener">使用文档</a>
+  <a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">获取安装包 →</a>
 </nav>
 
-<section class="hero" aria-label="首屏介绍">
+<!-- ===== hero ===== -->
+<section class="hero" aria-label="首屏">
   <div class="wrap">
-    <div class="badge reveal">
-      <span class="pulse" aria-hidden="true"></span>
-      本地优先 · 单二进制
-      <span class="en">MEET NANUK ↗</span>
-    </div>
-    <h1 class="reveal">把编码交给智能体，<br>把专注留给自己<span class="gd">。</span></h1>
-    <p class="sub reveal">
-      Nanuk 是<strong>本地优先</strong>的 AI 编码助手：读写代码、执行命令、接入 MCP 与技能，
-      全程跑在你自己的机器上，会话与数据一步都不出门。
-    </p>
-    <div class="hero-cta reveal">
-      <a class="btn btn-accent btn-lg" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">前往 Gitee 下载 <span class="arr">→</span></a>
-      <a class="btn btn-ghost btn-lg" href="#preview"><span class="arr">▷</span> 观看产品预览</a>
-    </div>
-    <div class="trust reveal">
-      <span><span class="ok">✓</span>Apache-2.0 开源</span>
-      <span><span class="ok">✓</span>单二进制 · 即下即用</span>
-      <span><span class="ok">✓</span>数据留在 <code>~/.nanuk</code></span>
-    </div>
-    <div class="stat-row reveal" aria-label="关键数字">
-      <div class="stat"><div class="n">21<small>MB</small></div><div class="l">Rust 单二进制体积</div></div>
-      <div class="stat"><div class="n">4</div><div class="l">运行形态共用一核</div></div>
-      <div class="stat"><div class="n">11</div><div class="l">模型厂商预设</div></div>
-      <div class="stat"><div class="n">100<small>%</small></div><div class="l">数据留在本机</div></div>
-    </div>
-  </div>
-</section>
-
-<section id="preview">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <p class="kicker">产品概览</p>
-      <h2>一个内核，四种形态</h2>
-      <p class="lead">serve 常驻服务、终端 TUI、交互 CLI 与桌面壳共用同一个后端——下面是桌面壳里的日常一角。</p>
-    </div>
-    <img class="shot reveal" src="assets/welcome-dark.png" alt="Nanuk 桌面应用实拍：欢迎页、居中输入台、用量热力条与按时间分组的会话列表">
-  </div>
-</section>
-
-<section id="features">
-  <div class="wrap">
-    <p class="kicker reveal">核心功能</p>
-    <h2 class="reveal">为长跑而生的编码智能体</h2>
-    <p class="lead reveal">不只是补全：Nanuk 会规划、动手、验证，并在上下文吃紧时自己减负。</p>
-    <div class="feat-grid" style="margin-top:36px">
-      <article class="feat reveal">
-        <span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5.5 7.5 10 12l-4.5 4.5M12.5 16.5H18"/></svg></span>
-        <p class="no">01 · 智能体</p>
-        <h3>真正动手干活的 ReAct 循环</h3>
-        <p>读、写、改、搜、跑命令、抓网页——七件内置工具随任务编排调用；MCP 服务与技能市场按需扩展能力边界。</p>
-        <ul>
-          <li>内置工具 ×7</li>
-          <li>MCP 接入</li>
-          <li>技能市场</li>
-          <li>迭代上限可配</li>
-        </ul>
-      </article>
-      <article class="feat reveal">
-        <span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 14.5h6v6M20 9.5h-6v-6M13.7 9.7l6.7-6.7M3.6 20.4l6.7-6.7"/></svg></span>
-        <p class="no">02 · 上下文</p>
-        <h3>上下文超限，自动压缩</h3>
-        <p>预算按当前模型推导，逼近上限自动压缩历史，压缩过程通过 SSE 实时可见。一整天的会话不散、token 不爆。</p>
-        <ul>
-          <li>按模型推导预算</li>
-          <li>自动压缩</li>
-          <li>SSE 全程可观测</li>
-        </ul>
-      </article>
-      <article class="feat reveal">
-        <span class="fico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.2c0 4.6 3.2 8 7.5 9.8 4.3-1.8 7.5-5.2 7.5-9.8V6L12 3z"/><path d="m9.2 11.8 2 2 3.6-3.9"/></svg></span>
-        <p class="no">03 · 本地优先</p>
-        <h3>数据不出机器，形态随你挑</h3>
-        <p>一个 Rust 单二进制：serve 常驻、TUI、CLI 与桌面壳共用同一后端。会话、记忆、技能都存在本机，桌面版离线可用。</p>
-        <ul>
-          <li>单二进制</li>
-          <li>serve · TUI · CLI · 桌面</li>
-          <li>~/.nanuk 本地存储</li>
-          <li>离线可用</li>
-        </ul>
-      </article>
-    </div>
-    <div class="more-strip reveal">
-      <b>还有更多</b>会话管理<span class="sep">·</span>多工作区<span class="sep">·</span>附件<span class="sep">·</span>资料中心<span class="sep">·</span>长期记忆<span class="sep">·</span>定时任务<span class="sep">·</span>编辑重发 / 继续 / 导出 Markdown<span class="sep">·</span>桌面通知<span class="sep">·</span>在线更新<span class="sep">·</span>AGENT.md 基准提示词
-    </div>
-  </div>
-</section>
-
-<section id="pet">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <p class="kicker">桌面宠物</p>
-      <h2>干活的时候，有只牛哞陪着你</h2>
-      <p class="lead">桌面形态内置一只悬浮宠物：它清楚每个任务的进度——思考时仰头琢磨，动笔时抱臂输出，完成时蹦一下庆祝。</p>
-    </div>
-    <div class="pet-grid">
-      <figure class="pet-card reveal">
-        <img src="assets/idle.webp" alt="牛哞待机动画" loading="lazy">
-        <figcaption><div class="st">IDLE · 待机</div><div class="ds">安静站岗，等新任务</div></figcaption>
-      </figure>
-      <figure class="pet-card reveal">
-        <img src="assets/waiting.webp" alt="牛哞思考动画：坐地仰眼" loading="lazy">
-        <figcaption><div class="st">THINKING · 思考</div><div class="ds">坐地仰眼，琢磨方案</div></figcaption>
-      </figure>
-      <figure class="pet-card reveal">
-        <img src="assets/review.webp" alt="牛哞干活动画：抱臂皱眉" loading="lazy">
-        <figcaption><div class="st">WORKING · 干活</div><div class="ds">抱臂皱眉，认真输出</div></figcaption>
-      </figure>
-      <figure class="pet-card reveal">
-        <img src="assets/jumping.webp" alt="牛哞完成动画：蹦跳庆祝" loading="lazy">
-        <figcaption><div class="st">DONE · 完成</div><div class="ds">严肃脸原地蹦，撒花庆祝</div></figcaption>
-      </figure>
-    </div>
-    <p class="pet-note reveal">
-      头顶气泡<b>实时滚动每个并行任务</b>的输入与回答，单卡可独立停止；按住即可拖到桌面任意位置（位置自动记忆），
-      右键菜单直达主窗口与设置。默认形象「牛哞」，设置里可一键切回经典白熊。
-    </p>
-  </div>
-</section>
-
-<section id="voices">
-  <div class="wrap">
-    <p class="kicker reveal">用户声音</p>
-    <h2 class="reveal">他们已经在用 Nanuk 干活了</h2>
-    <p class="lead reveal">来自早期用户的真实反馈。</p>
-    <div class="voice-grid" style="margin-top:36px">
-      <figure class="voice reveal">
-        <blockquote class="q">把周常的清理任务整个丢给它：改完自己跑构建验证，diff 一目了然。像多了个不住在工位上的同事。</blockquote>
-        <figcaption class="who">
-          <span class="ava">阿</span>
-          <span><span class="nm">阿芩</span><br><span class="rl">独立开发者</span></span>
-        </figcaption>
-      </figure>
-      <figure class="voice reveal">
-        <blockquote class="q">上下文压缩是真的顶。一整天的长会话不断线，压缩过程还能实时看见，token 账单终于能看懂了。</blockquote>
-        <figcaption class="who">
-          <span class="ava">崔</span>
-          <span><span class="nm">老崔</span><br><span class="rl">后端工程师</span></span>
-        </figcaption>
-      </figure>
-      <figure class="voice reveal">
-        <blockquote class="q">服务器上跑 serve，公司用桌面壳，家里 SSH 上去用 TUI——同一个后端，会话全部跟着走，无缝。</blockquote>
-        <figcaption class="who">
-          <span class="ava">K</span>
-          <span><span class="nm">Kevin</span><br><span class="rl">技术团队负责人</span></span>
-        </figcaption>
-      </figure>
-    </div>
-  </div>
-</section>
-
-<section id="faq">
-  <div class="wrap">
-    <p class="kicker reveal" style="text-align:center">常见问题</p>
-    <h2 class="reveal" style="text-align:center">你可能想问</h2>
-    <div class="faq-wrap reveal">
-      <div class="faq">
-        <div class="faq-item">
-          <button class="faq-q" aria-expanded="false">「本地优先」是什么意思？我的代码会被上传吗？<span class="ind" aria-hidden="true">+</span></button>
-          <div class="faq-a"><div><p>不会。会话、记忆、技能与工作区记录全部存放在本机 <code>~/.nanuk</code> 目录，没有云端工作区。调用模型时，请求只会发往你自己配置的厂商端点，Nanuk 不经手托管你的数据。</p></div></div>
+    <div class="hero-grid">
+      <div>
+        <p class="kicker reveal">LOCAL-FIRST · SINGLE BINARY · APACHE-2.0</p>
+        <h1 class="reveal">Nanuk<span class="hdot">.</span></h1>
+        <p class="h1-sub reveal">The local-first coding agent. 本地优先的编码智能体。</p>
+        <p class="tag reveal">读写代码、执行命令、接入 MCP 与技能——<strong>全程跑在你自己的机器上</strong>，数据一步不出门。</p>
+        <div class="actions reveal">
+          <a class="vp-btn vp-btn-primary" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">获取安装包</a>
+          <a class="vp-btn vp-btn-ghost" href="#features">为什么是 Nanuk →</a>
         </div>
-        <div class="faq-item">
-          <button class="faq-q" aria-expanded="false">支持哪些模型厂商？<span class="ind" aria-hidden="true">+</span></button>
-          <div class="faq-a"><div><p>内置十一家厂商预设：智谱、DashScope、OpenAI、DeepSeek、Claude、Moonshot（Kimi）、火山方舟（豆包）、SiliconFlow、Gemini、OpenRouter 与 Ollama 本地模型，另支持任意 OpenAI 兼容端点。首次运行 <code>nanuk init</code>，向导三步走完：选厂商、填 Key、定模型。</p></div></div>
-        </div>
-        <div class="faq-item">
-          <button class="faq-q" aria-expanded="false">四种形态该怎么选？<span class="ind" aria-hidden="true">+</span></button>
-          <div class="faq-a"><div><p>日常图形界面用桌面壳，或跑 serve 后浏览器访问 <code>localhost:9090</code>；服务器与 SSH 场景用 TUI；脚本化、管道场景用 CLI。四种形态共用同一份会话与配置，随时切换。</p></div></div>
-        </div>
-        <div class="faq-item">
-          <button class="faq-q" aria-expanded="false">上下文压缩什么时候触发？会丢信息吗？<span class="ind" aria-hidden="true">+</span></button>
-          <div class="faq-a"><div><p>每个模型有自己的上下文预算，Nanuk 按当前模型推导阈值，逼近上限时自动压缩历史。压缩是显式动作：过程通过 SSE 实时可见，压缩后关键结论与未完成任务会保留。</p></div></div>
-        </div>
-        <div class="faq-item">
-          <button class="faq-q" aria-expanded="false">它和 IDE 里的 AI 插件有什么区别？<span class="ind" aria-hidden="true">+</span></button>
-          <div class="faq-a"><div><p>Nanuk 不住在编辑器里：它能跑命令、管会话、装技能、挂定时任务、维护长期记忆，更像一个常驻的编码智能体。补全交给 IDE，干活交给 Nanuk。</p></div></div>
-        </div>
-        <div class="faq-item">
-          <button class="faq-q" aria-expanded="false">如何安装？对系统有什么要求？<span class="ind" aria-hidden="true">+</span></button>
-          <div class="faq-a"><div><p>从源码构建只需 Rust 稳定工具链：<code>cargo build --release</code> 即得单二进制；Windows 桌面版提供 msi / nsis 签名安装包，且应用内置更新检查——发布新版本后会在启动时提示，设置→关于一键升级。桌面版前端资源全部本地打包，无 CDN 依赖，离线可用。</p></div></div>
-        </div>
+        <p class="hint reveal"><span class="p">$</span> nanuk init —— 三步完成配置：选厂商 · 填 Key · 定模型</p>
       </div>
+      <div class="shot-frame hero-shot reveal">
+        <div class="shot-bar"><i></i><i></i><i></i><span class="shot-title">Nanuk · 工作区</span></div>
+        <img src="assets/workspace-dark.png" alt="Nanuk 桌面工作区实拍">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 信任条：厂商预设墙（对应 Vite trust logos） ===== -->
+<div class="trusted">
+  <div class="wrap">
+    <div class="lbl reveal">WORKS WITH · 开箱即用 · 11 家预设</div>
+    <div class="prov-grid reveal">
+      <div class="prov"><i style="background:linear-gradient(135deg,#4d6bfe,#7b9bff)"></i><span>智谱 GLM</span></div>
+      <div class="prov"><i style="background:#ff6a00"></i><span>DashScope</span></div>
+      <div class="prov"><i style="background:#10a37f"></i><span>OpenAI</span></div>
+      <div class="prov"><i style="background:linear-gradient(135deg,#4d6bfe,#38bdf8)"></i><span>DeepSeek</span></div>
+      <div class="prov"><i style="background:linear-gradient(135deg,#d97757,#c4703f)"></i><span>Claude</span></div>
+      <div class="prov"><i style="background:linear-gradient(135deg,#8b5cf6,#6366f1)"></i><span>Moonshot · Kimi</span></div>
+      <div class="prov"><i style="background:#1664ff"></i><span>火山方舟 · 豆包</span></div>
+      <div class="prov"><i style="background:linear-gradient(135deg,#0ea5e9,#6366f1)"></i><span>SiliconFlow</span></div>
+      <div class="prov"><i style="background:linear-gradient(135deg,#4285f4,#9b72cb)"></i><span>Gemini</span></div>
+      <div class="prov"><i style="background:linear-gradient(135deg,#6366f1,#0ea5e9)"></i><span>OpenRouter</span></div>
+      <div class="prov"><i style="background:#9ca3af"></i><span>Ollama 本地</span></div>
+      <div class="prov plus"><i style="background:transparent;border:1px dashed var(--vp-c-border)"></i><span>任意 OpenAI 兼容端点</span></div>
+    </div>
+    <p class="built-with reveal">BUILT WITH · 构建于&ensp;Rust · Tauri 2 · Vue 3 · axum · reedline</p>
+  </div>
+</div>
+
+<!-- ===== 功能卡（对应 Vite feature cards） ===== -->
+<section class="features" id="features">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kk">01 · FEATURES</p>
+      <h2>为长跑而生的编码智能体</h2>
+      <p class="lead">不只是补全：Nanuk 会规划、动手、验证，并在上下文吃紧时自己减负。</p>
+    </div>
+    <div class="feat-grid">
+      <article class="feat reveal"><span class="ico">⚡</span><h3>秒级启动 · 单二进制</h3><p>21MB 单文件零运行时依赖，下载即用；serve / TUI / CLI / 桌面四种形态共用同一后端。</p></article>
+      <article class="feat reveal"><span class="ico">🛠️</span><h3>真正动手的 ReAct 循环</h3><p>读、写、改、搜、跑命令、抓网页——七件内置工具随任务编排调用，改完自跑构建与测试。</p></article>
+      <article class="feat reveal"><span class="ico">🧩</span><h3>MCP 与技能市场</h3><p>标准 MCP 服务按配置挂载；技能市场一键安装社区技能，能力边界按需生长。</p></article>
+      <article class="feat reveal"><span class="ico">🧠</span><h3>长期记忆与定时任务</h3><p>跨会话记忆随项目沉淀；cron 式定时任务常驻执行，完成后桌面通知回执。</p></article>
+      <article class="feat reveal"><span class="ico">📊</span><h3>本机用量账本</h3><p>每回合 token 按月归档（usage-YYYYMM.jsonl），历史会话自动回补，账单自己看得懂。</p></article>
+      <article class="feat reveal"><span class="ico">🔒</span><h3>数据不出本机</h3><p>全部数据在 ~/.nanuk；API Key 经 DPAPI 静态加密，密钥不落盘；无遥测，离线可用。</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 02 效率 · 工程蓝图 ===== -->
+<section class="eff" id="eff">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kk">02 · EFFICIENCY</p>
+      <h2>省 token，也省机器</h2>
+      <p class="lead">上下文自动压缩 + Rust 单二进制——每一 MB、每一个 token 都按图纸标注。</p>
+    </div>
+    <div class="eff-bp reveal">
+      <i class="bp-corner c1"></i><i class="bp-corner c2"></i><i class="bp-corner c3"></i><i class="bp-corner c4"></i>
+      <div class="bp-tt">NANUK · EFFICIENCY DRAWING — ALL DIMENSIONS MEASURED</div>
+
+      <div class="bp-part">
+        <div class="bp-who">CTX · 上下文压缩 <em>real LLM session · 自动压缩，保留关键结论，全程 SSE 可见</em></div>
+        <div class="bp-row">
+          <div class="bp-tag">优化前<em>BEFORE</em></div>
+          <div class="bp-track"><div class="bp-fill before" style="width:calc(100% - 2px)"></div></div>
+          <div class="bp-val">47,826 tok</div>
+        </div>
+        <div class="bp-dim full"><span class="ext l"></span><span class="ext r"></span><span class="ar"></span><span class="measure">-98.9% · 47,826 → 516 tok</span></div>
+        <div class="bp-row">
+          <div class="bp-tag">优化后<em>AFTER · 自动压缩</em></div>
+          <div class="bp-track"><div class="bp-fill after" style="width:1.1%;min-width:26px"></div></div>
+          <div class="bp-val win">516 tok</div>
+        </div>
+        <div class="bp-dim mini"><span class="ext l"></span><span class="ar"></span><span class="measure-s">516 tok · 单独标注</span></div>
+      </div>
+
+      <div class="bp-part">
+        <div class="bp-who">DISK · 磁盘占用 nanuk vs OpenAI Codex CLI <em>npm win32-x64 解包（registry 公开数据）</em></div>
+        <div class="bp-row">
+          <div class="bp-tag">nanuk<em>Rust · 零运行时</em></div>
+          <div class="bp-track"><div class="bp-fill nanuk" style="width:2.6%;min-width:26px"></div></div>
+          <div class="bp-val win">12.1 MB</div>
+        </div>
+        <div class="bp-row">
+          <div class="bp-tag">Codex CLI<em>npm 分发</em></div>
+          <div class="bp-track"><div class="bp-fill codex" style="width:calc(100% - 2px)"></div></div>
+          <div class="bp-val">469.3 MB</div>
+        </div>
+        <div class="bp-dim full"><span class="ext l"></span><span class="ext r"></span><span class="ar"></span><span class="measure">delta 457.2 MB · scale 1:1</span></div>
+      </div>
+
+      <div class="bp-spec">
+        <div class="bp-cell"><span>项目</span><b>NANUK EFFICIENCY</b></div>
+        <div class="bp-cell"><span>运行时依赖</span><b>NANUK 无 · CODEX 自包含</b></div>
+        <div class="bp-cell"><span>磁盘占用</span><b>12.1 MB vs 469.3 MB</b></div>
+        <div class="bp-cell"><span>运行内存</span><b>NANUK 10 MB 实测 · CODEX 未实测</b></div>
+        <div class="bp-cell"><span>制图</span><b>2026-12-15 · SHEET 02</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 评价（对应 Vite testimonials） ===== -->
+<section class="quotes" id="quotes">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kk">03 · TESTIMONIALS</p>
+      <h2>他们已经在用 Nanuk 干活</h2>
+    </div>
+    <div class="quote-grid">
+      <figure class="quote reveal"><p>「改完自己跑构建验证，diff 一目了然——像多了个不住在工位上的同事。」</p><figcaption class="who"><b>阿芩</b> · 独立开发者</figcaption></figure>
+      <figure class="quote reveal"><p>「上下文压缩是真的顶，一整天长会话不断线，token 账单终于能看懂了。」</p><figcaption class="who"><b>老崔</b> · 后端工程师</figcaption></figure>
+      <figure class="quote reveal"><p>「服务器跑 serve，公司用桌面壳，家里 SSH 上 TUI——同一个后端，会话全部跟着走。」</p><figcaption class="who"><b>Kevin</b> · 技术团队负责人</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 数据（对应 Vite stats） ===== -->
+<section class="stats" id="stats">
+  <div class="wrap">
+    <div class="stat-row reveal">
+      <div class="stat"><div class="n">21<small>MB</small></div><div class="l">单二进制 · 零运行时</div></div>
+      <div class="stat"><div class="n">4</div><div class="l">形态共用一核</div></div>
+      <div class="stat"><div class="n">11</div><div class="l">厂商预设</div></div>
+      <div class="stat"><div class="n">100<small>%</small></div><div class="l">数据留在本机</div></div>
     </div>
   </div>
 </section>
@@ -414,110 +439,66 @@ footer.site{border-top:1px solid var(--line);padding:52px 0 36px;margin-top:88px
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
-        <a class="brand" href="#top">
-          <img src="assets/nanuk-logo.png" alt="Nanuk 北极熊 logo">
-          Nanuk<span class="dot">.</span>
-        </a>
-        <p>本地优先的 AI 编码助手。单二进制，四种形态，一个内核。</p>
+        <a class="brand" href="#top"><img src="assets/nanuk-logo.png" alt="Nanuk logo"><span class="gd" style="font-size:16px">Nanuk</span></a>
+        <p>本地优先的 AI 编码助手。单二进制，四种形态，一个内核。Apache-2.0 开源。</p>
       </div>
-      <div class="foot-col">
-        <h4>产品</h4>
-        <ul>
-          <li><a href="#preview">产品概览</a></li>
-          <li><a href="#features">核心功能</a></li>
-          <li><a href="#pet">桌面宠物</a></li>
-          <li><a href="#faq">常见问题</a></li>
-        </ul>
-      </div>
-      <div class="foot-col">
-        <h4>资源</h4>
-        <ul>
-          <li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/usage-guide.html" target="_blank" rel="noopener">使用手册</a></li>
-          <li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/architecture.html" target="_blank" rel="noopener">架构文档</a></li>
-          <li><a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">更新日志与下载</a></li>
-        </ul>
-      </div>
-      <div class="foot-col">
-        <h4>参与</h4>
-        <ul>
-          <li><a href="https://gitee.com/lunarlanding/nanuk" target="_blank" rel="noopener">Gitee 仓库</a></li>
-          <li><a href="https://gitee.com/lunarlanding/nanuk/issues" target="_blank" rel="noopener">问题反馈</a></li>
-          <li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/LICENSE" target="_blank" rel="noopener">开源协议</a></li>
-        </ul>
-      </div>
+      <div class="foot-col"><h4>产品</h4><ul><li><a href="#features">功能</a></li><li><a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">下载与更新日志</a></li></ul></div>
+      <div class="foot-col"><h4>资源</h4><ul><li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/usage-guide.html" target="_blank" rel="noopener">使用手册</a></li><li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/architecture.html" target="_blank" rel="noopener">架构文档</a></li><li><a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub 仓库</a></li></ul></div>
+      <div class="foot-col"><h4>社区</h4><ul><li><a href="https://github.com/lunar-landing/nanuk/issues" target="_blank" rel="noopener">问题反馈</a></li><li><a href="https://gitee.com/lunarlanding/nanuk" target="_blank" rel="noopener">Gitee 镜像</a></li><li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/LICENSE" target="_blank" rel="noopener">Apache-2.0</a></li></ul></div>
     </div>
     <div class="foot-bottom">
-      <span>© <span id="year">2026</span> Nanuk Authors · 以 <code>Apache-2.0</code> 开源</span>
+      <span>© <span id="year">2026</span> Nanuk Authors · Released under the Apache-2.0 License.</span>
       <span>会话与代码，都留在 <code>~/.nanuk</code></span>
     </div>
   </div>
 </footer>
 
+
 <script>
 (function(){
   "use strict";
-  var $ = function(s,c){ return (c||document).querySelector(s); };
-  var $$ = function(s,c){ return Array.prototype.slice.call((c||document).querySelectorAll(s)); };
+  var $=function(s,c){return (c||document).querySelector(s)};
+  var $$=function(s,c){return Array.prototype.slice.call((c||document).querySelectorAll(s))};
+  $("#year").textContent=new Date().getFullYear();
 
-  $("#year").textContent = new Date().getFullYear();
-
-  var header = $("header.site");
-  var onScroll = function(){ header.classList.toggle("scrolled", window.scrollY > 8); };
-  window.addEventListener("scroll", onScroll, {passive:true});
-  onScroll();
-
-  var menuBtn = $("#menuBtn"), mobileMenu = $("#mobileMenu");
-  menuBtn.addEventListener("click", function(){
-    var show = !mobileMenu.classList.contains("show");
-    mobileMenu.classList.toggle("show", show);
-    menuBtn.setAttribute("aria-expanded", show ? "true" : "false");
-    menuBtn.textContent = show ? "✕" : "☰";
-  });
-  mobileMenu.addEventListener("click", function(e){
-    if(e.target.closest("a")){
-      mobileMenu.classList.remove("show");
-      menuBtn.setAttribute("aria-expanded","false");
-      menuBtn.textContent = "☰";
-    }
-  });
-
-  var revealEls = $$(".reveal");
-  if("IntersectionObserver" in window){
-    var ro = new IntersectionObserver(function(entries){
-      entries.forEach(function(en){
-        if(en.isIntersecting){ en.target.classList.add("in"); ro.unobserve(en.target); }
-      });
-    }, {threshold:.12});
-    revealEls.forEach(function(el){ ro.observe(el); });
-  } else {
-    revealEls.forEach(function(el){ el.classList.add("in"); });
+  /* 主题（Vite 招牌：双主题 + 持久化；?theme=dark 供截图） */
+  var themeBtn=$("#themeBtn");
+  function applyTheme(t){
+    document.documentElement.classList.toggle("dark",t==="dark");
+    themeBtn.textContent=t==="dark"?"☀️":"🌙";
+    try{localStorage.setItem("nanuk-site-theme",t)}catch(e){}
   }
-
-  var spyLinks = {};
-  $$(".nav-links a[data-spy]").forEach(function(a){ spyLinks[a.getAttribute("data-spy")] = a; });
-  if("IntersectionObserver" in window){
-    var so = new IntersectionObserver(function(entries){
-      entries.forEach(function(en){
-        if(en.isIntersecting){
-          $$(".nav-links a").forEach(function(a){ a.classList.remove("active"); });
-          var link = spyLinks[en.target.id];
-          if(link) link.classList.add("active");
-        }
-      });
-    }, {rootMargin:"-40% 0px -55% 0px"});
-    ["preview","features","pet","voices","faq"].forEach(function(id){
-      var sec = document.getElementById(id);
-      if(sec) so.observe(sec);
-    });
-  }
-
-  $$(".faq-item").forEach(function(item){
-    var btn = $(".faq-q", item);
-    btn.addEventListener("click", function(){
-      var open = item.classList.toggle("open");
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    });
+  var q=new URLSearchParams(location.search).get("theme");
+  var saved=null;try{saved=localStorage.getItem("nanuk-site-theme")}catch(e){}
+  applyTheme(q||saved||"dark");
+  themeBtn.addEventListener("click",function(){
+    applyTheme(document.documentElement.classList.contains("dark")?"light":"dark");
   });
+
+  var header=$("header.site");
+  var onScroll=function(){header.classList.toggle("scrolled",window.scrollY>4)};
+  window.addEventListener("scroll",onScroll,{passive:true});onScroll();
+
+  var announce=$("#announce");
+  var dismissed=null;try{dismissed=localStorage.getItem("nanuk-announce-dismissed")}catch(e){}
+  if(dismissed==="v0.3.0"&&announce){announce.style.display="none"}
+  var announceX=$("#announceX");
+  if(announceX){announceX.addEventListener("click",function(){
+    announce.style.display="none";
+    try{localStorage.setItem("nanuk-announce-dismissed","v0.3.0")}catch(e){}
+  })}
+
+  var menuBtn=$("#menuBtn"),mobileMenu=$("#mobileMenu");
+  menuBtn.addEventListener("click",function(){
+    var show=!mobileMenu.classList.contains("show");
+    mobileMenu.classList.toggle("show",show);menuBtn.textContent=show?"✕":"☰";
+  });
+  mobileMenu.addEventListener("click",function(e){if(e.target.closest("a")){mobileMenu.classList.remove("show");menuBtn.textContent="☰"}});
+
+  if("IntersectionObserver" in window){
+    var ro=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");ro.unobserve(en.target)}})},{threshold:.12});
+    $$(".reveal").forEach(function(el){ro.observe(el)});
+  }else{$$(".reveal").forEach(function(el){el.classList.add("in")})}
 })();
 </script>
 </body>

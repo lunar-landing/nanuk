@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>效率区展示形式候选板 A–E · Nanuk</title>
+<style>
+:root{
+  --bg:#0b0d12; --panel:#161a21; --panel2:#12151c; --fg:rgba(236,240,246,.94); --muted:rgba(226,232,240,.68); --mut3:rgba(226,232,240,.42);
+  --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.18);
+  --brand:#0f8a4d; --lime:#4ade80; --sky:#38bdf8; --violet:#a78bfa;
+  --grad:linear-gradient(90deg,var(--lime),var(--sky));
+  --sans:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.8;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1060px;margin:0 auto;padding-inline:24px}
+.kicker-b{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--lime);margin:0 0 10px}
+.kicker-b::before{content:"";display:inline-block;width:22px;height:2px;border-radius:2px;background:var(--grad);vertical-align:middle;margin-right:10px}
+h1{font-size:26px;letter-spacing:-.02em;margin:0 0 6px}
+.note{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:13px 18px;color:var(--muted);font-size:13px;margin-top:14px}
+.note b{color:var(--fg)}
+.pv-head{display:flex;align-items:baseline;gap:10px;margin:34px 0 12px}
+.pv-head .no{font-family:var(--mono);font-size:12px;color:var(--lime)}
+.pv-head .nm{font-weight:700;font-size:16px}
+.pv-head .rec{font-family:var(--mono);font-size:10px;color:#052b17;background:var(--lime);border-radius:5px;padding:2px 8px;font-weight:700}
+.pv-head .why{margin-left:auto;font-size:12px;color:var(--muted)}
+.pv{border:1px solid var(--line-strong);border-radius:14px;background:var(--panel2);padding:28px 30px}
+
+/* 公共条形组件 */
+.brow{margin-top:16px}
+.brow:first-of-type{margin-top:0}
+.brow .lab{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:7px}
+.brow .lab .who{color:var(--fg);font-weight:600}
+.brow .lab .val{font-family:var(--mono);color:var(--muted)}
+.brow .lab .val.win{color:var(--lime);font-weight:700}
+.bar{height:26px;border-radius:8px;background:rgba(255,255,255,.05);overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:var(--w);border-radius:7px}
+.bar i.us{background:linear-gradient(90deg,#166534,var(--lime))}
+.bar i.them{background:#3a3f47}
+.foot-note{margin-top:16px;font-size:11.5px;color:var(--mut3);line-height:1.8;font-family:var(--mono)}
+.colhead{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;color:var(--lime);margin-bottom:18px}
+
+/* A 双面板条形 */
+.a-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.a-col{border:1px solid var(--line);border-radius:12px;padding:22px 24px;background:var(--bg)}
+
+/* B 大数字 */
+.b-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.b-col{border:1px solid var(--line);border-radius:12px;padding:26px 28px;background:var(--bg)}
+.b-num{font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1.05;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.b-col .cap{font-size:14px;color:var(--fg);font-weight:600;margin-top:8px}
+.b-col .sub{font-size:12.5px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+.b-col .vs{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);font-family:var(--mono)}
+.b-col .vs b{color:var(--fg)}
+
+/* C 上下文条叙事 */
+.ctx-wrap{max-width:860px}
+.ctx-lab{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:8px}
+.ctx-lab .who{color:var(--fg);font-weight:600}
+.ctx-lab .val{font-family:var(--mono);color:var(--muted)}
+.ctx-lab .val.win{color:var(--lime);font-weight:700}
+.ctxbar{height:34px;border-radius:9px;border:1px solid var(--line);display:flex;overflow:hidden;background:rgba(255,255,255,.03)}
+.ctxbar .seg-old{flex:98.9;background:repeating-linear-gradient(-45deg,#262b33,#262b33 8px,#1e232b 8px,#1e232b 16px)}
+.ctxbar .seg-keep{flex:1.1;background:linear-gradient(90deg,#166534,var(--lime))}
+.ctxbar.mini{height:26px}
+.ctxbar.mini .seg-keep{flex:1}
+.compress-arrow{display:flex;align-items:center;gap:12px;margin:14px 0;font-family:var(--mono);font-size:12px;color:var(--lime)}
+.compress-arrow .line{flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(74,222,128,.5),transparent)}
+.disk-mini{margin-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+
+/* D 终端日志 */
+.term{border:1px solid var(--line-strong);border-radius:12px;background:#0a0e13;font-family:var(--mono);font-size:13px;line-height:2;text-align:left;overflow:hidden}
+.term .bar{display:flex;gap:6px;padding:9px 14px;border-bottom:1px solid rgba(255,255,255,.08);height:auto}
+.term .bar i{width:10px;height:10px;border-radius:50%;background:#2b3644}
+.term .bar i:first-child{background:#f26d6d}.term .bar i:nth-child(2){background:#f5c04a}.term .bar i:nth-child(3){background:#4ade80}
+.term .ln{padding:0 18px;white-space:pre-wrap}
+.term .pr{color:var(--lime)}
+.term .di{color:#566579}
+.term .ok{color:var(--lime)}
+.term .hi{color:#fff;font-weight:700}
+.d-term{max-width:640px;margin:0 auto}
+
+/* E 环形仪表 */
+.e-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.e-card{border:1px solid var(--line);border-radius:12px;padding:26px;text-align:center;background:var(--bg)}
+.e-card svg{margin:0 auto}
+.e-card .cap{font-size:14px;color:var(--fg);font-weight:600;margin-top:10px}
+.e-card .sub{font-size:12px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+.ring-num{font-size:26px;font-weight:800;fill:var(--fg);font-family:var(--mono)}
+
+.board-foot{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 50px;color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(max-width:860px){.a-grid,.b-grid,.e-grid,.disk-mini{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="wrap" style="padding-top:40px">
+  <p class="kicker-b">EFFICIENCY SECTION FORMS · 展示形式候选</p>
+  <h1>效率区展示形式 A–E</h1>
+  <div class="note">数据同源：<b>压缩 47,826 → 516 tok（-98.9%，真 LLM 会话实测）</b>；磁盘 <b>nanuk 12.1MB（本机实测）· Codex CLI 469.3MB（npm registry）· nanuk serve 运行内存 10MB（实测）</b>。五个形式各是一整块可替换的区块设计。</div>
+
+  <!-- A -->
+  <div class="pv-head"><span class="no">A</span><span class="nm">双面板条形图</span><span class="why">现版 · 基线</span></div>
+  <div class="pv">
+    <div class="a-grid">
+      <div class="a-col">
+        <div class="colhead">上下文压缩 · 真 LLM 会话实测</div>
+        <div class="brow"><div class="lab"><span class="who">优化前</span><span class="val">47,826 tok</span></div><div class="bar"><i class="them" style="--w:100%"></i></div></div>
+        <div class="brow"><div class="lab"><span class="who">压缩后 · 自动</span><span class="val win">516 tok · -98.9%</span></div><div class="bar"><i class="us" style="--w:1.1%"></i></div></div>
+      </div>
+      <div class="a-col">
+        <div class="colhead">磁盘占用 · nanuk vs Codex CLI</div>
+        <div class="brow"><div class="lab"><span class="who">nanuk · 零运行时</span><span class="val win">12.1 MB</span></div><div class="bar"><i class="us" style="--w:2.6%"></i></div></div>
+        <div class="brow"><div class="lab"><span class="who">OpenAI Codex CLI</span><span class="val">469.3 MB</span></div><div class="bar"><i class="them" style="--w:100%"></i></div></div>
+      </div>
+    </div>
+    <div class="foot-note">来源：本机实测 + npm win32-x64 解包体积</div>
+  </div>
+
+  <!-- B -->
+  <div class="pv-head"><span class="no">B</span><span class="nm">大数字聚焦</span><span class="rec">次推</span></div>
+  <div class="pv">
+    <div class="b-grid">
+      <div class="b-col">
+        <div class="b-num">-98.9%</div>
+        <div class="cap">上下文压缩后的 token 消耗</div>
+        <div class="sub">47,826 → 516 tok · 真 LLM 会话实测</div>
+        <div class="vs">压缩全程 SSE 可见 · 关键结论保留</div>
+      </div>
+      <div class="b-col">
+        <div class="b-num">12.1<small style="font-size:26px;color:var(--muted)"> MB</small></div>
+        <div class="cap">零运行时的单二进制体积</div>
+        <div class="sub">Rust · 下载即用 · 无需 JDK / Node</div>
+        <div class="vs">OpenAI Codex CLI <b>469.3 MB</b>（npm registry）</div>
+      </div>
+    </div>
+    <div class="foot-note">运行内存：nanuk serve 本机实测 10 MB · codex/pi 未实测不列</div>
+  </div>
+
+  <!-- C -->
+  <div class="pv-head"><span class="no">C</span><span class="nm">上下文条叙事</span><span class="rec">首推</span></div>
+  <div class="pv">
+    <div class="ctx-wrap">
+      <div class="ctx-lab"><span class="who">压缩前 · 一整天的长会话</span><span class="val">47,826 tok</span></div>
+      <div class="ctxbar"><div class="seg-old" title="可压缩历史"></div><div class="seg-keep" title="关键结论"></div></div>
+      <div class="compress-arrow"><span>▼ 自动压缩 · 保留关键结论与未完成任务</span><span class="line"></span><span>全程 SSE 可见</span></div>
+      <div class="ctx-lab"><span class="who">压缩后 · 继续干</span><span class="val win">516 tok · -98.9%</span></div>
+      <div class="ctxbar mini"><div class="seg-keep"></div></div>
+      <div class="disk-mini">
+        <div>
+          <div class="ctx-lab"><span class="who">nanuk · 零运行时</span><span class="val win">12.1 MB</span></div>
+          <div class="ctxbar mini"><div class="seg-keep" style="flex:2.6"></div><div class="seg-old" style="flex:97.4"></div></div>
+        </div>
+        <div>
+          <div class="ctx-lab"><span class="who">OpenAI Codex CLI</span><span class="val">469.3 MB</span></div>
+          <div class="ctxbar mini"><div class="seg-old" style="flex:1"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot-note">叙事逻辑：压缩前条 → 压缩动作 → 压缩后条，与产品输入框下的 ctx 条同源；磁盘对比用同一根条的两种填充，语言统一</div>
+  </div>
+
+  <!-- D -->
+  <div class="pv-head"><span class="no">D</span><span class="nm">终端日志风</span></div>
+  <div class="pv">
+    <div class="term d-term">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div class="ln"><span class="pr">❯</span> nanuk serve --port 9090</div>
+      <div class="ln di">[ctx] 会话逼近预算 · 自动压缩启动</div>
+      <div class="ln di">[ctx] 保留关键结论与未完成任务</div>
+      <div class="ln"><span class="pr">[ctx]</span> <span class="hi">47,826 → 516 tokens（-98.9%）</span> <span class="ok">✓</span></div>
+      <div class="ln"><span class="pr">[mem]</span> nanuk serve · RSS <span class="hi">10 MB</span> <span class="ok">✓</span></div>
+      <div class="ln"><span class="pr">[pkg]</span> 单二进制 12.1 MB · Codex CLI 同口径 469.3 MB</div>
+      <div class="ln"><span class="pr">❯</span> <span style="display:inline-block;width:8px;height:15px;background:var(--lime);vertical-align:-2px"></span></div>
+    </div>
+    <div class="foot-note">与 P2 终端 REPL 原型同语言；工程感最强，数据像「跑出来的」而非「设计出来的」</div>
+  </div>
+
+  <!-- E -->
+  <div class="pv-head"><span class="no">E</span><span class="nm">环形仪表</span></div>
+  <div class="pv">
+    <div class="e-grid">
+      <div class="e-card">
+        <svg width="150" height="150" viewBox="0 0 150 150">
+          <circle cx="75" cy="75" r="62" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>
+          <circle cx="75" cy="75" r="62" fill="none" stroke="url(#gA)" stroke-width="12" stroke-linecap="round" stroke-dasharray="384.7 389.6" transform="rotate(-90 75 75)"/>
+          <defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ade80"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs>
+          <text class="ring-num" x="75" y="82" text-anchor="middle">-98.9%</text>
+        </svg>
+        <div class="cap">上下文压缩</div>
+        <div class="sub">47,826 → 516 tok · 真会话实测</div>
+      </div>
+      <div class="e-card">
+        <svg width="150" height="150" viewBox="0 0 150 150">
+          <circle cx="75" cy="75" r="62" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>
+          <circle cx="75" cy="75" r="62" fill="none" stroke="url(#gA)" stroke-width="12" stroke-linecap="round" stroke-dasharray="10.1 389.6" transform="rotate(-90 75 75)"/>
+          <text class="ring-num" x="75" y="82" text-anchor="middle">2.6%</text>
+        </svg>
+        <div class="cap">磁盘占用 vs Codex CLI</div>
+        <div class="sub">12.1 MB vs 469.3 MB · nanuk 零运行时</div>
+      </div>
+    </div>
+    <div class="foot-note">两个 SVG 环形仪表：压缩率满环、体积比微环；视觉对称、最「仪表盘」，但工程站气质略弱</div>
+  </div>
+
+  <div class="board-foot">
+    <span>拍一个字母（A–E，或混搭如「C 叙事 + B 大数字」）→ 落进正式稿效率区</span>
+    <span>Nanuk · eff-forms-board-v1</span>
+  </div>
+</div>
+
+</body>
+</html>

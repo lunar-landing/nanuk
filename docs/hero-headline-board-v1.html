@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hero 主标候选板 A–E · Nanuk</title>
+<style>
+:root{
+  --bg:#0b0d12; --panel:#161a21; --fg:rgba(236,240,246,.94); --muted:rgba(226,232,240,.68); --mut3:rgba(226,232,240,.42);
+  --line:rgba(255,255,255,.09); --border:rgba(255,255,255,.18);
+  --brand:#0f8a4d; --accent:#4ade80;
+  --sans:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.8;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:1060px;margin:0 auto;padding-inline:24px}
+.kicker-b{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--accent);margin:0 0 10px}
+h1{font-size:26px;letter-spacing:-.02em;margin:0 0 6px}
+.note{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 18px;color:var(--muted);font-size:13px;margin-top:16px}
+.note b{color:var(--fg)}
+
+/* 选项列表 */
+.opts{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:20px}
+.opt{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:14px 16px;text-align:left;cursor:pointer;transition:all .15s ease}
+.opt:hover{border-color:var(--border)}
+.opt.on{border-color:var(--accent);background:rgba(74,222,128,.07)}
+.opt .l{font-family:var(--mono);font-size:11px;color:var(--accent)}
+.opt .t{display:block;font-size:13.5px;color:var(--fg);margin-top:6px;line-height:1.6;min-height:44px}
+.opt .rec{font-family:var(--mono);font-size:10px;color:var(--on-brand,#052b17);background:var(--accent);border-radius:5px;padding:1px 6px;margin-left:6px;font-weight:700}
+
+/* 预览舞台（复刻 vite 版 hero 左栏） */
+.stage{margin-top:24px;border:1px solid var(--line-strong);border-radius:14px;overflow:hidden}
+.stage-bar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.stage-bar .lbl{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.14em}
+.stage-bar .dim{margin-left:auto;font-family:var(--mono);font-size:11px;border:1px solid var(--line);background:none;color:var(--muted);border-radius:8px;padding:4px 12px}
+.stage-bar .dim.on{color:var(--fg);border-color:var(--border)}
+.mock{padding:56px 52px 48px;background:var(--bg)}
+.mk{font-family:var(--mono);font-size:12px;letter-spacing:.24em;color:var(--accent);margin:0 0 14px;text-transform:uppercase}
+.mh1{font-size:clamp(30px,4.6vw,52px);line-height:1.16;font-weight:800;letter-spacing:-.03em;margin:0 0 16px;color:var(--fg)}
+.msub{color:var(--muted);font-size:16.5px;max-width:520px;margin:0 0 28px}
+.msub strong{color:var(--fg);font-weight:600}
+.mact{display:flex;gap:12px;flex-wrap:wrap}
+.mb1{display:inline-flex;border-radius:20px;padding:0 24px;height:48px;align-items:center;font-size:15px;font-weight:600;background:var(--brand);color:#fff}
+html.dark-mock .mb1{color:#052b17;background:var(--accent)}
+.mb2{display:inline-flex;border-radius:20px;padding:0 24px;height:48px;align-items:center;font-size:15px;font-weight:600;border:1px solid var(--border);color:var(--fg)}
+.mhint{margin-top:18px;font-family:var(--mono);font-size:12.5px;color:var(--mut3)}
+.mhint .p{color:var(--accent)}
+.mmini{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.mmini .ok{color:var(--accent);margin-right:5px}
+
+/* 理由卡 */
+.r-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:20px}
+.r-card{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:14px 16px}
+.r-card b{display:block;font-size:13px;color:var(--fg);margin-bottom:5px}
+.r-card p{font-size:12px;color:var(--muted);margin:0;line-height:1.7}
+.r-card.rec{border-color:rgba(74,222,128,.4)}
+@media(max-width:900px){.opts,.r-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="wrap" style="padding-top:40px">
+  <p class="kicker-b">HERO HEADLINE · 主标候选 · 拍一句</p>
+  <h1>Hero 主标 A–E</h1>
+  <div class="note">现句「把编码交给智能体，把专注留给自己。」偏抒情对仗。以下五个候选按<b>所有权 / 行动 / 定位 / 隐私 / 紧凑</b>五个方向各写一句，副文已配套改写——点选项卡，下方 Hero 实时预览（亮暗可切）。</div>
+
+  <div class="opts">
+    <button class="opt on" onclick="pick('A',this)"><span class="l">A · 所有权</span><span class="t">你的代码，你的机器，你的智能体。</span></button>
+    <button class="opt" onclick="pick('B',this)"><span class="l">B · 行动</span><span class="t">说出任务，剩下的交给它。</span></button>
+    <button class="opt" onclick="pick('C',this)"><span class="l">C · 定位</span><span class="t">在本地，跑一个真正干活的智能体。</span></button>
+    <button class="opt" onclick="pick('D',this)"><span class="l">D · 隐私</span><span class="t">智能体住在你机器上，代码一步不出门。</span></button>
+    <button class="opt" onclick="pick('E',this)"><span class="l">E · 紧凑</span><span class="t">编码交给智能体，专注留给自己。</span></button>
+  </div>
+
+  <div class="stage">
+    <div class="stage-bar">
+      <span class="lbl">LIVE PREVIEW · HERO 左栏</span>
+      <button class="dim on" id="dk" onclick="setD(true,this)">dark</button>
+      <button class="dim" id="lt" onclick="setD(false,this)">light</button>
+    </div>
+    <div class="mock dark-mock" id="mock">
+      <p class="mk">OWN YOUR INTELLIGENCE</p>
+      <div class="mh1" id="mh1">你的代码，<br>你的机器，你的智能体。</div>
+      <p class="msub" id="msub">本地优先的编码智能体：读写、执行、验证，全程发生在<strong>你自己的机器</strong>上。</p>
+      <div class="mact"><span class="mb1">获取安装包</span><span class="mb2">为什么是 Nanuk →</span></div>
+      <p class="mhint"><span class="p">$</span> nanuk init —— 三步完成配置：选厂商 · 填 Key · 定模型</p>
+      <div class="mmini"><span><span class="ok">✓</span>Apache-2.0 开源</span><span><span class="ok">✓</span>21MB 单二进制</span><span><span class="ok">✓</span>数据留在 ~/.nanuk</span></div>
+    </div>
+  </div>
+
+  <div class="r-grid">
+    <div class="r-card rec"><b>A · 所有权三连</b><p>与 kicker「OWN YOUR INTELLIGENCE」完美同构；三连排比自带记忆点；「所有权」是本地优先品类的母题。副文从能力切入。</p></div>
+    <div class="r-card"><b>B · 行动指令</b><p>动词开头行动感最强，「它」制造拟人悬念，接右侧产品图正好；副文换能力三连。最短的一句。</p></div>
+    <div class="r-card"><b>C · 定位直给</b><p>「本地」前置把定位说死，「真正干活」与 IDE 补全类划清界限；副文用「不住在云端/编辑器」对仗。</p></div>
+    <div class="r-card"><b>D · 空间隐私</b><p>「住在你机器上」的拟人空间感 + 「一步不出门」隐私承诺合一；副文走规格事实。与 D1 旧句同源但更有画面。</p></div>
+    <div class="r-card"><b>E · 紧凑化</b><p>现句去「把」字的微调版——如果只是嫌原句啰嗦，选这个最稳，其他一切不动。</p></div>
+  </div>
+
+  <div class="note" style="margin-top:20px">拍一句（回字母）→ 我把它与配套副文落进 ghpages-formal-vite-v1.html，kicker 若选 A 同步保留「OWN YOUR INTELLIGENCE」，其余选项我会建议 kicker 联动微调。</div>
+</div>
+
+<script>
+var DATA={
+  A:{h:'你的代码，<br>你的机器，你的智能体。',s:'本地优先的编码智能体：读写、执行、验证，全程发生在<strong>你自己的机器</strong>上。'},
+  B:{h:'说出任务，<br>剩下的交给它。',s:'nanuk 会规划、动手、验证：读代码、跑命令、改完<strong>自己跑测试</strong>，diff 全程可见。'},
+  C:{h:'在本地，跑一个<br>真正干活的智能体。',s:'不住在云端，也不住在编辑器里——它住在<strong>你的机器</strong>上，数据一步不出门。'},
+  D:{h:'智能体住在你机器上，<br>代码一步不出门。',s:'单二进制，四种形态，一个内核——<strong>离线可用，无遥测</strong>，全部数据在 ~/.nanuk。'},
+  E:{h:'编码交给智能体，<br>专注留给自己。',s:'单二进制，四种形态共用一个内核。读写代码、执行命令、接入 MCP 与技能——<strong>全程跑在你自己的机器上</strong>。'}
+};
+function pick(k,btn){
+  document.getElementById('mh1').innerHTML=DATA[k].h;
+  document.getElementById('msub').innerHTML=DATA[k].s;
+  document.querySelectorAll('.opt').forEach(function(o){o.classList.toggle('on',o===btn)});
+}
+function setD(dark,dbtn){
+  var m=document.getElementById('mock');
+  m.classList.toggle('dark-mock',dark);
+  m.style.background=dark?'var(--bg)':'#ffffff';
+  m.style.color=dark?'var(--fg)':'#1f2a37';
+  document.getElementById('dk').classList.toggle('on',dark);
+  document.getElementById('lt').classList.toggle('on',!dark);
+}
+</script>
+</body>
+</html>

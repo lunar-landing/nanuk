@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>官网缩略原型板 P1–P13 · Nanuk</title>
+<style>
+:root{
+  --bg:#0a0c10; --fg:#eceff3; --muted:#8b95a6; --accent:#4ade80; --on-accent:#052b17;
+  --panel:#10131a; --line:rgba(255,255,255,.07); --line-strong:rgba(255,255,255,.14);
+  --amber:#f5c04a; --radius:12px;
+  --font:"PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14.5px;line-height:1.75;-webkit-font-smoothing:antialiased}
+img{max-width:100%}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding-inline:24px}
+code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.05);border-radius:5px;padding:1px 6px}
+h1{font-size:30px;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-size:22px;letter-spacing:-.02em;margin:0 0 6px}
+h3{font-size:15.5px;margin:0 0 6px}
+p{margin:0}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+.head{padding:42px 0 20px;border-bottom:1px solid var(--line)}
+.head .meta{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:12px}
+.head .meta span{border:1px solid var(--line);border-radius:7px;padding:3px 10px}
+.head .meta .on{color:var(--amber);border-color:rgba(245,192,74,.35)}
+.note{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:16px 20px;margin-top:20px;color:var(--muted);font-size:13.5px}
+.note b{color:var(--fg)}
+
+/* ============ 原型卡 ============ */
+.pv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:26px}
+.proto-card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:16px;position:relative}
+.proto-card.zoomed{z-index:30;box-shadow:0 40px 90px -30px rgba(0,0,0,.85)}
+.pv-cap{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.pv-cap .no{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.14em}
+.pv-cap .nm{font-weight:700;font-size:15px}
+.pv-cap .rec{font-family:var(--mono);font-size:10.5px;color:var(--on-accent);background:var(--accent);border-radius:6px;padding:2px 8px;font-weight:700}
+.pv-cap .zoom{margin-left:auto;font-family:var(--mono);font-size:11px;border:1px solid var(--line);background:none;color:var(--muted);border-radius:7px;padding:3px 10px;cursor:pointer}
+.pv-cap .zoom:hover{color:var(--fg);border-color:var(--line-strong)}
+.pv-desc{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.7}
+.pv-desc b{color:var(--fg);font-weight:600}
+.pv-outer{overflow:hidden;border:1px solid var(--line-strong);border-radius:10px;background:#000;transition:transform .22s ease;transform-origin:top center}
+.proto-card.zoomed .pv-outer{transform:scale(1.58)}
+
+/* ============ 缩略舞台通用（1280 宽设计稿，transform 缩放） ============ */
+.pv{width:1280px;transform-origin:0 0;display:flex;flex-direction:column;font-family:var(--font);position:relative}
+.pv *{box-sizing:border-box}
+.pv a{text-decoration:none;color:inherit}
+.pv img{max-width:100%}
+.mnav{display:flex;align-items:center;gap:22px;padding:16px 44px}
+.mnav .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+.mnav .brand img{width:28px;height:28px;border-radius:8px}
+.mnav .dot{color:var(--pa)}
+.mnav .links{display:flex;gap:26px;margin-inline:auto;font-size:13.5px;color:var(--pm)}
+.mnav .cta{border-radius:10px;padding:8px 18px;font-size:13px;font-weight:600;background:var(--pa);color:var(--poa)}
+.mhero{padding:72px 64px 40px}
+.mhero .badge{display:inline-flex;gap:9px;border:1px solid var(--pl);border-radius:999px;padding:6px 15px;font-size:12px;color:var(--pm)}
+.mhero h1{font-size:52px;line-height:1.18;font-weight:800;letter-spacing:-.025em;margin:22px 0 16px;max-width:720px}
+.mhero h1 .gd{color:var(--pa)}
+.mhero .sub{color:var(--pm);font-size:16px;max-width:540px;line-height:1.8}
+.mhero .ctas{display:flex;gap:12px;margin-top:26px}
+.mhero .b1{border-radius:11px;padding:12px 24px;font-size:14px;font-weight:700;background:var(--pa);color:var(--poa)}
+.mhero .b2{border-radius:11px;padding:12px 24px;font-size:14px;font-weight:600;border:1px solid var(--pls);color:var(--pfg)}
+.mband{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--pl);margin-top:46px}
+.mband .s{padding:22px 8px;text-align:center;border-left:1px solid var(--pl)}
+.mband .s:first-child{border-left:none}
+.mband .n{font-family:var(--mono);font-size:26px;font-weight:700}
+.mband .l{font-size:12px;color:var(--pm);margin-top:2px}
+.msec{padding:52px 64px}
+.msec .kk{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--pa);margin-bottom:10px}
+.msec h2{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0 0 8px;color:var(--pfg)}
+.msec .lead{color:var(--pm);font-size:14px;max-width:560px}
+.mshot{border:1px solid var(--pls);border-radius:14px;display:block}
+.mcards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px}
+.mcard{border:1px solid var(--pl);border-radius:12px;background:var(--pp);padding:22px}
+.mcard .no{font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,.16);letter-spacing:.16em;display:block;margin-bottom:10px}
+.mcard h3{font-size:16px;margin:0 0 6px;color:var(--pfg)}
+.mcard p{color:var(--pm);font-size:13px;line-height:1.7}
+.mpets{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:24px}
+.mpet{border:1px solid var(--pl);border-radius:12px;background:var(--pp);text-align:center;padding:22px 14px 16px}
+.mpet img{width:112px;margin:0 auto;filter:drop-shadow(0 10px 16px rgba(0,0,0,.38))}
+.mpet .st{font-family:var(--mono);font-size:10px;color:var(--pa);letter-spacing:.16em;margin-top:12px}
+.mpet .ds{color:var(--pm);font-size:12px;margin-top:2px}
+.mvoices{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:24px}
+.mvoice{border:1px solid var(--pl);border-radius:12px;background:var(--pp);padding:20px}
+.mvoice .q{font-size:13.5px;line-height:1.8;color:var(--pfg)}
+.mvoice .w{margin-top:14px;font-size:12px;color:var(--pm)}
+.mfaq{max-width:760px;margin-top:20px;border:1px solid var(--pl);border-radius:12px;background:var(--pp)}
+.mfaq .r{display:flex;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--pl);font-size:13.5px;color:var(--pfg)}
+.mfaq .r:last-child{border-bottom:none}
+.mfaq .r i{font-family:var(--mono);color:var(--pa);font-style:normal}
+.mfoot{margin-top:auto;padding:30px 64px 36px;border-top:1px solid var(--pl);display:flex;justify-content:space-between;color:var(--pm);font-size:12px}
+
+/* ============ P1 深空精工（基线进化） ============ */
+.p1{background:#0a0c10;color:#eceff3;--pa:#4ade80;--poa:#052b17;--pfg:#eceff3;--pm:#8b95a6;--pp:#10131a;--pl:rgba(255,255,255,.07);--pls:rgba(255,255,255,.14)}
+.p1 .mhero{text-align:center}
+.p1 .mhero .sub{margin:0 auto}
+.p1 .mhero .ctas{justify-content:center}
+.p1 .msec .head-c{text-align:center}
+.p1 .msec .head-c .lead{margin:0 auto}
+
+/* ============ P2 终端主导 ============ */
+.p2{background:#07090d;color:#e6ebf2;--pa:#5eead4;--poa:#04211b;--pfg:#e6ebf2;--pm:#8b95a6;--pp:#0d1117;--pl:rgba(255,255,255,.07);--pls:rgba(255,255,255,.15);--pmono:var(--mono)}
+.p2 .mnav,.p2 .msec h2,.p2 .mband .n{font-family:var(--mono)}
+.p2 .mnav .links{font-family:var(--mono);font-size:12.5px}
+.p2 .mhero{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center;padding:76px 64px}
+.p2 .mhero h1{font-size:44px}
+.p2 .mhero .sub{font-family:var(--mono);font-size:13.5px}
+.p2 .mhero .ctas .b1{font-family:var(--mono)}
+.p2 .term{border:1px solid var(--pls);border-radius:12px;background:#0a0e13;box-shadow:0 30px 70px -30px rgba(0,0,0,.8);font-family:var(--mono);font-size:12.5px;line-height:1.9;color:#a8b6c8;padding:0 0 14px}
+.p2 .term .bar{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.p2 .term .bar i{width:10px;height:10px;border-radius:50%;background:#2b3644}
+.p2 .term .bar i:first-child{background:#f26d6d}.p2 .term .bar i:nth-child(2){background:#f5c04a}.p2 .term .bar i:nth-child(3){background:#4ade80}
+.p2 .term .ln{padding:0 18px;white-space:pre}
+.p2 .term .pr{color:#5eead4}
+.p2 .term .di{color:#566579}
+.p2 .term .out{color:#dbe4ee}
+.p2 .term .cur{display:inline-block;width:8px;height:15px;background:#5eead4;vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.p2 .msec .kk{color:#5eead4}
+.p2 .mcard{background:#0d1117}
+.p2 .mband{margin:0 64px;border:1px solid var(--pl);border-radius:12px;overflow:hidden}
+
+/* ============ P3 剧场叙事 ============ */
+.p3{background:#050608;color:#eef1f6;--pa:#7df0a8;--poa:#04240f;--pfg:#eef1f6;--pm:#98a2b3;--pp:#0c0f14;--pl:rgba(255,255,255,.06);--pls:rgba(255,255,255,.16)}
+.p3 .mhero{text-align:center;padding:96px 64px 30px}
+.p3 .mhero h1{font-size:56px;margin-inline:auto}
+.p3 .mhero .sub{margin:0 auto}
+.p3 .stage-shot{margin:34px 40px 0;border:1px solid var(--pls);border-radius:18px;box-shadow:0 60px 140px -50px rgba(0,0,0,.9);position:relative}
+.p3 .stage-shot .glow{position:absolute;inset:-1px;border-radius:18px;background:radial-gradient(60% 50% at 50% 0%,rgba(125,240,168,.14),transparent 70%);pointer-events:none}
+.p3 .float-chips{display:flex;justify-content:center;gap:10px;margin:22px 64px 0;flex-wrap:wrap}
+.p3 .chip{font-family:var(--mono);font-size:11.5px;color:#c8d2df;border:1px solid var(--pls);border-radius:999px;padding:6px 14px;background:rgba(255,255,255,.03)}
+.p3 .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 40px 0}
+.p3 .duo img{border:1px solid var(--pls);border-radius:12px}
+.p3 .msec h2{font-size:26px}
+.p3 .strip{display:flex;justify-content:center;gap:34px;margin-top:24px;font-family:var(--mono);font-size:12px;color:var(--pm)}
+.p3 .strip b{color:#7df0a8;font-weight:600;margin-right:6px}
+
+/* ============ P4 IP 伙伴 ============ */
+.p4{background:#0b0f0c;color:#eef3ee;--pa:#6ee7a0;--poa:#062914;--pfg:#eef3ee;--pm:#93a39a;--pp:#111813;--pl:rgba(255,255,255,.08);--pls:rgba(255,255,255,.16)}
+.p4 .mhero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:66px 64px}
+.p4 .mhero h1{font-size:46px}
+.p4 .buddy{position:relative;text-align:center}
+.p4 .buddy img{width:230px;margin:0 auto;filter:drop-shadow(0 24px 40px rgba(0,0,0,.5))}
+.p4 .bubble{display:inline-block;position:relative;background:#141d17;border:1px solid var(--pls);border-radius:16px;border-bottom-left-radius:4px;padding:12px 18px;font-size:13px;color:#d7e4da;text-align:left;max-width:300px}
+.p4 .bubble + .bubble{margin-top:12px}
+.p4 .bubble .who{font-family:var(--mono);font-size:10px;color:var(--pa);letter-spacing:.14em;display:block;margin-bottom:3px}
+.p4 .mcard{border-radius:16px}
+.p4 .mcard .pico{font-size:22px;display:block;margin-bottom:10px}
+.p4 .msec h2{font-size:27px}
+.p4 .mfoot{background:#0e130f}
+
+/* ============ P5 纸面日间 ============ */
+.p5{background:#f3f5f8;color:#182028;--pa:#0f8a4d;--poa:#ffffff;--pfg:#182028;--pm:#5b6b7c;--pp:#ffffff;--pl:rgba(24,32,40,.10);--pls:rgba(24,32,40,.18);--pserif:"Noto Serif SC","Songti SC",SimSun,serif}
+.p5 .mnav{border-bottom:1px solid var(--pl);background:#ffffff}
+.p5 .mnav .links{color:#5b6b7c}
+.p5 .mhero{padding:70px 64px 36px}
+.p5 .mhero h1{font-family:var(--pserif);font-size:50px;font-weight:700;letter-spacing:0}
+.p5 .mhero .badge{border-color:rgba(15,138,77,.35);color:#0f8a4d;font-family:var(--mono);font-size:11px;letter-spacing:.14em}
+.p5 .msec h2{font-family:var(--pserif)}
+.p5 .mshot{border-color:rgba(24,32,40,.18);box-shadow:0 24px 60px -30px rgba(24,32,40,.35)}
+.p5 .mband .n{color:#0f8a4d}
+.p5 .mcard{box-shadow:0 10px 30px -18px rgba(24,32,40,.25)}
+.p5 .mfaq{background:#fff;box-shadow:0 10px 30px -18px rgba(24,32,40,.2)}
+.p5 .mfoot{background:#fff;color:#5b6b7c}
+.p5 .stamp{display:inline-block;font-family:var(--mono);font-size:10.5px;color:#0f8a4d;border:1.5px solid #0f8a4d;border-radius:6px;padding:3px 10px;letter-spacing:.18em;transform:rotate(-3deg)}
+
+/* ============ P6 一行命令 · 极简安装 ============ */
+.p6{background:#080a0d;color:#e8edf3;--pa:#a3e635;--poa:#131a02;--pfg:#e8edf3;--pm:#7d8794;--pp:#0f1319;--pl:rgba(255,255,255,.07);--pls:rgba(255,255,255,.15)}
+.p6 .mnav{padding:14px 44px}
+.p6 .mnav .links{font-family:var(--mono);font-size:12.5px}
+.p6 .mnav .cta{font-family:var(--mono);font-size:12px;font-weight:500;background:none;border:1px solid var(--pls);color:var(--pfg)}
+.p6 .mhero{text-align:center;padding:78px 64px 16px}
+.p6 .mhero h1{font-family:var(--mono);font-size:64px;font-weight:700;letter-spacing:-.03em;margin:20px 0 8px}
+.p6 .mhero .sub{margin:0 auto;font-size:15px}
+.p6 .install{width:660px;margin:30px auto 0;border:1px solid var(--pls);border-radius:12px;background:#0c1016;font-family:var(--mono);text-align:left;overflow:hidden}
+.p6 .install .tabs{display:flex;border-bottom:1px solid var(--pl)}
+.p6 .install .tab{padding:9px 18px;color:var(--pm);font-size:12px;border-right:1px solid var(--pl)}
+.p6 .install .tab.on{color:#a3e635;background:rgba(163,230,53,.07)}
+.p6 .install .cmd{display:flex;justify-content:space-between;align-items:center;padding:15px 18px;color:#dfe7ef;font-size:13.5px}
+.p6 .install .cmd .cp{color:#a3e635;font-size:11px;border:1px solid rgba(163,230,53,.4);border-radius:7px;padding:4px 12px}
+.p6 .why{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--pl);border-radius:12px;margin-top:24px;overflow:hidden;text-align:left}
+.p6 .why>div{padding:16px 20px;border-left:1px solid var(--pl);font-size:12.5px;color:var(--pm);line-height:1.7}
+.p6 .why>div:first-child{border-left:none}
+.p6 .why b{display:block;color:var(--pfg);font-family:var(--mono);font-size:11.5px;margin-bottom:4px;letter-spacing:.08em}
+.p6 .msec h2{font-size:24px}
+.p6 .mfaq .r{font-family:var(--mono);font-size:12.5px}
+
+/* ============ P7 编辑部 · 大字版式 ============ */
+.p7{background:#0e0d0b;color:#f0ece4;--pa:#f5c04a;--poa:#241b04;--pfg:#f0ece4;--pm:#9a937f;--pp:#16140f;--pl:rgba(240,236,228,.09);--pls:rgba(240,236,228,.2);--pserif:"Noto Serif SC","Songti SC",SimSun,serif}
+.p7 .mnav{border-bottom:1px solid var(--pl)}
+.p7 .mhero{display:grid;grid-template-columns:1.5fr .7fr;gap:44px;padding:76px 64px}
+.p7 .mhero h1{font-family:var(--pserif);font-size:56px;font-weight:700;line-height:1.24;margin:20px 0 14px}
+.p7 .mhero .meta-col{border-left:1px solid var(--pl);padding-left:26px;font-family:var(--mono);font-size:11.5px;color:var(--pm);display:flex;flex-direction:column;gap:13px;justify-content:center}
+.p7 .mhero .meta-col b{color:var(--pa);font-weight:600;display:block}
+.p7 .pull{font-family:var(--pserif);font-size:29px;line-height:1.55;color:var(--pfg);border-top:1px solid var(--pl);border-bottom:1px solid var(--pl);padding:32px 64px}
+.p7 .pull .src{display:block;font-family:var(--mono);font-size:11px;color:var(--pm);margin-top:12px}
+.p7 .msec .kk{color:var(--pa)}
+.p7 .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.p7 .duo img{border:1px solid var(--pls);border-radius:10px}
+.p7 .mvoices .q{font-family:var(--pserif);font-size:15px}
+.p7 .mpets,.p7 .mcards{border:1px solid var(--pl)}
+
+/* ============ P8 开发者中心 ============ */
+.p8{background:#0b0d12;color:#e7ebf2;--pa:#60a5fa;--poa:#0a1c33;--pfg:#e7ebf2;--pm:#8792a3;--pp:#12151d;--pl:rgba(255,255,255,.08);--pls:rgba(255,255,255,.16)}
+.p8 .search{max-width:660px;margin:24px auto 0;display:flex;align-items:center;gap:10px;border:1px solid var(--pls);border-radius:12px;background:#10131b;padding:12px 16px;color:var(--pm);font-size:13px;font-family:var(--mono)}
+.p8 .search .kbd{margin-left:auto;font-family:var(--mono);font-size:10.5px;border:1px solid var(--pl);border-radius:6px;padding:2px 8px}
+.p8 .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}
+.p8 .qcard{border:1px solid var(--pl);border-radius:12px;background:var(--pp);padding:18px 20px;text-align:left}
+.p8 .qcard b{display:block;font-size:14px;color:var(--pfg);margin-bottom:4px}
+.p8 .qcard span{font-size:12.5px;color:var(--pm)}
+.p8 .qcard code{display:block;margin-top:10px;font-family:var(--mono);font-size:11.5px;color:#9fb6d9;background:#0d1017;border-radius:7px;padding:7px 10px}
+.p8 .msec h2{font-size:24px}
+.p8 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}
+.p8 .fgrid .mcard{padding:16px 18px}
+.p8 .fgrid .mcard h3{font-size:14.5px}
+.p8 .fgrid .mcard p{font-size:12.5px}
+.p8 .faq2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.p8 .faq2 .fqi{border:1px solid var(--pl);border-radius:10px;background:var(--pp);padding:13px 16px;font-size:13px;color:var(--pfg)}
+
+/* ============ P9 深空光晕 · 玻璃（与首启向导已拍视觉同源） ============ */
+.p9{background:#0a0c12;color:#eaeeff;--pa:#8ce8b8;--poa:#062512;--pfg:#eaeeff;--pm:#94a0c2;--pp:rgba(255,255,255,.045);--pl:rgba(255,255,255,.10);--pls:rgba(255,255,255,.2)}
+.p9 .aurora{position:absolute;inset:0;pointer-events:none;background:
+ radial-gradient(42% 34% at 22% 4%, rgba(76,222,128,.17), transparent 70%),
+ radial-gradient(36% 30% at 78% 10%, rgba(94,152,255,.14), transparent 70%),
+ radial-gradient(30% 26% at 55% 38%, rgba(167,139,250,.11), transparent 70%)}
+.p9 .mnav,.p9 .msec,.p9 .mhero,.p9 .mfoot{position:relative}
+.p9 .mnav{border-bottom:1px solid var(--pl)}
+.p9 .mhero{text-align:center;padding:74px 64px 34px}
+.p9 .mhero .badge{background:rgba(255,255,255,.05);backdrop-filter:blur(6px)}
+.p9 .mhero h1{text-shadow:0 0 44px rgba(140,232,184,.2)}
+.p9 .mhero .sub{margin:0 auto}
+.p9 .mhero .ctas{justify-content:center}
+.p9 .mhero .ctas .b1{box-shadow:0 0 36px rgba(76,222,128,.35)}
+.p9 .mhero .ctas .b2{background:rgba(255,255,255,.05);backdrop-filter:blur(6px)}
+.p9 .mband{border:1px solid var(--pl);border-radius:14px;background:rgba(255,255,255,.045);backdrop-filter:blur(8px);overflow:hidden;margin:40px 64px 0}
+.p9 .mband .s{border-left:1px solid var(--pl)}
+.p9 .mband .s:first-child{border-left:none}
+.p9 .mcard,.p9 .mpet,.p9 .mvoice,.p9 .mfaq{background:rgba(255,255,255,.045);backdrop-filter:blur(8px);border-radius:14px}
+.p9 .mshot{box-shadow:0 40px 100px -40px rgba(0,0,0,.85),0 0 60px -18px rgba(76,222,128,.16)}
+.p9 .mfoot{border-top:1px solid var(--pl)}
+
+/* ============ P10 工作台分屏 ============ */
+.p10{background:#090b0e;color:#e9edf3;--pa:#4ade80;--poa:#052b17;--pfg:#e9edf3;--pm:#8b95a6;--pp:#10131a;--pl:rgba(255,255,255,.07);--pls:rgba(255,255,255,.14)}
+.p10 .mhero{padding:56px 64px 0}
+.p10 .mhero h1{font-size:40px;max-width:680px;margin:16px 0 10px}
+.p10 .mhero .ctas{margin-top:18px}
+.p10 .workbench{margin:30px 40px 0;border:1px solid var(--pls);border-radius:14px;overflow:hidden;background:#0b0e13;box-shadow:0 40px 100px -40px rgba(0,0,0,.85)}
+.p10 .wb-bar{display:flex;gap:6px;padding:9px 14px;border-bottom:1px solid var(--pl)}
+.p10 .wb-bar i{width:10px;height:10px;border-radius:50%;background:#2b3644}
+.p10 .wb-bar i:first-child{background:#f26d6d}.p10 .wb-bar i:nth-child(2){background:#f5c04a}.p10 .wb-bar i:nth-child(3){background:#4ade80}
+.p10 .wb-body{display:grid;grid-template-columns:29% 44% 27%;min-height:330px}
+.p10 .wb-chat{border-right:1px solid var(--pl);padding:14px;display:flex;flex-direction:column;gap:10px}
+.p10 .wb-chat .msg{border-radius:10px;padding:9px 12px;font-size:11.5px;line-height:1.65}
+.p10 .wb-chat .me{background:#16251c;color:#c9ecd9;align-self:flex-end;max-width:88%}
+.p10 .wb-chat .ai{background:#131720;color:#c4cedd;max-width:92%}
+.p10 .wb-chat .ai .tool{font-family:var(--mono);font-size:10px;color:var(--pa);display:block;margin-top:5px}
+.p10 .wb-ed{border-right:1px solid var(--pl);padding:12px;font-family:var(--mono);font-size:11px;line-height:1.95;color:#7d8ba0}
+.p10 .wb-ed .ln{white-space:pre}
+.p10 .wb-ed .add{background:rgba(74,222,128,.13);color:#a7ecbd;display:block;border-left:2px solid #4ade80;padding-left:8px;margin:1px 0}
+.p10 .wb-ed .del{background:rgba(242,109,109,.11);color:#e8a7a7;display:block;border-left:2px solid #f26d6d;padding-left:8px;margin:1px 0;text-decoration:line-through}
+.p10 .wb-term{padding:12px;font-family:var(--mono);font-size:10.5px;line-height:1.9;color:#8fa0b5}
+.p10 .wb-term .ok{color:#4ade80}
+.p10 .wb-cap{display:flex;gap:8px;justify-content:center;padding:12px}
+.p10 .wb-cap span{font-family:var(--mono);font-size:10.5px;color:var(--pm);border:1px solid var(--pl);border-radius:999px;padding:4px 12px}
+
+/* ============ P11 对比定位 ============ */
+.p11{background:#0b0d11;color:#e9edf3;--pa:#4ade80;--poa:#052b17;--pfg:#e9edf3;--pm:#8b95a6;--pp:#12151c;--pl:rgba(255,255,255,.07);--pls:rgba(255,255,255,.15)}
+.p11 .mhero{text-align:center;padding:66px 64px 20px}
+.p11 .mhero h1{font-size:42px}
+.p11 .mhero .sub{margin:6px auto 0}
+.p11 .ctas{display:flex;justify-content:center;gap:12px;margin-top:22px}
+.p11 .vs{margin:26px 40px 0;border:1px solid var(--pl);border-radius:14px;overflow:hidden}
+.p11 .vs .row{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;border-top:1px solid var(--pl);font-size:12.5px}
+.p11 .vs .row:first-child{border-top:none}
+.p11 .vs .c{padding:12px 16px;border-left:1px solid var(--pl);color:var(--pm)}
+.p11 .vs .c:first-child{border-left:none;color:var(--pfg);font-weight:600}
+.p11 .vs .head .c{font-weight:700;font-size:13px;color:var(--pfg);background:var(--pp)}
+.p11 .vs .head .c.nanuk{color:var(--pa);background:rgba(74,222,128,.07)}
+.p11 .vs .c.nanuk{background:rgba(74,222,128,.05);color:var(--pfg);border-left:1px solid rgba(74,222,128,.35)}
+.p11 .vs .yes{color:var(--pa);font-weight:700}
+.p11 .vs .no{color:#6b7686}
+.p11 .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 40px 0}
+.p11 .tri .t{border:1px solid var(--pl);border-radius:12px;background:var(--pp);padding:16px 18px}
+.p11 .tri .t b{display:block;font-size:13px;color:var(--pfg);margin-bottom:4px}
+.p11 .tri .t span{font-size:12px;color:var(--pm)}
+.p11 .msec h2{font-size:24px}
+
+/* ============ P12 北极星图 ============ */
+.p12{background:#060a14;color:#e6eeff;--pa:#7dd3fc;--poa:#04202e;--pfg:#e6eeff;--pm:#8b9ab8;--pp:#0c1322;--pl:rgba(160,200,255,.09);--pls:rgba(160,200,255,.2)}
+.p12 .stars{position:absolute;inset:0;pointer-events:none;background-image:
+ radial-gradient(1.6px 1.6px at 11% 14%,rgba(255,255,255,.9),transparent 60%),
+ radial-gradient(1px 1px at 24% 7%,rgba(255,255,255,.5),transparent 60%),
+ radial-gradient(1.4px 1.4px at 38% 19%,rgba(125,211,252,.8),transparent 60%),
+ radial-gradient(1px 1px at 52% 9%,rgba(255,255,255,.45),transparent 60%),
+ radial-gradient(1.5px 1.5px at 67% 15%,rgba(255,255,255,.7),transparent 60%),
+ radial-gradient(1px 1px at 81% 6%,rgba(125,211,252,.5),transparent 60%),
+ radial-gradient(1.2px 1.2px at 92% 20%,rgba(255,255,255,.6),transparent 60%),
+ radial-gradient(1px 1px at 16% 30%,rgba(255,255,255,.4),transparent 60%),
+ radial-gradient(1.3px 1.3px at 74% 32%,rgba(255,255,255,.55),transparent 60%)}
+.p12 .mnav,.p12 .mhero,.p12 .msec,.p12 .mfoot{position:relative}
+.p12 .mnav{border-bottom:1px solid var(--pl)}
+.p12 .mhero{text-align:center;padding:74px 64px 30px}
+.p12 .mhero .badge{border-color:rgba(125,211,252,.4);color:#9cc8e8}
+.p12 .mhero h1{text-shadow:0 0 50px rgba(125,211,252,.25)}
+.p12 .mhero .sub{margin:6px auto 0}
+.p12 .mhero .ctas{justify-content:center;margin-top:24px}
+.p12 .mhero .ctas .b2{background:rgba(125,211,252,.08)}
+.p12 .mband{margin:38px 64px 0;border:1px solid var(--pl);border-radius:14px;overflow:hidden}
+.p12 .mband .s{border-left:1px solid var(--pl)}
+.p12 .mband .s:first-child{border-left:none}
+.p12 .mcard,.p12 .mpet{background:#0c1322}
+.p12 .story{margin:0 64px;border-block:1px solid var(--pl);padding:26px 8px;text-align:center;color:var(--pm);font-size:13.5px;line-height:1.9}
+.p12 .story b{color:var(--pfg);font-weight:600}
+.p12 .story .bear{font-size:26px;display:block;margin-bottom:10px}
+.p12 .msec h2{font-size:25px}
+
+/* ============ P13 公开迭代时间线 ============ */
+.p13{background:#0a0c10;color:#e9edf3;--pa:#4ade80;--poa:#052b17;--pfg:#e9edf3;--pm:#8b95a6;--pp:#10131a;--pl:rgba(255,255,255,.07);--pls:rgba(255,255,255,.14)}
+.p13 .mhero{padding:60px 64px 6px}
+.p13 .mhero h1{font-size:40px}
+.p13 .tl{margin:30px 40px 0;position:relative;padding:6px 0 2px}
+.p13 .tl::before{content:"";position:absolute;left:0;right:0;top:11px;height:2px;background:linear-gradient(90deg,rgba(74,222,128,.55),rgba(74,222,128,.12))}
+.p13 .tl-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.p13 .tl-item{position:relative;padding-top:26px}
+.p13 .tl-item::before{content:"";position:absolute;top:5px;left:0;width:12px;height:12px;border-radius:50%;background:#4ade80;box-shadow:0 0 14px rgba(74,222,128,.6)}
+.p13 .tl-item.next::before{background:transparent;border:2px dashed rgba(74,222,128,.6);box-shadow:none}
+.p13 .tl-item .v{font-family:var(--mono);font-size:13px;color:var(--pa);font-weight:700}
+.p13 .tl-item .t{font-size:14.5px;font-weight:700;color:var(--pfg);margin:4px 0}
+.p13 .tl-item .d{font-size:12px;color:var(--pm);line-height:1.7}
+.p13 .msec h2{font-size:24px}
+.p13 .msec .lead{margin-bottom:4px}
+
+/* 对比行 */
+.compare{margin-top:26px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:16px 20px;font-size:13px;color:var(--muted)}
+.compare b{color:var(--fg)}
+.board-foot{border-top:1px solid var(--line);margin-top:46px;padding:24px 0 56px;color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(max-width:1000px){.pv-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="wrap head">
+  <p class="kicker">Prototype Thumbnails · v3 · 十三选一（可混搭）</p>
+  <h1>官网缩略原型 P1–P13</h1>
+  <div class="meta">
+    <span>2026-12-15</span>
+    <span>每个 = 全页面等比缩影（1280 稿 ×0.32，八区块齐全）</span>
+    <span>资产全部真实（logo / 宠物 webp / 实拍截图）</span>
+    <span class="on">拍中方向 → 正式高保真设计</span>
+  </div>
+  <div class="note">
+    缩略里文字只有形没有读性，看的是 <b>骨架节奏 / 首屏气质 / 色彩性格 / 区块编排</b>。
+    每张卡右上「放大」可看 1.6 倍细节。拍板支持编号，也支持混搭（例：「P3 的剧场首屏 + P1 的骨架」）。
+  </div>
+</div>
+
+<div class="wrap pv-grid">
+
+  <!-- ================= P1 ================= -->
+  <div class="proto-card" id="c1">
+    <div class="pv-cap">
+      <span class="no">P1</span><span class="nm">深空精工 · 基线进化</span><span class="rec">首推</span>
+      <button class="zoom" onclick="tg('c1',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:700px">
+      <div class="pv p1" style="height:2188px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>产品概览</span><span>核心功能</span><span>桌面宠物</span><span>常见问题</span></span>
+          <span class="cta">下载安装包</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">● 本地优先 · 单二进制</span>
+          <h1>把编码交给智能体，<br>把专注留给自己<span class="gd">。</span></h1>
+          <p class="sub">读写代码、执行命令、接入 MCP 与技能，全程跑在你自己的机器上，会话与数据一步都不出门。</p>
+          <div class="ctas"><span class="b1">下载 Windows 安装包</span><span class="b2">GitHub 仓库 →</span></div>
+          <div class="mband">
+            <div class="s"><div class="n">21MB</div><div class="l">Rust 单二进制</div></div>
+            <div class="s"><div class="n">4</div><div class="l">形态共用一核</div></div>
+            <div class="s"><div class="n">11</div><div class="l">厂商预设</div></div>
+            <div class="s"><div class="n">100%</div><div class="l">数据留在本机</div></div>
+          </div>
+        </div>
+        <div class="msec head-c">
+          <div class="kk">产品概览</div><h2>一个内核，四种形态</h2><p class="lead">serve · TUI · CLI · 桌面壳共用同一后端。</p>
+          <img class="mshot" src="../website/assets/welcome-dark.png" style="margin-top:24px">
+        </div>
+        <div class="msec">
+          <div class="kk">核心功能</div><h2>为长跑而生的编码智能体</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="no">01 · 智能体</span><h3>真正动手的 ReAct 循环</h3><p>读写改搜跑抓，内置工具随任务编排，MCP 与技能市场扩展边界。</p></div>
+            <div class="mcard"><span class="no">02 · 上下文</span><h3>超限自动压缩</h3><p>预算按模型推导，压缩过程 SSE 实时可见，长会话不断线。</p></div>
+            <div class="mcard"><span class="no">03 · 本地优先</span><h3>数据不出机器</h3><p>会话、记忆、技能全在 ~/.nanuk，桌面版离线可用。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">桌面宠物</div><h2>干活的时候，有只牛哞陪着你</h2>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div><div class="ds">安静站岗</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div><div class="ds">琢磨方案</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div><div class="ds">认真输出</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div><div class="ds">蹦跳庆祝</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">用户声音</div><h2>他们已经在用 Nanuk 干活了</h2>
+          <div class="mvoices">
+            <div class="mvoice"><div class="q">改完自己跑构建验证，像多了个不住在工位上的同事。</div><div class="w">阿芩 · 独立开发者</div></div>
+            <div class="mvoice"><div class="q">上下文压缩是真的顶，一整天长会话不断线。</div><div class="w">老崔 · 后端工程师</div></div>
+            <div class="mvoice"><div class="q">同一个后端，会话全部跟着走，无缝。</div><div class="w">Kevin · 技术负责人</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">常见问题</div>
+          <div class="mfaq">
+            <div class="r"><span>「本地优先」是什么意思？代码会被上传吗？</span><i>+</i></div>
+            <div class="r"><span>支持哪些模型厂商？</span><i>+</i></div>
+            <div class="r"><span>如何安装？对系统有什么要求？</span><i>+</i></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · 使用手册 · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>现站骨架的精修版——居中 hero + 数据带 + 网格卡，节奏克制。<b>差异点：</b>唯一动结构的地方是 hero 副钮换成 GitHub、数据带微调；风险最低。<b>适合：</b>想快上线、延续已拍视觉资产。</p>
+  </div>
+
+  <!-- ================= P2 ================= -->
+  <div class="proto-card" id="c2">
+    <div class="pv-cap">
+      <span class="no">P2</span><span class="nm">终端主导 · REPL 首屏</span>
+      <button class="zoom" onclick="tg('c2',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:640px">
+      <div class="pv p2" style="height:2000px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">nanuk<span class="dot">_</span></span>
+          <span class="links"><span>docs</span><span>features</span><span>pet</span><span>faq</span></span>
+          <span class="cta">$ cargo install nanuk</span>
+        </div>
+        <div class="mhero">
+          <div>
+            <span class="badge">LOCAL-FIRST · SINGLE BINARY · v0.3.0</span>
+            <h1>把编码交给智能体，<br>把专注留给自己<span class="gd">_</span></h1>
+            <p class="sub">$ nanuk serve --port 9090<br># 会话与数据一步都不出门</p>
+            <div class="ctas"><span class="b1">下载 Windows 安装包</span><span class="b2">Star on GitHub →</span></div>
+          </div>
+          <div class="term">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="ln"><span class="pr">❯</span> nanuk init</div>
+            <div class="ln di">✓ 检测到智谱端点 · glm-5.3-flash</div>
+            <div class="ln"><span class="pr">❯</span> 修一下 login 超时的 bug，跑通测试</div>
+            <div class="ln di">⠙ 读取 src/auth/session.rs …</div>
+            <div class="ln di">⠹ 编辑 2 处 · 运行 cargo test（7 passed）</div>
+            <div class="ln out">完成：session 过期时间改由配置派生，测试全绿。</div>
+            <div class="ln"><span class="pr">❯</span> <span class="cur"></span></div>
+          </div>
+        </div>
+        <div class="mband">
+          <div class="s"><div class="n">21MB</div><div class="l">single binary</div></div>
+          <div class="s"><div class="n">4</div><div class="l">serve/TUI/CLI/桌面</div></div>
+          <div class="s"><div class="n">11</div><div class="l">providers</div></div>
+          <div class="s"><div class="n">100%</div><div class="l">on-device</div></div>
+        </div>
+        <div class="msec">
+          <div class="kk">01 · PRODUCT</div><h2>一个内核，四种形态</h2>
+          <img class="mshot" src="../website/assets/preview-dark.png" style="margin-top:22px">
+        </div>
+        <div class="msec">
+          <div class="kk">02 · FEATURES</div><h2>为长跑而生</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="no">agent</span><h3>ReAct 循环</h3><p>七件内置工具 + MCP + 技能市场。</p></div>
+            <div class="mcard"><span class="no">context</span><h3>自动压缩</h3><p>按模型推导预算，SSE 可观测。</p></div>
+            <div class="mcard"><span class="no">local</span><h3>数据不出机器</h3><p>~/.nanuk，离线可用。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">03 · PET</div><h2>桌面宠物</h2>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div><div class="ds">站岗</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div><div class="ds">琢磨</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div><div class="ds">输出</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div><div class="ds">庆祝</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">04 · FAQ</div>
+          <div class="mfaq">
+            <div class="r"><span>代码会被上传吗？</span><i>+</i></div>
+            <div class="r"><span>支持哪些厂商？</span><i>+</i></div>
+            <div class="r"><span>怎么安装？</span><i>+</i></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>github.com/lunar-landing/nanuk</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>首屏即一台正在干活的终端，开发者语言贯穿全站（等宽字标题、编号小节）。<b>差异点：</b>气质最「GitHub 原生」，青绿 accent 换性格；终端是纯 CSS 手搓可动（光标闪烁）。<b>适合：</b>想要极客辨识度、国际第一触点。</p>
+  </div>
+
+  <!-- ================= P3 ================= -->
+  <div class="proto-card" id="c3">
+    <div class="pv-cap">
+      <span class="no">P3</span><span class="nm">剧场叙事 · 全景产品</span>
+      <button class="zoom" onclick="tg('c3',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:600px">
+      <div class="pv p3" style="height:1876px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>概览</span><span>功能</span><span>宠物</span><span>FAQ</span></span>
+          <span class="cta">下载安装包</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">● v0.3.0 · Windows 安装包 11.6MB</span>
+          <h1>把编码交给智能体，<br>把专注留给自己<span class="gd">。</span></h1>
+          <p class="sub">单二进制 · 四种形态 · 数据不出本机</p>
+          <div class="ctas" style="justify-content:center"><span class="b1">下载 Windows 安装包</span><span class="b2">GitHub →</span></div>
+        </div>
+        <div class="stage-shot">
+          <div class="glow"></div>
+          <img src="../website/assets/preview-dark.png">
+        </div>
+        <div class="float-chips">
+          <span class="chip">会话管理</span><span class="chip">上下文压缩</span><span class="chip">MCP 接入</span><span class="chip">技能市场</span><span class="chip">长期记忆</span><span class="chip">定时任务</span><span class="chip">在线更新</span>
+        </div>
+        <div class="duo">
+          <img src="../website/assets/welcome-dark.png">
+          <img src="../website/assets/workspace-dark.png">
+        </div>
+        <div class="msec">
+          <div class="kk">桌面宠物</div><h2>干活的时候，有只牛哞陪着你</h2>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div><div class="ds">安静站岗</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div><div class="ds">琢磨方案</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div><div class="ds">认真输出</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div><div class="ds">蹦跳庆祝</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">为什么是 Nanuk</div><h2>为长跑而生的编码智能体</h2>
+          <div class="strip">
+            <span><b>01</b>ReAct 智能体</span>
+            <span><b>02</b>自动压缩</span>
+            <span><b>03</b>本地优先</span>
+            <span><b>04</b>四形态一核</span>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>大幅实拍截图当绝对主角，功能退位为悬浮 chips，滚动即「产品剧场」。<b>差异点：</b>视觉冲击最强、文案最少，顶部辉光只此一家；信息密度让位给氛围。<b>适合：</b>想让人 3 秒记住「这产品长这样」。</p>
+  </div>
+
+  <!-- ================= P4 ================= -->
+  <div class="proto-card" id="c4">
+    <div class="pv-cap">
+      <span class="no">P4</span><span class="nm">IP 伙伴 · 牛哞工位</span>
+      <button class="zoom" onclick="tg('c4',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:668px">
+      <div class="pv p4" style="height:2088px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>功能</span><span>工位</span><span>伙伴</span><span>FAQ</span></span>
+          <span class="cta">领养一只牛哞</span>
+        </div>
+        <div class="mhero">
+          <div>
+            <span class="badge">● 本地优先 · 桌面宠物 · 单二进制</span>
+            <h1>给你一个<br>不住在工位上的<br>编码伙伴<span class="gd">。</span></h1>
+            <p class="sub">Nanuk 在你自己的机器上读写代码、跑命令、接入技能；桌面那只牛哞，替它向你汇报进度。</p>
+            <div class="ctas"><span class="b1">下载 Windows 安装包</span><span class="b2">GitHub →</span></div>
+          </div>
+          <div class="buddy">
+            <div class="bubble"><span class="who">NIUMOU · WORKING</span>改完 3 个文件，正在跑构建验证——本次任务预计还有一分钟。</div>
+            <div class="bubble"><span class="who">NIUMOU · DONE</span>测试全绿（7 passed）！原地蹦一个 🎉</div>
+            <img src="../website/assets/review.webp" alt="牛哞干活">
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">它能干什么</div><h2>不止是可爱</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="pico">🛠</span><h3>真正动手干活</h3><p>读写改搜跑抓，ReAct 循环随任务编排；MCP 与技能市场按需扩展。</p></div>
+            <div class="mcard"><span class="pico">📉</span><h3>上下文自己减负</h3><p>逼近上限自动压缩历史，过程实时可见，长会话不断线。</p></div>
+            <div class="mcard"><span class="pico">🏠</span><h3>一切留在本机</h3><p>会话、记忆、技能都在 ~/.nanuk；serve / TUI / CLI / 桌面一个内核。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">伙伴状态</div><h2>它清楚每个任务的进度</h2>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE · 待机</div><div class="ds">等新任务</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING · 思考</div><div class="ds">琢磨方案</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING · 干活</div><div class="ds">抱臂输出</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE · 完成</div><div class="ds">蹦跳庆祝</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">常见问题</div>
+          <div class="mfaq">
+            <div class="r"><span>宠物会不会挡住我的窗口？</span><i>+</i></div>
+            <div class="r"><span>我的代码会被上传吗？</span><i>+</i></div>
+            <div class="r"><span>怎么领养？</span><i>+</i></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>宠物 IP 从彩蛋区提到首屏主角，对话气泡讲产品，主标改「编码伙伴」人设。<b>差异点：</b>亲和力最强、传播记忆点最足（截图发群必有反应）；风险是极客感稀释。<b>适合：</b>想靠牛哞出圈、社交媒体传播。</p>
+  </div>
+
+  <!-- ================= P5 ================= -->
+  <div class="proto-card" id="c5">
+    <div class="pv-cap">
+      <span class="no">P5</span><span class="nm">纸面日间 · 规格书精装</span>
+      <button class="zoom" onclick="tg('c5',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:646px">
+      <div class="pv p5" style="height:2020px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>产品</span><span>规格</span><span>伙伴</span><span>问答</span></span>
+          <span class="cta">获取安装包</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">LOCAL-FIRST · SPEC v0.3.0</span>
+          <h1>把编码交给智能体，<br>把专注留给自己。<span class="stamp">本地优先</span></h1>
+          <p class="sub">一份写给严肃开发者的产品说明书：单二进制、四种形态、数据不出本机。</p>
+          <div class="ctas"><span class="b1">获取 Windows 安装包</span><span class="b2">GitHub 仓库 →</span></div>
+          <div class="mband">
+            <div class="s"><div class="n">21MB</div><div class="l">单二进制体积</div></div>
+            <div class="s"><div class="n">4</div><div class="l">运行形态</div></div>
+            <div class="s"><div class="n">11</div><div class="l">厂商预设</div></div>
+            <div class="s"><div class="n">100%</div><div class="l">本机数据</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">§1 产品形态</div><h2>一个内核，四种形态</h2>
+          <img class="mshot" src="../website/assets/welcome-dark.png" style="margin-top:24px">
+        </div>
+        <div class="msec">
+          <div class="kk">§2 能力规格</div><h2>为长跑而生</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="no">条款 01</span><h3>ReAct 智能体</h3><p>七件内置工具、MCP 接入、技能市场，迭代上限可配置。</p></div>
+            <div class="mcard"><span class="no">条款 02</span><h3>上下文压缩</h3><p>按模型推导预算；压缩为显式动作，SSE 全程可观测。</p></div>
+            <div class="mcard"><span class="no">条款 03</span><h3>本机存储</h3><p>全部数据位于 ~/.nanuk；无云端工作区，离线可用。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">§3 桌面伙伴</div><h2>干活的时候，有只牛哞陪着你</h2>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div><div class="ds">待机</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div><div class="ds">思考</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div><div class="ds">干活</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div><div class="ds">完成</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">§4 问答</div>
+          <div class="mfaq">
+            <div class="r"><span>Q1 · 代码会被上传吗？</span><i>→</i></div>
+            <div class="r"><span>Q2 · 支持哪些模型厂商？</span><i>→</i></div>
+            <div class="r"><span>Q3 · 如何安装？</span><i>→</i></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>唯一浅色方案——纸面白底、衬线大标题、条款式文案（§1/§2），与产品「日间纸面精工」主题同源。<b>差异点：</b>五个里最「反常识」，严肃感/可信度拉满；对暗色审美用户是险着。<b>适合：</b>想强调「规格书级工程」气质。</p>
+  </div>
+
+  <!-- ================= P6 ================= -->
+  <div class="proto-card" id="c6">
+    <div class="pv-cap">
+      <span class="no">P6</span><span class="nm">一行命令 · 极简安装</span>
+      <button class="zoom" onclick="tg('c6',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:500px">
+      <div class="pv p6" style="height:1560px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">nanuk</span>
+          <span class="links"><span>docs</span><span>features</span><span>changelog</span></span>
+          <span class="cta">$ cargo install nanuk</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">v0.3.0 · LOCAL-FIRST · WINDOWS / MACOS / LINUX</span>
+          <h1>nanuk</h1>
+          <p class="sub">本地优先的 AI 编码智能体。数据不出本机。</p>
+          <div class="install">
+            <div class="tabs"><span class="tab on">cargo</span><span class="tab">winget</span><span class="tab">安装包</span></div>
+            <div class="cmd"><span>$ cargo install nanuk --locked</span><span class="cp">COPY</span></div>
+          </div>
+          <div class="why">
+            <div><b>SINGLE BINARY</b>21MB，无运行时依赖，下载即用</div>
+            <div><b>4 FORMS</b>serve · TUI · CLI · 桌面，共用一核</div>
+            <div><b>ON-DEVICE</b>会话记忆技能全在 ~/.nanuk</div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">SCREENSHOT</div><h2>桌面形态一角</h2>
+          <img class="mshot" src="../website/assets/preview-dark.png" style="margin-top:20px">
+        </div>
+        <div class="msec">
+          <div class="kk">DESKTOP PET</div>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="mfaq">
+            <div class="r"><span>数据会上传吗？——不会，全部留在本机</span><i>+</i></div>
+            <div class="r"><span>支持哪些厂商？——11 家预设 + OpenAI 兼容端点</span><i>+</i></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>github.com/lunar-landing/nanuk</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>brew / starship 式极简——页面中心就是一条可复制命令，文案砍到最少，页面最短。<b>差异点：</b>石灰绿 accent 换性格、等宽大字标、信息密度全场最低；对「想要营销感」是反向操作。<b>适合：</b>纯开发者受众、把 GitHub 当唯一货架。</p>
+  </div>
+
+  <!-- ================= P7 ================= -->
+  <div class="proto-card" id="c7">
+    <div class="pv-cap">
+      <span class="no">P7</span><span class="nm">编辑部 · 大字版式</span>
+      <button class="zoom" onclick="tg('c7',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:672px">
+      <div class="pv p7" style="height:2100px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>产品</span><span>能力</span><span>伙伴</span><span>问答</span></span>
+          <span class="cta">获取安装包</span>
+        </div>
+        <div class="mhero">
+          <div>
+            <span class="badge">ISSUE 01 · 本地优先的 AI 编码助手</span>
+            <h1>把编码交给智能体，把专注留给自己。</h1>
+            <p class="sub">单二进制 · 四种形态 · 会话与数据一步不出门。</p>
+            <div class="ctas"><span class="b1">获取 Windows 安装包</span><span class="b2">GitHub →</span></div>
+          </div>
+          <div class="meta-col">
+            <span><b>VERSION</b>v0.3.0 · 2026</span>
+            <span><b>BINARY</b>21MB · 无运行时</span>
+            <span><b>LICENSE</b>Apache-2.0</span>
+            <span><b>DATA</b>~/.nanuk · 本机</span>
+          </div>
+        </div>
+        <div class="pull">「改完自己跑构建验证，diff 一目了然——像多了个不住在工位上的同事。」<span class="src">阿芩 · 独立开发者 · 早期用户</span></div>
+        <div class="msec">
+          <div class="kk">01 · 产品概览</div><h2>一个内核，四种形态</h2>
+          <div class="duo"><img src="../website/assets/welcome-dark.png"><img src="../website/assets/workspace-dark.png"></div>
+        </div>
+        <div class="msec">
+          <div class="kk">02 · 能力</div><h2>为长跑而生</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="no">甲</span><h3>ReAct 智能体</h3><p>读写改搜跑抓，MCP 与技能市场扩展边界。</p></div>
+            <div class="mcard"><span class="no">乙</span><h3>上下文压缩</h3><p>按模型推导预算，压缩过程实时可见。</p></div>
+            <div class="mcard"><span class="no">丙</span><h3>本地优先</h3><p>全部数据在本机，离线可用。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">03 · 桌面伙伴</div><h2>干活的时候，有只牛哞陪着你</h2>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div><div class="ds">站岗</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div><div class="ds">琢磨</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div><div class="ds">输出</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div><div class="ds">庆祝</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">04 · 声音</div>
+          <div class="mvoices">
+            <div class="mvoice"><div class="q">上下文压缩是真的顶，token 账单终于能看懂了。</div><div class="w">老崔 · 后端工程师</div></div>
+            <div class="mvoice"><div class="q">同一个后端，会话全部跟着走。</div><div class="w">Kevin · 技术负责人</div></div>
+            <div class="mvoice"><div class="q">周常清理任务整个丢给它。</div><div class="w">阿芩 · 独立开发者</div></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>杂志编辑部版式——衬线特大标题 + 右侧竖排元数据栏 + 整段大字引言，琥珀 accent，用户声音当头条。<b>差异点：</b>九个里最有「作品感」，把「早期用户的话」放中央当主叙事。<b>适合：</b>内容营销、公众号导流落点。</p>
+  </div>
+
+  <!-- ================= P8 ================= -->
+  <div class="proto-card" id="c8">
+    <div class="pv-cap">
+      <span class="no">P8</span><span class="nm">开发者中心 · 文档门户</span>
+      <button class="zoom" onclick="tg('c8',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:624px">
+      <div class="pv p8" style="height:1950px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>指南</span><span>能力</span><span>更新日志</span><span>FAQ</span></span>
+          <span class="cta">GitHub ↗</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">● v0.3.0 · 本地优先 · 单二进制</span>
+          <h1 style="font-size:42px">一切从一条命令开始</h1>
+          <p class="sub" style="margin:8px auto 0">搜索任何问题，或直接选择你的开始方式。</p>
+          <div class="search">🔍 搜索：怎么接入 MCP？怎么配模型？<span class="kbd">Ctrl K</span></div>
+          <div class="quick">
+            <div class="qcard"><b>安装</b><span>一行命令或签名安装包</span><code>cargo install nanuk --locked</code></div>
+            <div class="qcard"><b>快速开始</b><span>三步向导：选厂商、填 Key、定模型</span><code>nanuk init</code></div>
+            <div class="qcard"><b>保持更新</b><span>内置更新检查，一键升级</span><code>设置 → 关于 → 检查更新</code></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">能力矩阵</div><h2>核心能力</h2>
+          <div class="fgrid">
+            <div class="mcard"><h3>ReAct 智能体</h3><p>七件内置工具随任务编排。</p></div>
+            <div class="mcard"><h3>上下文压缩</h3><p>按模型推导预算，SSE 可观测。</p></div>
+            <div class="mcard"><h3>四种形态</h3><p>serve · TUI · CLI · 桌面一核。</p></div>
+            <div class="mcard"><h3>MCP + 技能</h3><p>能力边界按需扩展。</p></div>
+            <div class="mcard"><h3>定时任务</h3><p>cron 式常驻自动化。</p></div>
+            <div class="mcard"><h3>用量监控</h3><p>token 账本按月归档可回溯。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">界面一览</div>
+          <img class="mshot" src="../website/assets/welcome-dark.png">
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">FAQ</div>
+          <div class="faq2">
+            <div class="fqi">代码会被上传吗？——不会，全部留在本机。</div>
+            <div class="fqi">和 IDE 插件有什么区别？——补全交 IDE，干活交 Nanuk。</div>
+            <div class="fqi">支持哪些厂商？——11 家预设 + 兼容端点。</div>
+            <div class="fqi">离线能用吗？——桌面版前端全本地打包。</div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>文档门户式官网——搜索框当第二 hero，「安装 / 快速开始 / 更新」三卡起步，能力用六宫格矩阵平铺。<b>差异点：</b>信息效率最高、最「工具站」，蓝 accent；氛围感最弱。<b>适合：</b>把官网当入门文档用、减少「下载前到处找信息」。</p>
+  </div>
+
+  <!-- ================= P9 ================= -->
+  <div class="proto-card" id="c9">
+    <div class="pv-cap">
+      <span class="no">P9</span><span class="nm">深空光晕 · 玻璃（与首启向导已拍视觉同源）</span>
+      <button class="zoom" onclick="tg('c9',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:666px">
+      <div class="pv p9" style="height:2080px;transform:scale(0.32)">
+        <div class="aurora"></div>
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>产品</span><span>功能</span><span>伙伴</span><span>FAQ</span></span>
+          <span class="cta">下载安装包</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">● 本地优先 · 单二进制 · v0.3.0</span>
+          <h1>把编码交给智能体，<br>把专注留给自己<span class="gd">。</span></h1>
+          <p class="sub">全程跑在你自己的机器上，会话与数据一步都不出门。</p>
+          <div class="ctas"><span class="b1">下载 Windows 安装包</span><span class="b2">GitHub →</span></div>
+          <div class="mband">
+            <div class="s"><div class="n">21MB</div><div class="l">单二进制</div></div>
+            <div class="s"><div class="n">4</div><div class="l">形态一核</div></div>
+            <div class="s"><div class="n">11</div><div class="l">厂商预设</div></div>
+            <div class="s"><div class="n">100%</div><div class="l">本机数据</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">产品概览</div><h2>一个内核，四种形态</h2>
+          <img class="mshot" src="../website/assets/welcome-dark.png" style="margin-top:22px">
+        </div>
+        <div class="msec">
+          <div class="kk">核心功能</div><h2>为长跑而生</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="no">01 · 智能体</span><h3>真正动手的 ReAct 循环</h3><p>内置工具编排调用，MCP 与技能市场按需扩展。</p></div>
+            <div class="mcard"><span class="no">02 · 上下文</span><h3>超限自动压缩</h3><p>预算按模型推导，压缩全程可见。</p></div>
+            <div class="mcard"><span class="no">03 · 本地优先</span><h3>数据不出机器</h3><p>~/.nanuk 本地存储，桌面版离线可用。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">桌面宠物</div><h2>有只牛哞陪着你</h2>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div><div class="ds">站岗</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div><div class="ds">琢磨</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div><div class="ds">输出</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div><div class="ds">庆祝</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">用户声音</div>
+          <div class="mvoices">
+            <div class="mvoice"><div class="q">像多了个不住在工位上的同事。</div><div class="w">阿芩 · 独立开发者</div></div>
+            <div class="mvoice"><div class="q">一整天长会话不断线。</div><div class="w">老崔 · 后端工程师</div></div>
+            <div class="mvoice"><div class="q">会话全部跟着走，无缝。</div><div class="w">Kevin · 技术负责人</div></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>首启向导已拍视觉的官网化——深空底 + 三团极光辉光 + 玻璃卡（blur）+ 主按钮外发光，绿/蓝/紫三色氛围。<b>差异点：</b>氛围最强、与产品内「品牌时刻」完全同源；对极简党是加戏。<b>适合：</b>想要「一眼高级」，延续向导拍板资产。</p>
+  </div>
+
+  <!-- ================= P10 ================= -->
+  <div class="proto-card" id="c10">
+    <div class="pv-cap">
+      <span class="no">P10</span><span class="nm">工作台分屏 · 智能体实况</span>
+      <button class="zoom" onclick="tg('c10',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:646px">
+      <div class="pv p10" style="height:2020px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>工作台</span><span>功能</span><span>伙伴</span><span>FAQ</span></span>
+          <span class="cta">下载安装包</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">● 真实工作台 · 非概念图</span>
+          <h1>它干活的样子，<br>一眼就懂<span class="gd">。</span></h1>
+          <p class="sub">左边下指令，中间看它改代码，右边跑构建——每一步都摊开给你。</p>
+          <div class="ctas"><span class="b1">下载 Windows 安装包</span><span class="b2">GitHub →</span></div>
+        </div>
+        <div class="workbench">
+          <div class="wb-bar"><i></i><i></i><i></i></div>
+          <div class="wb-body">
+            <div class="wb-chat">
+              <div class="msg me">修一下 login 超时的 bug，跑通测试。</div>
+              <div class="msg ai">读取 src/auth/session.rs，定位到过期时间硬编码。<span class="tool">▸ tool · read_file</span></div>
+              <div class="msg ai">改为由配置派生，已编辑 2 处。<span class="tool">▸ tool · edit_file ×2</span></div>
+              <div class="msg ai">运行 cargo test 验证中……<span class="tool">▸ tool · run_command</span></div>
+            </div>
+            <div class="wb-ed">
+<div class="ln">pub struct SessionConfig {</div>
+<div class="ln">    pub timeout: Duration,</div>
+<div class="ln">}</div>
+<div class="ln"> </div>
+<span class="del">-   timeout: Duration::from_secs(30),</span>
+<span class="add">+   timeout: config.derive_timeout(),</span>
+<div class="ln"> </div>
+<div class="ln">impl SessionConfig {</div>
+<div class="ln">    fn derive_timeout(c: &Config) {</div>
+<div class="ln">        // 由模型上下文预算推导</div>
+            </div>
+            <div class="wb-term">
+              <div>$ cargo test</div>
+              <div>running 9 tests</div>
+              <div>test storage ... <span class="ok">ok</span></div>
+              <div>test golden ... <span class="ok">ok</span></div>
+              <div>test skills ... <span class="ok">ok</span></div>
+              <div> </div>
+              <div class="ok">✓ 9 passed · 0 failed</div>
+              <div> </div>
+              <div>$ git diff --stat</div>
+              <div>1 file, +2 −1</div>
+            </div>
+          </div>
+          <div class="wb-cap"><span>智能体面板 · 每步可见</span><span>编辑器 · diff 摊开</span><span>终端 · 自跑自验</span></div>
+        </div>
+        <div class="msec">
+          <div class="kk">为什么可靠</div><h2>不止是好看</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="no">01</span><h3>每一步可观测</h3><p>工具调用、压缩、SSE 全程摊开，没有黑盒。</p></div>
+            <div class="mcard"><span class="no">02</span><h3>自跑自验</h3><p>改完自己跑构建与测试，结果回填会话。</p></div>
+            <div class="mcard"><span class="no">03</span><h3>数据不出机器</h3><p>~/.nanuk 本机存储，离线可用。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>AI-IDE 阵营的着陆页套路——首屏一张纯 CSS 手搓的「三栏工作台」合成图（会话 + diff 编辑器 + 终端），主张「它干活的样子一眼就懂」。<b>差异点：</b>产品演示最直给，可信度靠「非概念图」标签；合成图代码量最大。<b>适合：</b>对标 Cursor/Windsurf 受众。</p>
+  </div>
+
+  <!-- ================= P11 ================= -->
+  <div class="proto-card" id="c11">
+    <div class="pv-cap">
+      <span class="no">P11</span><span class="nm">对比定位 · 一张表说清</span>
+      <button class="zoom" onclick="tg('c11',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:596px">
+      <div class="pv p11" style="height:1864px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>对比</span><span>功能</span><span>伙伴</span><span>FAQ</span></span>
+          <span class="cta">下载安装包</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">● 本地优先 · 开源 · 单二进制</span>
+          <h1>一张表，说清为什么是 Nanuk</h1>
+          <p class="sub">不贬低任何人——只是把选择摆在一起。</p>
+          <div class="ctas"><span class="b1">下载 Windows 安装包</span><span class="b2">GitHub →</span></div>
+        </div>
+        <div class="vs">
+          <div class="row head"><div class="c">维度</div><div class="c nanuk">Nanuk</div><div class="c">云端 AI 助手</div><div class="c">IDE 补全插件</div></div>
+          <div class="row"><div class="c">代码与数据</div><div class="c nanuk"><span class="yes">✓</span> 全部留在本机</div><div class="c"><span class="no">✗</span> 上传云端处理</div><div class="c">部分上传</div></div>
+          <div class="row"><div class="c">动手能力</div><div class="c nanuk"><span class="yes">✓</span> 跑命令 · 自验证</div><div class="c">受限沙箱</div><div class="c"><span class="no">✗</span> 仅补全</div></div>
+          <div class="row"><div class="c">上下文压缩</div><div class="c nanuk"><span class="yes">✓</span> 自动 · 可观测</div><div class="c">黑盒截断</div><div class="c"><span class="no">✗</span></div></div>
+          <div class="row"><div class="c">MCP / 技能扩展</div><div class="c nanuk"><span class="yes">✓</span> 技能市场</div><div class="c">插件商店</div><div class="c"><span class="no">✗</span></div></div>
+          <div class="row"><div class="c">定时任务 / 记忆</div><div class="c nanuk"><span class="yes">✓</span> cron + 长期记忆</div><div class="c"><span class="no">✗</span></div><div class="c"><span class="no">✗</span></div></div>
+          <div class="row"><div class="c">运行形态</div><div class="c nanuk"><span class="yes">✓</span> serve/TUI/CLI/桌面</div><div class="c">网页</div><div class="c">编辑器内</div></div>
+          <div class="row"><div class="c">用量账本</div><div class="c nanuk"><span class="yes">✓</span> 本机按月归档</div><div class="c">平台账单</div><div class="c"><span class="no">✗</span></div></div>
+          <div class="row"><div class="c">离线可用</div><div class="c nanuk"><span class="yes">✓</span> 桌面版全本地</div><div class="c"><span class="no">✗</span></div><div class="c">视插件</div></div>
+        </div>
+        <div class="tri">
+          <div class="t"><b>它是什么</b><span>常驻本机的编码智能体：能规划、动手、验证。</span></div>
+          <div class="t"><b>它不是什么</b><span>不是云服务，也不住在编辑器里当补全。</span></div>
+          <div class="t"><b>适合谁</b><span>要数据主权、要全流程可见的严肃开发者。</span></div>
+        </div>
+        <div class="msec">
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>定位先行——首屏下面就是一张九行对比表（Nanuk vs 云端助手 vs IDE 插件），绿列高亮，配「是什么/不是什么/适合谁」三卡。<b>差异点：</b>说服效率最高，选型场景一屏收口；气质偏「理性工具」。<b>适合：</b>转化犹豫期用户、落地页投流。</p>
+  </div>
+
+  <!-- ================= P12 ================= -->
+  <div class="proto-card" id="c12">
+    <div class="pv-cap">
+      <span class="no">P12</span><span class="nm">北极星图 · 品牌叙事</span>
+      <button class="zoom" onclick="tg('c12',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:628px">
+      <div class="pv p12" style="height:1964px;transform:scale(0.32)">
+        <div class="stars"></div>
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>远征</span><span>装备</span><span>伙伴</span><span>FAQ</span></span>
+          <span class="cta">加入远征</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">NANUK · 因纽特语「北极熊」</span>
+          <h1>把编码交给智能体，<br>把专注留给自己<span class="gd">。</span></h1>
+          <p class="sub">你的编码远征队，驻扎在自己的机器上——极夜不眠，数据不出营。</p>
+          <div class="ctas"><span class="b1">下载 Windows 安装包</span><span class="b2">GitHub →</span></div>
+          <div class="mband">
+            <div class="s"><div class="n">21MB</div><div class="l">单二进制</div></div>
+            <div class="s"><div class="n">4</div><div class="l">形态一核</div></div>
+            <div class="s"><div class="n">11</div><div class="l">厂商预设</div></div>
+            <div class="s"><div class="n">100%</div><div class="l">本机数据</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">冰原装备</div><h2>为长跑而生</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="no">装备 01</span><h3>ReAct 智能体</h3><p>读写改搜跑抓，MCP 与技能扩展边界。</p></div>
+            <div class="mcard"><span class="no">装备 02</span><h3>上下文压缩</h3><p>逼近上限自动减负，过程可见。</p></div>
+            <div class="mcard"><span class="no">装备 03</span><h3>本机大本营</h3><p>会话记忆技能都在 ~/.nanuk。</p></div>
+          </div>
+        </div>
+        <div class="story"><span class="bear">🐻‍❄️</span>为什么叫 Nanuk——因纽特语里，它是<b>北极熊本词</b>，也是熊之灵的名字；1922 年影史第一部纪录片《北方的纳努克》让它成为极地符号。<b>你的助手住在你的机器上，像熊住在极地。</b></div>
+        <div class="msec">
+          <div class="kk">随行伙伴</div>
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div><div class="ds">站岗</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div><div class="ds">琢磨</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div><div class="ds">输出</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div><div class="ds">庆祝</div></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Docs · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>把「Nanuk = 北极熊」的品牌故事做成主线——极蓝夜空星图底、冰蓝 accent、远征措辞（装备/大本营/远征队），中段一段「为什么叫 Nanuk」品牌注。<b>差异点：</b>唯一讲品牌来历的方案，记忆点=名字本身；冰蓝与产品绿有偏移。<b>适合：</b>想让人记住「Nanuk」这个名字与它的来历。</p>
+  </div>
+
+  <!-- ================= P13 ================= -->
+  <div class="proto-card" id="c13">
+    <div class="pv-cap">
+      <span class="no">P13</span><span class="nm">公开迭代 · 时间线</span>
+      <button class="zoom" onclick="tg('c13',this)">放大</button>
+    </div>
+    <div class="pv-outer" style="height:610px">
+      <div class="pv p13" style="height:1908px;transform:scale(0.32)">
+        <div class="mnav">
+          <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk<span class="dot">.</span></span>
+          <span class="links"><span>路线</span><span>功能</span><span>伙伴</span><span>FAQ</span></span>
+          <span class="cta">下载安装包</span>
+        </div>
+        <div class="mhero">
+          <span class="badge">● 开源 · 公开迭代 · 每一版都算数</span>
+          <h1> shipped in the open，<br>每周都在往前走<span class="gd">。</span></h1>
+          <p class="sub">从一个 1:1 对齐的内核，到四形态桌面智能体——路线全部摊开，下一站由你说了算。</p>
+          <div class="ctas"><span class="b1">下载 Windows 安装包</span><span class="b2">查看 Roadmap →</span></div>
+        </div>
+        <div class="tl">
+          <div class="tl-row">
+            <div class="tl-item"><div class="v">v0.1</div><div class="t">引擎内核</div><div class="d">Rust 重写，行为面 1:1 对齐，存储/Agent 循环落地。</div></div>
+            <div class="tl-item"><div class="v">v0.2</div><div class="t">三形态 + 生态</div><div class="d">serve / TUI / CLI，记忆、技能市场、定时任务上线。</div></div>
+            <div class="tl-item"><div class="v">v0.3</div><div class="t">桌面与分发</div><div class="d">Tauri 桌面壳、宠物伙伴、签名安装包与在线更新。</div></div>
+            <div class="tl-item next"><div class="v">next</div><div class="t">你说了算</div><div class="d">安全加固持续进行；去 Issue 投票下一站。</div></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="kk">现在就能用</div><h2>已经能干的活</h2>
+          <div class="mcards">
+            <div class="mcard"><span class="no">01</span><h3>全流程编码</h3><p>读写改搜跑抓自验证，diff 与过程全程可见。</p></div>
+            <div class="mcard"><span class="no">02</span><h3>长会话不断线</h3><p>上下文自动压缩，用量账本按月归档。</p></div>
+            <div class="mcard"><span class="no">03</span><h3>能力可扩展</h3><p>MCP 接入 + 技能市场 + 定时任务。</p></div>
+          </div>
+        </div>
+        <div class="msec">
+          <div class="mpets">
+            <div class="mpet"><img src="../website/assets/idle.webp"><div class="st">IDLE</div></div>
+            <div class="mpet"><img src="../website/assets/waiting.webp"><div class="st">THINKING</div></div>
+            <div class="mpet"><img src="../website/assets/review.webp"><div class="st">WORKING</div></div>
+            <div class="mpet"><img src="../website/assets/jumping.webp"><div class="st">DONE</div></div>
+          </div>
+        </div>
+        <div class="mfoot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>Gitee · GitHub · Changelog · Issues</span></div>
+      </div>
+    </div>
+    <p class="pv-desc"><b>一句话：</b>开源节奏当卖点——首屏下方一条发光版本时间线（v0.1 内核 → v0.2 三形态 → v0.3 桌面分发 → next 虚线站点），「下一站由你说了算」直通 Issue。<b>差异点：</b>唯一以「势头/信任」为主叙事的方案；英文混排标题是刻意设计。<b>适合：</b>想立「活跃开源项目」人设、聚社区人气。</p>
+  </div>
+
+</div>
+
+<div class="wrap compare">
+  <b>怎么选：</b>P1 稳（基线）· P2 极客（终端）· P3 冲击（剧场）· P4 出圈（牛哞）· P5 严肃（纸面）· P6 冷静（一行命令）· P7 作品感（编辑部）· P8 高效（文档门户）· P9 氛围（光晕玻璃）· P10 直给（工作台分屏）· P11 理性（对比表）· P12 品牌（北极星图）· P13 势头（公开迭代）。
+  支持<b>混搭</b>：例如「P10 工作台首屏 + P11 对比表区块」「P12 品牌叙事 + P13 时间线」。拍中后我按该方向出<b>正式高保真设计稿</b>（全文案 + 响应式 + 动效细节），再落 website/。
+</div>
+
+<div class="wrap board-foot">
+  <span>拍板：回编号（P1–P5）或混搭描述 —— 正式设计随即开轮</span>
+  <span>Nanuk · ghpages-proto-thumbs-v1</span>
+</div>
+
+<script>
+function tg(id,btn){
+  var card=document.getElementById(id);
+  var on=card.classList.toggle('zoomed');
+  btn.textContent=on?'还原':'放大';
+  document.querySelectorAll('.proto-card.zoomed').forEach(function(c){
+    if(c!==card){c.classList.remove('zoomed');var b=c.querySelector('.zoom');if(b)b.textContent='放大';}
+  });
+}
+</script>
+</body>
+</html>

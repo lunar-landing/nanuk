@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>效率区设计方向 D5–D8 · Nanuk</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050608;color:#e8ecf1;font-size:15px}
+.wrap{max-width:1020px;margin:0 auto;padding-inline:24px}
+.hd{padding:44px 0 8px}
+.hd .k{font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.2em;color:#4ade80;margin:0 0 8px}
+.hd h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.hd p{color:#8b95a6;font-size:13.5px;margin:0}
+.dir-head{display:flex;align-items:baseline;gap:10px;margin:44px 0 14px}
+.dir-head .no{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#4ade80}
+.dir-head .nm{font-weight:700;font-size:16px}
+.dir-head .rec{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#052b17;background:#4ade80;border-radius:5px;padding:2px 8px;font-weight:700}
+.dir-head .why{margin-left:auto;font-size:12px;color:#8b95a6}
+.src{margin-top:14px;font-size:11px;color:rgba(139,149,166,.8);font-family:ui-monospace,Consolas,monospace;line-height:1.8}
+.pick{border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#11141a;padding:14px 18px;margin:34px 0 50px;color:#8b95a6;font-size:13px}
+.pick b{color:#e8ecf1}
+
+/* ============ D5 工程蓝图 ============ */
+.d5{background:linear-gradient(160deg,#0a2646,#062b4f 60%,#082c50);border:1px solid rgba(140,180,255,.3);border-radius:14px;padding:34px 36px 0;font-family:ui-monospace,Consolas,monospace;color:#cfe4ff;position:relative;overflow:hidden}
+.d5::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(140,180,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(140,180,255,.08) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
+.d5 .corner{position:absolute;width:14px;height:14px;border-color:#9cc4e4;border-style:solid}
+.d5 .c1{top:10px;left:10px;border-width:1px 0 0 1px}.d5 .c2{top:10px;right:10px;border-width:1px 1px 0 0}
+.d5 .c3{bottom:10px;left:10px;border-width:0 0 1px 1px}.d5 .c4{bottom:10px;right:10px;border-width:0 1px 1px 0}
+.d5 .tt{font-size:12px;letter-spacing:.2em;color:#9cc4e4;margin-bottom:26px;position:relative}
+.d5 .draw{position:relative;padding:6px 0 30px}
+.d5 .dim-line{position:relative;height:38px;margin-top:6px}
+.d5 .dim-line .ext{position:absolute;top:0;bottom:0;width:1px;background:rgba(156,196,228,.55)}
+.d5 .dim-line .ext.l{left:0}.d5 .dim-line .ext.r{right:0}
+.d5 .dim-line .ar{position:absolute;top:50%;left:0;right:0;height:1px;background:#9cc4e4}
+.d5 .dim-line .ar::before,.d5 .dim-line .ar::after{content:"";position:absolute;top:-3px;width:7px;height:7px;border-top:1px solid #9cc4e4;border-right:1px solid #9cc4e4}
+.d5 .dim-line .ar::before{left:0;transform:rotate(-135deg)}
+.d5 .dim-line .ar::after{right:0;transform:rotate(45deg)}
+.d5 .dim-line .measure{position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:#0a2646;padding:0 10px;font-size:13px;color:#fff;font-weight:700;letter-spacing:.06em}
+.d5 .bar-dr{position:relative;height:26px;margin-top:8px;border:1px solid rgba(156,196,228,.7);background:repeating-linear-gradient(45deg,rgba(156,196,228,.25) 0 6px,transparent 6px 12px)}
+.d5 .bar-dr.us{background:rgba(74,222,128,.25);border-color:#4ade80}
+.d5 .bar-dr .fillline{position:absolute;inset:0 auto 0 0;border-right:1px solid #9cc4e4}
+.d5 .who{position:absolute;top:-20px;left:0;font-size:11.5px;color:#cfe4ff}
+.d5 .who em{font-style:normal;color:#8fb8dd}
+.d5 .tblock{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid rgba(156,196,228,.5);margin:26px -36px 0;position:relative}
+.d5 .tblock div{padding:10px 16px;border-right:1px solid rgba(156,196,228,.5);font-size:11px;color:#9cc4e4}
+.d5 .tblock div:last-child{border-right:none}
+.d5 .tblock b{display:block;color:#fff;font-size:12px;font-weight:700;margin-top:2px}
+
+/* ============ D6 铅字印刷 ============ */
+.d6{background:#181310;border:1px solid rgba(237,228,211,.2);border-radius:14px;padding:42px 44px;color:#ede4d3;font-family:"Noto Serif SC","Songti SC",SimSun,serif;position:relative;overflow:hidden}
+.d6::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(237,228,211,.04) 1px,transparent 1px);background-size:6px 6px;pointer-events:none}
+.d6 .vside{position:absolute;right:26px;top:42px;writing-mode:vertical-rl;font-size:12px;letter-spacing:.5em;color:rgba(237,228,211,.45)}
+.d6 .tt{font-size:15px;letter-spacing:.3em;color:#c0392b;margin-bottom:30px;font-weight:700}
+.d6 .tt::after{content:"";display:block;width:60px;height:2px;background:#c0392b;margin-top:12px}
+.d6 .types{display:flex;gap:18px;flex-wrap:wrap;position:relative}
+.d6 .type{border:3px solid #ede4d3;padding:18px 20px 14px;min-width:180px;position:relative}
+.d6 .type .lab{font-size:12px;color:#c0392b;letter-spacing:.2em;margin-bottom:10px}
+.d6 .type .num{font-size:44px;font-weight:700;color:#ede4d3;line-height:1;font-family:"Noto Serif SC",serif}
+.d6 .type .num small{font-size:18px;color:rgba(237,228,211,.6)}
+.d6 .type .sub{font-size:11.5px;color:rgba(237,228,211,.55);margin-top:10px;font-family:ui-monospace,Consolas,monospace}
+.d6 .type.red{border-color:#c0392b}
+.d6 .type.red .num{color:#e8b4ab}
+.d6 .foot{margin-top:26px;font-size:11.5px;color:rgba(237,228,211,.45);position:relative}
+
+/* ============ D7 极地远征 ============ */
+.d7{background:linear-gradient(180deg,#071019,#0d1b2e);border:1px solid rgba(138,212,255,.22);border-radius:14px;padding:40px 42px;color:#dceafa;font-family:"Inter","PingFang SC",sans-serif;position:relative;overflow:hidden}
+.d7 .topo{position:absolute;inset:-40px;pointer-events:none;opacity:.5}
+.d7 .topo div{position:absolute;border:1px solid rgba(138,212,255,.14);border-radius:46% 54% 52% 48% / 44% 56% 44% 56%}
+.d7 .topo div:nth-child(1){inset:6% 30% auto auto;width:340px;height:260px;transform:rotate(14deg)}
+.d7 .topo div:nth-child(2){inset:12% 24% auto auto;width:250px;height:190px;transform:rotate(-8deg)}
+.d7 .topo div:nth-child(3){inset:20% 34% auto auto;width:170px;height:130px;transform:rotate(4deg)}
+.d7 .topo div:nth-child(4){inset:auto 8% -20% auto;width:300px;height:220px;transform:rotate(-16deg)}
+.d7 .star{position:absolute;width:3px;height:3px;border-radius:50%;background:#cfe8ff}
+.d7 .in{position:relative}
+.d7 .kk{font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.26em;color:#8ad4ff;margin-bottom:22px}
+.d7 .kk::before{content:"";display:inline-block;width:20px;height:2px;background:linear-gradient(90deg,#8ad4ff,transparent);vertical-align:middle;margin-right:12px}
+.d7 .exp{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.d7 .xcard{border:1px solid rgba(138,212,255,.25);border-radius:12px;padding:20px 22px;background:rgba(13,27,46,.55)}
+.d7 .xcard .t{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;letter-spacing:.2em;color:#8ad4ff;margin-bottom:12px}
+.d7 .xcard .big{font-size:30px;font-weight:800;letter-spacing:-.02em;color:#eaf4ff;font-family:ui-monospace,Consolas,monospace}
+.d7 .xcard .big em{font-style:normal;color:#8ad4ff;font-size:18px}
+.d7 .xcard .d{font-size:12px;color:#9db6d4;margin-top:8px}
+.d7 .stamp{position:absolute;right:34px;bottom:30px;font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#8ad4ff;border:1.5px solid #8ad4ff;border-radius:8px;padding:5px 13px;letter-spacing:.24em;transform:rotate(-4deg)}
+
+/* ============ D8 观测仪表盘 ============ */
+.d8{background:#0e1013;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:18px;font-family:ui-monospace,Consolas,monospace;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.d8 .pane{border:1px solid rgba(255,255,255,.1);border-radius:10px;background:#14171d;overflow:hidden}
+.d8 .phead{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-bottom:1px solid rgba(255,255,255,.08);background:#171b22}
+.d8 .phead .pt{font-size:11px;color:#c9d4e3;font-weight:700}
+.d8 .phead .st{font-size:9.5px;color:#4ade80;border:1px solid rgba(74,222,128,.4);border-radius:999px;padding:1px 8px}
+.d8 .pbody{padding:14px 16px}
+.d8 .pnum{font-size:32px;font-weight:800;color:#e8ecf1;letter-spacing:-.02em}
+.d8 .pnum small{font-size:14px;color:#8b95a6;font-weight:600}
+.d8 .pd{font-size:11px;color:#8b95a6;margin-top:4px}
+.d8 .spark{margin-top:12px}
+.d8 .rowbar{margin-top:12px}
+.d8 .rowbar .l{display:flex;justify-content:space-between;font-size:11px;color:#8b95a6;margin-bottom:5px}
+.d8 .rowbar .l .w{color:#4ade80;font-weight:700}
+.d8 .rb{height:16px;border-radius:5px;background:#0d1015;overflow:hidden;border:1px solid rgba(255,255,255,.07)}
+.d8 .rb i{display:block;height:100%;width:var(--w);border-radius:4px}
+.d8 .rb i.us{background:#4ade80}
+.d8 .rb i.them{background:#5b6675}
+@media(max-width:800px){.d1 .gl,.d2 .row2,.d5 .tblock,.d7 .exp,.d8{grid-template-columns:1fr}.d5 .tblock{margin:26px 0 0}.d6 .vside{display:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap hd">
+  <p class="k">EFFICIENCY DESIGN DIRECTIONS · 第二批 · 四选一</p>
+  <h1>效率区设计方向 D5–D8</h1>
+  <p>同一组实测数据（压缩 47,826→516 tok · nanuk 12.1MB vs Codex 469.3MB · serve 内存 10MB），四种更远的设计语言完整渲染。</p>
+</div>
+
+<div class="wrap">
+  <!-- D5 -->
+  <div class="dir-head"><span class="no">D5</span><span class="nm">工程蓝图 · 制图标注</span><span class="rec">首推</span><span class="why">「实测」叙事的最强形态——数据画成图纸，尺寸线标注测量值</span></div>
+  <div class="d5">
+    <div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+    <div class="tt">NANUK · EFFICIENCY DRAWING — ALL DIMENSIONS MEASURED</div>
+    <div class="draw">
+      <div class="who">CTX · 上下文压缩 <em>· real LLM session</em></div>
+      <div class="bar-dr us" style="width:1.1%"></div>
+      <div class="dim-line"><span class="ext l"></span><span class="ext r"></span><span class="ar"></span><span class="measure">-98.9% · 47,826 → 516 tok</span></div>
+      <div class="who" style="margin-top:26px">DISK · 磁盘占用对比 <em>· nanuk vs OpenAI Codex CLI</em></div>
+      <div class="bar-dr us" style="width:2.6%"></div>
+      <div class="who" style="left:auto;right:0;top:2px">12.1 MB</div>
+      <div class="bar-dr" style="margin-top:20px;width:100%"></div>
+      <div class="who" style="left:auto;right:0;top:-20px">469.3 MB</div>
+      <div class="dim-line"><span class="ext l" style="height:14px"></span><span class="ext r" style="height:14px"></span><span class="ar"></span><span class="measure">delta 457.2 MB · scale 1:1</span></div>
+    </div>
+    <div class="tblock">
+      <div>项目<b>NANUK EFFICIENCY</b></div>
+      <div>测量<b>DISK / CTX / MEM</b></div>
+      <div>内存实测<b>serve · 10 MB</b></div>
+      <div>制图日期<b>2026-12-15 · SHEET 05</b></div>
+    </div>
+  </div>
+  <div class="src">蓝图底纹 + 十字角标 + 尺寸标注线（带箭头与测量值）+ 右下标题栏——「实测」两个字用制图语言说，主题与形式完全咬合。</div>
+
+  <!-- D6 -->
+  <div class="dir-head"><span class="no">D6</span><span class="nm">铅字印刷 · 活字实测</span><span class="why">墨黑纸米 + 铅字块，中文印刷美学</span></div>
+  <div class="d6">
+    <div class="vside">铅字实测 · 每字有据</div>
+    <div class="tt">实测铅印</div>
+    <div class="types">
+      <div class="type"><div class="lab">上下文 · 压缩后</div><div class="num">516<small> tok</small></div><div class="sub">前值 47,826 · -98.9%</div></div>
+      <div class="type"><div class="lab">磁盘 · 单二进制</div><div class="num">12.1<small> MB</small></div><div class="sub">Rust · 零运行时</div></div>
+      <div class="type red"><div class="lab">磁盘 · OpenAI Codex CLI</div><div class="num">469.3<small> MB</small></div><div class="sub">npm win32-x64 解包</div></div>
+      <div class="type"><div class="lab">内存 · serve 实测</div><div class="num">10<small> MB</small></div><div class="sub">本机 WorkingSet</div></div>
+    </div>
+    <div class="foot">来源：本机实测 + npm registry 公开数据 · Codex 运行内存未实测，不铸此字。</div>
+  </div>
+  <div class="wrap src">每项数据铸成一块铅字（3px 边框活字块 + 宋体大数字），红字标红项，竖排侧注——中文印刷美学，记忆点极强。</div>
+
+  <!-- D7 -->
+  <div class="dir-head"><span class="no">D7</span><span class="nm">极地远征 · 等高线</span><span class="why">北极大品牌方向——冰蓝等高线 + 远征记录</span></div>
+  <div class="d7">
+    <div class="topo"><div></div><div></div><div></div><div></div></div>
+    <div class="star" style="top:14px;left:18%"></div><div class="star" style="top:26px;right:30%"></div><div class="star" style="top:60px;left:60%"></div>
+    <div class="in">
+      <div class="kk">EXPEDITION LOG · 远征记录 · 所有数字实测</div>
+      <div class="exp">
+        <div class="xcard">
+          <div class="t">CTX · 上下文压缩</div>
+          <div class="big">47,826 <em>→</em> 516 <em>tok</em></div>
+          <div class="d">-98.9% · 自动压缩，保留关键结论，全程 SSE 可见。</div>
+        </div>
+        <div class="xcard">
+          <div class="t">DISK · 单二进制 vs Codex CLI</div>
+          <div class="big">12.1 <em>MB vs</em> 469.3 <em>MB</em></div>
+          <div class="d">零运行时直跑；codex 为 npm 解包体积（registry）。</div>
+        </div>
+      </div>
+      <div class="stamp">NANUK EXPEDITION</div>
+    </div>
+  </div>
+  <div class="wrap src">冰蓝等高线 + 星点 + 远征印章——名字（Nanuk=北极熊）与品牌叙事进入效率区，官网开始讲品牌。</div>
+
+  <!-- D8 -->
+  <div class="dir-head"><span class="no">D8</span><span class="nm">观测仪表盘</span><span class="why">Grafana 式面板 + LIVE 状态徽章，监控产品气质</span></div>
+  <div class="d8">
+    <div class="pane">
+      <div class="phead"><span class="pt">ctx · compression</span><span class="st">LIVE</span></div>
+      <div class="pbody">
+        <div class="pnum">-98.9<small>%</small></div>
+        <div class="pd">47,826 → 516 tok · real LLM session</div>
+        <div class="spark"><svg width="100%" height="30" viewBox="0 0 200 30" preserveAspectRatio="none"><polyline points="0,6 40,8 80,20 120,26 160,28 200,29" fill="none" stroke="#4ade80" stroke-width="1.5"/></svg></div>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="phead"><span class="pt">disk · nanuk vs codex</span><span class="st">LIVE</span></div>
+      <div class="pbody">
+        <div class="pnum">12.1<small> MB</small></div>
+        <div class="pd">single binary · zero runtime</div>
+        <div class="rowbar"><div class="l"><span>nanuk</span><span class="w">12.1 MB</span></div><div class="rb"><i class="us" style="--w:2.6%"></i></div></div>
+        <div class="rowbar"><div class="l"><span>codex cli</span><span>469.3 MB</span></div><div class="rb"><i class="them" style="--w:100%"></i></div></div>
+        <div class="rowbar"><div class="l"><span>serve rss</span><span class="w">10 MB</span></div><div class="rb"><i class="us" style="--w:10%"></i></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="wrap src">面板头 + LIVE 徽章 + sparkline 折线——把效率区做成一张「监控大屏」截图，与产品用量账本功能互文。</div>
+
+  <div class="pick">拍一个编号（D5–D8，或与 D1–D4 混搭如「D1 玻璃面板 + D5 尺寸标注」）→ 效率区整块按该语言落进正式稿。</div>
+</div>
+
+</body>
+</html>

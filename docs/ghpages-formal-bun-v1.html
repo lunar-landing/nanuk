@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nanuk · 把编码交给智能体</title>
+<meta name="description" content="nanuk 是本地优先的 AI 编码智能体：21MB 单二进制，serve/TUI/CLI/桌面四种形态共用一个内核，数据不出本机。Apache-2.0 开源。">
+<style>
+:root{
+  --bg:#0a0a0b; --panel:#121316; --panel2:#16171b; --fg:#f2f3f5; --muted:#8b95a6;
+  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
+  --lime:#4ade80; --lime-dim:rgba(74,222,128,.14); --on-lime:#052b17;
+  --amber:#f5c04a;
+  --radius:14px;
+  --sans:"PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,"JetBrains Mono",monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.8;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+::selection{background:rgba(74,222,128,.22)}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px;border-radius:6px}
+code{font-family:var(--mono);font-size:.9em;background:rgba(255,255,255,.06);border-radius:5px;padding:1px 6px}
+.wrap{max-width:1060px;margin:0 auto;padding-inline:24px}
+
+/* 公告 */
+.announce{font-size:13px;padding:8px 24px;text-align:center;color:var(--muted);background:var(--lime-dim);border-bottom:1px solid rgba(74,222,128,.18)}
+.announce a{color:var(--lime);font-weight:600}
+.announce .v{font-family:var(--mono);font-size:12px}
+
+/* 顶栏 */
+header.site{position:sticky;top:0;z-index:50;background:rgba(10,10,11,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:20px;height:60px;font-family:var(--mono)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15.5px}
+.brand img{width:26px;height:26px;border-radius:7px}
+.nav-links{display:flex;gap:2px;margin-inline:auto;list-style:none;padding:0}
+.nav-links a{display:block;padding:6px 12px;border-radius:8px;color:var(--muted);font-size:12.5px}
+.nav-links a:hover{color:var(--fg);background:rgba(255,255,255,.05)}
+.nav-cta{display:flex;align-items:center;gap:8px}
+.nav-cta .gh{font-size:12.5px;color:var(--muted);border:1px solid var(--line);border-radius:9px;padding:7px 13px}
+.nav-cta .gh:hover{color:var(--fg);border-color:var(--line-strong)}
+.nav-cta .dl{font-size:12.5px;color:var(--on-lime);background:var(--lime);border-radius:9px;padding:7px 14px;font-weight:700}
+.menu-btn{display:none;background:none;border:1px solid var(--line-strong);color:var(--fg);border-radius:9px;width:36px;height:36px;font-size:14px}
+.mobile-menu{display:none}
+
+/* hero：命令先行 */
+.hero{padding:88px 0 20px;text-align:center}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--lime);margin:0 0 16px}
+.hero h1{font-size:clamp(36px,5.6vw,58px);line-height:1.18;font-weight:800;letter-spacing:-.028em;margin:0 auto 18px;max-width:760px}
+.hero .sub{color:var(--muted);font-size:16.5px;max-width:600px;margin:0 auto 32px}
+.hero .sub strong{color:var(--fg);font-weight:600}
+
+.install{max-width:720px;margin:0 auto;text-align:left;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--panel);overflow:hidden}
+.install .tabs{display:flex;border-bottom:1px solid var(--line)}
+.install .tab{padding:11px 20px;font-family:var(--mono);font-size:12.5px;color:var(--muted);background:none;border:none;border-right:1px solid var(--line)}
+.install .tab.on{color:var(--lime);background:var(--lime-dim)}
+.install .panel{display:none;padding:18px 20px;align-items:center;gap:14px}
+.install .panel.on{display:flex}
+.install .cmd{flex:1;font-family:var(--mono);font-size:14px;color:var(--fg);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.install .cmd::-webkit-scrollbar{display:none}
+.install .cmd .p{color:var(--lime)}
+.install .cmd .c{color:var(--muted)}
+.install .copy{flex:none;font-family:var(--mono);font-size:11px;color:var(--lime);border:1px solid rgba(74,222,128,.4);border-radius:7px;padding:5px 12px;background:none;transition:all .15s ease}
+.install .copy:hover{background:rgba(74,222,128,.1)}
+.install .copy.done{color:var(--muted);border-color:rgba(255,255,255,.2)}
+.install .dl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.install .dl .b{display:inline-flex;gap:8px;border-radius:10px;padding:10px 18px;font-size:13.5px;font-weight:700;background:var(--lime);color:var(--on-lime);font-family:var(--mono)}
+.install .dl .note{font-size:11.5px;color:var(--muted)}
+.trust{margin-top:22px;display:flex;justify-content:center;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;font-family:var(--mono)}
+.trust .ok{color:var(--lime);margin-right:5px}
+
+/* 实测对比 */
+.bench{padding:64px 0 8px}
+.sec-k{font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--lime);margin:0 0 8px}
+.sec-k::before{content:"## ";color:var(--muted)}
+h2{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0 0 8px}
+.lead{color:var(--muted);font-size:14.5px;max-width:600px;margin:0}
+.bench-box{margin-top:26px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:26px 28px}
+.bench-title{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.bench-row{margin-top:20px}
+.bench-row .lab{display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px}
+.bench-row .lab .who{color:var(--fg);font-weight:600}
+.bench-row .lab .val{font-family:var(--mono);color:var(--muted)}
+.bench-row .lab .val.win{color:var(--lime);font-weight:700}
+.bar{height:30px;border-radius:8px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;border-radius:7px;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.bar i.us{background:linear-gradient(90deg,#166534,var(--lime))}
+.bar i.them{background:#3a3f47}
+.bench-note{margin-top:18px;font-size:12px;color:var(--muted);font-family:var(--mono)}
+.bench-note .tag{display:inline-block;border:1px solid var(--line-strong);border-radius:6px;padding:1px 8px;margin-right:6px}
+
+/* 一核四形态 tab（bun: Six Tools, One Binary） */
+.kernels{padding:64px 0 8px}
+.kern-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:24px}
+.kern-tab{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:13px 14px;text-align:left;cursor:pointer;transition:all .15s ease}
+.kern-tab .k{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.kern-tab b{display:block;font-size:13.5px;color:var(--fg);margin-top:2px}
+.kern-tab.on{border-color:var(--lime);background:var(--lime-dim)}
+.kern-tab.on .k{color:var(--lime)}
+.kern-panel{display:none;margin-top:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:26px 28px}
+.kern-panel.on{display:grid;grid-template-columns:1.1fr .9fr;gap:28px}
+.kern-panel h3{font-size:18px;margin:0 0 8px}
+.kern-panel .desc{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.kern-panel .cmdline{font-family:var(--mono);font-size:13px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin-bottom:14px}
+.kern-panel .cmdline .p{color:var(--lime)}
+.kern-panel ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.kern-panel ul li{font-size:13px;color:var(--muted)}
+.kern-panel ul li::before{content:"✓ ";color:var(--lime);font-family:var(--mono)}
+.kern-side{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:18px 20px;align-self:start}
+.kern-side .t{font-family:var(--mono);font-size:11px;color:var(--lime);letter-spacing:.14em;margin-bottom:10px}
+.kern-side p{font-size:12.5px;color:var(--muted);margin:0}
+
+/* 能力 */
+.caps{padding:64px 0 8px}
+.cap-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}
+.cap{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:20px 22px}
+.cap .c{font-family:var(--mono);font-size:12px;color:var(--lime)}
+.cap b{display:block;font-size:14.5px;color:var(--fg);margin:6px 0 5px}
+.cap span{font-size:12.5px;color:var(--muted);line-height:1.7}
+
+/* 评价 */
+.voices{padding:64px 0 8px}
+.voice-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}
+.voice{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:20px 22px}
+.voice p{margin:0;font-size:13.5px;line-height:1.8;color:var(--fg)}
+.voice .w{margin-top:14px;font-size:12px;color:var(--muted);font-family:var(--mono)}
+
+/* CTA 带 */
+.final{margin-top:72px;border-block:1px solid var(--line);background:var(--panel);padding:56px 24px;text-align:center}
+.final h2{font-size:30px}
+.final p{color:var(--muted);font-size:14.5px;max-width:520px;margin:0 auto 24px}
+.final .ctas{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.final .b1{display:inline-flex;border-radius:12px;padding:13px 26px;font-size:14.5px;font-weight:700;background:var(--lime);color:var(--on-lime);font-family:var(--mono)}
+.final .b2{display:inline-flex;border-radius:12px;padding:13px 26px;font-size:14.5px;font-weight:600;border:1px solid var(--line-strong);color:var(--fg);font-family:var(--mono)}
+
+footer.site{padding:26px 0 40px}
+.foot{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-family:var(--mono)}
+.foot .gh{display:flex;gap:16px;flex-wrap:wrap}
+.foot a:hover{color:var(--fg)}
+
+.proof{position:fixed;left:14px;bottom:14px;z-index:60;font-family:var(--mono);font-size:10.5px;color:var(--muted);background:rgba(18,19,22,.92);border:1px solid var(--line-strong);border-radius:8px;padding:5px 11px;backdrop-filter:blur(6px)}
+
+.reveal{opacity:0;transform:translateY(8px);transition:opacity .24s ease,transform .24s ease}
+.reveal.in{opacity:1;transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none}
+  .bar i{width:var(--w)!important}
+}
+@media (max-width:860px){
+  .nav-links,.nav-cta .dl{display:none}
+  .menu-btn{display:grid;place-items:center;margin-left:auto}
+  .mobile-menu{display:none;position:fixed;z-index:49;left:12px;right:12px;top:64px;background:var(--panel);border:1px solid var(--line-strong);border-radius:12px;padding:8px}
+  .mobile-menu.show{display:block}
+  .mobile-menu a{display:block;padding:10px 13px;border-radius:8px;color:var(--fg);font-size:13px}
+  .mobile-menu a:hover{background:rgba(255,255,255,.05)}
+}
+@media (max-width:680px){
+  .hero{padding-top:66px}
+  .kern-tabs{grid-template-columns:repeat(2,1fr)}
+  .kern-panel.on{grid-template-columns:1fr}
+  .cap-grid,.voice-grid{grid-template-columns:1fr}
+  .install .panel{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+
+<div class="announce">🎉 <span class="v">v0.3.0</span> 发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">发行说明 →</a></div>
+
+<header class="site" id="top">
+  <div class="wrap nav">
+    <a class="brand" href="#top"><img src="../website/assets/nanuk-logo.png" alt="nanuk">nanuk</a>
+    <ul class="nav-links">
+      <li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/usage-guide.html" target="_blank" rel="noopener">docs</a></li>
+      <li><a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">changelog</a></li>
+      <li><a href="#bench">bench</a></li>
+      <li><a href="#faq">faq</a></li>
+    </ul>
+    <div class="nav-cta">
+      <a class="gh" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">github ↗</a>
+      <a class="dl" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">download</a>
+      <button class="menu-btn" id="menuBtn">☰</button>
+    </div>
+  </div>
+</header>
+<nav class="mobile-menu" id="mobileMenu">
+  <a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/usage-guide.html" target="_blank" rel="noopener">docs</a>
+  <a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">changelog</a>
+  <a href="#bench">bench</a><a href="#faq">faq</a>
+  <a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener" style="color:var(--lime);font-weight:600">download →</a>
+</nav>
+
+<!-- ===== hero：命令先行 ===== -->
+<section class="hero" aria-label="首屏">
+  <div class="wrap">
+    <p class="kicker reveal">LOCAL-FIRST CODING AGENT · APACHE-2.0</p>
+    <h1 class="reveal">把编码交给智能体，<br>把专注留给自己。</h1>
+    <p class="sub reveal">nanuk 是<strong>本地优先</strong>的 AI 编码智能体：读代码、跑命令、接 MCP 与技能，<strong>全程在你自己的机器上</strong>，数据不出本机。</p>
+    <div class="install reveal" role="group" aria-label="获取方式">
+      <div class="tabs">
+        <button class="tab on" data-t="pkg">Windows 安装包</button>
+        <button class="tab" data-t="src">源码构建</button>
+      </div>
+      <div class="panel on" data-p="pkg">
+        <div class="dl">
+          <a class="b" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">↓ Nanuk_0.3.0_x64-setup.exe</a>
+          <span class="note">11.6MB · ed25519 签名 · 零运行时 · 内置更新检查</span>
+        </div>
+      </div>
+      <div class="panel" data-p="src">
+        <span class="cmd"><span class="p">$</span> git clone https://github.com/lunar-landing/nanuk.git <span class="c">&&</span> cd nanuk <span class="c">&&</span> cargo build --release</span>
+        <button class="copy" data-copy="git clone https://github.com/lunar-landing/nanuk.git && cd nanuk && cargo build --release">COPY</button>
+      </div>
+    </div>
+    <div class="trust reveal">
+      <span><span class="ok">✓</span>21MB 单二进制</span>
+      <span><span class="ok">✓</span>4 形态一核</span>
+      <span><span class="ok">✓</span>11 厂商预设</span>
+      <span><span class="ok">✓</span>数据 ~/.nanuk</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 实测对比 ===== -->
+<section class="bench" id="bench">
+  <div class="wrap">
+    <p class="sec-k reveal">bench · 不是参数表，是实测</p>
+    <h2 class="reveal">同一件事，两种重量</h2>
+    <p class="lead reveal">与 Java 版（qualia-code，同源前代）同机对比。</p>
+    <div class="bench-box reveal" id="benchBox">
+      <div class="bench-title"><span>分发体积（本机实测）</span><span>越小越好 ↓</span></div>
+      <div class="bench-row">
+        <div class="lab"><span class="who">nanuk · Rust 单二进制</span><span class="val win">21 MB</span></div>
+        <div class="bar"><i class="us" style="--w:34%"></i></div>
+      </div>
+      <div class="bench-row">
+        <div class="lab"><span class="who">qualia-code · Java (jar)</span><span class="val">62.5 MB</span></div>
+        <div class="bar"><i class="them" style="--w:100%"></i></div>
+      </div>
+      <div class="bench-note"><span class="tag">实测</span>Windows x64 release 产物体积；另有运行时差异：nanuk 零依赖直跑，Java 版需 JDK 17（运行内存 JVM 150–300MB 为推断值）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 一核四形态 ===== -->
+<section class="kernels" id="forms">
+  <div class="wrap">
+    <p class="sec-k reveal">one kernel · four forms</p>
+    <h2 class="reveal">一个内核，四种形态</h2>
+    <p class="lead reveal">同一份会话与配置，随场景切换。</p>
+    <div class="kern-tabs reveal">
+      <button class="kern-tab on" data-k="desktop"><span class="k">desktop</span><b>桌面壳</b></button>
+      <button class="kern-tab" data-k="serve"><span class="k">serve</span><b>常驻服务</b></button>
+      <button class="kern-tab" data-k="tui"><span class="k">tui</span><b>终端 UI</b></button>
+      <button class="kern-tab" data-k="cli"><span class="k">cli</span><b>管道 CLI</b></button>
+    </div>
+    <div class="kern-panel on reveal" data-p="desktop">
+      <div>
+        <h3>桌面壳</h3>
+        <p class="desc">日常图形界面。离线可用——前端资源全部本地打包，无 CDN 依赖。</p>
+        <div class="cmdline"><span class="p">❯</span> Nanuk.exe（签名安装包，双击即用）</div>
+        <ul>
+          <li>会话列表 · 文件签预览 · 面板浏览器</li>
+          <li>桌面伙伴实时汇报任务进度</li>
+          <li>内置更新检查，一键升级</li>
+        </ul>
+      </div>
+      <div class="kern-side">
+        <div class="t">REPLACES · 替代</div>
+        <p>云端工作区网页 + 桌面通知器 + 更新器——三件事一个安装包。</p>
+      </div>
+    </div>
+    <div class="kern-panel" data-p="serve">
+      <div>
+        <h3>serve 常驻服务</h3>
+        <p class="desc">REST/SSE 服务常驻本机，浏览器即前端；定时任务调度随服务常驻。</p>
+        <div class="cmdline"><span class="p">❯</span> nanuk serve --port 9090</div>
+        <ul>
+          <li>默认仅绑定 127.0.0.1，--lan 显式开放局域网</li>
+          <li>60 REST 端点 + SSE 双通道</li>
+          <li>TUI / CLI 自动拉起它，无需手动管理</li>
+        </ul>
+      </div>
+      <div class="kern-side">
+        <div class="t">REPLACES · 替代</div>
+        <p>把「会话在某个云厂商手里」换回「会话在 localhost 上」。</p>
+      </div>
+    </div>
+    <div class="kern-panel" data-p="tui">
+      <div>
+        <h3>TUI 终端</h3>
+        <p class="desc">SSH 进服务器也能用的完整交互，纯键盘操作。</p>
+        <div class="cmdline"><span class="p">❯</span> nanuk --tui</div>
+        <ul>
+          <li>与桌面/serve 共用同一份会话历史</li>
+          <li>ASCII 欢迎框 + braille 转轮进度</li>
+          <li>reedline 历史（~/.nanuk/tui-history.txt）</li>
+        </ul>
+      </div>
+      <div class="kern-side">
+        <div class="t">REPLACES · 替代</div>
+        <p>在服务器上裸跑脚本再手动拼日志的日子。</p>
+      </div>
+    </div>
+    <div class="kern-panel" data-p="cli">
+      <div>
+        <h3>CLI 管道</h3>
+        <p class="desc">脚本化与可编程调用，标准输入输出。</p>
+        <div class="cmdline"><span class="p">❯</span> nanuk --cli</div>
+        <ul>
+          <li>交互 REPL，管道友好</li>
+          <li>nanuk init 非交互参数式配置</li>
+          <li>退出码语义稳定，可接 CI</li>
+        </ul>
+      </div>
+      <div class="kern-side">
+        <div class="t">REPLACES · 替代</div>
+        <p>复制粘贴 prompt 的手工活。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 能力 ===== -->
+<section class="caps" id="caps">
+  <div class="wrap">
+    <p class="sec-k reveal">capabilities</p>
+    <h2 class="reveal">能干什么</h2>
+    <div class="cap-grid">
+      <div class="cap reveal"><span class="c">agent</span><b>ReAct 循环</b><span>读写改搜跑抓，七件内置工具随任务编排，迭代上限可配。</span></div>
+      <div class="cap reveal"><span class="c">context</span><b>自动压缩</b><span>预算按模型推导，逼近上限自动减负，SSE 全程可见。</span></div>
+      <div class="cap reveal"><span class="c">mcp+skills</span><b>MCP 与技能市场</b><span>标准 MCP 挂载，技能市场一键安装，边界按需生长。</span></div>
+      <div class="cap reveal"><span class="c">memory+cron</span><b>记忆与定时</b><span>长期记忆随项目沉淀，cron 任务常驻执行并通知回执。</span></div>
+      <div class="cap reveal"><span class="c">usage</span><b>用量账本</b><span>token 按月归档 usage-YYYYMM.jsonl，历史自动回补。</span></div>
+      <div class="cap reveal"><span class="c">security</span><b>数据不出机器</b><span>全部在 ~/.nanuk；Key 经 DPAPI 静态加密；无遥测。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 评价 ===== -->
+<section class="voices">
+  <div class="wrap">
+    <p class="sec-k reveal">voices</p>
+    <h2 class="reveal">早期用户怎么说</h2>
+    <div class="voice-grid">
+      <div class="voice reveal"><p>「改完自己跑构建验证，diff 一目了然——像多了个不住在工位上的同事。」</p><div class="w">— 阿芩 · 独立开发者</div></div>
+      <div class="voice reveal"><p>「上下文压缩是真的顶，一整天长会话不断线。」</p><div class="w">— 老崔 · 后端工程师</div></div>
+      <div class="voice reveal"><p>「服务器 serve，公司桌面壳，家里 SSH TUI——会话全部跟着走。」</p><div class="w">— Kevin · 技术负责人</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FAQ ===== -->
+<section class="caps" id="faq">
+  <div class="wrap">
+    <p class="sec-k reveal">faq</p>
+    <h2 class="reveal">常见问题</h2>
+    <div class="cap-grid" style="grid-template-columns:1fr 1fr;margin-top:24px">
+      <div class="cap reveal"><span class="c">privacy</span><b>代码会被上传吗？</b><span>不会。全部数据在 ~/.nanuk，模型请求只发往你自己配置的端点。</span></div>
+      <div class="cap reveal"><span class="c">providers</span><b>支持哪些厂商？</b><span>11 家预设 + 任意 OpenAI 兼容端点，nanuk init 三步配置。</span></div>
+      <div class="cap reveal"><span class="c">install</span><b>怎么安装？</b><span>签名安装包 11.6MB 双击即用；或 git clone 后 cargo build --release。</span></div>
+      <div class="cap reveal"><span class="c">update</span><b>怎么升级？</b><span>应用内置更新检查，发新版后启动时提示，设置→关于一键升级。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== CTA ===== -->
+<div class="final">
+  <h2 class="reveal">准备好把编码交出去了吗？</h2>
+  <p class="reveal">下载 11.6MB 安装包，或 clone 仓库自己构建——两条路都通向同一个内核。</p>
+  <div class="ctas reveal">
+    <a class="b1" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">↓ download v0.3.0</a>
+    <a class="b2" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">github ↗</a>
+  </div>
+</div>
+
+<footer class="site">
+  <div class="wrap foot">
+    <span>© 2026 Nanuk Authors · Apache-2.0 · ~/.nanuk</span>
+    <span class="gh"><a href="https://gitee.com/lunarlanding/nanuk" target="_blank" rel="noopener">gitee</a><a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">github</a><a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/usage-guide.html" target="_blank" rel="noopener">docs</a><a href="https://github.com/lunar-landing/nanuk/issues" target="_blank" rel="noopener">issues</a></span>
+  </div>
+</footer>
+
+<div class="proof">bun.sh 结构复刻 · 正式设计 v1 · 拍板后落 website/ + GH Pages workflow</div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(s,c){return (c||document).querySelector(s)};
+  var $$=function(s,c){return Array.prototype.slice.call((c||document).querySelectorAll(s))};
+  var menuBtn=$("#menuBtn"),mobileMenu=$("#mobileMenu");
+  if(menuBtn){menuBtn.addEventListener("click",function(){mobileMenu.classList.toggle("show");menuBtn.textContent=mobileMenu.classList.contains("show")?"✕":"☰"});
+  mobileMenu.addEventListener("click",function(e){if(e.target.closest("a"))mobileMenu.classList.remove("show")})}
+
+  /* 安装 tabs */
+  $$(".install .tab").forEach(function(t){
+    t.addEventListener("click",function(){
+      $$(".install .tab").forEach(function(x){x.classList.toggle("on",x===t)});
+      $$(".install .panel").forEach(function(p){p.classList.toggle("on",p.getAttribute("data-p")===t.getAttribute("data-t"))});
+    });
+  });
+  $$(".install .copy").forEach(function(b){
+    b.addEventListener("click",function(){
+      var txt=b.getAttribute("data-copy");
+      (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(ok,function(){ok()});
+      function ok(){var old=b.textContent;b.textContent="COPIED ✓";b.classList.add("done");setTimeout(function(){b.textContent=old;b.classList.remove("done")},1400)}
+    });
+  });
+
+  /* 四形态 tabs */
+  $$(".kern-tab").forEach(function(t){
+    t.addEventListener("click",function(){
+      $$(".kern-tab").forEach(function(x){x.classList.toggle("on",x===t)});
+      $$(".kern-panel").forEach(function(p){p.classList.toggle("on",p.getAttribute("data-p")===t.getAttribute("data-k"))});
+    });
+  });
+
+  /* reveal + 条形图入场 */
+  if("IntersectionObserver" in window){
+    var ro=new IntersectionObserver(function(es){es.forEach(function(en){
+      if(en.isIntersecting){
+        en.target.classList.add("in");
+        $$(".bar i",en.target).forEach(function(i){i.style.width=i.getAttribute("style").match(/--w:(\d+%)/)[1]});
+        ro.unobserve(en.target);
+      }
+    })},{threshold:.2});
+    $$(".reveal").forEach(function(el){ro.observe(el)});
+  }else{$$(".reveal").forEach(function(el){el.classList.add("in")});$$(".bar i").forEach(function(i){i.style.width=i.getAttribute("style").match(/--w:(\d+%)/)[1]})}
+})();
+</script>
+</body>
+</html>
