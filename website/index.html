@@ -53,6 +53,10 @@ html.dark header.site.scrolled{box-shadow:0 6px 20px -8px rgba(0,0,0,.5)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
 .brand img{width:30px;height:30px;border-radius:8px}
 .brand .gd{color:var(--vp-c-brand)}
+.nav-links{display:flex;gap:4px;list-style:none;padding:0;margin:0}
+.nav-links a{display:block;padding:6px 12px;border-radius:8px;color:var(--vp-c-text-2);font-size:14px;font-weight:500}
+.nav-links a:hover{color:var(--vp-c-text-1)}
+.nav-links a.active{color:var(--vp-c-text-1);background:var(--vp-c-bg-soft)}
 .nav-right{display:flex;align-items:center;gap:10px;margin-left:auto}
 .icon-btn{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--vp-c-divider);border-radius:9px;background:none;color:var(--vp-c-text-2);font-size:14px}
 .icon-btn:hover{color:var(--vp-c-text-1);border-color:var(--vp-c-border)}
@@ -276,8 +280,8 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
 <header class="site" id="top">
   <div class="wrap nav">
     <a class="brand" href="#top"><img src="assets/nanuk-logo.png" alt="Nanuk logo"><span class="gd">Nanuk</span></a>
+    <ul class="nav-links"><li><a class="active" href="index.html">首页</a></li><li><a href="docs/index.html">文档</a></li></ul>
     <div class="nav-right">
-      <a class="gh-btn" href="docs/index.html">文档</a>
       <a class="gh-btn" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">★ GitHub</a>
       <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
       <a class="nav-cta-primary" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">获取安装包</a>

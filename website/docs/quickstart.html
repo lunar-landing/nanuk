@@ -12,18 +12,31 @@
 
 <header class="site">
   <div class="wrap-wide nav">
-    <a class="brand" href="../index.html"><img src="../assets/nanuk-logo.png" alt="Nanuk logo">Nanuk<span class="gd"> 文档</span></a>
-    <ul class="nav-links"><li><a href="index.html">文档中心</a></li><li><a href="../index.html">首页</a></li></ul>
+    <a class="brand" href="../index.html"><img src="../assets/nanuk-logo.png" alt="Nanuk logo">Nanuk</a>
+    <ul class="nav-links"><li><a href="../index.html" class="active">首页</a></li><li><a href="index.html">文档</a></li></ul>
     <div class="nav-right">
+      <a class="gh-btn" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">★ GitHub</a>
       <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
-      <a class="gh-btn" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">下载</a>
+      <a class="gh-btn" style="background:var(--brand);color:#fff;border-color:var(--brand)" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">获取安装包</a>
       <button class="menu-btn icon-btn" id="menuBtn">☰</button>
     </div>
   </div>
 </header>
 <nav class="mobile-menu" id="mobileMenu"><a href="index.html">文档中心</a><a href="../index.html">首页</a></nav>
 
-<section class="wrap">
+<div class="wrap-wide doc-layout">
+  <aside class="dside">
+    <div class="grp">文档 · DOCS</div>
+    <a href="index.html">文档中心</a>
+    <a href="quickstart.html" class="active">01 · 快速开始</a>
+    <a href="forms.html">02 · 四种形态</a>
+    <a href="models.html">03 · 模型接入</a>
+    <a href="mcp-skills.html">04 · MCP 与技能市场</a>
+    <a href="memory-cron.html">05 · 记忆与定时任务</a>
+    <a href="usage-security.html">06 · 用量账本与数据安全</a>
+  </aside>
+  <main class="dmain">
+  <section>
   <p class="crumb"><a href="index.html">文档中心</a><span class="sep">/</span>快速开始</p>
   <h1 class="doc-title">快速开始</h1>
   <p class="doc-lead">两条路拿到 Nanuk：签名安装包双击即用，或从源码构建单二进制。配好模型，一分钟开干。</p>
@@ -59,6 +72,8 @@
     <a class="next" href="forms.html"><span class="dir">下一篇 →</span>四种形态</a>
   </div>
 </section>
+  </main>
+</div>
 
 <footer class="doc-foot wrap-wide">
   <span>© 2026 Nanuk Authors · Apache-2.0</span>
