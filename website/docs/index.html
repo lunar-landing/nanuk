@@ -19,6 +19,12 @@ html.dark .doc-card{background:linear-gradient(180deg,#141821,#101419);border-co
 .doc-card .no{font-family:var(--mono);font-size:12px;font-weight:700;background:linear-gradient(90deg,var(--accentA),var(--accentB));-webkit-background-clip:text;background-clip:text;color:transparent}
 .doc-card b{font-size:16.5px;color:var(--text-1)}
 .doc-card p{margin:0;font-size:13.5px;color:var(--text-2);flex:1}
+.grp-block{margin-bottom:28px}
+.grp-block h2{font-size:15px;font-weight:700;color:var(--text-1);margin:0 0 12px;font-family:var(--mono);letter-spacing:.06em}
+.grp-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.doc-card b{font-size:15px;color:var(--text-1)}
+.doc-card span{font-size:12.5px;color:var(--text-2);line-height:1.7}
+.same-note{text-align:center;margin-top:20px;font-family:var(--mono);font-size:12px;color:var(--text-3)}
 .doc-card .meta{font-family:var(--mono);font-size:11px;color:var(--text-3)}
 @media(max-width:800px){.doc-list{grid-template-columns:1fr}}
 </style>
@@ -51,56 +57,46 @@ html.dark .doc-card{background:linear-gradient(180deg,#141821,#101419);border-co
 </section>
 
 <div class="wrap-wide doc-layout">
-  <aside class="dside">
+    <aside class="dside">
     <div class="grp">文档 · DOCS</div>
-    <a class="active" href="index.html">文档中心</a>
-    <a href="quickstart.html">01 · 快速开始</a>
-    <a href="forms.html">02 · 四种形态</a>
-    <a href="models.html">03 · 模型接入</a>
-    <a href="mcp-skills.html">04 · MCP 与技能市场</a>
-    <a href="memory-cron.html">05 · 记忆与定时任务</a>
-    <a href="usage-security.html">06 · 用量账本与数据安全</a>
-    <a href="changelog.html">更新日志 · 基于 Java 版的全部优化</a>
+    <a href="index.html">文档中心</a>
+    <div class="grp">入门 · START</div>
+    <a href="quickstart.html">快速开始</a>
+    <a href="forms.html">四种形态</a>
+    <div class="grp">接入 · CONNECT</div>
+    <a href="models.html">模型接入</a>
+    <a href="mcp-skills.html">扩展能力</a>
+    <div class="grp">进阶 · ADVANCED</div>
+    <a href="memory-cron.html">记忆定时</a>
+    <a href="usage-security.html">用量安全</a>
+    <div class="grp">更新 · CHANGELOG</div>
+    <a href="changelog.html">更新日志</a>
   </aside>
+
   <main class="dmain">
-  <div class="doc-list">
-    <a class="doc-card" href="quickstart.html">
-      <span class="no">01 · QUICKSTART</span>
-      <b>快速开始</b>
-      <p>下载安装包或源码构建，nanuk init 三步完成配置，跑通第一个任务。</p>
-      <span class="meta">约 3 分钟 · 入门必读</span>
-    </a>
-    <a class="doc-card" href="forms.html">
-      <span class="no">02 · FORMS</span>
-      <b>四种形态</b>
-      <p>serve 常驻、浏览器 Web、SSH 友好的 TUI、管道友好的 CLI——同一内核随场景切换。</p>
-      <span class="meta">约 4 分钟</span>
-    </a>
-    <a class="doc-card" href="models.html">
-      <span class="no">03 · MODELS</span>
-      <b>模型接入</b>
-      <p>11 家厂商预设 + 任意 OpenAI 兼容端点；向导三步：选厂商、填 Key、定模型。</p>
-      <span class="meta">约 4 分钟</span>
-    </a>
-    <a class="doc-card" href="mcp-skills.html">
-      <span class="no">04 · MCP &amp; SKILLS</span>
-      <b>MCP 与技能市场</b>
-      <p>挂载标准 MCP 服务扩展工具边界，技能市场一键安装社区能力。</p>
-      <span class="meta">约 5 分钟</span>
-    </a>
-    <a class="doc-card" href="memory-cron.html">
-      <span class="no">05 · MEMORY &amp; CRON</span>
-      <b>记忆与定时任务</b>
-      <p>跨会话长期记忆随项目沉淀；cron 式定时任务常驻执行并桌面通知回执。</p>
-      <span class="meta">约 4 分钟</span>
-    </a>
-    <a class="doc-card" href="usage-security.html">
-      <span class="no">06 · USAGE &amp; SECURITY</span>
-      <b>用量账本与数据安全</b>
-      <p>token 按月归档、上下文自动压缩省 98.9%；数据不出 ~/.nanuk，Key 加密不落盘。</p>
-      <span class="meta">约 5 分钟</span>
-    </a>
-  </div>
+      <div class="grp-block">
+      <h2>入门 · START</h2>
+      <div class="grp-cards">
+      <a class="doc-card" href="quickstart.html"><span class="no">01</span><b>快速开始</b><span>下载安装包或源码构建，nanuk init 三步完成配置，跑通第一个任务。</span></a>
+      <a class="doc-card" href="forms.html"><span class="no">02</span><b>四种形态</b><span>桌面壳 / serve / TUI / CLI——同一内核随场景切换。</span></a>
+      </div>
+    </div>
+    <div class="grp-block">
+      <h2>接入 · CONNECT</h2>
+      <div class="grp-cards">
+      <a class="doc-card" href="models.html"><span class="no">03</span><b>模型接入</b><span>11 家厂商预设 + OpenAI 兼容端点。</span></a>
+      <a class="doc-card" href="mcp-skills.html"><span class="no">04</span><b>扩展能力</b><span>MCP 挂载 + 技能市场一键安装。</span></a>
+      </div>
+    </div>
+    <div class="grp-block">
+      <h2>进阶 · ADVANCED</h2>
+      <div class="grp-cards">
+      <a class="doc-card" href="memory-cron.html"><span class="no">05</span><b>记忆定时</b><span>长期记忆随项目沉淀，cron 任务常驻执行并通知回执。</span></a>
+      <a class="doc-card" href="usage-security.html"><span class="no">06</span><b>用量安全</b><span>token 按月归档可回溯；数据不出 ~/.nanuk。</span></a>
+      </div>
+    </div>
+    <p class="same-note">版本演进与发布记录见左侧「更新日志」时间线。</p>
+  </main>
 </div>
 
 <footer class="doc-foot wrap-wide">

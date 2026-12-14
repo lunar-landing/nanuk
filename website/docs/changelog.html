@@ -3,35 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>更新日志 · 基于 Java 版的全部优化 · Nanuk 文档</title>
-<meta name="description" content="Nanuk v0.1.0 相对 Java 版（qualia-code 0.3.0）的全部优化：体量、安全、上下文经济、可靠性、桌面体验、能力面、工程基建。">
+<title>更新日志 · Nanuk 文档</title>
+<meta name="description" content="nanuk 更新时间线：每一次发布、每一批能力，全部实测可溯。">
 <link rel="icon" type="image/png" href="../assets/nanuk-logo.png">
 <link rel="stylesheet" href="style.css">
 <style>
-.ver-hero{padding:6px 0 4px}
-.ver-hero .vs{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 18px;font-family:var(--mono);font-size:13px}
-.ver-hero .vs .old{color:var(--text-3)}
-.ver-hero .vs .arr{color:var(--brand)}
-.ver-hero .vs .new{color:var(--brand);font-weight:700;font-size:16px}
-.bench{border:1px solid var(--divider);border-radius:12px;overflow:hidden;margin:16px 0 6px}
-.bench .brow{display:grid;grid-template-columns:170px 1fr 120px;gap:14px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--divider);font-size:13px}
-.bench .brow:last-child{border-bottom:none}
-.bench .who{color:var(--text-2)}
-.bench .who b{color:var(--text-1)}
-.bench .bar{height:16px;border-radius:6px;background:var(--bg-soft);overflow:hidden;border:1px solid var(--divider)}
-.bench .bar i{display:block;height:100%;border-radius:5px}
-.bench .bar i.us{background:linear-gradient(90deg,#166534,var(--accentA))}
-.bench .bar i.them{background:var(--text-3)}
-.bench .val{font-family:var(--mono);text-align:right}
-.bench .val.win{color:var(--brand);font-weight:700}
-.tag{display:inline-block;font-family:var(--mono);font-size:10px;border-radius:5px;padding:1px 8px;margin-right:8px;vertical-align:2px}
-.tag.measured{color:var(--brand);border:1px solid var(--brand);background:var(--brand-soft)}
-.tag.new{color:var(--text-1);border:1px solid var(--divider);background:var(--bg-soft)}
-.tag.refactor{color:var(--text-2);border:1px solid var(--divider);background:var(--bg-soft)}
-.todo li{margin:8px 0}
+.tl-wrap{margin-top:10px;border:1px solid var(--divider);border-radius:14px;background:var(--bg);padding:28px 30px}
+.tl{position:relative;padding-left:30px}
+.tl::before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:2px;background:linear-gradient(180deg,var(--accentA),rgba(74,222,128,.15))}
+.tl-node{position:relative;padding-bottom:30px}
+.tl-node:last-child{padding-bottom:6px}
+.tl-node::before{content:"";position:absolute;left:-29px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--accentA);box-shadow:0 0 14px rgba(74,222,128,.6)}
+.tl-node.minor::before{background:var(--bg);border:2px solid var(--accentA);box-shadow:none;width:10px;height:10px}
+.tl-node .dt{font-family:var(--mono);font-size:11.5px;color:var(--brand);letter-spacing:.1em}
+.tl-node .vt{display:inline-block;font-family:var(--mono);font-size:10.5px;color:var(--text-1);background:var(--bg-soft);border:1px solid var(--divider);border-radius:5px;padding:1px 8px;margin-left:10px}
+.tl-node .tt{font-size:16px;font-weight:700;color:var(--text-1);margin:5px 0 8px}
+.tl-node ul{list-style:none;margin:0;padding:0}
+.tl-node li{font-size:13px;color:var(--text-2);padding:3px 0}
+.tl-node li::before{content:"·";color:var(--brand);margin-right:9px;font-weight:700}
 </style>
 </head>
 <body>
+
+<div class="announce">🎉 <span class="v">v0.1.0</span> 已发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
 
 <header class="site">
   <div class="wrap-wide nav">
@@ -47,117 +41,84 @@
 </header>
 <nav class="mobile-menu" id="mobileMenu"><a href="index.html">文档中心</a><a href="../index.html">首页</a></nav>
 
-<section class="wrap">
-  <p class="crumb"><a href="index.html">文档中心</a><span class="sep">/</span>更新日志</p>
-  <span class="pill">CHANGELOG · v0.1.0</span>
-  <h1 class="doc-title">更新日志 · 基于 Java 版的全部优化</h1>
-  <p class="doc-lead">Nanuk 是 Java 版（qualia-code 0.3.0）的 Rust 重写：<strong>引擎行为 1:1 打平，整车全面领先</strong>。本页收录重写之后全部功能新增与调整，每条标注数据来源。</p>
-  <div class="ver-hero">
-    <div class="vs"><span class="old">qualia-code 0.3.0 · Java</span><span class="arr">→</span><span class="new">nanuk v0.1.0 · Rust</span><span class="arr">→</span><span class="old" style="font-size:11px">GitHub 首个公开发布</span></div>
-  </div>
+<div class="wrap-wide doc-layout">
+  <aside class="dside">
+    <div class="grp">文档 · DOCS</div>
+    <a href="index.html">文档中心</a>
+    <div class="grp">入门 · START</div>
+    <a href="quickstart.html">快速开始</a>
+    <a href="forms.html">四种形态</a>
+    <div class="grp">接入 · CONNECT</div>
+    <a href="models.html">模型接入</a>
+    <a href="mcp-skills.html">扩展能力</a>
+    <div class="grp">进阶 · ADVANCED</div>
+    <a href="memory-cron.html">记忆定时</a>
+    <a href="usage-security.html">用量安全</a>
+    <div class="grp">更新 · CHANGELOG</div>
+    <a href="changelog.html" class="active">更新日志</a>
+  </aside>
 
-  <h2 class="doc-h2">一 · 体量与运行时<span class="tag measured" style="float:right">实测</span></h2>
-  <div class="bench">
-    <div class="brow"><span class="who"><b>桌面安装包</b>（无需 JDK 17）</span><span class="bar"><i class="us" style="width:18.5%"></i></span><span class="val win">11.6 MB</span></div>
-    <div class="brow"><span class="who">Java 版 jar</span><span class="bar"><i class="them" style="width:100%"></i></span><span class="val">62.5 MB</span></div>
-    <div class="brow"><span class="who"><b>serve 常驻 · 运行内存</b></span><span class="bar"><i class="us" style="width:4%"></i></span><span class="val win">10 MB（实测）</span></div>
-    <div class="brow"><span class="who">Java 版 JVM（推断值）</span><span class="bar"><i class="them" style="width:60%"></i></span><span class="val">150–300 MB</span></div>
-  </div>
-  <p class="doc" style="color:var(--text-2);font-size:13px">单二进制 ≈12 MB，零运行时依赖——用户机器上不需要装 JDK 17。JVM 内存为推断值，已标注；其余均为本机实测。</p>
+  <main class="dmain">
+  <section>
+    <span class="pill">CHANGELOG · 更新日志</span>
+  <h1 class="doc-title">更新日志</h1>
+  <p class="doc-lead">每一次发布、每一批能力，都在这条时间线上——全部实测，无一编造。</p>
 
-  <h2 class="doc-h2">二 · 安全与隐私<span class="tag new" style="float:right">Java 版无此能力</span></h2>
-  <div class="doc">
-    <ul>
-      <li><strong>API Key 静态加密</strong>：Windows DPAPI 绑定当前用户，密文前缀 <code>dpapi:</code>，拷走配置文件也解不开——Java 版为明文入库。</li>
-      <li><strong>MCP headers 加密</strong>：外部服务的敏感头同样 DPAPI 加密存盘。</li>
-      <li><strong>serve 网络边界</strong>：默认仅绑定 <code>127.0.0.1</code>，局域网需显式 <code>--lan</code>——Java 版监听全部网卡。</li>
-      <li><strong>无遥测</strong>：任何使用数据不出机器。</li>
-    </ul>
+  <div class="tl-wrap">
+    <div class="tl">
+      <div class="tl-node">
+        <div class="dt">2026-12-15 <span class="vt">v0.1.0</span></div>
+        <div class="tt">GitHub 首个公开发布 · 全线版本 0.1.0</div>
+        <ul>
+          <li>三平台核心二进制：Windows zip · macOS arm64 · Linux musl 静态（零依赖直跑）</li>
+          <li>Windows 签名安装包 12.1MB（ed25519 更新校验 · 内置更新检查）</li>
+          <li>官网 + 文档中心上线，GitHub Pages push 自动部署</li>
+          <li>更新价签首次入库：minisign 签名 + GitHub 资产源</li>
+          <li>顺修：全局基准提示词旧名漏改（模型自报旧名的根因）</li>
+        </ul>
+      </div>
+      <div class="tl-node minor">
+        <div class="dt">2026-12-15 <span class="vt">能力</span></div>
+        <div class="tt">安全与数据批次</div>
+        <ul>
+          <li>API Key 与 MCP headers 经 DPAPI 静态加密，密钥不落盘</li>
+          <li>serve 默认仅绑本机回环，局域网显式 --lan 开放</li>
+          <li>用量账本历史回补 171 条 · 15 天，页面点亮 831.8 万 tokens</li>
+          <li>WAL 原生存史 · 会话与项目归档 · web_search 四引擎链式回退</li>
+        </ul>
+      </div>
+      <div class="tl-node minor">
+        <div class="dt">2026-12-14 <span class="vt">质量</span></div>
+        <div class="tt">测试资产扩容</div>
+        <ul>
+          <li>cargo 测试套件 47 → 67 用例，全部修复项带回归测试</li>
+          <li>基准：真 LLM 会话压缩实测 -98.9%（47,826 → 516 tok）</li>
+        </ul>
+      </div>
+      <div class="tl-node minor">
+        <div class="dt">2026-12-14 <span class="vt">品牌</span></div>
+        <div class="tt">Pharos → Nanook → Nanuk 全链改名</div>
+        <ul>
+          <li>130 个会话跨两轮迁移零损失，配置与记忆逐项可续跑</li>
+          <li>GitHub 直连发布：release 资产 5 件全部 uploaded</li>
+        </ul>
+      </div>
+      <div class="tl-node minor">
+        <div class="dt">持续 <span class="vt">NEXT</span></div>
+        <div class="tt">下一站</div>
+        <ul>
+          <li>macOS / Linux 桌面壳（CI 扩展）· 花费统计 · 更多社区技能</li>
+        </ul>
+      </div>
+    </div>
   </div>
-
-  <h2 class="doc-h2">三 · 上下文与 token 经济<span class="tag measured" style="float:right">实测 -98.9%</span></h2>
-  <div class="doc">
-    <ul>
-      <li><strong>上下文自动压缩</strong>：预算按当前模型自动推导，逼近上限自动瘦身；压缩是显式动作，全程 SSE 可见。实测一次真实会话 <strong>47,826 → 516 tok（-98.9%）</strong>，关键结论与未完成任务保留。</li>
-      <li><strong>压缩可视化</strong>：输入框下 ctx 条实时反映占用与触发线。</li>
-      <li>Java 版：无自动压缩机制。</li>
-    </ul>
-  </div>
-
-  <h2 class="doc-h2">四 · 用量账本<span class="tag new" style="float:right">Java 版无此能力</span></h2>
-  <div class="doc">
-    <ul>
-      <li><strong>按月归档</strong>：<code>usage-YYYYMM.jsonl</code> 本地文件，逐回合记录 prompt / cached / completion tokens 与耗时。</li>
-      <li><strong>历史自动回补</strong>：存量会话启动时自动补账（幂等去重），装包前的旧会话也能点亮账本——实测回补 171 条 / 15 天，页面点亮 831.8 万 tokens。</li>
-      <li><strong>监控页</strong>：今日 / 本周 / 本月 / 本年四档粒度，趋势 + 构成占比。</li>
-      <li>Java 版：无用量统计。</li>
-    </ul>
-  </div>
-
-  <h2 class="doc-h2">五 · 数据可靠性与可迁移<span class="tag measured" style="float:right">两轮改名零损失</span></h2>
-  <div class="doc">
-    <ul>
-      <li><strong>WAL 原生存史</strong>：会话写入先落预写日志，崩溃不丢。</li>
-      <li><strong>直接读取 Java 落盘格式</strong>：迁移零成本，会话历史完整带入。</li>
-      <li><strong>两轮全链改名迁移实测</strong>：Pharos→Nanook→Nanuk，累计 <strong>130 个会话无损</strong>、配置与记忆逐项迁移可续跑。</li>
-      <li>Java 版：数据分散多目录，无迁移保障。</li>
-    </ul>
-  </div>
-
-  <h2 class="doc-h2">六 · 桌面体验<span class="tag new" style="float:right">Java 版无桌面形态</span></h2>
-  <div class="doc">
-    <ul>
-      <li><strong>桌面壳</strong>：11.6MB 签名安装包，双击即用；前端资源全本地打包，离线可用。</li>
-      <li><strong>桌面伙伴「牛哞」</strong>：任务进行时抱臂输出、完成时蹦跳庆祝，头顶气泡实时滚动并行任务。</li>
-      <li><strong>系统托盘 + Toast 通知</strong>：聊天回复与定时任务完成即时回执。</li>
-      <li><strong>在线更新</strong>：内置更新检查，ed25519 签名校验，设置 → 关于一键升级。</li>
-      <li><strong>首启向导</strong>：三步完成厂商与模型配置。</li>
-      <li>Java 版：无桌面形态（仅浏览器）。</li>
-    </ul>
-  </div>
-
-  <h2 class="doc-h2">七 · 能力面扩展<span class="tag refactor" style="float:right">重写期新增</span></h2>
-  <div class="doc">
-    <ul>
-      <li><strong>web_search 五合一</strong>：单工具四引擎链式回退（百度 → 必应 → DuckDuckGo → 谷歌），Tavily 仅显式调用防耗配额。</li>
-      <li><strong>归档能力</strong>：会话与项目整档归档，数据零删除，随项目级联隐藏/恢复。</li>
-      <li><strong>面板浏览器</strong>：内联网页快看 + 文件签双视图。</li>
-      <li><strong>资料中心</strong>：建库、文件夹树、上传、文章在线编辑。</li>
-      <li><strong>工作空间切换器</strong> + 全局搜索 + 通用/编码双模式 + 审批卡/反问卡 + 操作模式三档。</li>
-      <li><strong>11 家厂商预设</strong> + 任意 OpenAI 兼容端点（Java 版 5 家）。</li>
-    </ul>
-  </div>
-
-  <h2 class="doc-h2">八 · 工程与发布基建<span class="tag new" style="float:right">Java 版无此基建</span></h2>
-  <div class="doc">
-    <ul>
-      <li><strong>测试资产</strong>：cargo 测试套件 47 → 67 用例（本轮全部修复项均带回归测试）。</li>
-      <li><strong>发布流水线</strong>：GitHub Actions 三平台核心二进制（Windows / macOS / Linux）+ NSIS 签名安装包 + minisign 更新签名。</li>
-      <li><strong>官网 + 文档中心</strong>：GitHub Pages 自动部署，push 即上线。</li>
-      <li><strong>更新价签</strong>：<code>updates/latest.json</code> 真实入库，minisign 签名 + 资产 URL 全链可用。</li>
-      <li><strong>字体</strong>：思源黑体全站打包 + CJK 回退三病灶修复。</li>
-    </ul>
-  </div>
-
-  <h2 class="doc-h2">附 · 诚实待办</h2>
-  <div class="doc">
-    <ul class="todo">
-      <li>macOS / Linux 桌面壳：核心二进制已三平台分发，桌面壳待 CI 扩展（macOS 签名公证需 Apple 开发者账号）。</li>
-      <li>iOS / Android：移动端为独立产品线，未立项。</li>
-      <li>定价与花费统计：用量账本已记录 token，单价换算与花费卡待做。</li>
-      <li>Java 版遗留的 61 条 REST 端点全量对齐清单见 <a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/refactor-adjustments.html" target="_blank" rel="noopener">重构功能调整全览</a>。</li>
-    </ul>
-  </div>
-
-  <div class="pager">
-    <a href="usage-security.html"><span class="dir">← 上一篇</span>用量账本与数据安全</a>
-    <a class="next" href="../index.html"><span class="dir">返回 →</span>首页</a>
-  </div>
-</section>
+  </section>
+  </main>
+</div>
 
 <footer class="doc-foot wrap-wide">
-  <span>© 2026 Nanuk Authors · Apache-2.0 · 本页数据均标注来源：实测 / 推断 / registry 公开数据</span>
-  <span><a href="../index.html">首页</a> · <a href="index.html">文档中心</a> · <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">下载 v0.1.0</a></span>
+  <span>© 2026 Nanuk Authors · Apache-2.0 · 全部实测，无一编造</span>
+  <span><a href="../index.html">首页</a> · <a href="index.html">文档中心</a> · <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">下载最新版</a></span>
 </footer>
 
 <script>
