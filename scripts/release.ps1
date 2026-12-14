@@ -1,25 +1,28 @@
-﻿# Nanuk 发版脚本：版本同步 → 前端构建 → 签名打包 NSIS → 传 Gitee 发行版 → 刷新更新清单 → 推送
+﻿# Nanuk 发版脚本：版本同步 → 前端构建 → 签名打包 NSIS → 发 GitHub Release → 刷新更新清单 → 推送
 # 用法：
-#   .\scripts\release.ps1 -Version 0.4.0 -Notes "修复若干问题"          # 全流程（需 env:GITEE_TOKEN）
-#   .\scripts\release.ps1 -Version 0.4.0 -Notes "..." -SkipGitee        # 只构建到本地，不发布
+#   .\scripts\release.ps1 -Version 0.4.0 -Notes "修复若干问题"          # 全流程（需 env:GITHUB_TOKEN）
+#   .\scripts\release.ps1 -Version 0.4.0 -Notes "..." -SkipPublish      # 只构建到本地，不发布
 # 前置：
-#   Gitee 个人访问令牌（env:GITEE_TOKEN 或 -Token，权限含 releases）；
+#   GitHub 令牌（env:GITHUB_TOKEN 或 -Token，权限含 contents 读写）；
 #   签名私钥 C:\Users\85408\.nanuk-keys\nanuk.key（丢失则历史装包版无法再升级，务必备份）。
+# 货架口径（REL-01 已拍板）：GitHub 单货架；Gitee 仅作为已装 0.1.x 客户端的 raw 价签端点保留。
 param(
   [Parameter(Mandatory = $true)][string]$Version,
   [string]$Notes = "",
-  [string]$Token = $env:GITEE_TOKEN,
+  [string]$Token = $env:GITHUB_TOKEN,
   [string]$KeyPath = "C:\Users\85408\.nanuk-keys\nanuk.key",
   [switch]$SkipUiBuild,
-  [switch]$SkipGitee
+  [switch]$SkipPublish
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $tauriDir = Join-Path $root 'desktop\pharos-desktop\src-tauri'
 $tag = "v$Version"
-$org = 'lunarlanding'
+$org = 'lunar-landing'
+$giteeOrg = 'lunarlanding'
 $repo = 'nanuk'
-$api = "https://gitee.com/api/v5/repos/$org/$repo"
+$api = "https://api.github.com/repos/$org/$repo"
+$ghHeaders = @{ Accept = 'application/vnd.github+json'; Authorization = "Bearer $Token" }
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "版本号须为 x.y.z 形式：$Version" }
 if (-not $SkipGitee -and -not $Token) { throw '缺 GITEE_TOKEN（env 或 -Token 参数）' }
@@ -41,6 +44,13 @@ Replace-Once (Join-Path $root 'Cargo.toml') '^version = "[^"]+"' "version = $vv"
 Replace-Once (Join-Path $tauriDir 'Cargo.toml') '^version = "[^"]+"' "version = $vv" '桌面 Cargo.toml'
 Replace-Once (Join-Path $tauriDir 'tauri.conf.json') '"version": "[^"]+"' "`"version`": $vv" 'tauri.conf.json'
 Replace-Once (Join-Path $root 'ui\src\components\SettingsPage.vue') "APP_VERSION = '[^']+'" "APP_VERSION = '$Version'" '设置页版本徽章'
+
+Write-Host "== 1b/6 Cargo.lock 随动（REL-02：版本 bump 后两个 workspace 的 lock 必改，v0.1.1 实战教训）=="
+cargo update -p nanuk --quiet | Out-Null
+Push-Location $tauriDir
+cargo update -p nanuk -p nanuk-desktop --quiet | Out-Null
+Pop-Location
+Write-Host '  [ok] 根 + 桌面 Cargo.lock 已随版本同步'
 
 Write-Host "== 2/6 构建前端（ui/dist）=="
 if (-not $SkipUiBuild) {
@@ -64,33 +74,33 @@ if (-not (Test-Path $setup)) { throw "未找到安装包产物：$setup" }
 if (-not (Test-Path $sig)) { throw "未找到签名文件（TAURI_SIGNING_PRIVATE_KEY 是否生效）：$sig" }
 Write-Host "  [ok] $setup ($([math]::Round((Get-Item $setup).Length/1MB,1)) MB)"
 
-if ($SkipGitee) {
-  Write-Host '== 跳过发布（-SkipGitee），产物已在本地 =='
+if ($SkipPublish) {
+  Write-Host '== 跳过发布（-SkipPublish），产物已在本地 =='
   return
 }
+if (-not $Token) { throw '缺 GITHUB_TOKEN（env 或 -Token 参数）' }
 
-Write-Host "== 4/6 发布 Gitee 发行版 $tag =="
-# Gitee release 接口只认表单编码（JSON body 会丢 name/body），access_token 走查询参数
-function New-Release {
-  $body = "tag_name=$tag&name=Nanuk $tag&target_commitish=master&body=$([uri]::EscapeDataString($Notes))&prerelease=false"
-  Invoke-RestMethod -Method Post -Uri "$api/releases?access_token=$Token" -Body $body -ContentType 'application/x-www-form-urlencoded; charset=utf-8'
-}
+Write-Host "== 4/6 发布 GitHub Release $tag =="
+# GitHub release：JSON body（与 Gitee 只认表单编码不同）；已存在（422）则复用
+$bodyObj = @{ tag_name = $tag; target_commitish = 'master'; name = "nanuk $tag"; body = $Notes } | ConvertTo-Json
 $release = $null
 try {
-  $release = New-Release
-  Write-Host "  [ok] 发行版已创建 id=$($release.id)"
+  $release = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $ghHeaders `
+    -ContentType 'application/json; charset=utf-8' -Body $bodyObj
+  Write-Host "  [ok] Release 已创建 id=$($release.id)"
 } catch {
-  # 已存在则复用（重复发版 / 打补丁场景）
-  $release = Invoke-RestMethod -Method Get -Uri "$api/releases/tags/$tag"
-  Write-Host "  [warn] 发行版已存在，复用 id=$($release.id)（旧附件会残留，可到网页端清理）"
+  $release = Invoke-RestMethod -Method Get -Uri "$api/releases/tags/$tag" -Headers $ghHeaders
+  Write-Host "  [warn] Release 已存在，复用 id=$($release.id)（同名旧附件需先到网页端删除）"
 }
 $rid = $release.id
+$uploadBase = "https://uploads.github.com/repos/$org/$repo/releases/$rid/assets"
 foreach ($f in @($setup, $sig)) {
-  Write-Host "  [up] $(Split-Path $f -Leaf) …"
-  curl.exe -sS -X POST -H "Accept: application/json" `
-    -F "file=@`"$f`"" `
-    "$api/releases/$rid/attach_files?access_token=$Token" | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "附件上传失败：$f" }
+  $name = Split-Path $f -Leaf
+  Write-Host "  [up] $name …"
+  Invoke-RestMethod -Method Post -Uri "${uploadBase}?name=${name}" `
+    -Headers @{ Authorization = "Bearer $Token"; Accept = 'application/vnd.github+json' } `
+    -ContentType 'application/octet-stream' -InFile $f -TimeoutSec 600 | Out-Null
+  Write-Host "  [ok] $name 已上传"
 }
 
 Write-Host "== 5/6 刷新更新清单（updates/latest.json）=="
@@ -103,7 +113,7 @@ $manifest = [ordered]@{
   platforms = [ordered]@{
     'windows-x86_64' = [ordered]@{
       signature = $sigText
-      url       = "https://gitee.com/$org/$repo/releases/download/$tag/Nanuk_${Version}_x64-setup.exe"
+      url       = "https://github.com/$org/$repo/releases/download/$tag/Nanuk_${Version}_x64-setup.exe"
     }
   }
 }
@@ -118,12 +128,16 @@ $staged = git -C $root diff --cached --numstat -- updates/latest.json
 if ($staged) {
   git -C $root commit -m "发版清单：$tag" -- updates/latest.json
   git -C $root push origin master
-  Write-Host '  [ok] 已推送 master'
+  git -C $root push github master
+  Write-Host '  [ok] 已推送 master（origin=Gitee + github 双远端）'
 } else {
   Write-Host '  [skip] 清单无变化，无需提交'
 }
 
 Write-Host '== 校验：远端清单可读性 =='
-$check = Invoke-RestMethod -Method Get -Uri "https://gitee.com/$org/$repo/raw/master/updates/latest.json" -MaximumRedirection 5
-Write-Host "  [ok] 端点已伺服 v$($check.version)"
-Write-Host "`n发版完成：$tag。已装旧版的用户将在启动时收到更新提示；新用户从发行版页下载安装包。"
+# Gitee raw = 已装 0.1.x 桌面壳（更新端点烧的是 Gitee 地址）的价签来源，必须优先验证
+$check = Invoke-RestMethod -Method Get -Uri "https://gitee.com/$giteeOrg/$repo/raw/master/updates/latest.json" -MaximumRedirection 5
+Write-Host "  [ok] Gitee raw 端点已伺服 v$($check.version)"
+$checkGh = Invoke-RestMethod -Method Get -Uri "https://raw.githubusercontent.com/$org/$repo/master/updates/latest.json"
+Write-Host "  [ok] GitHub raw 端点已伺服 v$($checkGh.version)"
+Write-Host "`n发版完成：$tag。已装旧版的用户将在启动时收到更新提示；新用户从 GitHub 发行版页下载安装包。"
