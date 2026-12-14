@@ -8,6 +8,7 @@ pub mod cli;
 pub mod compact;
 pub mod config;
 pub mod context;
+pub mod file_mutation;
 pub mod memory;
 pub mod mcp;
 pub mod model;

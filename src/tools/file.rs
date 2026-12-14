@@ -161,6 +161,9 @@ impl FunctionTool for WriteTool {
             Ok(p) => p,
             Err(e) => return e,
         };
+        // 写互斥：跨会话并发写同一路径在此串行（insert 是读改写，必须整段进临界区）；
+        // 不同文件各锁各键不受影响。bash 内部写不在此列（fsdiff 兜底）
+        let _mutation = crate::file_mutation::lock_file(&path).await;
         if let Some(parent) = path.parent() {
             if !parent.exists() {
                 if let Err(e) = tokio::fs::create_dir_all(parent).await {
@@ -169,7 +172,8 @@ impl FunctionTool for WriteTool {
             }
         }
         match mode.as_str() {
-            "overwrite" => match tokio::fs::write(&path, content.as_bytes()).await {
+            // 原子落盘：temp+rename，中途崩溃不留半截文件（此前 tokio::fs::write 直接截断覆盖）
+            "overwrite" => match util::atomic_write(&path, content) {
                 Ok(_) => format!("文件写入成功: {}", file_path),
                 Err(e) => format!("错误：写入文件失败 - {}", e),
             },
@@ -203,7 +207,7 @@ impl FunctionTool for WriteTool {
                     lines.insert(insert_pos + i, nl);
                 }
                 let out = lines.join("\n");
-                match tokio::fs::write(&path, out.as_bytes()).await {
+                match util::atomic_write(&path, &out) {
                     Ok(_) => format!("内容已插入到第 {} 行: {}", insert_pos + 1, file_path),
                     Err(e) => format!("错误：写入文件失败 - {}", e),
                 }
@@ -249,6 +253,8 @@ impl FunctionTool for EditTool {
             Ok(p) => p,
             Err(e) => return e,
         };
+        // 写互斥：读→匹配→替换→写整段进临界区（读在锁内，消灭与 delete/写交错的 TOCTOU 窗口）
+        let _mutation = crate::file_mutation::lock_file(&path).await;
         if !path.exists() {
             return format!("错误：文件不存在 - {}", file_path);
         }
@@ -265,7 +271,7 @@ impl FunctionTool for EditTool {
             return format!("错误：找到 {} 处匹配（要求唯一匹配），请扩大上下文或使用 replace_all", count);
         }
         let replaced = if replace_all { content.replace(old_text, new_text) } else { content.replacen(old_text, new_text, 1) };
-        match tokio::fs::write(&path, replaced.as_bytes()).await {
+        match util::atomic_write(&path, &replaced) {
             Ok(_) => format!(
                 "替换成功: {}（{} 处）",
                 file_path,
@@ -304,6 +310,8 @@ impl FunctionTool for DeleteTool {
             Ok(p) => p,
             Err(e) => return e,
         };
+        // 写互斥：与 edit/write 互斥（防「A 正在读改写、B 删了文件」的幽灵写）
+        let _mutation = crate::file_mutation::lock_file(&path).await;
         if !path.exists() {
             return format!("错误：文件不存在 - {}", file_path);
         }

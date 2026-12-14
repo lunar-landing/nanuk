@@ -199,8 +199,31 @@ pub fn apply_gate(
     match tool_name {
         "read" => gate_read(content, args, max_lines, max_bytes),
         "bash" => gate_bash(content, max_lines, max_bytes),
+        "grep" => gate_grep(content, max_lines, max_bytes),
         _ => gate_generic(content, max_lines, max_bytes),
     }
+}
+
+/// grep 单行帽：超长匹配行截到 500 字符加省略后缀（对齐 pi truncateLine），
+/// 再走通用 head 闸——防单条超长行吃满整个字节预算
+fn gate_grep(content: &str, max_lines: usize, max_bytes: usize) -> String {
+    const GREP_MAX_LINE_CHARS: usize = 500;
+    let any_long = content.lines().any(|l| l.chars().count() > GREP_MAX_LINE_CHARS);
+    if !any_long {
+        return gate_generic(content, max_lines, max_bytes);
+    }
+    let capped: Vec<String> = content
+        .lines()
+        .map(|l| {
+            if l.chars().count() > GREP_MAX_LINE_CHARS {
+                let head: String = l.chars().take(GREP_MAX_LINE_CHARS).collect();
+                format!("{head}... [truncated]")
+            } else {
+                l.to_string()
+            }
+        })
+        .collect();
+    gate_generic(&capped.join("\n"), max_lines, max_bytes)
 }
 
 /// read：纯头 + 续读 begin 值（read 工具自带 begin/end 行范围参数，file.rs）
@@ -413,5 +436,35 @@ mod tests {
         assert!(out.contains("已截断：显示前 10 行"));
         assert!(out.contains("原始共 50 行"));
         assert!(out.contains("完整输出已保存: "));
+    }
+
+    /// 方案 B 回归：grep 超长匹配行截到 500 字符 + 后缀，短行原样
+    #[test]
+    fn gate_grep_caps_long_lines() {
+        let long = "x".repeat(800);
+        let c = format!("short line\n{long}\nanother short");
+        let args = Map::new();
+        let out = apply_gate("grep", &c, &args, usize::MAX, usize::MAX);
+        assert!(out.contains("short line"));
+        assert!(out.contains("another short"));
+        assert!(out.contains("... [truncated]"), "超长行应有截断后缀");
+        // 截后行恰为 500 字符标记位 + 后缀长度，且不应再有 800 连 x
+        assert!(!out.contains(&"x".repeat(600)), "超长行未被截断");
+        let capped_line = out.lines().find(|l| l.contains("[truncated]")).unwrap();
+        assert_eq!(capped_line.chars().count(), 500 + "... [truncated]".chars().count());
+        // 中文（多字节）行同样按字符数截，不劈字
+        let zh = "中".repeat(600);
+        let out2 = apply_gate("grep", &zh, &args, usize::MAX, usize::MAX);
+        assert!(out2.contains("... [truncated]"));
+        assert!(out2.starts_with(&"中".repeat(500)));
+    }
+
+    /// grep 短行内容零变化（无超长行时走通用闸，不引入额外改写）
+    #[test]
+    fn gate_grep_short_lines_untouched() {
+        let c = "a\nb\nc";
+        let args = Map::new();
+        let out = apply_gate("grep", &c, &args, usize::MAX, usize::MAX);
+        assert_eq!(out, c);
     }
 }
