@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0",
+  "notes": "nanuk v0.1.0 — 第一个公开发布版本",
+  "pub_date": "2026-12-14T01:45:16Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZXpkbkh2M2NrTEtVaGovVjdOYVRMejd4bFlGUWJ3VWlEbWU0ZHB5WXhzSllVUGh6L2dVNFNFK3A2b2x0YVd0b1Q2WU9TM01wbEh2OW1qWitVWHl4UHc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjEyNjM4CWZpbGU6TmFudWtfMC4xLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4wCktKMlZKOUF6NDRQVjBVU0xJL3UxUnJINk5jS0hid1lRTHJ1L29xOE1waG5raytKVjhHc2JEUnd0UTdCSlV4VzFVc0h5eDlWdUdIaFVDRmczaEhQK0RRPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.1.0/Nanuk_0.1.0_x64-setup.exe"
+    }
+  }
+}

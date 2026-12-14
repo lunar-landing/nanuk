@@ -275,7 +275,7 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
 </head>
 <body>
 
-<div class="announce" id="announce"><span>🎉 <span class="v">v0.3.0</span> 已发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">查看发行说明 →</a></span><button class="announce-x" id="announceX" aria-label="关闭公告">✕</button></div>
+<div class="announce" id="announce"><span>🎉 <span class="v">v0.1.0</span> 已发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></span><button class="announce-x" id="announceX" aria-label="关闭公告">✕</button></div>
 
 <header class="site" id="top">
   <div class="wrap nav">
@@ -284,7 +284,7 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
     <div class="nav-right">
       <a class="gh-btn" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">★ GitHub</a>
       <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
-      <a class="nav-cta-primary" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">获取安装包</a>
+      <a class="nav-cta-primary" href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">获取安装包</a>
       <button class="icon-btn menu-btn" id="menuBtn" aria-label="菜单">☰</button>
     </div>
   </div>
@@ -292,7 +292,7 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
 <nav class="mobile-menu" id="mobileMenu">
   <a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub ↗</a>
   <a href="docs/quickstart.html">快速开始</a>
-  <a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">获取安装包 →</a>
+  <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">获取安装包 →</a>
 </nav>
 
 <!-- ===== hero ===== -->
@@ -305,7 +305,7 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
         <p class="h1-sub reveal">The local-first coding agent. 本地优先的编码智能体。</p>
         <p class="tag reveal">读写代码、执行命令、接入 MCP 与技能——<strong>全程跑在你自己的机器上</strong>，数据一步不出门。</p>
         <div class="actions reveal">
-          <a class="vp-btn vp-btn-primary" href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">获取安装包</a>
+          <a class="vp-btn vp-btn-primary" href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">获取安装包</a>
           <a class="vp-btn vp-btn-ghost" href="#features">为什么是 Nanuk →</a>
         </div>
         <p class="hint reveal"><span class="p">$</span> nanuk init —— 三步完成配置：选厂商 · 填 Key · 定模型</p>
@@ -447,7 +447,7 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
         <a class="brand" href="#top"><img src="assets/nanuk-logo.png" alt="Nanuk logo"><span class="gd" style="font-size:16px">Nanuk</span></a>
         <p>本地优先的 AI 编码助手。单二进制，四种形态，一个内核。Apache-2.0 开源。</p>
       </div>
-      <div class="foot-col"><h4>产品</h4><ul><li><a href="#features">功能</a></li><li><a href="https://gitee.com/lunarlanding/nanuk/releases" target="_blank" rel="noopener">下载与更新日志</a></li></ul></div>
+      <div class="foot-col"><h4>产品</h4><ul><li><a href="#features">功能</a></li><li><a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">下载与更新日志</a></li></ul></div>
       <div class="foot-col"><h4>资源</h4><ul><li><a href="docs/index.html">文档中心</a></li><li><a href="docs/quickstart.html">快速开始</a></li><li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/docs/architecture.html" target="_blank" rel="noopener">架构文档</a></li><li><a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub 仓库</a></li></ul></div>
       <div class="foot-col"><h4>社区</h4><ul><li><a href="https://github.com/lunar-landing/nanuk/issues" target="_blank" rel="noopener">问题反馈</a></li><li><a href="https://gitee.com/lunarlanding/nanuk" target="_blank" rel="noopener">Gitee 镜像</a></li><li><a href="https://gitee.com/lunarlanding/nanuk/blob/master/LICENSE" target="_blank" rel="noopener">Apache-2.0</a></li></ul></div>
     </div>
@@ -486,11 +486,11 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
 
   var announce=$("#announce");
   var dismissed=null;try{dismissed=localStorage.getItem("nanuk-announce-dismissed")}catch(e){}
-  if(dismissed==="v0.3.0"&&announce){announce.style.display="none"}
+  if(dismissed==="v0.1.0"&&announce){announce.style.display="none"}
   var announceX=$("#announceX");
   if(announceX){announceX.addEventListener("click",function(){
     announce.style.display="none";
-    try{localStorage.setItem("nanuk-announce-dismissed","v0.3.0")}catch(e){}
+    try{localStorage.setItem("nanuk-announce-dismissed","v0.1.0")}catch(e){}
   })}
 
   var menuBtn=$("#menuBtn"),mobileMenu=$("#mobileMenu");
