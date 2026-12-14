@@ -37,6 +37,9 @@ base64 = "0.22"
 encoding_rs = "0.8"
 mime_guess = "2"
 
+# 静态资源内嵌（ui/dist 编进二进制：release 自包含单文件可分发；debug 运行时读盘不碍前端迭代）
+rust-embed = "8"
+
 # 文件与检索
 glob = "0.3"
 walkdir = "2"

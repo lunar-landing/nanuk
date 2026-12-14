@@ -16,6 +16,12 @@ use crate::service;
 
 pub mod api;
 
+/// 前端资源内嵌（ui/dist 编进二进制）：release 构建自包含，别人机器上单 exe 即可出界面；
+/// debug 构建按 rust-embed 默认行为运行时读盘，前端迭代无需重编。
+#[derive(rust_embed::RustEmbed)]
+#[folder = "ui/dist"]
+struct EmbeddedUi;
+
 /// 静态资源根（ui/dist）：从 exe 目录与 cwd 逐级向上查找（桌面壳工作目录层级不同也能命中）
 pub fn static_root() -> std::path::PathBuf {
     let mut bases: Vec<std::path::PathBuf> = Vec::new();
@@ -42,19 +48,28 @@ pub fn static_root() -> std::path::PathBuf {
 
 async fn serve_index() -> Response {
     let index = static_root().join("index.html");
-    match tokio::fs::read(&index).await {
+    // 磁盘优先：仓库内开发流不变（npm build + 刷新即生效）
+    if let Ok(bytes) = tokio::fs::read(&index).await {
         // no-store：index.html 引用带哈希的 bundle，被缓存会钉死旧版前端（刷新拿不到新构建）
-        Ok(bytes) => (
+        return (
             [(axum::http::header::CACHE_CONTROL, "no-store")],
             Html(String::from_utf8_lossy(&bytes).to_string()),
         )
-            .into_response(),
-        Err(_) => (
-            StatusCode::OK,
-            Html("<h1>Nanuk</h1><p>前端未构建：请先在 ui/ 下执行 npm run build。</p>".to_string()),
-        )
-            .into_response(),
+            .into_response();
     }
+    // 磁盘未命中 → 内嵌资源（发行版 exe 自包含，新机器无仓库也能出界面）
+    if let Some(file) = EmbeddedUi::get("index.html") {
+        return (
+            [(axum::http::header::CACHE_CONTROL, "no-store")],
+            Html(String::from_utf8_lossy(&file.data).to_string()),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        Html("<h1>Nanuk</h1><p>前端未构建：请先在 ui/ 下执行 npm run build。</p>".to_string()),
+    )
+        .into_response()
 }
 
 async fn serve_static(axum::extract::Path(path): axum::extract::Path<String>) -> Response {
@@ -82,7 +97,23 @@ async fn serve_static(axum::extract::Path(path): axum::extract::Path<String>) ->
             )
                 .into_response()
         }
-        Err(_) => serve_index().await, // 回退 index（无路由 SPA）
+        Err(_) => {
+            // 磁盘未命中 → 内嵌资源精确命中（发行版自包含）；仍未命中 → SPA 回退 index
+            match EmbeddedUi::get(&rel) {
+                Some(file) => {
+                    let mime = mime_guess::from_path(&rel).first_or_octet_stream();
+                    (
+                        [
+                            (axum::http::header::CONTENT_TYPE, mime.as_ref().to_string()),
+                            (axum::http::header::CACHE_CONTROL, "no-store".to_string()),
+                        ],
+                        file.data,
+                    )
+                        .into_response()
+                }
+                None => serve_index().await,
+            }
+        }
     }
 }
 

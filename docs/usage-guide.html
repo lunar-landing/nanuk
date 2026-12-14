@@ -440,7 +440,7 @@ npm run dev          <span class="c"># /api 自动代理到 http://localhost:909
 
 <span class="c"># 构建正式产物</span>
 npm run build        <span class="c"># 输出 ui/dist，serve 自动托管；构建前自动跑 vue-tsc 类型检查</span></pre></div>
-  <p>serve 查找静态目录的顺序：从 <b>exe 所在目录</b>和<b>当前目录</b>逐级向上找 <code>ui/dist</code>，所以从仓库子目录里启动也能命中。找不到时页面会显示「前端未构建：请先在 ui/ 下执行 npm run build」。</p>
+  <p>serve 查找静态目录的顺序：从 <b>exe 所在目录</b>和<b>当前目录</b>逐级向上找 <code>ui/dist</code>，所以从仓库子目录里启动也能命中；磁盘未命中时回落到<b>编译期内嵌的前端资源</b>——发行版 exe 与 CLI 均已内嵌 <code>ui/dist</code>，在无仓库的新机器上单文件即可出界面。磁盘优先意味着仓库内开发迭代不受影响：改前端 <code>npm run build</code> 后刷新即生效。仅当构建产物里没有内嵌资源且磁盘也找不到时，页面才会显示「前端未构建：请先在 ui/ 下执行 npm run build」。</p>
 </section>
 
 <!-- ══════════════ 7 TUI ══════════════ -->
@@ -794,7 +794,7 @@ data:[DONE]
 <section id="s20">
   <h2><span class="no">20</span>常见问题</h2>
 
-  <details class="faq"><summary>网页显示「前端未构建」</summary><div class="ans">serve 没找到 <code>ui/dist</code>。进 <code>ui/</code> 执行 <code>npm install && npm run build</code>，刷新即可。从仓库子目录启动也能命中（查找逻辑会逐级向上）。</div></details>
+  <details class="faq"><summary>网页显示「前端未构建」</summary><div class="ans">官方发行版 exe 已内嵌前端，正常不会出现此页；看到它说明是本地自行编译且磁盘上没找到 <code>ui/dist</code>（内嵌资源也未打入）。进 <code>ui/</code> 执行 <code>npm install && npm run build</code> 后重新编译，刷新即可；从仓库子目录启动也能命中（查找逻辑会逐级向上）。</div></details>
 
   <details class="faq"><summary>报「未配置模型，请先运行 nanuk init」</summary><div class="ans"><code>config.json</code> 缺失或当前模型 <code>apiKey</code> 为空。跑 <code>nanuk init</code>，或手编配置后网页设置里保存触发重载。</div></details>
 
