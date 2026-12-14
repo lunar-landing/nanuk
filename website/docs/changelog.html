@@ -25,7 +25,7 @@
 </head>
 <body>
 
-<div class="announce">🎉 <span class="v">v0.1.0</span> 已发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
+<div class="announce">🎉 <span class="v">v0.1.2</span> 已发布：SSE 契约修复 · 会话列表瘦身 · 无黑窗桌面 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
 
 <header class="site">
   <div class="wrap-wide nav">
@@ -73,6 +73,27 @@
 
   <div class="tl-wrap">
     <div class="tl">
+      <div class="tl-node">
+        <div class="dt">2026-12-14 <span class="vt">v0.1.2</span></div>
+        <div class="tt">补丁包 · SSE 契约修复 + 列表瘦身 + 无黑窗桌面</div>
+        <ul>
+          <li>修复：SSE 流以 Fatal 结束时发出两个 [DONE]（帧序单测回归锁死「全局恰一个」）</li>
+          <li>性能：会话列表不再携带消息预览，单次响应瘦身 ~92KB（字段前端零消费方，单会话 GET 不受影响）</li>
+          <li>性能：记忆列表接口单次读盘解析（原先 memories + scopes 两次整表加载）</li>
+          <li>新增 maxContextTokens 配置键：压缩预算显式覆盖，缺省仍按模型窗口派生（16k~120k 钳制）</li>
+          <li>桌面安装包零黑窗：release 构建 WINDOWS_GUI 子系统（PE 头实证），外链/降级拉浏览器不再闪 cmd</li>
+          <li>发版脚本整体迁移 GitHub 货架（价签 URL 对齐）+ Cargo.lock 随动步骤</li>
+        </ul>
+      </div>
+      <div class="tl-node minor">
+        <div class="dt">2026-12-14 <span class="vt">v0.1.1</span></div>
+        <div class="tt">前端内嵌自包含 · 单文件可分发</div>
+        <ul>
+          <li>修复：新机下载运行显示「前端未构建」——ui/dist 经 rust-embed 编进二进制，发行版全部自包含</li>
+          <li>磁盘优先逻辑保留，仓库内开发流不变（npm build + 刷新即生效）</li>
+          <li>Windows CLI zip 12.7MB · 安装包 17.5MB；mac/linux 档沿挂 v0.1.0（待平台构建条件）</li>
+        </ul>
+      </div>
       <div class="tl-node">
         <div class="dt">2026-12-15 <span class="vt">v0.1.0</span></div>
         <div class="tt">GitHub 首个公开发布 · 全线版本 0.1.0</div>
