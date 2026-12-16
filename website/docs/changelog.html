@@ -26,7 +26,7 @@
 </head>
 <body>
 
-<div class="announce">🎉 <span class="v">v0.1.5</span> 已发布：更新徽标换新装（下载 tag） · 关于页更新条重做 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
+<div class="announce">🎉 <span class="v">v0.1.6</span> 已发布：附件上传修复 · 技能详情修复 · 历史图片恢复预览 · 图片灯箱查看器 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
 
 <header class="site">
   <div class="wrap-wide nav">
@@ -74,6 +74,16 @@
 
   <div class="tl-wrap">
     <div class="tl">
+      <div class="tl-node">
+        <div class="dt">2026-12-16 <span class="vt">v0.1.6</span></div>
+        <div class="tt">热修复：附件上传、技能详情、历史图片、图片灯箱，四件一次修完</div>
+        <ul>
+          <li><b>附件上传恢复正常（含聊天框直接粘贴图片）。</b>以前选择或粘贴任何图片都提示「Failed to fetch」，上传功能完全不可用——根因是前后端对「会话 ID 放在请求的哪个位置」约定不一致，且服务端提前断开连接导致大文件必然失败。现在两端约定对齐并兼容，实测小图、3MB 大图全部上传成功（真实界面内验证）。</li>
+          <li><b>技能详情点开不再报「技能不存在」。</b>以前点任何技能的详情都会报错——列表把技能的「显示名」当成「文件夹名」传给了详情接口（比如把「Revera 式生活随笔」当目录去找），当然找不到。现在列表返回真实文件夹名，点开即见技能全文（生成技能与市场安装技能均已验证）。</li>
+          <li><b>历史会话里的图片恢复图片预览。</b>以前历史里的图片显示成一张文件卡片。根因是历史接口输出的类型标记（小写 image）与前端判断（大写 IMAGE）大小写对不上。现在两种口径都兼容，气泡视图与终端视图同时修复，实测历史图片正常渲染（873×11729 长图加载成功）。</li>
+          <li><b>图片点开有了完整的查看操作。</b>以前点开图片只能看和关。现在支持：滚轮/按钮缩放（0.2×~12×）、90° 旋转、适应窗口/适应宽度/1:1 原始尺寸三档适应、放大后拖拽平移（拖拽跟手修复，限幅防拖丢）、下载图片；点图片本身可放大↔复位切换，Esc/点背景关闭。</li>
+        </ul>
+      </div>
       <div class="tl-node minor">
         <div class="dt">2026-12-16 <span class="vt">v0.1.5</span></div>
         <div class="tt">更新提示的两个门面重做</div>
