@@ -6,7 +6,6 @@ use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::RwLock;
 
 use crate::tools::{arg_str, FunctionTool, Parameter};
 use crate::config;
@@ -84,8 +83,7 @@ pub fn load_all() -> Vec<Skill> {
 /// 元数据解析：YAML front matter 的 description；无则取首个非标题非空行截 100 字符
 fn parse_description(content: &str) -> String {
     let trimmed = content.trim_start();
-    if trimmed.starts_with("---") {
-        let rest = &trimmed[3..];
+    if let Some(rest) = trimmed.strip_prefix("---") {
         if let Some(end) = rest.find("\n---") {
             for line in rest[..end].lines() {
                 if let Some(v) = line.trim().strip_prefix("description:") {
@@ -109,11 +107,11 @@ fn first_comment(source: &str) -> String {
         if t.starts_with("#!") || t.starts_with("\"use strict\"") || t.starts_with("'use strict'") {
             continue;
         }
-        if t.starts_with("# ") {
-            return t[2..].trim().to_string();
+        if let Some(rest) = t.strip_prefix("# ") {
+            return rest.trim().to_string();
         }
-        if t.starts_with("// ") {
-            return t[3..].trim().to_string();
+        if let Some(rest) = t.strip_prefix("// ") {
+            return rest.trim().to_string();
         }
         if t.is_empty() {
             continue;
@@ -291,6 +289,7 @@ impl FunctionTool for SkillScriptRunnerTool {
             return "错误：未找到 python 解释器，无法执行该脚本".into();
         };
         let mut cmd = tokio::process::Command::new(interpreter);
+        crate::util::hide_window_tokio(&mut cmd); // GUI 桌面进程 spawn node/python 会闪控制台窗
         cmd.arg(&sc.path).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
         let mut child = match cmd.spawn() {
             Ok(c) => c,
@@ -322,7 +321,10 @@ impl FunctionTool for SkillScriptRunnerTool {
 }
 
 fn which(cmd: &str) -> Result<bool, ()> {
-    let out = std::process::Command::new(cmd).arg("--version").output();
+    let mut c = std::process::Command::new(cmd);
+    c.arg("--version");
+    crate::util::hide_window(&mut c); // 探测解释器同样不能闪窗
+    let out = c.output();
     Ok(out.is_ok())
 }
 

@@ -17,7 +17,6 @@ pub fn materials_dir() -> PathBuf {
 
 const MAX_UPLOAD_BYTES: i64 = 50 * 1024 * 1024;
 const MAX_SNIPPET_FILES: usize = 200; // 防超大库全扫超时（Java 无此项，防御性上限）
-const TREE_LINE_LIMIT: usize = 200;
 
 // ───────────────────────── 数据模型 ─────────────────────────
 
@@ -131,7 +130,7 @@ fn articles_root(id: &str) -> PathBuf {
 /// 库 id 校验 [a-zA-Z0-9-]{8,64}
 pub fn valid_kb_id(id: &str) -> bool {
     let n = id.chars().count();
-    n >= 8 && n <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    (8..=64).contains(&n) && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
 pub fn list_materials() -> Vec<MaterialInfo> {
@@ -147,7 +146,7 @@ pub fn list_materials() -> Vec<MaterialInfo> {
             }
         }
     }
-    out.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    out.sort_by_key(|m| std::cmp::Reverse(m.updated_at));
     out
 }
 
@@ -299,8 +298,8 @@ fn build_children(id: &str, dir: &Path, prefix: &str) -> Vec<TreeNode> {
     }
     let _ = id;
     // 文件夹在前；名称排序（Java 为中文拼音序，此处按码点排序，偏差已记录）
-    folders.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    files.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    folders.sort_by_key(|a| a.name.to_lowercase());
+    files.sort_by_key(|a| a.name.to_lowercase());
     let mut out = folders;
     out.extend(files);
     out
@@ -392,7 +391,7 @@ fn first_meaningful_line(body: &str) -> String {
 }
 
 fn safe_article_path(id: &str, rel: &str) -> Result<PathBuf> {
-    if rel.split('/').any(|seg| seg == "." || seg == ".." || seg.is_empty() && rel != "") {
+    if rel.split('/').any(|seg| seg == "." || seg == ".." || seg.is_empty() && !rel.is_empty()) {
         // 空 segment 只允许无（路径不允许 . ..）
     }
     if rel.split('/').any(|seg| seg == "." || seg == "..") {
@@ -422,7 +421,7 @@ fn normalize(p: &Path) -> PathBuf {
 }
 
 pub fn read_article(id: &str, rel: &str) -> Result<Article> {
-    let info = load_kb(id)?;
+    let _info = load_kb(id)?;
     let path = safe_article_path(id, rel)?;
     if !path.is_file() {
         return Err(anyhow!("文章不存在: {}", rel));
@@ -496,7 +495,7 @@ pub fn create_folder(id: &str, name: &str, parent: Option<&str>) -> Result<Strin
         _ => articles_root(id).join(name),
     };
     let normalized = normalize(&base);
-    if !normalized.starts_with(&articles_root(id)) {
+    if !normalized.starts_with(articles_root(id)) {
         return Err(anyhow!("路径越界"));
     }
     let mut dir = normalized.clone();
@@ -608,7 +607,7 @@ pub fn upload_file(id: &str, name: &str, bytes: &[u8], parent: Option<&str>) -> 
         _ => articles_root(id),
     };
     let now = now_millis();
-    let (title, md_content, kind, original_name): (String, String, String, Option<String>) = match ext.as_str() {
+    let (title, md_content, _kind, original_name): (String, String, String, Option<String>) = match ext.as_str() {
         "md" | "markdown" | "txt" => {
             let text = String::from_utf8_lossy(bytes);
             let title = text.lines().find_map(|l| l.strip_prefix("# ").map(|s| s.trim().to_string())).unwrap_or_else(|| name.to_string());

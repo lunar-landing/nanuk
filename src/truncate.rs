@@ -162,8 +162,13 @@ fn tail_bytes(s: &str, max_bytes: usize) -> &str {
     &s[start..]
 }
 
+/// 进程内单调计数：毫秒时间戳并发同帧时靠它区分文件名（否则两个线程同毫秒
+/// 各自落盘会互相覆盖，「完整输出已保存」指向错误内容——gate_bash 双测 20 轮挂 4 的实录根因）
+static FULL_OUTPUT_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 fn save_full_output(content: &str, tag: &str) -> Option<PathBuf> {
-    let path = std::env::temp_dir().join(format!("nanuk-{}-{}.txt", tag, crate::util::now_millis()));
+    let seq = FULL_OUTPUT_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("nanuk-{tag}-{}-{seq}.txt", crate::util::now_millis()));
     if std::fs::write(&path, content).is_ok() {
         Some(path)
     } else {
@@ -418,6 +423,33 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    /// 竞态回归锁：同毫秒并发落盘必须各得各的文件（曾因纯毫秒命名互覆，20 轮挂 4）
+    #[test]
+    fn save_full_output_paths_never_collide_concurrently() {
+        let _c = "x".repeat(64);
+        let mut handles = Vec::new();
+        for _ in 0..8 {
+            handles.push(std::thread::spawn(|| {
+                let mut local = Vec::new();
+                for _ in 0..25 {
+                    local.push(save_full_output("payload", "race").unwrap());
+                }
+                local
+            }));
+        }
+        let mut all = Vec::new();
+        for h in handles {
+            all.extend(h.join().unwrap());
+        }
+        // 200 次落盘路径两两不同（HashSet 判重，照妖镜）
+        let uniq: std::collections::HashSet<_> = all.iter().collect();
+        assert_eq!(uniq.len(), all.len(), "落盘路径出现重名: {} uniq vs {} total", uniq.len(), all.len());
+        for p in &all {
+            assert_eq!(std::fs::read_to_string(p).unwrap(), "payload");
+            let _ = std::fs::remove_file(p);
+        }
+    }
+
     #[test]
     fn gate_bash_preserves_exit_code_header_on_tail_cut() {
         let body = (1..=100).map(|i| line(i, 3)).collect::<Vec<_>>().join("\n");
@@ -464,7 +496,7 @@ mod tests {
     fn gate_grep_short_lines_untouched() {
         let c = "a\nb\nc";
         let args = Map::new();
-        let out = apply_gate("grep", &c, &args, usize::MAX, usize::MAX);
+        let out = apply_gate("grep", c, &args, usize::MAX, usize::MAX);
         assert_eq!(out, c);
     }
 }

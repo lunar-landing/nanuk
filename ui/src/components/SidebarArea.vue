@@ -5,6 +5,7 @@ import { useSessionStore } from '@/stores/session'
 import { useMaterialsStore } from '@/stores/materials'
 import { useSchedulesStore } from '@/stores/schedules'
 import { useSettingsStore, NAV_GROUPS, SETTINGS_TABS } from '@/stores/settings'
+import { useUiStore } from '@/stores/ui'
 import { useCommandPalette } from '@/composables/cmdk'
 import ConversationList from '@/components/ConversationList.vue'
 
@@ -12,8 +13,21 @@ const sessionStore = useSessionStore()
 const materials = useMaterialsStore()
 const schedules = useSchedulesStore()
 const settings = useSettingsStore()
+const ui = useUiStore()
 const { t } = useI18n()
 const cmdk = useCommandPalette()
+
+/** 有待装新版本时点设置 = 直达关于页（角标的完成动作）；常规打开不劫持所在 tab */
+function onSettingsClick() {
+  if (!settings.open && ui.updateAvailable) settings.tab = 'about'
+  settings.toggle()
+}
+/** 设置按钮 title：待装新版本时提示版本号（角标语义的可达性兜底） */
+const settingsTitle = computed(() => {
+  if (settings.open) return t('sidebar.back')
+  if (ui.updateAvailable) return t('settings.updateDotTip', { v: ui.updateAvailable.version })
+  return t('sidebar.settings')
+})
 
 /** 分组项 id → Tab 元数据（icon/label），与设置页同源 */
 function tabMeta(id: string) {
@@ -131,11 +145,13 @@ onBeforeUnmount(() => {
       <div class="settings-anchor">
         <button
           class="settings-btn" :class="{ open: settings.open }"
-          :title="settings.open ? t('sidebar.back') : t('sidebar.settings')"
-          @click="settings.toggle()"
+          :title="settingsTitle"
+          @click="onSettingsClick"
         >
           <i class="fas" :class="settings.open ? 'fa-arrow-left' : 'fa-sliders-h'"></i>
           <span>{{ settings.open ? t('sidebar.back') : t('sidebar.settings') }}</span>
+          <!-- 更新角标：待装新版本常驻品牌绿点（安装启动/复查已最新时随 ui.updateAvailable 清除） -->
+          <span v-if="ui.updateAvailable && !settings.open" class="update-dot"></span>
         </button>
         <button
           class="icon-entry"

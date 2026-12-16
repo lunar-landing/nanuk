@@ -108,7 +108,9 @@ watch(compressBatch, () => refreshCtx())
 
 // ===== 工作区 chip（唯一设置入口）：下拉完成最近打开/移除，浏览更多才开选择弹窗 =====
 /** 当前会话工作区（ws store 镜像；无会话视同未设置） */
-const bound = computed(() => (sid.value ? ws.current : null))
+// chip 显示 = 工作区镜像全态跟随（含草稿态的继承预显：prepareDraft 已把最近项目写进镜像，
+// 旧版 sid 守卫会把草稿态打成「沙箱」，与「新会话默认项目」的可见性相悖）
+const bound = computed(() => ws.current)
 /** 锁定：已产生对话（后端 locked 标记，无论是否绑定）——chip 只读，不再弹菜单 */
 const locked = computed(() => !!sessionStore.currentSession?.locked)
 const bindMenuOpen = ref(false)
@@ -117,7 +119,9 @@ const bindHold = ref<HTMLElement | null>(null)
 const binding = ref(false)
 
 function toggleBindMenu() {
-  if (processing.value || locked.value) return
+  // 锁定态（已产生对话）不再整体封闭菜单：已绑定时仍可开——里面只留「解绑回沙箱」单向退出口，
+  // 换项目入口（最近列表/浏览更多）继续隐藏；未绑定的锁定会话无事可做，维持封闭
+  if (processing.value || (locked.value && !bound.value)) return
   bindMenuOpen.value = !bindMenuOpen.value
   // 打开即拉取最近打开列表（轻量幂等；失败静默，列表区留空不影响浏览入口）
   if (bindMenuOpen.value) void ws.refresh().catch(() => {})
@@ -164,9 +168,17 @@ function openPicker() {
   ws.openPicker()
 }
 
-/** 移除工作区：删 binding.json 回未设置态（流式 409 由后端裁决，toast 透传原因） */
+/** 解绑：会话态=删 binding.json 回沙箱（锁定态后端放行，toast 透传原因）；
+ * 草稿态=清继承预显 + 清继承源 lastWorkspace——只清镜像不够，发送时 createSession
+ * 会按 lastWorkspace 把项目重新绑回去，用户看到的「解绑」就是假的 */
 async function unbind() {
-  if (!sid.value || binding.value) return
+  if (!bound.value || binding.value) return
+  if (!sid.value) {
+    sessionStore.lastWorkspace = null
+    useWorkspaceStore().applySessionWorkspace(null)
+    bindMenuOpen.value = false
+    return
+  }
   binding.value = true
   try {
     await sessionStore.bindSession(sid.value, null)
@@ -484,8 +496,8 @@ function onFileChange() {
             <span class="bc-name">{{ bound ? bound.name : t('input.chipNone') }}</span>
           </button>
           <div v-if="bindMenuOpen" class="bind-menu">
-            <!-- 最近打开（方案 A）：当前项置顶可见，点其他项即切换，移除弱化沉底 -->
-            <template v-if="recentQuick.length">
+            <!-- 最近打开（方案 A）：当前项置顶可见，点其他项即切换，移除弱化沉底；锁定态隐藏（只留解绑） -->
+            <template v-if="recentQuick.length && !locked">
               <div class="bm-label">{{ t('input.recentWorkspaces') }}</div>
               <div
                 v-for="it in recentQuick"
@@ -501,8 +513,8 @@ function onFileChange() {
                 <span v-else class="bm-time">{{ relTime(it.lastOpened) }}</span>
               </div>
             </template>
-            <div class="bm-sep"></div>
-            <button type="button" class="bm-item" @click="openPicker">
+            <div v-if="!locked" class="bm-sep"></div>
+            <button v-if="!locked" type="button" class="bm-item" @click="openPicker">
               <GIcon name="folder-plus" /><span>{{ t('input.browseMore') }}</span>
             </button>
             <button v-if="bound" type="button" class="bm-item muted" :disabled="binding" @click="unbind">

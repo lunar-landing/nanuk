@@ -27,7 +27,7 @@ code{font-family:var(--mono);font-size:.9em;background:var(--code-bg);border:1px
 
 header.site{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--divider)}
 .nav{display:flex;align-items:center;gap:20px;height:60px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+.brand{display:flex;align-items:flex-end;gap:10px;font-weight:700;font-size:16px}
 .brand img{width:26px;height:26px;border-radius:7px}
 .brand .gd{color:var(--brand)}
 .nav-links{display:flex;gap:4px;list-style:none;padding:0;margin:0}

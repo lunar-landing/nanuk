@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 
 use crate::context::ContextManager;
 use crate::memory::{AttachmentRef, Memory};
-use crate::model::{ChatCompletions, ChatMessage, ChatUsage, ContentPart, Role, ToolCallPayload, ToolSpec};
+use crate::model::{ChatCompletions, ChatMessage, ChatUsage, ContentPart, ToolCallPayload, ToolSpec};
 use crate::tools::ToolRegistry;
 
 /// 取消等待（仅令牌置真才算取消）：SSE 断开导致 watch 通道关闭时永不完成（等待应答，不误判取消）
@@ -407,6 +407,11 @@ impl Agent {
         self.compact_keep_recent.store(keep_recent as i64, std::sync::atomic::Ordering::SeqCst);
     }
 
+    /// 累积摘要开关（阶段 1，config: summaryCumulative；false = 旧独立批摘要，AB 对照开关）
+    pub fn set_summary_cumulative(&self, v: bool) {
+        self.context.summary_cumulative.store(v, std::sync::atomic::Ordering::SeqCst);
+    }
+
     /// 历史回喂形态写入（阶段 3:true=原生消息对,false=旧旁白;AB 对照开关）
     pub fn set_history_native(&self, v: bool) {
         self.history_native.store(v, std::sync::atomic::Ordering::SeqCst);
@@ -442,7 +447,7 @@ impl Agent {
         attachments: Vec<Attachment>,
         mut options: CallOptions,
         mut cancel_rx: tokio::sync::watch::Receiver<bool>,
-        root: PathBuf,
+        _root: PathBuf,
     ) {
         let start = std::time::Instant::now();
         let read_only = options.read_only; // 单实例多会话并发不能放实例字段（对齐 Java 注释）
@@ -524,18 +529,16 @@ impl Agent {
                 let window = self.compact_window.load(Ordering::SeqCst);
                 if window > 0 {
                     let reserve = self.compact_reserve.load(Ordering::SeqCst);
-                    let keep = self.compact_keep_recent.load(Ordering::SeqCst) as i64;
+                    let keep = self.compact_keep_recent.load(Ordering::SeqCst);
                     let trailing: i64 = messages[len_after_resp..]
                         .iter()
                         .map(|m| m.content.chars().count() as i64 / 4)
                         .sum();
                     let reading = last_prompt + trailing;
-                    if reading > window - reserve {
-                        if self.condense_turn(&mut messages, keep, &mut cancel_rx, tx).await {
+                    if reading > window - reserve
+                        && self.condense_turn(&mut messages, keep, &mut cancel_rx, tx).await {
                             n_compact += 1;
-                            len_after_resp = messages.len();
                         }
-                    }
                 }
             }
 
@@ -543,8 +546,8 @@ impl Agent {
             let tool_specs = self.registry.to_tool_specs(read_only);
 
             // BeforeModelCallEvent（监听器可整体替换 messages/tools）
-            let mut call_messages = messages.clone();
-            let mut call_tools = tool_specs.clone();
+            let call_messages;
+            let call_tools;
             {
                 let mut ev = BeforeModelCallEvent { iteration, messages: messages.clone(), tools: tool_specs.clone() };
                 for f in self.event_bus.before_model.lock().unwrap().iter() {
@@ -554,8 +557,8 @@ impl Agent {
                 call_tools = ev.tools;
             }
 
+
             // Act：流式调用 + 流内聚合；连接失败幂等重试（本迭代尚未发出任何内容，重试不产生重复，P2-1）
-            len_after_resp = messages.len();
             let t0 = std::time::Instant::now();
             let client = self.model.read().unwrap().clone();
             let mut rx_model = None;
@@ -582,13 +585,12 @@ impl Agent {
                             if self
                                 .condense_turn(
                                     &mut messages,
-                                    self.compact_keep_recent.load(Ordering::SeqCst) as i64,
+                                    self.compact_keep_recent.load(Ordering::SeqCst),
                                     &mut cancel_rx,
                                     tx,
                                 )
                                 .await
                             {
-                                len_after_resp = messages.len();
                                 attempt = 0;
                                 continue;
                             }
@@ -788,7 +790,7 @@ impl Agent {
                         tool_name,
                         self.registry.available_tool_names(read_only)
                     ))
-                } else if read_only && !tool.as_ref().unwrap().is_read_only() {
+                } else if read_only && tool.as_ref().is_some_and(|t| !t.is_read_only()) {
                     Some(format!(
                         "错误：当前处于只读问答模式，工具 '{}' 不可用。请仅使用查询类工具完成任务；如需修改文件或执行命令，请提示用户切换回智能体模式。",
                         tool_name
@@ -1045,7 +1047,7 @@ impl Agent {
         if cut <= 1 {
             return false;
         }
-        let before: i64 = messages[1..].iter().map(|m| crate::compact::est_msg(m)).sum();
+        let before: i64 = messages[1..].iter().map(crate::compact::est_msg).sum();
         let convo = crate::compact::serialize_for_summary(&messages[1..cut]);
 
         let prompt = format!(
@@ -1081,7 +1083,7 @@ impl Agent {
             return false; // 结构化模板缺失（疑似答非所问）→ 拒绝
         }
 
-        let after: i64 = messages[cut..].iter().map(|m| crate::compact::est_msg(m)).sum::<i64>()
+        let after: i64 = messages[cut..].iter().map(crate::compact::est_msg).sum::<i64>()
             + (trimmed.chars().count() as i64 / 4)
             + 48;
         let summary_msg = ChatMessage::user(format!(
@@ -1392,7 +1394,7 @@ fn build_volatile_hint(reply_language: Option<&str>) -> String {
     };
     let mut hint = format!("\n\n（系统提示：当前时间 {} {}", formatted, dow);
     if let Some(lang) = reply_language {
-        hint.push_str("；");
+        hint.push('；');
         hint.push_str(lang);
     }
     hint.push('）');

@@ -31,6 +31,22 @@ pub fn archived_file(session_id: &str) -> PathBuf {
     session_dir(session_id).join("archived")
 }
 
+/// 会话创建时刻文件（内容 = 毫秒时间戳）。create 时落盘：无消息会话的 createdAt 权威来源，
+/// 否则列表只能从首条消息取值（bind 建目录后无消息 → 恒 0、排序失真，审计实录）。
+pub fn created_file(session_id: &str) -> PathBuf {
+    session_dir(session_id).join("created")
+}
+
+pub fn write_created(session_id: &str, millis: i64) -> Result<()> {
+    fs::create_dir_all(session_dir(session_id))?;
+    crate::util::atomic_write(&created_file(session_id), &millis.to_string())
+}
+
+/// 读创建时刻（未落盘 = None；旧会话由 scan 慢路径回填）
+pub fn read_created(session_id: &str) -> Option<i64> {
+    fs::read_to_string(created_file(session_id)).ok()?.trim().parse().ok()
+}
+
 /// 归档时刻（未归档 = None）
 pub fn session_archived_at(session_id: &str) -> Option<i64> {
     fs::read_to_string(archived_file(session_id)).ok()?.trim().parse().ok()

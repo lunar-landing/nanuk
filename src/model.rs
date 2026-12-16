@@ -508,11 +508,10 @@ impl ChatCompletions {
                             || chunk.reasoning_content.as_deref().map(|s| !s.is_empty()).unwrap_or(false)
                             || !chunk.tool_calls.is_empty()
                             || chunk.usage.is_some();
-                        if has {
-                            if tx.send(Ok(chunk)).await.is_err() {
+                        if has
+                            && tx.send(Ok(chunk)).await.is_err() {
                                 return; // 接收端取消
                             }
-                        }
                     }
                     // 解析失败静默跳过（对齐 parseStreamingChunk 返回 null）
                 }

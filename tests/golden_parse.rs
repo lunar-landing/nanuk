@@ -3,6 +3,7 @@
 //! 这些 fixture 是 Java 版 0.2.0 的实盘行为快照（已脱敏）：
 //! - storage/ = ~/.qualia/code 磁盘布局与序列化怪癖（layout.md 详述）
 //! - api/     = 活体 serve 的 GET 端点响应形状（DTO 字段名是前端强假设）
+//!
 //! Rust 版各期落地时，本文件扩展为逐字段断言；当前先锚定「可解析 + 顶层形状」。
 
 use serde_json::Value;
@@ -28,7 +29,7 @@ fn obj<'a>(v: &'a Value, key: &str) -> &'a Value {
 fn storage_config_顶层形状() {
     let v = golden("storage/config.json");
     assert!(obj(&v, "models").is_array(), "models 应为数组");
-    assert!(obj(&v, "models").as_array().unwrap().first().is_some());
+    assert!(!obj(&v, "models").as_array().unwrap().is_empty());
     assert!(v.get("defaultModel").is_some());
     assert!(obj(&v, "mcpServers").is_array());
     // 空缺省字段直接缺省（layout.md 怪癖表）

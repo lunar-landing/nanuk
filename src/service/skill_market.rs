@@ -31,7 +31,7 @@ pub async fn search(query: &str) -> Result<Vec<Value>> {
         .into_iter()
         .map(|mut item| {
             let skill_id = item["skillId"].as_str().or(item["id"].as_str()).unwrap_or_default().to_string();
-            let installed = installed_names.iter().any(|n| *n == skill_id);
+            let installed = installed_names.contains(&skill_id);
             item["installed"] = Value::Bool(installed);
             item["installable"] = Value::Bool(true);
             item

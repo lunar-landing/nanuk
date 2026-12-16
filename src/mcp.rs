@@ -86,6 +86,7 @@ impl McpClient {
 
     async fn connect_stdio(&self, command: &str, args: &[String]) -> Result<()> {
         let mut cmd = tokio::process::Command::new(command);
+        crate::util::hide_window_tokio(&mut cmd); // GUI 桌面进程 spawn MCP server（npx/node 等）会闪控制台窗
         cmd.args(args)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())

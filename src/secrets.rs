@@ -17,7 +17,7 @@ pub fn encrypt(plain: &str) -> anyhow::Result<String> {
     use windows_sys::Win32::Security::Cryptography::{CryptProtectData, CRYPT_INTEGER_BLOB};
     unsafe {
         let mut bytes = plain.as_bytes().to_vec();
-        let mut input = CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_mut_ptr() };
+        let input = CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_mut_ptr() };
         let descr: Vec<u16> = "nanuk-config\0".encode_utf16().collect();
         let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
         let ok = CryptProtectData(
@@ -46,7 +46,7 @@ pub fn decrypt(enc: &str) -> anyhow::Result<String> {
     let b64 = enc.strip_prefix(ENC_PREFIX).ok_or_else(|| anyhow::anyhow!("缺少 dpapi: 前缀"))?;
     let bytes = base64::engine::general_purpose::STANDARD.decode(b64)?;
     unsafe {
-        let mut input = CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_ptr() as *mut u8 };
+        let input = CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_ptr() as *mut u8 };
         let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
         let ok = CryptUnprotectData(
             &input,

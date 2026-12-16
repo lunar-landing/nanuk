@@ -10,10 +10,10 @@ use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
-use crate::agent::{AgentStep, FsChange, StepType};
+use crate::agent::{AgentStep, FsChange};
 use crate::util::{atomic_write, now_millis, to_json_tab};
 
 /// 附件引用元数据（正文不入记忆，对齐 AttachmentRef）
@@ -105,6 +105,10 @@ pub struct SummaryRecord {
     pub summary_tokens: i64,
     #[serde(default)]
     pub created_at: i64,
+    /// 累积链标记：true = 摘要已并入此前全部摘要内容（pi CompactionEntry 同构），
+    /// build_context 只取链头一条即可覆盖全程历史；旧数据无此键 = false = 独立批摘要
+    #[serde(default)]
+    pub cumulative: bool,
 }
 
 /// 记忆接口（对齐 core Memory 接口的产品消费面）
@@ -123,7 +127,7 @@ pub trait Memory: Send + Sync {
     fn get_session_history(&self, session_id: &str) -> Vec<MemoryMessage>;
     fn get_all_summaries(&self, session_id: &str) -> Vec<SummaryRecord>;
     fn get_summarized_message_ids(&self, session_id: &str) -> HashSet<String>;
-    fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64);
+    fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64, cumulative: bool);
     fn clear_session(&self, session_id: &str);
 
     /// 摘要后的未压缩消息（ContextManager 用）：history - summarized
@@ -157,8 +161,8 @@ struct SessionCache {
 
 impl JsonMemory {
     pub fn new(memory_dir: impl Into<PathBuf>) -> Self {
-        let m = JsonMemory { memory_dir: memory_dir.into(), cache: Mutex::new(HashMap::new()) };
-        m
+        
+        JsonMemory { memory_dir: memory_dir.into(), cache: Mutex::new(HashMap::new()) }
     }
 
     fn session_dir(&self, session_id: &str) -> PathBuf {
@@ -338,14 +342,9 @@ impl JsonMemory {
         Ok(())
     }
 
-    /// 下一个序号：当前最大 sequence + 1
-    fn next_sequence(&self, session_id: &str) -> i64 {
-        self.load(session_id).messages.iter().map(|m| m.sequence).max().unwrap_or(0) + 1
-    }
-
     /// 会话是否已存在（有消息），用于 getSessions 扫描与 locked 判断
     pub fn session_exists(&self, session_id: &str) -> bool {
-        self.load(session_id).messages.is_empty() == false
+        !self.load(session_id).messages.is_empty()
     }
 
     /// 全局桶扫描：列出全部会话 id（ChatService.getSessions 用）；WAL-only 新会话也算存在
@@ -362,6 +361,20 @@ impl JsonMemory {
             }
         }
         out
+    }
+
+    /// 首条用户消息自动标题落盘：保住「有消息必有 title.txt」不变量——scan_sessions 快路径
+    /// 免全量消息解析的前提（自定义标题已存在时不覆盖；空标题恢复走 rename_free 的重派生）。
+    /// 路径必须走 self.session_dir（实例构造时的目录），不能走 data_store 全局路径——
+    /// 否则测试实例会把 title.txt 写进真实用户目录（实测踩坑）
+    fn ensure_auto_title(&self, session_id: &str, content: &str) {
+        let dir = self.session_dir(session_id);
+        let tf = dir.join("title.txt");
+        if tf.exists() {
+            return;
+        }
+        let _ = fs::create_dir_all(&dir);
+        let _ = atomic_write(&tf, &crate::util::truncate_plain(content, 20));
     }
 
     /// 摘要后的未压缩消息（ContextManager 用）：history - summarized
@@ -392,6 +405,7 @@ impl Memory for JsonMemory {
         entry.messages.push(msg.clone());
         drop(cache);
         self.append_wal(session_id, &msg);
+        self.ensure_auto_title(session_id, content);
     }
 
     fn add_assistant_message(
@@ -447,7 +461,7 @@ impl Memory for JsonMemory {
             .collect()
     }
 
-    fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64) {
+    fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64, cumulative: bool) {
         let mut cache = self.cache.lock().unwrap();
         let entry = cache.entry(session_id.to_string()).or_default();
         entry.summaries.push(SummaryRecord {
@@ -457,6 +471,7 @@ impl Memory for JsonMemory {
             original_tokens: before_tokens,
             summary_tokens: after_tokens,
             created_at: now_millis(),
+            cumulative,
         });
         let s = entry.summaries.clone();
         drop(cache);
@@ -466,5 +481,47 @@ impl Memory for JsonMemory {
     fn clear_session(&self, session_id: &str) {
         self.cache.lock().unwrap().remove(session_id);
         let _ = fs::remove_dir_all(self.session_dir(session_id));
+    }
+}
+
+#[cfg(test)]
+mod title_invariant_tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        // 同进程并行测试仅靠 pid+毫秒会撞名互删目录（first/existing 两测试曾互踩成 NotFound 假挂）——测试名消歧
+        let d = std::env::temp_dir().join(format!("nanuk-title-test-{}-{}-{}", tag, std::process::id(), now_millis()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    /// 不变量「有消息必有 title.txt」：首条用户消息自动落盘，后续消息不覆盖
+    #[test]
+    fn first_user_message_writes_auto_title_and_sticks() {
+        let dir = temp_dir("first");
+        let mem = JsonMemory::new(dir.clone());
+        mem.add_user_message("s1", "这是一条超过二十个字符的测试消息用来验证自动标题的截断行为", vec![]);
+        let tf = dir.join("s1").join("title.txt");
+        let t = std::fs::read_to_string(&tf).unwrap();
+        assert_eq!(t.chars().count(), 20, "标题应为前 20 字符截断");
+        mem.add_user_message("s1", "第二条消息不应覆盖自动标题", vec![]);
+        assert_eq!(std::fs::read_to_string(&tf).unwrap(), t, "后续消息不得覆盖首条派生的标题");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 已有自定义标题（title.txt 预置）时不覆盖——保护用户命名与 create 自定义标题
+    #[test]
+    fn existing_title_is_never_overwritten() {
+        let dir = temp_dir("existing");
+        let mem = JsonMemory::new(dir.clone());
+        std::fs::create_dir_all(dir.join("s2")).unwrap();
+        std::fs::write(dir.join("s2").join("title.txt"), "自定义标题").unwrap();
+        mem.add_user_message("s2", "首条消息", vec![]);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("s2").join("title.txt")).unwrap(),
+            "自定义标题",
+            "自定义标题必须原样保留"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

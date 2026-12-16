@@ -3,7 +3,6 @@
 //! 差集即本回合真实产出，随助手消息持久化并下发。
 
 use crate::agent::FsChange;
-use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;

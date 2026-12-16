@@ -506,7 +506,7 @@ async fn start_stream(
             regenerate = false;
         }
     }
-    let ids = if regenerate { Vec::new() } else { ids };
+    let _ids = if regenerate { Vec::new() } else { ids };
 
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let cancel_rx = service::begin_stream(&sid);
@@ -558,7 +558,11 @@ pub async fn get_config() -> Response {
     let mcp: Vec<Value> = cfg
         .mcp_servers
         .iter()
-        .map(|s| json!({"name": s.name, "transport": s.transport, "url": s.url, "headers": s.headers, "enabled": s.enabled}))
+        .map(|s| {
+            // headers 打码回显（对齐 apiKey 掩码策略，config::mask_mcp_headers 统一实现）
+            let headers = config::mask_mcp_headers(&s.headers);
+            json!({"name": s.name, "transport": s.transport, "url": s.url, "headers": headers, "enabled": s.enabled})
+        })
         .collect();
     ok_json(json!({
         "workspace": service::current_workspace().map(|p| p.to_string_lossy().to_string()),
@@ -633,17 +637,28 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
         cfg.default_model = dm;
     }
     if let Some(mcps) = &body.mcp_servers {
+        let old_servers = cfg.mcp_servers.clone();
         cfg.mcp_servers = mcps
             .iter()
-            .map(|s| config::McpServerConfig {
-                name: s["name"].as_str().unwrap_or_default().to_string(),
-                transport: s["transport"].as_str().unwrap_or("streamable-http").to_string(),
-                url: s["url"].as_str().unwrap_or_default().to_string(),
-                headers: s["headers"]
+            .map(|s| {
+                let name = s["name"].as_str().unwrap_or_default().to_string();
+                let incoming: std::collections::HashMap<String, String> = s["headers"]
                     .as_object()
                     .map(|o| o.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string())).collect())
-                    .unwrap_or_default(),
-                enabled: s["enabled"].as_bool().unwrap_or(true),
+                    .unwrap_or_default();
+                // headers 合并：含 **** 的打码回显保留原值（config::merge_masked_mcp_headers 统一实现，
+                // 防「GET 打码 → UI 原样回传 → 明文令牌被掩码串覆盖」）
+                let headers = match old_servers.iter().find(|old| old.name == name) {
+                    Some(old) => config::merge_masked_mcp_headers(incoming, &old.headers),
+                    None => incoming,
+                };
+                config::McpServerConfig {
+                    name,
+                    transport: s["transport"].as_str().unwrap_or("streamable-http").to_string(),
+                    url: s["url"].as_str().unwrap_or_default().to_string(),
+                    headers,
+                    enabled: s["enabled"].as_bool().unwrap_or(true),
+                }
             })
             .collect();
     }
@@ -818,7 +833,11 @@ pub async fn get_mcp() -> Response {
     let mcp: Vec<Value> = cfg
         .mcp_servers
         .iter()
-        .map(|s| json!({"name": s.name, "transport": s.transport, "url": s.url, "headers": s.headers, "enabled": s.enabled}))
+        .map(|s| {
+            // headers 打码回显（对齐 apiKey 掩码策略，config::mask_mcp_headers 统一实现）
+            let headers = config::mask_mcp_headers(&s.headers);
+            json!({"name": s.name, "transport": s.transport, "url": s.url, "headers": headers, "enabled": s.enabled})
+        })
         .collect();
     ok_json(Value::Array(mcp))
 }
@@ -917,7 +936,7 @@ pub async fn config_files(Query(q): Query<PathQuery>) -> Response {
     if !target.is_dir() {
         return bad("目录不存在");
     }
-    let mut rd = match std::fs::read_dir(&target) {
+    let rd = match std::fs::read_dir(&target) {
         Ok(r) => r,
         Err(e) => return bad(&format!("读取目录失败: {}", e)),
     };
@@ -1093,10 +1112,11 @@ pub async fn config_file_open(Query(q): Query<PathQuery>) -> Response {
 fn open_with_default_app(p: &std::path::Path) {
     #[cfg(target_os = "windows")]
     {
-        let _ = std::process::Command::new("cmd")
-            .args(["/c", "start", ""])
-            .arg(p)
-            .spawn();
+        // cmd /c start 也须压控制台闪窗（12-14 只收口了桌面壳 lib.rs 的拉浏览器，这份漏网）
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/c", "start", ""]).arg(p);
+        crate::util::hide_window(&mut c);
+        let _ = c.spawn();
     }
     #[cfg(target_os = "macos")]
     {

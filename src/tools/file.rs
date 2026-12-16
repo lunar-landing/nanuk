@@ -111,10 +111,8 @@ impl FunctionTool for ReadTool {
             (1, all_lines.len())
         };
         let mut sb = String::new();
-        let mut line_num = start;
-        for line in all_lines[(start - 1)..end_idx].iter() {
+        for (line_num, line) in (start..).zip(all_lines[(start - 1)..end_idx].iter()) {
             sb.push_str(&format!("{: >6}→{}\n", line_num, line));
-            line_num += 1;
         }
         sb
     }
@@ -572,24 +570,30 @@ fn run_shell(command: String, work_dir: PathBuf, timeout_secs: u64) -> ShellOutc
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
     cmd.stdin(std::process::Stdio::null()); // 立即关 stdin 防交互挂起
+    util::hide_window(&mut cmd); // GUI 桌面进程 spawn bash/powershell 会闪控制台窗，必压
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => return ShellOutcome { error: Some(e.to_string()), ..Default::default() },
     };
 
+    // 读线程走通道回传：结束收集用有界等待——脱离树杀的残留孙进程握着管道写端时，
+    // read_to_end 永不返回会拖垮 spawn_blocking（实测 sleep25/timeout3 拖 26.7s 的根因），
+    // 有界后最坏超时+宽限即带已有数据返回
+    let (tx_out, rx_out) = std::sync::mpsc::channel::<Vec<u8>>();
+    let (tx_err, rx_err) = std::sync::mpsc::channel::<Vec<u8>>();
     let mut stdout_pipe = child.stdout.take().expect("stdout piped");
     let mut stderr_pipe = child.stderr.take().expect("stderr piped");
     let t_out = std::thread::spawn(move || {
         let mut buf = Vec::new();
         let _ = std::io::Read::read_to_end(&mut stdout_pipe, &mut buf);
-        buf
+        let _ = tx_out.send(buf);
     });
     // stderr 单独捕获（PS 解析类错误只走 stderr，此前被整体丢弃——模型看不到失败原因）
     let t_err = std::thread::spawn(move || {
         let mut buf = Vec::new();
         let _ = std::io::Read::read_to_end(&mut stderr_pipe, &mut buf);
-        buf
+        let _ = tx_err.send(buf);
     });
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(timeout_secs);
@@ -599,6 +603,9 @@ fn run_shell(command: String, work_dir: PathBuf, timeout_secs: u64) -> ShellOutc
             Ok(Some(s)) => break Some(s),
             Ok(None) => {
                 if std::time::Instant::now() >= deadline {
+                    // 树杀：taskkill /T /F 递归终止整棵进程树。child.kill 只杀直属进程，
+                    // 孙进程存活既漏杀又握管道句柄（超时形同虚设的另一半根因）
+                    kill_process_tree(child.id());
                     let _ = child.kill();
                     let _ = child.wait();
                     timed_out = true;
@@ -609,9 +616,28 @@ fn run_shell(command: String, work_dir: PathBuf, timeout_secs: u64) -> ShellOutc
             Err(e) => return ShellOutcome { error: Some(e.to_string()), ..Default::default() },
         }
     };
-    let stdout = t_out.join().unwrap_or_default();
-    let stderr = t_err.join().unwrap_or_default();
+    // 有界收集读线程：树杀后管道应即关；防御性兜底（disown/脱离进程组的残留句柄）最多再等 3 秒，
+    // 超时带已有数据返回（残留线程随进程退出回收，不阻塞工具调用）
+    let grace = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let wait_left = || grace.saturating_duration_since(std::time::Instant::now()).max(std::time::Duration::from_millis(1));
+    let stdout = rx_out.recv_timeout(wait_left()).unwrap_or_default();
+    let stderr = rx_err.recv_timeout(wait_left()).unwrap_or_default();
+    drop((t_out, t_err)); // 线程句柄不 join（可能仍在读残留句柄），buf 已走通道
     ShellOutcome { code: status.and_then(|s| s.code()), stdout, stderr, timed_out, error: None }
+}
+
+/// Windows 隐藏窗口标志已并入 util::CREATE_NO_WINDOW（taskkill/bash/PS 等子进程统一压闪窗）
+
+/// 超时/强杀时的整树终止：Windows 走 taskkill /T /F（递归子树，零新依赖）；
+/// unix 无进程组句柄，退化为调用方对直属进程的 kill（原有行为）
+fn kill_process_tree(pid: u32) {
+    if !util::is_windows() {
+        return;
+    }
+    let mut cmd = std::process::Command::new("taskkill");
+    cmd.args(["/PID", &pid.to_string(), "/T", "/F"]);
+    util::hide_window(&mut cmd);
+    let _ = cmd.output();
 }
 
 /// PS 5.1 CLIXML 还原（逐字对齐 stripClixml / decodeClixmlText）
@@ -689,4 +715,46 @@ fn find_bash_exe() -> Option<PathBuf> {
 #[allow(dead_code)]
 fn _unused(t: &dyn FunctionTool) -> ToolSpec {
     spec_of(t)
+}
+
+#[cfg(test)]
+mod bash_timeout_tests {
+    use super::*;
+
+    /// 超时兜底回归锁（实测缺陷：sleep25/timeout3 曾拖 26.7s——直属 kill 不杀树 + 孙进程握管道
+    /// 令 read_to_end 阻塞）。树杀 + 有界读后，超时必须秒级返回。
+    #[test]
+    fn timeout_returns_bounded_and_reports_timed_out() {
+        let dir = std::env::temp_dir();
+        let t0 = std::time::Instant::now();
+        let out = run_shell("sleep 15 && echo late".into(), dir, 2);
+        let elapsed = t0.elapsed();
+        assert!(out.timed_out, "必须判定 timed_out");
+        assert!(
+            elapsed < std::time::Duration::from_secs(10),
+            "超时必须秒级返回（树杀+有界读兜底），实测 {} ms",
+            elapsed.as_millis()
+        );
+    }
+
+    /// 正常路径回归：通道化重构后普通命令的退出码与输出收集不受影响
+    #[test]
+    fn normal_command_still_collects_output_and_exit_code() {
+        let dir = std::env::temp_dir();
+        let out = run_shell("echo hello-bash-timeout-test".into(), dir, 5);
+        assert_eq!(out.code, Some(0));
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains("hello-bash-timeout-test"), "stdout 应包含命令输出: {text:?}");
+        assert!(!out.timed_out);
+    }
+
+    /// 长输出且命令尾段才退出：管道读不提前截断（正常路径输出的完整性）
+    #[test]
+    fn large_output_not_truncated_by_bounded_read() {
+        let dir = std::env::temp_dir();
+        let out = run_shell("seq 1 2000".into(), dir, 10);
+        assert_eq!(out.code, Some(0));
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains("2000"), "尾部输出不得丢失（有界读只应在残留句柄时截断）");
+    }
 }

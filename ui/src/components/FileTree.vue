@@ -23,12 +23,13 @@ watch(
 )
 
 // 按会话权威解析工作区（绑定 → 项目根；未绑定 → 派生沙箱），沙箱空目录也正常呈现空树；
-// 监听会话 id：绑定态会话间切换时 FileTree 不重挂（面板 v-if 恒真），必须显式重载
+// 监听会话 id + 镜像路径：绑定态会话间切换时 FileTree 不重挂（面板 v-if 恒真）必须显式重载，
+// 锁定态解绑回沙箱只动镜像不动 sid，同样需要重载
 function reload() {
   ws.loadFileTree(sessionStore.currentSessionId).catch(() => undefined)
 }
 onMounted(reload)
-watch(() => sessionStore.currentSessionId, reload)
+watch([() => sessionStore.currentSessionId, () => ws.current?.path ?? null], reload)
 </script>
 
 <template>

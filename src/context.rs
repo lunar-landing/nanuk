@@ -19,7 +19,7 @@ fn fmt_tokens(n: i64) -> String {
     let digits = n.abs().to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
@@ -42,6 +42,9 @@ pub struct ContextManager {
     pub compress_batch_size: usize,
     pub max_summaries: usize,
     pub enable_summary_compression: bool,
+    /// 累积摘要开关：true = 新摘要并入旧摘要成累积链（build_context 只取链头）；
+    /// false = 独立批摘要（build_context 取最近 max_summaries 条）。AB 对照开关
+    pub summary_cumulative: std::sync::atomic::AtomicBool,
 }
 
 impl ContextManager {
@@ -56,6 +59,7 @@ impl ContextManager {
             compress_batch_size: 2,
             max_summaries: 3,
             enable_summary_compression: true,
+            summary_cumulative: std::sync::atomic::AtomicBool::new(true),
         }
     }
 
@@ -131,7 +135,12 @@ impl ContextManager {
             self.notify(progress, AgentStep::compress(announce, json!({"phase": "batch", "batch": batch_no, "tokens": tokens})));
 
             let before = Self::estimate_tokens(&batch);
-            let Some(summary) = self.generate_summary(&batch).await else {
+            // 累积链（summaryCumulative 开，缺省开）：新摘要并入最新一条旧摘要（pi CompactionEntry
+            // 同构）——build_context 只需链头一条即覆盖全程历史，修复 max_summaries 截尾静默丢失
+            // 早期上下文的缺陷；开关关 = 旧独立批摘要（off 路径与升级前行为逐字节一致）
+            let cumulative = self.summary_cumulative.load(std::sync::atomic::Ordering::SeqCst);
+            let previous = if cumulative { self.memory.get_all_summaries(session_id).pop() } else { None };
+            let Some(summary) = self.generate_summary(&batch, previous.as_ref()).await else {
                 // 压缩失败即停（滑窗兜底）；发收尾帧复位前端压缩态
                 aborted = Some(if batch_no == 1 {
                     "上下文压缩失败：摘要生成失败，本轮跳过（滑窗兜底）".into()
@@ -147,7 +156,7 @@ impl ContextManager {
             };
             let after = summary.chars().count() as i64 * 2;
             let ids: Vec<String> = batch.iter().map(|m| m.id.clone()).collect();
-            self.memory.save_summary(session_id, &summary, ids, before, after);
+            self.memory.save_summary(session_id, &summary, ids, before, after, cumulative);
             uncompressed = self.memory.uncompressed_messages(session_id);
             tokens = Self::estimate_tokens(&uncompressed);
             if tokens <= low {
@@ -178,18 +187,28 @@ impl ContextManager {
         }
     }
 
-    /// LLM 摘要生成（保留用户意图/关键结论/重要工具结果）
-    async fn generate_summary(&self, batch: &[MemoryMessage]) -> Option<String> {
+    /// LLM 摘要生成（保留用户意图/关键结论/重要工具结果）。previous 非空 = 累积链模式：
+    /// 新批内容并入已有摘要生成更新版（摘要恒 ≤500 token，链长不涨上下文体积）
+    async fn generate_summary(&self, batch: &[MemoryMessage], previous: Option<&crate::memory::SummaryRecord>) -> Option<String> {
         let mut convo = String::new();
         for m in batch {
             let role = if m.is_user() { "用户" } else { "助手" };
             convo.push_str(&format!("{}：{}\n", role, m.content));
         }
-        let prompt = format!(
-            "请将以下对话历史压缩为一段摘要，要求：保留用户的意图与目标、关键结论与决策、\n\
-             重要的工具结果数据；语言与原对话一致；500 token 以内；直接输出摘要正文，不要任何前缀。\n\n对话历史：\n{}",
-            convo
-        );
+        let prompt = match previous {
+            Some(prev) => format!(
+                "你正在维护一份长对话的累积进度摘要。请把「已有摘要」与「新一批对话」合并为一份更新的累积摘要：\
+                 保留用户意图与目标、关键结论与决策、重要的工具结果数据、未完成事项；\
+                 已有摘要中的关键信息不得丢失（可压缩措辞）；总长 500 token 以内；直接输出摘要正文，不要任何前缀。\n\n\
+                 <已有摘要>\n{}\n</已有摘要>\n\n<新一批对话>\n{}\n</新一批对话>",
+                prev.summary, convo
+            ),
+            None => format!(
+                "请将以下对话历史压缩为一段摘要，要求：保留用户的意图与目标、关键结论与决策、\n\
+                 重要的工具结果数据；语言与原对话一致；500 token 以内；直接输出摘要正文，不要任何前缀。\n\n对话历史：\n{}",
+                convo
+            ),
+        };
         let client = self.model.read().unwrap().clone();
         let resp = client.chat(&[ChatMessage::user(prompt)], None).await.ok()?;
         let content = resp.content;
@@ -200,12 +219,23 @@ impl ContextManager {
         }
     }
 
-    /// 拼装：最近 max_summaries 个摘要作 [历史摘要] 前缀 + 全量未压缩；超预算时滑窗截尾
-    fn build_context(&self, session_id: &str) -> Vec<MemoryMessage> {
-        let mut summaries = self.memory.get_all_summaries(session_id);
-        if summaries.len() > self.max_summaries {
-            summaries = summaries.split_off(summaries.len() - self.max_summaries);
+    /// 摘要选取规则：存在累积链标记时只取链头一条（它已并入此前全部摘要）；
+    /// 纯旧数据（独立批摘要）维持「最近 max_summaries 条」原行为
+    fn select_summaries(summaries: &[crate::memory::SummaryRecord], max: usize) -> Vec<crate::memory::SummaryRecord> {
+        match summaries.iter().rfind(|s| s.cumulative) {
+            Some(head) => vec![head.clone()],
+            None => {
+                let start = summaries.len().saturating_sub(max);
+                summaries[start..].to_vec()
+            }
         }
+    }
+
+    /// 拼装：摘要前缀 + 全量未压缩；超预算时滑窗截尾。
+    /// 摘要选取走 select_summaries（累积链只取链头，旧数据取最近 max_summaries 条）
+    fn build_context(&self, session_id: &str) -> Vec<MemoryMessage> {
+        let all = self.memory.get_all_summaries(session_id);
+        let summaries = Self::select_summaries(&all, self.max_summaries);
         let mut uncompressed = self.memory.uncompressed_messages(session_id);
 
         if Self::estimate_tokens(&uncompressed) > self.max_context_tokens.load(std::sync::atomic::Ordering::SeqCst) {
@@ -248,5 +278,53 @@ impl ContextManager {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod cumulative_summary_tests {
+    use super::*;
+    use crate::memory::SummaryRecord;
+
+    fn rec(summary: &str, cumulative: bool) -> SummaryRecord {
+        SummaryRecord { summary: summary.into(), cumulative, ..Default::default() }
+    }
+
+    /// 纯旧数据（无累积标记）：维持「最近 max 条」原行为
+    #[test]
+    fn legacy_summaries_keep_last_max() {
+        let s: Vec<SummaryRecord> = (1..=5).map(|i| rec(&format!("batch-{i}"), false)).collect();
+        let picked = ContextManager::select_summaries(&s, 3);
+        assert_eq!(picked.len(), 3);
+        assert_eq!(picked[0].summary, "batch-3");
+        assert_eq!(picked[2].summary, "batch-5");
+    }
+
+    /// 存在累积链：只取链头一条（已并入此前全部摘要，早期上下文不再静默丢失）
+    #[test]
+    fn cumulative_chain_takes_head_only() {
+        let mut s: Vec<SummaryRecord> = (1..=4).map(|i| rec(&format!("batch-{i}"), false)).collect();
+        s.push(rec("累积摘要-含全部早期内容", true));
+        let picked = ContextManager::select_summaries(&s, 3);
+        assert_eq!(picked.len(), 1);
+        assert_eq!(picked[0].summary, "累积摘要-含全部早期内容");
+    }
+
+    /// 链断裂（头之后又出现独立批——理论不该发生，防御性取最近一条累积）
+    #[test]
+    fn picks_latest_cumulative_when_mixed() {
+        let s = vec![rec("累积-1", true), rec("独立批", false), rec("累积-2", true)];
+        let picked = ContextManager::select_summaries(&s, 3);
+        assert_eq!(picked.len(), 1);
+        assert_eq!(picked[0].summary, "累积-2");
+    }
+
+    /// 旧版本 memory.json（无 cumulative 键）反序列化兼容：缺键 = false
+    #[test]
+    fn legacy_memory_json_without_key_still_parses() {
+        let raw = r#"{"sessionId":"s","summary":"旧摘要","messageIds":["a"],"originalTokens":10,"summaryTokens":2,"createdAt":1}"#;
+        let r: SummaryRecord = serde_json::from_str(raw).unwrap();
+        assert!(!r.cumulative, "缺键必须回退 false（旧数据走原选取行为）");
+        assert_eq!(r.summary, "旧摘要");
     }
 }

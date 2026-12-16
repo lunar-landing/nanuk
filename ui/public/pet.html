@@ -113,6 +113,7 @@
    *  形象引擎：/api/config 的 pet.character 决定形象（niumou=默认牛哞 / bear=经典白熊），
    *  牛哞按能量态换 src：idle 待机 / waiting 仰眼思考 / review 抱臂输出，
    *  一次性动画：done 严肃地蹦+礼花 / fail 停止蔫一下 / greet 启动·单击打招呼（播完回判定态）；
+   *  空闲彩蛋：无任务静默 90s 后随机播 running 溜达 / look 东张西望一轮（3.5s），之后 4~7 分钟一次；
    *  ✕ 圆角方钮 = POST /api/chat/stop 停止该会话 → 本卡绿勾常驻，点击完成卡才隐去；
    *  气泡数变化 → pet_cmd fit 调整窗口高度；拖拽走 pet_cmd grab/move/release。 */
   const tauri = () => window.__TAURI__ ?? window.__TAURI_INTERNALS__
@@ -137,6 +138,20 @@
     greet: '/pet/niumou/waving.webp',
   }
   for (const k in NIU) { const im = new Image(); im.src = NIU[k] } // 预载防首切白闪
+  // ===== 空闲彩蛋：桌面溜达（running×3）/ 东张西望（look×2）=====
+  // 上游资产 codexpet.top niumou--jarvis-2；加载失败的自动缺席，全部缺席时彩蛋退化为纯待机。
+  const EGGS = ['running', 'running-right', 'running-left', 'look-000-157', 'look-180-337']
+    .map((n) => '/pet/niumou/' + n + '.webp')
+  const eggsAvail = []
+  for (const src of EGGS) {
+    const im = new Image()
+    im.onload = () => eggsAvail.push(src)
+    im.src = src
+  }
+  let idleSince = 0 // 进入空闲的时刻（0=非空闲）
+  let lastEgg = 0
+  let eggGap = 0    // 下次彩蛋最小间隔，触发后随机 4~7 分钟
+  const IDLE_FIRST = 90000 // 静默 90 秒后出第一个彩蛋
   let character = 'niumou'      // 默认牛哞；config.pet.character === 'bear' 时切经典白熊
   let oneShot = null            // { src, until } 一次性动画进行中（完成/打招呼/失败）
 
@@ -156,6 +171,17 @@
     if (character !== 'niumou') return
     oneShot = { src: NIU[kind], until: performance.now() + 2500 }
     if (kind === 'done') burst()
+    applyLook()
+  }
+
+  /** 空闲彩蛋判定：无在场任务静默一段时间后随机播一轮溜达/张望；忙碌、拖拽、窗口隐藏、非牛哞时挂起 */
+  function maybeEgg(now) {
+    if (character !== 'niumou' || dragging || document.hidden || tasks.some((t) => !t.hidden && !t.done)) { idleSince = 0; return }
+    if (!idleSince) idleSince = now
+    if (now - idleSince < IDLE_FIRST || now - lastEgg < eggGap || oneShot || !eggsAvail.length) return
+    oneShot = { src: eggsAvail[Math.floor(Math.random() * eggsAvail.length)], until: now + 3500 }
+    lastEgg = now
+    eggGap = 240000 + Math.random() * 180000
     applyLook()
   }
 
@@ -306,6 +332,7 @@
     fetch('/api/chat/busy').then((r) => r.json()).then((busy) => {
       const list = Array.isArray(busy.tasks) ? busy.tasks : []
       syncCards(list)
+      maybeEgg(performance.now())
       applyLook()
       const n = tasks.filter((t) => !t.hidden).length // 含完成卡，防窗口缩高截断
       syncBubbleVisible()

@@ -19,13 +19,14 @@
 .tl-node .vt{display:inline-block;font-family:var(--mono);font-size:10.5px;color:var(--text-1);background:var(--bg-soft);border:1px solid var(--divider);border-radius:5px;padding:1px 8px;margin-left:10px}
 .tl-node .tt{font-size:16px;font-weight:700;color:var(--text-1);margin:5px 0 8px}
 .tl-node ul{list-style:none;margin:0;padding:0}
-.tl-node li{font-size:13px;color:var(--text-2);padding:3px 0}
+.tl-node li{font-size:13px;color:var(--text-2);padding:5px 0;line-height:1.75}
 .tl-node li::before{content:"·";color:var(--brand);margin-right:9px;font-weight:700}
+.tl-node li b{color:var(--text-1);font-weight:600}
 </style>
 </head>
 <body>
 
-<div class="announce">🎉 <span class="v">v0.1.3</span> 已发布：跨会话写互斥 · 原子落盘 · grep 行级帽 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
+<div class="announce">🎉 <span class="v">v0.1.4</span> 已发布：更新提示绿点 · 思考步骤折叠 · 新建继承项目 · 解绑回沙箱 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
 
 <header class="site">
   <div class="wrap-wide nav">
@@ -74,73 +75,85 @@
   <div class="tl-wrap">
     <div class="tl">
       <div class="tl-node">
-        <div class="dt">2026-12-15 <span class="vt">v0.1.3</span></div>
-        <div class="tt">写互斥队列 · 跨会话并发写不再踩踏</div>
+        <div class="dt">2026-12-16 <span class="vt">v0.1.4</span></div>
+        <div class="tt">有新版本不再错过 · 长思考不再撑屏 · 新会话自动接上项目</div>
         <ul>
-          <li>新增文件写互斥队列（对齐 pi file-mutation-queue）：跨会话并发的 write/edit/delete 命中同一路径强制串行，不同路径照常并行（8 任务并发 edit 零丢失照妖镜单测）</li>
-          <li>edit 的读→改→写整体进临界区，消灭跨 await 的 TOCTOU 竞态窗口</li>
-          <li>write/insert 落盘改原子写（temp+rename）：中途崩溃不再留半截文件</li>
-          <li>Windows 大小写归一键：a.txt 与 A.TXT 进同一队列（新建文件无真实大小写可言）</li>
-          <li>grep 工具超长匹配行 500 字符帽（对齐 pi truncateLine），防单行吃满字节预算</li>
-          <li>边界口径：bash 内部 shell 写不经队列，由 fsdiff 快照差集兜底（与 pi 同）</li>
+          <li><b>发现新版本，设置按钮上直接亮绿点。</b>以前新版本的提示是一条 8 秒就消失的轻提示——低头回个消息就错过了，唯一入口是设置→关于手动检查。现在检查命中后，侧栏设置按钮右上角常驻一枚绿点，悬停显示新版本号；点设置直达「关于」页，新版本信息已经摆好，直接点安装即可。安装启动或确认已最新后绿点消失。</li>
+          <li><b>模型思考过程再长也不撑爆屏幕。</b>以前一段长思考整段铺开，几千字的推理把回答顶出几屏之外。现在单个思考步骤默认只显示 5 行，下方「展开」一键看全文（超长时折叠在固定高度内滚动）；正在流式输出的思考封顶滚动、始终跟随最新一行。点击正文不再误触开合，照常选中复制。</li>
+          <li><b>编码模式下新建会话，自动接上当前项目。</b>以前在某个项目里新建会话，还要手动再选一次工作空间。现在编码模式（会话按项目分组）下新建的会话自动绑定当前项目：文件树、生成文件直接落在项目里；想回沙箱，工作区 chip 菜单一键退出。</li>
+          <li><b>对话开始后也能退出项目、回到沙箱。</b>以前会话一旦产生对话，工作空间完全锁死。现在保留「换项目」锁定（对话中途换根会让历史文件引用错位），但开放单向出口：chip 菜单可解绑回沙箱，已生成的文件留在原项目不动。</li>
+          <li><b>检查更新的线路更稳。</b>更新清单改为 GitHub 主线路 + Gitee 备线路双端点，单一站点故障不再影响升级提示。</li>
+          <li><b>顺手修复一批：</b>会话列表加载提速（约 250ms → 约 100ms）；并发保存同一文件的罕见竞态；个别会话自动标题与创建时间丢失；MCP 请求头不再明文回显在配置读取里；bash 超时清理从 27 秒降到 11 秒；上下文压缩摘要改为累积链，久远结论不再丢失。</li>
+        </ul>
+      </div>
+      <div class="tl-node">
+        <div class="dt">2026-12-15 <span class="vt">v0.1.3</span></div>
+        <div class="tt">两个会话同时改一个文件，不再互相覆盖</div>
+        <ul>
+          <li><b>两个会话同时改一个文件，改完不再互相覆盖。</b>以前 A、B 两个会话各自拿到 a.txt 的全文、各自修改、各自保存——后保存的直接覆盖先保存的，先写的内容无声消失。现在命中同一个文件的写入自动排队，一个完整写完再轮到下一个；不同文件之间照常并行，互不拖慢速度。专项验证：8 个会话并发编辑同一个文件，事后逐字核对，一条改动都不丢。</li>
+          <li><b>断电、崩溃不再留下半截文件。</b>以前保存文件是直接往原文件上写——写到一半断电或进程被杀，a.txt 就只剩前半截，缺了哪几行无从知晓。现在改为先把完整内容写到同目录的临时文件，确认写成功后一步替换正式文件。任何时刻出事，你看到的要么是完整的旧内容、要么是完整的新内容，绝不会有中间状态。</li>
+          <li><b>一次编辑三步一气呵成，不再被人从中间插队。</b>edit 工具的一次编辑包含「读文件 → 改内容 → 存回去」三步，以前三步之间存在时间缝——缝里如果别的会话存了一版，就会把它覆盖掉。现在三步在同一把锁里完成，没有缝。</li>
+          <li><b>Windows 文件名不分大小写，锁不再形同虚设。</b>Windows 里 a.txt 和 A.TXT 本是同一个文件，但以前按字面区分——两个名字各排各的队，等于没锁。现在按 Windows 规则归一，同一文件无论怎么拼写都进同一个队列。</li>
+          <li><b>grep 结果一行不再吃掉整个输出预算。</b>以前一条超长匹配行（比如压成单行的 JSON）能把输出上限整个占满，其余匹配全被挤没。现在每行最多展示 500 字符，超出带省略标记；完整内容仍保存在落盘文件里，随时可查。</li>
+          <li><b>边界说清楚：</b>bash 命令内部的写（如 echo 重定向）不经队列——这类写由「回合前后工作区快照对比」兜底记录，与 pi 同一口径。</li>
         </ul>
       </div>
       <div class="tl-node">
         <div class="dt">2026-12-14 <span class="vt">v0.1.2</span></div>
-        <div class="tt">补丁包 · SSE 契约修复 + 列表瘦身 + 无黑窗桌面</div>
+        <div class="tt">补丁包 · 出错收尾、列表变慢与黑窗，一次修完</div>
         <ul>
-          <li>修复：SSE 流以 Fatal 结束时发出两个 [DONE]（帧序单测回归锁死「全局恰一个」）</li>
-          <li>性能：会话列表不再携带消息预览，单次响应瘦身 ~92KB（字段前端零消费方，单会话 GET 不受影响）</li>
-          <li>性能：记忆列表接口单次读盘解析（原先 memories + scopes 两次整表加载）</li>
-          <li>新增 maxContextTokens 配置键：压缩预算显式覆盖，缺省仍按模型窗口派生（16k~120k 钳制）</li>
-          <li>桌面安装包零黑窗：release 构建 WINDOWS_GUI 子系统（PE 头实证），外链/降级拉浏览器不再闪 cmd</li>
-          <li>发版脚本整体迁移 GitHub 货架（价签 URL 对齐）+ Cargo.lock 随动步骤</li>
+          <li><b>出错收尾不再发两个「结束」信号。</b>以前对话以模型报错结束时，流里会先后出现两个 [DONE] 结束标记——前端或第三方接入可能把一轮对话的收尾处理两遍，出现重复提示或状态错乱。现在全流程保证恰好一个，并新增帧序测试永久锁死这条契约。</li>
+          <li><b>会话多了以后，侧栏刷新不再白扛 90 多 KB。</b>以前列表接口把每个会话的全部消息预览也塞进响应——127 个会话时一次约 92KB，而前端一个字段都没读过，纯属白拉。现在从响应里整体移除：侧栏刷新的体积和耗时同步下降，打开单个会话看详情完全不受影响。</li>
+          <li><b>记忆列表从两次读盘合并为一次。</b>以前每次打开记忆列表，后端把两份存储各整表加载一遍，速度打折；现在一次读完。</li>
+          <li><b>上下文压缩的触发线可以自己定了。</b>新增 maxContextTokens 配置：想让压缩早触发（省 token）或晚触发（保细节）直接改配置即可；不配则按模型窗口的一半自动推算，钳制在 16k~120k。</li>
+          <li><b>桌面版全程无黑窗。</b>以前启动桌面版或点击外链时，旁边会闪出一个黑色命令行窗口，观感像在偷偷执行什么。根因是可执行文件被编译成了「控制台程序」，现在按 GUI 程序编译（文件头实测确认），全程不再闪窗。</li>
+          <li><b>发版流程的坑固化成步骤。</b>发版脚本整体迁到 GitHub 货架；版本号改动后 Cargo.lock 自动同步——上一版发版时漏改锁文件的实际教训，不再靠人记。</li>
         </ul>
       </div>
       <div class="tl-node minor">
         <div class="dt">2026-12-14 <span class="vt">v0.1.1</span></div>
-        <div class="tt">前端内嵌自包含 · 单文件可分发</div>
+        <div class="tt">新机器下载解压就能跑，告别「前端未构建」</div>
         <ul>
-          <li>修复：新机下载运行显示「前端未构建」——ui/dist 经 rust-embed 编进二进制，发行版全部自包含</li>
-          <li>磁盘优先逻辑保留，仓库内开发流不变（npm build + 刷新即生效）</li>
-          <li>Windows CLI zip 12.7MB · 安装包 17.5MB；mac/linux 档沿挂 v0.1.0（待平台构建条件）</li>
+          <li><b>整个前端编进 exe，单文件即全部。</b>根因很朴素：以前 zip 里只有命令行程序，网页文件不在包里——程序启动后在磁盘上找网页、找不到就显示「前端未构建」，唯一的出路是克隆整个仓库自己构建，这对普通用户等于不可用。现在前端构建产物直接编进二进制：桌面版、命令行版都是单文件，下载解压双击即用。</li>
+          <li><b>开发流程零变化。</b>仓库里开发时仍然优先读磁盘上的前端构建（npm build + 刷新即生效），「内嵌」只是发行形态，不影响日常迭代节奏。</li>
+          <li><b>包体清单：</b>Windows CLI zip 12.7MB · 安装包 17.5MB；mac/linux 包沿挂 v0.1.0（待平台构建条件齐备再单独出）。</li>
         </ul>
       </div>
       <div class="tl-node">
         <div class="dt">2026-12-15 <span class="vt">v0.1.0</span></div>
         <div class="tt">GitHub 首个公开发布 · 全线版本 0.1.0</div>
         <ul>
-          <li>三平台核心二进制：Windows zip · macOS arm64 · Linux musl 静态（零依赖直跑）</li>
-          <li>Windows 签名安装包 12.1MB（ed25519 更新校验 · 内置更新检查）</li>
-          <li>官网 + 文档中心上线，GitHub Pages push 自动部署</li>
-          <li>更新价签首次入库：minisign 签名 + GitHub 资产源</li>
-          <li>顺修：全局基准提示词旧名漏改（模型自报旧名的根因）</li>
+          <li><b>三平台核心二进制：</b>Windows zip · macOS arm64 · Linux musl 静态编译，全部零运行时依赖，下载直跑。</li>
+          <li><b>Windows 签名安装包 12.1MB：</b>自带 ed25519 更新校验与内置更新检查——装完之后的新版本，都是应用内一键升级，不回官网重下。</li>
+          <li><b>官网 + 文档中心上线：</b>GitHub Pages push 自动部署，文档与代码同仓同版本。</li>
+          <li><b>更新价签首次入库：</b>minisign 签名 + GitHub 资产源——升级包「是谁发的、有没有被改过」从此有据可查。</li>
+          <li><b>顺修：</b>全局基准提示词旧名漏改（模型自我介绍时自报旧名的根因）。</li>
         </ul>
       </div>
       <div class="tl-node minor">
         <div class="dt">2026-12-15 <span class="vt">能力</span></div>
         <div class="tt">安全与数据批次</div>
         <ul>
-          <li>API Key 与 MCP headers 经 DPAPI 静态加密，密钥不落盘</li>
-          <li>serve 默认仅绑本机回环，局域网显式 --lan 开放</li>
-          <li>用量账本历史回补 171 条 · 15 天，页面点亮 831.8 万 tokens</li>
-          <li>WAL 原生存史 · 会话与项目归档 · web_search 四引擎链式回退</li>
+          <li><b>API Key 与 MCP headers 静态加密。</b>以前配置文件里 API Key 是明文——任何读到这个文件的程序或人，都能直接拿去烧你的额度。现在改用 Windows DPAPI 加密落盘（加密密钥由操作系统按用户保管，不写在任何文件里），程序运行时自行解密，日常使用无感。</li>
+          <li><b>服务默认只监听本机。</b>以前默认绑定所有网卡——同一 WiFi 下任何设备扫一下端口就能打开你的智能体。现在默认只绑 127.0.0.1 本机回环；确实需要局域网访问时，必须显式加 --lan 开关。</li>
+          <li><b>旧会话的用量账补齐了。</b>用量账本上线之前的会话没有 token 记录，页面一片空白。现在把存量会话里的真实 token 数按发生时间回填进账本——实测回补 171 条 / 15 天 / 831.8 万 tokens，旧会话不再查无此账。</li>
+          <li><b>其余能力：</b>WAL 原生存史（崩溃安全）、会话与项目归档（不删数据只做隐藏）、web_search 四引擎链式回退（一个引擎挂了自动换下一个）。</li>
         </ul>
       </div>
       <div class="tl-node minor">
         <div class="dt">2026-12-14 <span class="vt">质量</span></div>
         <div class="tt">测试资产扩容</div>
         <ul>
-          <li>cargo 测试套件 47 → 67 用例，全部修复项带回归测试</li>
-          <li>基准：真 LLM 会话压缩实测 -98.9%（47,826 → 516 tok）</li>
+          <li><b>cargo 测试套件 47 → 67 用例</b>，补上的正是会话落盘、文件工具这些核心路径；此后每个修复项都带着自己的回归测试落库——同一个坑不摔第二次。</li>
+          <li><b>基线实测：</b>真 LLM 会话压缩 -98.9%（47,826 → 516 tokens），长对话不再无声吃满上下文。</li>
         </ul>
       </div>
       <div class="tl-node minor">
         <div class="dt">2026-12-14 <span class="vt">品牌</span></div>
         <div class="tt">Pharos → Nanook → Nanuk 全链改名</div>
         <ul>
-          <li>130 个会话跨两轮迁移零损失，配置与记忆逐项可续跑</li>
-          <li>GitHub 直连发布：release 资产 5 件全部 uploaded</li>
+          <li><b>130 个会话跨两轮迁移零损失</b>，配置与记忆逐项自动搬迁、逐项可续跑——改名改的是名字，不是你的数据。</li>
+          <li><b>GitHub 直连发布：</b>release 资产 5 件全部上传。</li>
         </ul>
       </div>
       <div class="tl-node minor">

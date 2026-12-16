@@ -128,10 +128,6 @@ impl ChatService {
         Ok(cfg)
     }
 
-    fn model_name_of(cfg: &Config) -> String {
-        cfg.current_model().map(|m| m.name.clone()).unwrap_or_default()
-    }
-
     /// 惰性初始化（只一次）：配置 → 模型 → Agent 装配 → 工具注册 → 技能 → MCP → 提示词重组
     async fn ensure_agent(&self) -> Result<Arc<Agent>> {
         if let Some(a) = self.agent.read().unwrap().clone() {
@@ -226,6 +222,8 @@ impl ChatService {
             cfg.compact_reserve_tokens,
             cfg.compact_keep_recent_tokens,
         );
+        // 累积摘要开关（阶段 1，summaryCumulative；false = 旧独立批摘要，AB 对照开关）
+        agent.set_summary_cumulative(cfg.summary_cumulative);
         // 历史原生消息对回喂（阶段 3）：false = 旧旁白形态（AB 对照开关）
         agent.set_history_native(cfg.history_native_pairs);
         *self.agent.write().unwrap() = Some(agent.clone());
@@ -296,7 +294,7 @@ impl ChatService {
                 }
                 None => (None, Vec::new()),
             };
-        let mut sys_tokens = sys_text.as_deref().map(|s| est(s)).unwrap_or(0);
+        let sys_tokens = sys_text.as_deref().map(&est).unwrap_or(0);
         let mut skill_tokens = 0i64;
         let mut tool_tokens = 0i64;
         for t in &tools {
@@ -370,6 +368,8 @@ impl ChatService {
                 cfg.compact_reserve_tokens,
                 cfg.compact_keep_recent_tokens,
             );
+            // 累积摘要开关同步（config 可能已热改）
+            agent.set_summary_cumulative(cfg.summary_cumulative);
             // 历史回喂形态同步
             agent.set_history_native(cfg.history_native_pairs);
         }
@@ -423,11 +423,22 @@ impl ChatService {
 
     // ───────────────────────── 会话 CRUD ─────────────────────────
 
-    pub fn create_session(title: Option<&str>) -> SessionInfo {        let id = uuid::Uuid::new_v4().to_string();
+    pub fn create_session(title: Option<&str>) -> SessionInfo {
+        let id = uuid::Uuid::new_v4().to_string();
+        let created = now_millis();
+        // 创建即落盘元数据：created 时刻 + 非占位自定义标题。此前零落盘，bind 建目录后
+        // 无消息会话在列表里恒 createdAt=0、标题退化「会话」（审计实录：1 个 0 时戳 + 4 个默认标题）。
+        // 占位标题「新会话」不落 title.txt——否则挡住首条消息的自动标题派生（title_file 优先级更高）。
+        if let Err(e) = data_store::write_created(&id, created) {
+            eprintln!("[nanuk] 会话 created 落盘失败: {e}");
+        }
+        if let Some(t) = title.map(str::trim).filter(|t| !t.is_empty() && *t != "新会话") {
+            let _ = crate::util::atomic_write(&data_store::title_file(&id), t);
+        }
         SessionInfo {
             id,
             title: title.unwrap_or("新会话").to_string(),
-            created_at: now_millis(),
+            created_at: created,
             workspace: None,
             locked: false,
             archived: false,
@@ -437,31 +448,9 @@ impl ChatService {
     }
 
     pub fn get_sessions(&self) -> Vec<SessionInfo> {
-        let mut out = Vec::new();
-        for sid in self.memory.list_session_dirs() {
-            let msgs = self.memory.get_session_history(&sid);
-            let created_at = msgs.first().map(|m| m.created_at).unwrap_or(0);
-            let title = read_custom_title(&sid).unwrap_or_else(|| {
-                msgs.iter()
-                    .find(|m| m.is_user())
-                    .map(|m| truncate_plain(&m.content, 20))
-                    .unwrap_or_else(|| "会话".to_string())
-            });
-            let workspace = data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string());
-            let (archived, archived_at) = archive_state(&sid);
-            out.push(SessionInfo {
-                id: sid,
-                title,
-                created_at,
-                workspace,
-                locked: !msgs.is_empty(),
-                archived,
-                archived_at,
-                messages: Vec::new(),
-            });
-        }
-        out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
-        out
+        // 与 API 列表同源（self.memory 即全局 bucket，chat.rs 构造处实证）；
+        // 此前是 scan_sessions 的手工副本，两份实现必然漂移
+        scan_sessions()
     }
 
     pub fn get_session(&self, session_id: &str) -> Result<SessionInfo> {
@@ -675,8 +664,10 @@ pub async fn run_schedule_turn(session_id: &str, prompt: &str) -> Result<(String
     while let Some(frame) = rx.recv().await {
         match frame {
             crate::agent::StreamFrame::Frame(r) => {
-                if r.response_type == "answer" && r.answer.is_some() {
-                    answer = r.answer.unwrap();
+                if r.response_type == "answer" {
+                    if let Some(a) = r.answer {
+                        answer = a;
+                    }
                 }
             }
             crate::agent::StreamFrame::Fatal(e) => return Err(anyhow!("{}", e)),
@@ -707,33 +698,61 @@ pub fn scan_sessions() -> Vec<SessionInfo> {
     let mem = bucket();
     let mut out = Vec::new();
     for sid in mem.list_session_dirs() {
-        let msgs = mem.get_session_history(&sid);
-        let created_at = msgs.first().map(|m| m.created_at).unwrap_or(0);
-        let title = std::fs::read_to_string(data_store::title_file(&sid))
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| {
-                msgs.iter()
-                    .find(|m| m.is_user())
-                    .map(|m| truncate_plain(&m.content, 20))
-                    .unwrap_or_else(|| "会话".to_string())
+        let mut title = read_custom_title(&sid);
+        let mut created_at = data_store::read_created(&sid);
+        // 快路径：created/title 两个工件齐全 → 全程零消息解析（审计实测：旧实现对每会话
+        // get_session_history 全量加载，127 会话列表 250ms，6.2MB 大会话是主要成本）。
+        // 不变量「有消息必有 title.txt / created.txt」由 create_session、ensure_auto_title、
+        // rename_free、以及这里的慢路径回填共同维护。
+        if title.is_none() || created_at.is_none() {
+            // 慢路径（旧会话一次性迁移）：全量加载取值后回填工件，下次走快路径
+            let msgs = mem.get_session_history(&sid);
+            if created_at.is_none() {
+                created_at = msgs.first().map(|m| m.created_at);
+                if let Some(ts) = created_at {
+                    let _ = data_store::write_created(&sid, ts);
+                }
+            }
+            if title.is_none() {
+                if let Some(m) = msgs.iter().find(|m| m.is_user()) {
+                    let t = truncate_plain(&m.content, 20);
+                    let _ = crate::util::atomic_write(&data_store::title_file(&sid), &t);
+                    title = Some(t);
+                }
+            }
+            let archived_at = data_store::session_archived_at(&sid);
+            out.push(SessionInfo {
+                id: sid.clone(),
+                title: title.unwrap_or_else(|| "会话".to_string()),
+                created_at: created_at.unwrap_or(0),
+                workspace: data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string()),
+                locked: !msgs.is_empty(),
+                archived: archived_at.is_some(),
+                archived_at,
+                // 列表不携消息预览（PERF-01：此前每会话全量 messages 序列化，单次响应白扛 ~92KB，
+                // 前端零消费方；skip_serializing_if 让字段从列表 JSON 整体消失。单会话 GET 不受影响）
+                messages: Vec::new(),
             });
+            continue;
+        }
+        // 廉价 locked 探针：WAL 非空或有检查点即有消息（无消息会话永远不会 compact 出
+        // session.json；截断到零消息后 compact 的极端残余会误报 locked，仅影响绑定开关展示）
+        let dir = data_store::session_dir(&sid);
+        let locked = std::fs::metadata(dir.join("session.wal.jsonl")).map(|m| m.len() > 0).unwrap_or(false)
+            || dir.join("session.json").exists();
         let archived_at = data_store::session_archived_at(&sid);
         out.push(SessionInfo {
             id: sid.clone(),
-            title,
-            created_at,
+            title: title.unwrap_or_else(|| "会话".to_string()),
+            created_at: created_at.unwrap_or(0),
             workspace: data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string()),
-            locked: !msgs.is_empty(),
+            locked,
             archived: archived_at.is_some(),
             archived_at,
-            // 列表不携消息预览（PERF-01：此前每会话全量 messages 序列化，单次响应白扛 ~92KB，
-            // 前端零消费方；skip_serializing_if 让字段从列表 JSON 整体消失。单会话 GET 不受影响）
             messages: Vec::new(),
         });
     }
-    out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    out.sort_by_key(|s| std::cmp::Reverse(s.created_at));
     out
 }
 
@@ -758,7 +777,12 @@ pub fn session_info(session_id: &str) -> Result<SessionInfo> {
     Ok(SessionInfo {
         id: session_id.to_string(),
         title,
-        created_at: msgs.first().map(|m| m.created_at).unwrap_or(0),
+        // createdAt 来源链：首条消息（老权威）→ created 工件（无消息会话）→ 0
+        created_at: msgs
+            .first()
+            .map(|m| m.created_at)
+            .or_else(|| data_store::read_created(session_id))
+            .unwrap_or(0),
         workspace: data_store::read_binding(session_id).map(|p| p.to_string_lossy().to_string()),
         locked: !msgs.is_empty(),
         archived,
@@ -891,15 +915,17 @@ pub fn backfill_usage_ledger() -> Result<usize> {
     Ok(n)
 }
 
-/// 绑定（无实例版；LOCKED = 已有对话）
+/// 绑定（无实例版；LOCKED = 已有对话；解绑回沙箱不受锁定限制=单向退出口）
 pub fn bind_free(session_id: &str, workspace: Option<&str>, create: bool) -> Result<SessionInfo> {
     let mem = bucket();
     let msgs = mem.get_session_history(session_id);
-    if !msgs.is_empty() {
-        return Err(anyhow!("LOCKED"));
-    }
+    let locked = !msgs.is_empty();
     match workspace {
         Some(w) if !w.trim().is_empty() => {
+            // 锁定只冻结「绑定/换项目」——对话中途换根会让历史里的相对路径指错地方
+            if locked {
+                return Err(anyhow!("LOCKED"));
+            }
             let path = PathBuf::from(w.trim());
             if !path.is_dir() {
                 if create {
@@ -910,6 +936,7 @@ pub fn bind_free(session_id: &str, workspace: Option<&str>, create: bool) -> Res
             }
             data_store::write_binding(session_id, Some(&path))?;
         }
+        // 解绑回沙箱：锁定态放行（已产出文件留在原项目，仅后续产出回沙箱）
         _ => data_store::write_binding(session_id, None)?,
     }
     session_info(session_id)
@@ -925,6 +952,11 @@ pub fn rename_free(session_id: &str, title: &str) -> Result<()> {
     std::fs::create_dir_all(&dir)?;
     if t.is_empty() {
         let _ = std::fs::remove_file(data_store::title_file(session_id));
+        // 「恢复自动标题」立即重派生落盘：保住「有消息必有 title.txt」不变量
+        //（scan_sessions 快路径零消息解析的前提），下次列表不必为此全量加载
+        if let Some(m) = bucket().get_session_history(session_id).iter().find(|m| m.is_user()) {
+            let _ = crate::util::atomic_write(&data_store::title_file(session_id), &truncate_plain(&m.content, 20));
+        }
     } else {
         crate::util::atomic_write(&data_store::title_file(session_id), t)?;
     }

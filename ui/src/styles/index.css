@@ -517,6 +517,7 @@ body.light-theme .sidebar {
 /* 近 30 日 token 用量热力矩阵样式由 js/token-map.js 自包含注入 */
 
 .settings-btn {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 9px;
@@ -560,6 +561,19 @@ body.light-theme .sidebar {
 .settings-btn.open {
     background: var(--bg-active);
     color: var(--text-primary);
+}
+/* 更新可用角标：设置按钮右上角品牌绿点（与反问卡 D1 同源 --terminal-success），
+   持久态替代 toast 的「看完即忘」，安装启动/复查已最新时随 ui.updateAvailable 消失 */
+.settings-btn .update-dot {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--terminal-success, #4aad80);
+    box-shadow: 0 0 0 2px var(--bg-sidebar, #12151c), 0 0 6px rgba(74, 173, 128, 0.55);
+    pointer-events: none;
 }
 /* 入口小图标钮：与 settings-btn 同高（垂直 padding 对齐 9px）、同色系同 hover/open 态；纯 icon 定宽 */
 .icon-entry {
@@ -1483,12 +1497,62 @@ body.light-theme .steps-panel {
     border-left: 2px solid var(--border-color);
     margin-bottom: 10px;
 }
+.think-text::-webkit-scrollbar {
+    width: 5px;
+}
+.think-text::-webkit-scrollbar-track {
+    background: transparent;
+}
+.think-text::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 8px;
+}
 .think-text:last-child {
     margin-bottom: 4px;
 }
+/* 单个思考步骤过长时的两种受控形态：流式当前步与已展开步=封顶内滚（流式贴底跟随由 MessageItem
+   兜底）；完成态长步默认 5 行折叠（.clamped），点击整段展开（展开后仍封顶内滚可回看） */
 .think-text.current {
     color: var(--text-primary);
     border-left-color: var(--accent-light);
+    max-height: min(45vh, 420px);
+    overflow-y: auto;
+}
+.think-text.step-open {
+    max-height: min(45vh, 420px);
+    overflow-y: auto;
+}
+.think-text.clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+/* 「展开/收起」文字钮：钉在步骤块下方（不压文案、不干扰选中复制），chevron 随开合转向 */
+.tt-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: -2px 0 10px 14px;
+    padding: 2px 8px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.12s, background 0.12s;
+}
+.tt-toggle:hover {
+    color: var(--text-secondary);
+    background: var(--bg-hover);
+}
+.tt-toggle .tt-tri {
+    font-size: 11px;
+    transition: transform 0.15s ease;
+}
+.tt-toggle .tt-tri.open {
+    transform: rotate(180deg);
 }
 /* 过程折叠区内工具组：与思考段落时序交错，节奏与思考段一致（10px 档） */
 .think-chips {

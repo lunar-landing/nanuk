@@ -51,7 +51,7 @@ struct Store {
     memories: Vec<Memory>,
 }
 
-pub fn load_store() -> Store {
+fn load_store() -> Store {
     let text = match std::fs::read_to_string(store_file()) {
         Ok(t) => t,
         Err(_) => return Store { version: 1, memories: Vec::new() },
@@ -229,7 +229,7 @@ pub fn render_block(workspace: Option<&Path>) -> String {
     if visible.is_empty() {
         return String::new();
     }
-    let ws = workspace.map(|p| normalize_scope(&p.to_string_lossy())).unwrap_or_default();
+    let _ws = workspace.map(|p| normalize_scope(&p.to_string_lossy())).unwrap_or_default();
     let mut sb = String::from("\n\n## 长期记忆（本机跨会话沉淀）\n");
     let mut bytes = 0usize;
     let mut injected = 0usize;

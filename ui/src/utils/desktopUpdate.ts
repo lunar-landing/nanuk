@@ -64,6 +64,8 @@ export function startUpdateListener() {
     const m = e?.payload
     if (!m) return
     const t = i18n.global.t
+    // 持久角标：toast 8s 即逝不够醒目，状态挂 ui store → 设置按钮常驻绿点直到安装/复查最新
+    useUiStore().setUpdateAvailable(m)
     useUiStore().toast('info', t('update.availableToast', { v: m.version }), 8000, t('update.availableToastSub'))
   })
 }

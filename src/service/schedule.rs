@@ -9,7 +9,6 @@ use chrono::Utc;
 use cron::Schedule;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
-use std::sync::Arc;
 
 use crate::config;
 use crate::util::now_millis;
@@ -80,7 +79,7 @@ fn save(list: &[ScheduleDef]) -> Result<()> {
 
 pub fn list() -> Vec<ScheduleDef> {
     let mut l = load();
-    l.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    l.sort_by_key(|s| std::cmp::Reverse(s.created_at));
     l
 }
 

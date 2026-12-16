@@ -5,7 +5,6 @@ use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
 
 use crate::model::ChatCompletions;
 use crate::util::now_millis;
@@ -31,11 +30,10 @@ pub fn nanuk_home() -> PathBuf {
             if src.is_file() {
                 let _ = std::fs::rename(&src, &dst);
                 moved_any = true;
-            } else if src.is_dir() && !dst.exists() {
-                if std::fs::rename(&src, &dst).is_ok() {
+            } else if src.is_dir() && !dst.exists()
+                && std::fs::rename(&src, &dst).is_ok() {
                     moved_any = true;
                 }
-            }
         }
         if moved_any {
             eprintln!("[nanuk] 已从 {} 迁移数据 → {}", old_home.display(), new_home.display());
@@ -192,6 +190,10 @@ pub struct Config {
     /// 压缩时保留最近原文 tokens（pi keepRecentTokens；近期细节零丢失）
     #[serde(default = "default_compact_keep_recent")]
     pub compact_keep_recent_tokens: u32,
+    /// 累积摘要开关（阶段 1）：true = 新摘要并入旧摘要成累积链（长任务早期上下文不丢）；
+    /// false = 旧独立批摘要（最近 maxSummaries 条可见）。AB 对照开关
+    #[serde(default = "default_true")]
+    pub summary_cumulative: bool,
 }
 
 fn default_tool_max_lines() -> usize {
@@ -230,6 +232,7 @@ impl Default for Config {
             max_context_tokens: None,
             compact_keep_recent_tokens: crate::compact::DEFAULT_COMPACT_KEEP_RECENT,
             history_native_pairs: true,
+            summary_cumulative: true,
         }
     }
 }
@@ -564,6 +567,7 @@ pub fn build_init_config(provider: &str, api_key: &str, model: &str, base_url: &
         max_context_tokens: None,
         compact_keep_recent_tokens: crate::compact::DEFAULT_COMPACT_KEEP_RECENT,
         history_native_pairs: true,
+        summary_cumulative: true,
     }
 }
 
@@ -577,6 +581,29 @@ pub fn mask_key(key: &str) -> String {
         return "*".repeat(chars.len());
     }
     format!("{}****{}", chars[..4].iter().collect::<String>(), chars[chars.len() - 4..].iter().collect::<String>())
+}
+
+/// MCP headers 打码回显（GET /api/config 与 /api/config/mcp 共用）：值走 mask_key，
+/// 解密后的明文令牌不原样出户（审计发现项：磁盘 DPAPI 但接口明文）
+pub fn mask_mcp_headers(headers: &HashMap<String, String>) -> serde_json::Map<String, serde_json::Value> {
+    headers
+        .iter()
+        .map(|(k, v)| (k.clone(), serde_json::Value::String(mask_key(v))))
+        .collect()
+}
+
+/// PUT 回写合并：含 **** 的打码回显保留旧值（对齐 mergeModelApiKeys 语义，
+/// 防「GET 打码 → UI 原样回传 → 明文令牌被掩码串覆盖」）
+pub fn merge_masked_mcp_headers(incoming: HashMap<String, String>, old: &HashMap<String, String>) -> HashMap<String, String> {
+    let mut merged = incoming;
+    for (k, v) in merged.iter_mut() {
+        if v.contains("****") {
+            if let Some(ov) = old.get(k) {
+                *v = ov.clone();
+            }
+        }
+    }
+    merged
 }
 
 /// 时间戳（毫秒）导出
@@ -598,8 +625,7 @@ mod config_tests {
         assert!(v.get("maxContextTokens").is_none());
 
         // 设置后 camelCase 往返保真
-        let mut c = Config::default();
-        c.max_context_tokens = Some(80_000);
+        let c = Config { max_context_tokens: Some(80_000), ..Default::default() };
         let v = serde_json::to_value(&c).unwrap();
         assert_eq!(v["maxContextTokens"], 80_000);
         let back: Config = serde_json::from_value(v).unwrap();
@@ -608,5 +634,56 @@ mod config_tests {
         // 旧配置文件（无此键）反序列化不受影响
         let legacy: Config = serde_json::from_str("{}").unwrap();
         assert!(legacy.max_context_tokens.is_none());
+    }
+
+    /// MCP header 打码/合并回归锁：明文不出户 + 打码回传保真 + 真改值生效
+    #[test]
+    fn mcp_header_mask_and_merge_roundtrip() {
+        let mut old = HashMap::new();
+        old.insert("Authorization".to_string(), "Bearer super-secret-token-42".to_string());
+
+        // GET 打码：掩码形式，不含完整令牌
+        let masked = mask_mcp_headers(&old);
+        let masked_val = masked["Authorization"].as_str().unwrap();
+        assert_eq!(masked_val, "Bear****n-42");
+        assert!(!masked_val.contains("super-secret"));
+
+        // UI 原样回传打码值 → 合并保真（不被掩码串覆盖）
+        let incoming: HashMap<String, String> =
+            masked.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string())).collect();
+        let merged = merge_masked_mcp_headers(incoming.clone(), &old);
+        assert_eq!(merged["Authorization"], "Bearer super-secret-token-42");
+
+        // 用户真改了值 → 采用新值；新增头不受影响
+        let mut incoming2 = HashMap::new();
+        incoming2.insert("Authorization".to_string(), "Bearer new-token".to_string());
+        incoming2.insert("X-Api-Key".to_string(), "plain-new-key".to_string());
+        let merged2 = merge_masked_mcp_headers(incoming2, &old);
+        assert_eq!(merged2["Authorization"], "Bearer new-token");
+        assert_eq!(merged2["X-Api-Key"], "plain-new-key");
+
+        // 旧值缺失的头（新服务器名）打码值原样保留（不凭空造值）
+        let empty = HashMap::new();
+        let merged3 = merge_masked_mcp_headers(incoming.clone(), &empty);
+        assert_eq!(merged3["Authorization"], "Bear****n-42");
+    }
+}
+
+#[cfg(test)]
+mod summary_cumulative_switch_tests {
+    use super::*;
+
+    /// AB 开关缺省 = 开（累积链）；显式 false = 旧独立批摘要路径
+    #[test]
+    fn summary_cumulative_defaults_on_and_roundtrips() {
+        let c = Config::default();
+        assert!(c.summary_cumulative, "缺省必须开（长任务记忆修复为默认行为）");
+        let v = serde_json::to_value(&c).unwrap();
+        assert_eq!(v["summaryCumulative"], true);
+        let off: Config = serde_json::from_str(r#"{"summaryCumulative":false}"#).unwrap();
+        assert!(!off.summary_cumulative);
+        // 旧配置文件缺键兼容（serde default_true）
+        let legacy: Config = serde_json::from_str("{}").unwrap();
+        assert!(legacy.summary_cumulative);
     }
 }

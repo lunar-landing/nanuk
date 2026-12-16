@@ -56,7 +56,6 @@ pub struct ToolContext {
 }
 
 /// 工具签名快速生成（供 registry 用）
-
 /// 本地函数工具抽象（对齐 FunctionTool：name/description/parameters/isReadOnly）
 #[async_trait]
 pub trait FunctionTool: Send + Sync {

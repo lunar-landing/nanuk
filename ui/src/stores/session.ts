@@ -14,6 +14,7 @@ import { useSchedulesStore } from '@/stores/schedules'
 import { useSkillsStore } from '@/stores/skills'
 import { useMemoryStore } from '@/stores/memory'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useSessionGroupMode } from '@/composables/sessionGroupMode'
 import type { ChatSession } from '@/types'
 
 /** 新会话默认标题（创建时占位，首轮发送后就地替换为消息截断文本） */
@@ -38,6 +39,12 @@ export const useSessionStore = defineStore('session', {
     refreshing: false,
     /** 最近一次刷新新增的会话 id：列表行短暂落位高亮，2.2s 后自动清空 */
     freshIds: [] as string[],
+    /**
+     * 最近所在会话绑定的工作空间（编码模式新建会话的继承源）。
+     * 与 workspaceStore 镜像刻意分离：镜像会被草稿态（prepareDraft）清空，
+     * 继承源要穿过草稿活到首条消息真正 createSession 的时刻。
+     */
+    lastWorkspace: null as string | null,
   }),
 
   getters: {
@@ -86,6 +93,17 @@ export const useSessionStore = defineStore('session', {
       this.currentSessionId = session.id
       // 主区覆盖视图（资料库/任务中心/技能）随切入聊天区关闭
       closeOverlayViews()
+      // 编码模式下继承最近所在会话的项目为默认工作空间（通用模式维持未绑定=全局默认）；
+      // 继承失败（目录被删等）静默回落未绑定，不阻断建会话
+      const inherit = useSessionGroupMode().mode.value === 'workspace' ? this.lastWorkspace : null
+      if (inherit) {
+        try {
+          await this.bindSession(session.id, inherit)
+          return this.sessions.find((s) => s.id === session.id) ?? session
+        } catch {
+          /* fall through：按未绑定收尾 */
+        }
+      }
       // 新会话未绑定：工作区镜像必须清空——否则残留上一会话的绑定，chip 会误显示已选中
       useWorkspaceStore().applySessionWorkspace(session.workspace ?? null)
       return session
@@ -98,8 +116,11 @@ export const useSessionStore = defineStore('session', {
     prepareDraft() {
       this.currentSessionId = null
       closeOverlayViews()
-      // 草稿未绑定：工作区镜像清空，避免残留上一会话的绑定
-      useWorkspaceStore().applySessionWorkspace(null)
+      // 草稿态预显继承源：编码模式下 chip 即刻亮出最近项目（真正绑定发生在发送时的
+      // createSession），否则点 + 后 chip 空着会被当成「没生效」。通用模式维持未绑定。
+      // 弃草稿切走时由 switchTo 重镜像，不会残留
+      const inherit = useSessionGroupMode().mode.value === 'workspace' ? this.lastWorkspace : null
+      useWorkspaceStore().applySessionWorkspace(inherit)
     },
 
     switchTo(sessionId: string) {
@@ -109,7 +130,10 @@ export const useSessionStore = defineStore('session', {
       // 主区覆盖视图（资料库/任务中心/技能）随切入聊天区关闭——否则浮层盖住聊天区，看似切换失败
       closeOverlayViews()
       // 绑定镜像同步 + 会话域数据失效（文件树随新会话的工作区重载）
-      useWorkspaceStore().applySessionWorkspace(this.sessions.find((s) => s.id === sessionId)?.workspace)
+      const target = this.sessions.find((s) => s.id === sessionId)
+      useWorkspaceStore().applySessionWorkspace(target?.workspace)
+      // 继承源随切换更新（未绑定会话置空：从通用会话新建不应继承更早的项目）
+      this.lastWorkspace = target?.workspace ?? null
       // 历史懒加载由 ChatArea 渲染时触发（ensureHistory），store 不耦合加载时序
     },
 
@@ -126,7 +150,10 @@ export const useSessionStore = defineStore('session', {
       }
       if (this.currentSessionId === sessionId) {
         // 回显以响应为准，请求参数兜底（响应缺 workspace 时本地仍能立即可见）
-        useWorkspaceStore().applySessionWorkspace(session?.workspace ?? (workspace || null))
+        const ws = session?.workspace ?? (workspace || null)
+        useWorkspaceStore().applySessionWorkspace(ws)
+        // 手动换绑也是继承源（当前会话换项目后，新建应跟新项目）
+        this.lastWorkspace = ws
       }
     },
 

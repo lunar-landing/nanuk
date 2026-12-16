@@ -28,11 +28,6 @@ fn usage_dir() -> PathBuf {
     crate::config::nanuk_home().join("usage")
 }
 
-fn month_file() -> PathBuf {
-    let month = chrono::Local::now().format("%Y%m").to_string();
-    usage_dir().join(format!("usage-{}.jsonl", month))
-}
-
 /// 回补用：按条目自身时间戳归月（11 月的历史记录落 usage-202611.jsonl，而非当前月文件）
 fn month_file_for_ts(ts: i64) -> PathBuf {
     let month = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, ts)

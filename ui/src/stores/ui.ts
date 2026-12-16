@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import type { UpdateMeta } from '@/utils/desktopUpdate'
 
 /** Toast 种类：info=中性 / success=完成 / error=失败（error 驻留更久） */
 export type ToastKind = 'info' | 'success' | 'error'
@@ -52,9 +53,18 @@ export const useUiStore = defineStore('ui', {
     inputDraft: null as { sid: string; text: string } | null,
     /** 编辑重发待截断标记：点「编辑」只预填不动历史；真正发送时才按 userIndex 截断（防误点即毁史） */
     pendingEdit: null as { sid: string; msgId: string; userIndex: number } | null,
+    /**
+     * 待装新版本元信息（非 null = 设置按钮挂角标）：启动后台检查命中（nanuk-update-available）
+     * 与设置页手动检查命中都写入；安装启动或复查已最新时清除。持久态替代 8s toast 的「看完即忘」。
+     */
+    updateAvailable: null as UpdateMeta | null,
   }),
 
   actions: {
+    /** 待装新版本写入/清除（null=清除）：设置按钮角标与关于页卡片共用此单一状态源 */
+    setUpdateAvailable(meta: UpdateMeta | null) {
+      this.updateAvailable = meta
+    },
     /** 入队 toast（同屏最多 4 条，超出挤掉最旧；默认 2.6s 自动消失，error 4s）；sub 为弱色次行 */
     toast(kind: ToastKind, text: string, ttl?: number, sub?: string) {
       const id = ++seq

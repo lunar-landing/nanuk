@@ -92,6 +92,19 @@ const upd = ref({
   busy: false,
   err: '',
 })
+const uiStore = useUiStore()
+// 角标→卡片贯通：设置按钮绿点（ui.updateAvailable）命中时关于页卡片直接呈「发现新版本」，
+// 不必再点一次检查；install 启动即清角标（页随进程消亡，清除只为异常回退路径）
+watch(
+  () => uiStore.updateAvailable,
+  (m) => {
+    if (m && !upd.value.busy && (upd.value.phase === 'idle' || upd.value.phase === 'uptodate')) {
+      upd.value.meta = m
+      upd.value.phase = 'available'
+    }
+  },
+  { immediate: true },
+)
 /** 更新卡片副标题：按状态机取文案 */
 const updSub = computed(() => {
   const s = upd.value
@@ -113,6 +126,8 @@ async function onCheckUpdate() {
     const meta = await checkUpdate()
     upd.value.meta = meta
     upd.value.phase = meta ? 'available' : 'uptodate'
+    // 手动检查结果同步进角标状态源（命中=挂绿点；已最新=清点）
+    uiStore.setUpdateAvailable(meta)
   } catch (e) {
     upd.value.phase = 'error'
     upd.value.err = String((e as Error)?.message ?? e).replace(/^.*：/, '')
@@ -125,6 +140,7 @@ async function onInstallUpdate() {
   upd.value.busy = true
   upd.value.phase = 'downloading'
   upd.value.pct = null
+  uiStore.setUpdateAvailable(null)
   try {
     // 成功 = 新版本已拉起、旧进程被替换（正常情况下页面随进程消亡，走不到 catch）
     await installUpdate((pct) => { upd.value.pct = pct })

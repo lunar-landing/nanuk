@@ -98,14 +98,8 @@ fn write_tab(v: &serde_json::Value, depth: usize, out: &mut String) {
 pub fn decode_text_flexible(bytes: &[u8]) -> String {
     match std::str::from_utf8(bytes) {
         Ok(s) => s.to_string(),
-        Err(_) => {
-            let (decoded, _, had_errors) = encoding_rs::GBK.decode(bytes);
-            if had_errors {
-                decoded.into_owned()
-            } else {
-                decoded.into_owned()
-            }
-        }
+        // GBK 解码容忍乱码字节（U+FFFD 替换），两种分支本就同值，无需分流
+        Err(_) => encoding_rs::GBK.decode(bytes).0.into_owned(),
     }
 }
 
@@ -162,6 +156,31 @@ pub fn truncate_plain(s: &str, max: usize) -> String {
 /// Windows 管辖判断（跨平台编译均可用）
 pub fn is_windows() -> bool {
     cfg!(windows)
+}
+
+/// Windows 隐藏窗口标志：GUI 进程（桌面壳 PE 头为 windows 子系统）spawn 控制台子系统子进程
+/// （bash/powershell/cmd/node/python 等）时，系统会为子进程分配新控制台 → 每次调用闪一扇窗。
+/// CREATE_NO_WINDOW 让子进程无控制台运行，stdio 走管道不受影响。
+#[cfg(windows)]
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// std 子进程隐藏控制台窗（非 Windows 为空操作）
+pub fn hide_window(cmd: &mut std::process::Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = cmd;
+}
+
+/// tokio 子进程隐藏控制台窗（非 Windows 为空操作）
+pub fn hide_window_tokio(cmd: &mut tokio::process::Command) {
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    #[cfg(not(windows))]
+    let _ = cmd;
 }
 
 /// Java startsWith 的路径包含判断（normalize 后前缀比较，大小写按平台语义）

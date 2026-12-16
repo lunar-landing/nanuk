@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useChatStore } from '@/stores/chat'
 import { useBrowserStore } from '@/stores/browser'
@@ -125,6 +125,66 @@ const thoughtOpen = ref(false)
 watch(isLive, (live) => {
   thoughtOpen.value = live ? true : false
 })
+// 思考步骤级封顶（.think-text max-height）后步骤内滚：流式期间当前步骤新文本贴底可见；
+// 两阶段都要跟：reasoningLive 增量（REASONING 步骤落位前）+ 末段文本增长（步骤接管后）
+const thinkBody = ref<HTMLElement | null>(null)
+watch(
+  () => [
+    stream.value.reasoningLive.length,
+    thoughtSegs.value.length,
+    thoughtSegs.value[thoughtSegs.value.length - 1]?.text.length ?? 0,
+  ],
+  () => {
+    if (!isLive.value) return
+    void nextTick(() => {
+      const el = thinkBody.value?.querySelector('.think-text.current')
+      if (el) el.scrollTop = el.scrollHeight
+    })
+  },
+)
+// ===== 长思考步骤折叠：完成态默认 5 行（.clamped），块下「展开/收起」钮切换整段（展开后仍封顶内滚）；
+// 流式当前步不折叠（封顶贴底跟随）。是否「长」以真实渲染溢出判定（scrollHeight > clientHeight），
+// 不用字符启发式：折叠态默认 display:none 测不准，开合/步骤变化/容器变宽（RO）时重测 =====
+const expandedThoughts = ref(new Set<string>())
+const longThoughts = ref(new Set<string>())
+function thoughtClass(seg: ThoughtSeg) {
+  const live = isLive.value && seg.key === lastThoughtKey.value
+  const expanded = expandedThoughts.value.has(seg.key)
+  return {
+    current: live,
+    clamped: !live && !expanded,
+    'step-open': !live && expanded,
+  }
+}
+function toggleThought(seg: ThoughtSeg) {
+  const next = new Set(expandedThoughts.value)
+  if (next.has(seg.key)) next.delete(seg.key)
+  else next.add(seg.key)
+  expandedThoughts.value = next
+}
+/** 逐步骤实测 5 行截断是否发生：溢出者才给「展开」钮；展开态不参与测量（保键防收起钮消失） */
+function measureClamps() {
+  const root = thinkBody.value
+  if (!root || root.offsetParent === null) return // 折叠中 display:none 测不准，开合时经 watch/RO 重测
+  const next = new Set(expandedThoughts.value)
+  root.querySelectorAll<HTMLElement>('.think-text.clamped').forEach((el) => {
+    if (el.scrollHeight - el.clientHeight > 2 && el.dataset.key) next.add(el.dataset.key)
+  })
+  longThoughts.value = next
+}
+watch([segments, thoughtOpen, isLive, expandedThoughts], () => {
+  void nextTick(measureClamps)
+})
+let clampRO: ResizeObserver | null = null
+onMounted(() => {
+  void nextTick(measureClamps)
+  if (thinkBody.value && typeof ResizeObserver !== 'undefined') {
+    clampRO = new ResizeObserver(measureClamps)
+    clampRO.observe(thinkBody.value)
+  }
+})
+onBeforeUnmount(() => clampRO?.disconnect())
+
 /** 摘要条角标 = 思考段数 + 工具次数 */
 const summaryCount = computed(() => thoughtSegs.value.length + chipCount.value)
 
@@ -322,13 +382,15 @@ function editResend() {
           <span class="th-label">{{ isLive ? t('chat.thinking') : t('chat.thoughtProcess') }}</span>
           <span class="th-count">· {{ summaryCount }}</span>
         </div>
-        <div v-show="isLive || thoughtOpen" class="think-body">
+        <div ref="thinkBody" v-show="isLive || thoughtOpen" class="think-body">
           <template v-for="seg in segments" :key="seg.key">
-            <div
-              v-if="seg.kind === 'thought'"
-              class="think-text"
-              :class="{ current: isLive && seg.key === lastThoughtKey }"
-            >{{ seg.text }}</div>
+            <template v-if="seg.kind === 'thought'">
+              <div class="think-text" :class="thoughtClass(seg)" :data-key="seg.key">{{ seg.text }}</div>
+              <button v-if="longThoughts.has(seg.key)" class="tt-toggle" type="button" @click="toggleThought(seg)">
+                <GIcon name="chevron-down" class="tt-tri" :class="{ open: expandedThoughts.has(seg.key) }" />
+                <span>{{ expandedThoughts.has(seg.key) ? t('chat.collapse') : t('chat.expand') }}</span>
+              </button>
+            </template>
             <div v-else class="think-chips">
               <template v-for="chip in seg.chips" :key="chip.key">
                 <ToolChip

@@ -89,7 +89,6 @@ impl TuiApp {
         println!("{} workspace: {}{}", DIM, self.workspace.to_string_lossy(), RESET);
         println!();
 
-        let mut in_tui = true;
         // reedline 行编辑（补齐 JLine 对等：历史/箭头键；历史文件持久化）
         let hist_path = crate::config::global_config_dir().join("tui-history.txt");
         let mut editor = match reedline::FileBackedHistory::with_file(500, hist_path) {
@@ -97,7 +96,8 @@ impl TuiApp {
             Err(_) => reedline::Reedline::create(),
         };
         let prompt = NanukPrompt;
-        while in_tui {
+        // 退出全部经 break（斜杠退出/CtrlD/CtrlC）；不再用恒真变量当条件（clippy::while_immutable_condition 为 deny 级）
+        loop {
             match editor.read_line(&prompt) {
                 Ok(reedline::Signal::Success(line)) => {
                     let line = line.trim().to_string();
@@ -119,7 +119,6 @@ impl TuiApp {
                 Err(e) => {
                     println!("{}输入错误：{}{}", RED, e, RESET);
                 }
-                _ => continue,
             }
         }
         println!("{}会话与记忆已落盘，再见。{}", DIM, RESET);
@@ -262,7 +261,7 @@ impl TuiApp {
                         while let Some(pos) = line_buf.find('\n') {
                             let line: String = line_buf.drain(..=pos).collect();
                             let line = line.trim_end_matches('\n');
-                            emit_line_live(&mut out, &line, &mut in_code_block, &mut tool_output_pending);
+                            emit_line_live(&mut out, line, &mut in_code_block, &mut tool_output_pending);
                         }
                     }
                 }
@@ -293,7 +292,7 @@ impl TuiApp {
                         while let Some(pos) = line_buf.find('\n') {
                             let line: String = line_buf.drain(..=pos).collect();
                             let line = line.trim_end_matches('\n');
-                            emit_line_live(&mut out, &line, &mut in_code_block, &mut tool_output_pending);
+                            emit_line_live(&mut out, line, &mut in_code_block, &mut tool_output_pending);
                         }
                     }
                 } else if let Some(u) = &r.usage {
@@ -445,7 +444,7 @@ impl TuiApp {
                 let sid = match ws.as_deref() {
                     Some(w) => {
                         let sid = self.serve.create_session(title.as_deref()).unwrap_or_default();
-                        let _ = self.serve.bind_session(&sid, &w);
+                        let _ = self.serve.bind_session(&sid, w);
                         sid
                     }
                     None => self.serve.create_session(title.as_deref()).unwrap_or_default(),
@@ -558,22 +557,22 @@ impl TuiApp {
 struct NanukPrompt;
 
 impl reedline::Prompt for NanukPrompt {
-    fn render_prompt_left(&self) -> std::borrow::Cow<str> {
+    fn render_prompt_left(&self) -> std::borrow::Cow<'_, str> {
         std::borrow::Cow::Borrowed("❯ ")
     }
-    fn render_prompt_right(&self) -> std::borrow::Cow<str> {
+    fn render_prompt_right(&self) -> std::borrow::Cow<'_, str> {
         std::borrow::Cow::Borrowed("")
     }
-    fn render_prompt_indicator(&self, _mode: reedline::PromptEditMode) -> std::borrow::Cow<str> {
+    fn render_prompt_indicator(&self, _mode: reedline::PromptEditMode) -> std::borrow::Cow<'_, str> {
         std::borrow::Cow::Borrowed("")
     }
-    fn render_prompt_multiline_indicator(&self) -> std::borrow::Cow<str> {
+    fn render_prompt_multiline_indicator(&self) -> std::borrow::Cow<'_, str> {
         std::borrow::Cow::Borrowed("  ")
     }
     fn render_prompt_history_search_indicator(
         &self,
         _search: reedline::PromptHistorySearch,
-    ) -> std::borrow::Cow<str> {
+    ) -> std::borrow::Cow<'_, str> {
         std::borrow::Cow::Borrowed("搜索: ")
     }
 }
@@ -958,7 +957,6 @@ fn collapse_turn(out: &mut TurnOut, events: &[TurnEv], answer: &str) {
                 flush_tool_group(&mut rp, &mut group_active, &mut group_sizes, &mut tpen);
                 if tpen {
                     rp.newline();
-                    tpen = false;
                 }
                 rp.line(&[format!("{}[错误] {}{}", RED, msg, RESET)]);
                 tpen = true;
