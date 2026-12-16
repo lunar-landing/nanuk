@@ -1,11 +1,11 @@
 {
-    "version":  "0.1.4",
-    "notes":  "更新提示角标（设置按钮直达关于页） · 长思考步骤折叠 · 编码模式新建会话继承项目 · 锁定会话解绑回沙箱 · 更新端点双轨 + 一批修复",
-    "pub_date":  "2026-12-16T00:43:10Z",
+    "version":  "0.1.5",
+    "notes":  "更新提示两个门面重做：侧栏设置按钮换绿tag下载徽标（点击直达关于页）；关于页更新提示重做为紧凑胶囊（绿tag + 一行状态 + 下载安装按钮 + 底边进度条）",
+    "pub_date":  "2026-12-16T01:14:45Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZSs3NCsvWjYvMzg4S1NrdWluMjFGNTcwa3FtVjl2bW9JNVc4ZFhycDJOQjZXMUxwc2pZeVVUcXU5SElaMGJTeEJ2WGNCVlIyZHZJcE9LblJXdG40UndrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzgxNTY4CWZpbGU6TmFudWtfMC4xLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS40CnU1RUJrQTMzNDAyNzJSWExaZG9ocU90YjVYTWtkdWJOKzZZakR1RksraEgvMXpQOVpQcmdCMXAwcVBNWFpwckpWWHhKUmZZc3FOVGJzczBER1prZUJ3PT0K",
-                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.4/Nanuk_0.1.4_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTBLT1lndXpINEM0dzFFbGR1REJlWVBiOVZ6MGZFVmtQMC8yZ3V4Z1hKOEhtZTRiYm5zWklDK2N0RkQwMkZYakVYUVNJd1RkOHVhV1E1QW5LWnZVMHdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzgzNjU4CWZpbGU6TmFudWtfMC4xLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS41Clp4WEk0cndPQVFCeUJXZGRvbW44M0hLb2NoVkJiNnBPVFBPU3VIVjlEZjhGbHRTLzVLcW9jZUNBRVlrMUw1VENPMUpNV0I1cEp5MFREV1ZieFp1Z0J3PT0K",
+                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.5/Nanuk_0.1.5_x64-setup.exe"
                                          }
                   }
 }
