@@ -1217,6 +1217,9 @@ pub async fn skill_detail(AxPath(dir): AxPath<String>) -> Response {
             }
         }
     }
+    let mut files = Vec::new();
+    let mut dirs = Vec::new();
+    collect_skill_tree(&skill_dir, &skill_dir, &mut files, &mut dirs);
     ok_json(json!({
         "name": name,
         "dir": dir,
@@ -1225,7 +1228,29 @@ pub async fn skill_detail(AxPath(dir): AxPath<String>) -> Response {
         "content": content,
         "scripts": scripts,
         "references": references,
+        // 技能目录全量清单（文件相对路径 + 含空目录），详情「文件」结构视图数据源
+        "files": files,
+        "dirs": dirs,
     }))
+}
+
+/// 递归收集技能目录全量相对路径（文件 + 目录含空目录；正斜杠分隔）
+fn collect_skill_tree(dir: &std::path::Path, base: &std::path::Path, files: &mut Vec<String>, dirs: &mut Vec<String>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut entries: Vec<_> = rd.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let rel = match e.path().strip_prefix(base) {
+            Ok(p) => p.to_string_lossy().replace('\\', "/"),
+            Err(_) => continue,
+        };
+        if e.path().is_dir() {
+            dirs.push(format!("{}/", rel));
+            collect_skill_tree(&e.path(), base, files, dirs);
+        } else {
+            files.push(rel);
+        }
+    }
 }
 
 #[derive(Deserialize)]

@@ -168,6 +168,12 @@ export default {
   },
   skills: {
     title: 'Skill Management',
+    tabFiles: 'Files',
+    emptyDir: 'empty',
+    emptyScripts: 'scripts/ is empty — use the write tool to add .py/.js files here; they auto-register as runnable tools (first-line comment = tool description)',
+    emptyRefs: 'references/ is empty — put companion .md docs here; they are readable when the skill loads',
+    jumpHint: 'Click to jump to the content',
+    noPreview: 'No preview for this file (binary/asset) — open its folder to view',
     enabled: 'enabled',
     rescanHint: 'Skills created by hand show up after a rescan',
     rescan: 'Rescan',

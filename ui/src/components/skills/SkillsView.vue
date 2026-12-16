@@ -59,17 +59,96 @@ async function onUninstall(s: SkillInfo) {
   }
 }
 
-// ===== 详情二级页（V4 分段标签页）：SKILL.md / 脚本 / 附属文档，各资源 tab 就地阅读 =====
-// 概览不单独成 tab：名称/描述/版本由头部承载，frontmatter 余下字段以 chips 跟版本同排，目录路径进名称 title
-type KdTab = 'md' | 'scripts' | 'refs'
+// ===== 详情二级页（文件树阅读器）：左树=技能目录全量导航，右栏=选中项预览；SKILL.md 默认选中 =====
+// 结构约定（目录名/frontmatter/脚本自动注册）见 service::skills；阅读器只负责导航与预览
 const detail = ref<SkillDetail | null>(null)
 const detailLoading = ref(false)
 const detailError = ref('')
 const detailOpen = computed(() => detail.value !== null || detailLoading.value || detailError.value !== '')
-const kdTab = ref<KdTab>('md')
-/** 代码块增强作用域：tab 切换重建 DOM，需整段重扫（dataset.enhanced 防重） */
+/** 阅读器选中项：技能目录内相对路径（默认 SKILL.md；目录节点选中显示目录说明/写入指引） */
+const kdSel = ref('SKILL.md')
+/** 代码块增强作用域：选中项切换重建 DOM，需整段重扫（dataset.enhanced 防重） */
 const kdRoot = ref<HTMLElement | null>(null)
-const detailMd = computed(() => (detail.value ? renderMarkdown(detail.value.content) : ''))
+
+interface TreeNode {
+  path: string
+  name: string
+  isDir: boolean
+  depth: number
+}
+/** 文件树节点：目录（含空目录）在前 + 文件，按路径排序；深度 = 路径段数-1 */
+const treeNodes = computed<TreeNode[]>(() => {
+  const d = detail.value
+  if (!d) return []
+  const nodes: TreeNode[] = [
+    ...(d.dirs ?? []).map((p) => ({ path: p, name: p.replace(/\/$/, ''), isDir: true, depth: p.split('/').length - 1 })),
+    ...(d.files ?? []).map((p) => ({ path: p, name: p.split('/').pop() ?? p, isDir: false, depth: p.split('/').length - 1 })),
+  ]
+  return nodes.sort((a, b) => a.path.localeCompare(b.path))
+})
+function isEmptyDir(path: string): boolean {
+  return !(detail.value?.files ?? []).some((f) => f.startsWith(path))
+}
+
+/** SKILL.md 正文渲染 + 路径 linkify：技能内文件出现处注入跳转锚点（点击=树内选中该文件） */
+const detailMd = computed(() => {
+  const d = detail.value
+  if (!d) return ''
+  let html = renderMarkdown(d.content)
+  const paths: string[] = [
+    ...(d.references ?? []).map((r) => `references/${r.name}`),
+    ...(d.scripts ?? []).map((s) => `scripts/${s.file}`),
+  ]
+    .sort((a, b) => b.length - a.length)
+  for (const p of paths) {
+    const safe = p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    html = html.replace(new RegExp(safe, 'g'), `<span class="kd-jump" data-path="${p}">${p}</span>`)
+  }
+  return html
+})
+/** 脚本扩展名 → hljs 语言类（未收录走 code 占位） */
+const LANG_BY_EXT: Record<string, string> = {
+  py: 'python',
+  js: 'javascript',
+  ts: 'typescript',
+  sh: 'bash',
+  ps1: 'powershell',
+  rb: 'ruby',
+  pl: 'perl',
+}
+const langOf = (file: string): string => LANG_BY_EXT[file.split('.').pop()?.toLowerCase() ?? ''] ?? 'code'
+
+/** 选中项预览：SKILL.md / references 文档=Markdown；scripts=高亮源码；空目录=写入指引；其余=无预览提示 */
+const selPreview = computed(() => {
+  const d = detail.value
+  const p = kdSel.value
+  if (!d) return null
+  if (p === 'SKILL.md') return { kind: 'md' as const, cap: 'SKILL.md', html: detailMd.value, note: '', hint: '' }
+  const refDoc = (d.references ?? []).find((r) => `references/${r.name}` === p)
+  if (refDoc) return { kind: 'md' as const, cap: p, html: renderMarkdown(refDoc.content), note: '', hint: '' }
+  const sc = (d.scripts ?? []).find((s) => `scripts/${s.file}` === p)
+  if (sc) {
+    const html = `<pre><code class="language-${langOf(sc.file)}">${escapeHtml(sc.content)}</code></pre>`
+    return { kind: 'code' as const, cap: sc.file, html, note: sc.description, hint: '' }
+  }
+  if ((d.dirs ?? []).includes(p)) {
+    const dn = p.replace(/\/$/, '')
+    const hint = dn === 'scripts' ? t('skills.emptyScripts') : dn === 'references' ? t('skills.emptyRefs') : ''
+    return { kind: 'emptydir' as const, cap: p, html: '', note: '', hint }
+  }
+  return { kind: 'binary' as const, cap: p, html: '', note: '', hint: t('skills.noPreview') }
+})
+function selectNode(n: TreeNode) {
+  kdSel.value = n.path
+}
+/** SKILL.md 路径 linkify 点击：树内选中该文件（.sel 高亮即导航反馈） */
+function goToNode(path: string) {
+  kdSel.value = path
+}
+function fileIcon(f: string): string {
+  const ext = f.split('.').pop()?.toLowerCase() ?? ''
+  return ext === 'py' || ext === 'js' ? 'file-code' : 'file'
+}
 /** 详情页开关/卸载动作复用已安装逻辑，按详情数据构造 SkillInfo 视图 */
 const detailAsSkill = computed<SkillInfo | null>(() =>
   detail.value
@@ -90,28 +169,6 @@ const extraMeta = computed(() =>
 )
 /** 技能目录绝对路径（名称 tooltip 与 reveal 动作同源） */
 const detailPath = computed(() => `~/.nanuk/skills/${detail.value?.dir ?? ''}`)
-/** 脚本扩展名 → hljs 语言类（未收录走 code 占位） */
-const LANG_BY_EXT: Record<string, string> = {
-  py: 'python',
-  js: 'javascript',
-  ts: 'typescript',
-  sh: 'bash',
-  ps1: 'powershell',
-  rb: 'ruby',
-  pl: 'perl',
-}
-const langOf = (file: string): string => LANG_BY_EXT[file.split('.').pop()?.toLowerCase() ?? ''] ?? 'code'
-/** 脚本源码：转义后交 enhanceCodeBlocks 统一高亮/复制（对齐聊天区 code-wrap） */
-const scriptSources = computed(() =>
-  (detail.value?.scripts ?? []).map((s) => ({
-    ...s,
-    html: `<pre><code class="language-${langOf(s.file)}">${escapeHtml(s.content)}</code></pre>`,
-  })),
-)
-/** 附属文档正文 markdown 化 */
-const refDocs = computed(() =>
-  (detail.value?.references ?? []).map((r) => ({ ...r, html: renderMarkdown(r.content) })),
-)
 
 /** 过期响应守卫：连点/关闭后迟到的响应不再渲染 */
 let detailSeq = 0
@@ -119,7 +176,7 @@ async function openDetail(s: SkillInfo) {
   const seq = ++detailSeq
   detail.value = null
   detailError.value = ''
-  kdTab.value = 'md'
+  kdSel.value = 'SKILL.md'
   detailLoading.value = true
   try {
     const d = await getSkillDetail(s.dir || s.name)
@@ -136,11 +193,20 @@ function closeDetail() {
   detailError.value = ''
   detailLoading.value = false
 }
-// 详情载入与 tab 切换后统一增强代码块（v-if 分支重建 DOM 需重绑）
-watch([detail, kdTab], async () => {
+// 详情载入与选中项切换后统一增强代码块（预览重建 DOM 需重绑）；SKILL.md 路径跳转锚点同步重挂
+watch([detail, kdSel], async () => {
   if (!detail.value) return
   await nextTick()
-  if (kdRoot.value) enhanceCodeBlocks(kdRoot.value, (html) => browser.openHtml(html))
+  if (kdRoot.value) {
+    enhanceCodeBlocks(kdRoot.value, (html) => browser.openHtml(html))
+    kdRoot.value.querySelectorAll('.kd-jump').forEach((el) => {
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation()
+        const p = (el as HTMLElement).dataset.path
+        if (p) goToNode(p)
+      })
+    })
+  }
 })
 async function uninstallFromDetail() {
   const s = detailAsSkill.value
@@ -235,30 +301,6 @@ function formatInstalls(n: number): string {
             </button>
           </div>
           <div v-if="detail.description" class="kd-desc">{{ detail.description }}</div>
-          <!-- 凹槽分段（沿用列表页 .kv-seg 语言）：无资源的 tab 不占位，脚本/文档 tab 带计数 -->
-          <div class="kv-seg kd-seg">
-            <button type="button" :class="{ on: kdTab === 'md' }" @click="kdTab = 'md'">
-              <GIcon name="file" />SKILL.md
-            </button>
-            <button
-              v-if="detail.scripts.length"
-              type="button"
-              :class="{ on: kdTab === 'scripts' }"
-              @click="kdTab = 'scripts'"
-            >
-              <GIcon name="code" />{{ t('settings.scripts') }}
-              <span class="k">{{ detail.scripts.length }}</span>
-            </button>
-            <button
-              v-if="detail.references.length"
-              type="button"
-              :class="{ on: kdTab === 'refs' }"
-              @click="kdTab = 'refs'"
-            >
-              <GIcon name="book" />{{ t('settings.references') }}
-              <span class="k">{{ detail.references.length }}</span>
-            </button>
-          </div>
         </template>
       </header>
       <div ref="kdRoot" class="kv-body kd-body">
@@ -270,30 +312,41 @@ function formatInstalls(n: number): string {
           <div class="kve-title">{{ t('skills.loadFailed') }}</div>
           <div class="kve-hint">{{ detailError }}</div>
         </div>
-        <div v-else-if="detail" class="kd-col">
-          <!-- SKILL.md 正文 -->
-          <div v-if="kdTab === 'md'" class="kd-card">
-            <div class="kd-cap"><GIcon name="file" /><span>SKILL.md</span></div>
-            <!-- eslint-disable-next-line vue/no-v-html —— md 渲染经 renderMarkdown 统一出口（对齐聊天区） -->
-            <div class="mat-md kd-md" v-html="detailMd"></div>
+        <!-- 文件树阅读器：左树=技能目录全量导航（空目录带「空」标），右栏=选中项预览 -->
+        <div v-else-if="detail" class="kd-explorer">
+          <div class="kd-tree-pane">
+            <div class="kd-tree-cap">{{ detail.dir }}/</div>
+            <div
+              v-for="n in treeNodes"
+              :key="n.path"
+              class="kd-tree-row"
+              :class="{ sel: kdSel === n.path, emptyDir: n.isDir && isEmptyDir(n.path) }"
+              :style="{ paddingLeft: 10 + n.depth * 14 + 'px' }"
+              :title="n.isDir && isEmptyDir(n.path) ? t('skills.emptyDir') : n.path"
+              @click="selectNode(n)"
+            >
+              <GIcon :name="n.isDir ? 'folder' : fileIcon(n.path)" />
+              <span>{{ n.name }}</span>
+              <span v-if="n.isDir && isEmptyDir(n.path)" class="k-empty">{{ t('skills.emptyDir') }}</span>
+            </div>
           </div>
-          <!-- 脚本：每脚本一卡，源码交 code-wrap 高亮/复制 -->
-          <template v-else-if="kdTab === 'scripts'">
-            <div v-for="sc in scriptSources" :key="sc.name" class="kd-card">
-              <div class="kd-cap"><GIcon name="file-code" /><span>{{ sc.file }}</span></div>
-              <div v-if="sc.description" class="kd-note">{{ sc.description }}</div>
-              <!-- eslint-disable-next-line vue/no-v-html —— 源码转义后交 enhanceCodeBlocks 统一增强 -->
-              <div class="kd-src" v-html="sc.html"></div>
-            </div>
-          </template>
-          <!-- 附属文档：每文档一卡就地阅读 -->
-          <template v-else>
-            <div v-for="rf in refDocs" :key="rf.name" class="kd-card">
-              <div class="kd-cap"><GIcon name="file" /><span>{{ rf.name }}</span></div>
-              <!-- eslint-disable-next-line vue/no-v-html —— md 渲染经 renderMarkdown 统一出口（对齐聊天区） -->
-              <div class="mat-md kd-md" v-html="rf.html"></div>
-            </div>
-          </template>
+          <div class="kd-preview">
+            <template v-if="selPreview">
+              <div class="kd-cap"><GIcon :name="selPreview.kind === 'code' ? 'file-code' : 'file'" /><span>{{ selPreview.cap }}</span></div>
+              <div v-if="selPreview.note" class="kd-note">{{ selPreview.note }}</div>
+              <!-- eslint-disable-next-line vue/no-v-html —— md 渲染/脚本源码均经统一转义出口 -->
+              <div
+                v-if="selPreview.kind === 'md' || selPreview.kind === 'code'"
+                class="kd-md"
+                :class="selPreview.kind === 'md' ? 'mat-md' : 'kd-src'"
+                v-html="selPreview.html"
+              ></div>
+              <div v-else class="kd-empty-dir">
+                <GIcon name="folder" />
+                <div class="hint">{{ selPreview.hint || t('skills.noPreview') }}</div>
+              </div>
+            </template>
+          </div>
         </div>
       </div>
     </template>
@@ -1043,8 +1096,167 @@ function formatInstalls(n: number): string {
 }
 /* 脚本卡描述行：紧跟 cap 下方 */
 .kd-note {
+  font-size: 12px;  color: var(--text-secondary);
+  margin: -6px 0 10px;
+}
+/* SKILL.md 内文件路径跳转锚点（linkify 注入） */
+.kd-jump {
+  color: var(--terminal-success, #4aad80);
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.kd-jump:hover {
+  color: var(--text-primary);
+}
+/* 文件结构清单：目录行常显（空目录带「空」标），可预览文件行可点 */
+.kd-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kd-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 12px;
   color: var(--text-secondary);
-  margin: -6px 0 10px;
+}
+.kd-tree-row svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  opacity: 0.75;
+}
+.kd-tree-row.jump {
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.kd-tree-row.jump:hover {
+  background: var(--bg-hover);
+  color: var(--terminal-success, #4aad80);
+}
+.kd-tree-row .k-empty {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-family: inherit;
+}
+/* 空目录态：结构可见 + 写入指引（对齐引擎自动注册约定） */
+.kd-empty-dir {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.kd-empty-dir svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.6;
+}
+.kd-empty-dir .t {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.kd-empty-dir .hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+/* 路径跳转落地卡：短高亮提示落点 */
+.kd-card.flash {
+  animation: kd-flash 1.2s ease;
+}
+@keyframes kd-flash {
+  0%, 55% {
+    border-color: var(--terminal-success, #4aad80);
+    background: color-mix(in srgb, var(--terminal-success, #4aad80) 7%, var(--bg-surface));
+  }
+}
+/* 文件树阅读器：左树（技能目录导航）+ 右预览（选中项就地阅读） */
+.kd-explorer {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 0;
+}
+.kd-tree-pane {
+  flex: none;
+  width: 232px;
+  max-height: 100%;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-input);
+  padding: 8px 6px;
+}
+.kd-tree-cap {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 2px 8px 8px;
+}
+.kd-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.kd-tree-row svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  opacity: 0.75;
+}
+.kd-tree-row span:not(.k-empty) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kd-tree-row:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.kd-tree-row.sel {
+  background: color-mix(in srgb, var(--terminal-success, #4aad80) 12%, transparent);
+  color: var(--text-primary);
+}
+.kd-tree-row.sel svg {
+  color: var(--terminal-success, #4aad80);
+  opacity: 1;
+}
+.kd-tree-row.emptyDir span:first-of-type {
+  color: var(--text-muted);
+}
+.kd-tree-row .k-empty {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.kd-preview {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-surface);
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+}
+.kd-preview .kd-md {
+  font-size: 13px;
 }
 </style>

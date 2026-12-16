@@ -124,6 +124,9 @@ export interface SkillDetail {
   content: string
   scripts: SkillScriptInfo[]
   references: SkillReferenceInfo[]
+  /** 技能目录全量清单：文件相对路径 + 目录（'dir/' 形式，含空目录），文件结构视图数据源 */
+  files?: string[]
+  dirs?: string[]
 }
 
 /** 技能市场条目（GET /api/config/skills/market/search） */

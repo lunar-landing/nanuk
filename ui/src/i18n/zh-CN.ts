@@ -166,6 +166,12 @@ export default {
   },
   skills: {
     title: '技能',
+    tabFiles: '文件',
+    emptyDir: '空',
+    emptyScripts: 'scripts/ 目录为空——用 write 工具往此目录写 .py/.js 即自动注册为可执行脚本（文件首行注释 = 工具描述）',
+    emptyRefs: 'references/ 目录为空——可放入附属文档 .md，技能加载时可读取',
+    jumpHint: '点击跳转到对应内容',
+    noPreview: '该文件暂不支持预览（二进制/资源文件），可在文件夹中查看',
     enabled: '已启用',
     rescanHint: '手工创建的技能目录需重扫后可见',
     rescan: '重新扫描',
