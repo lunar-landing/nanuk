@@ -408,6 +408,17 @@ impl ChatService {
             }
         }
         self.recompose_system_prompt(&agent);
+        // 技能热刷新（每轮）：skill_create/补写脚本/市场安装后，下一轮对话立即可用——
+        // 注册表按 load_all 重建（add_all 同名覆盖 selector/loader；残留的已删脚本工具无消费方，无害）
+        {
+            let cfg = config::Config::load().unwrap_or_default();
+            let skills: Vec<_> = crate::service::skills::load_all()
+                .into_iter()
+                .filter(|s| !cfg.disabled_skills.contains(&s.name))
+                .collect();
+            agent.registry.set_has_skills(!skills.is_empty());
+            agent.registry.add_all(crate::service::skills::build_skill_tools(&skills));
+        }
         let perm = match mode {
             "ask_every" => crate::agent::Perm::Ask,
             "full" => crate::agent::Perm::Full,

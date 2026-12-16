@@ -63,8 +63,11 @@ pub fn load_all() -> Vec<Skill> {
             }
         }
         let mut scripts = Vec::new();
-        let script_dir = dir.join("script");
-        if script_dir.is_dir() {
+        // 兼容双目录：scripts/（行业惯例，skill_create 脚手架产出）+ script/（旧约定）
+        for script_dir in [dir.join("scripts"), dir.join("script")] {
+            if !script_dir.is_dir() {
+                continue;
+            }
             if let Ok(s_rd) = std::fs::read_dir(&script_dir) {
                 for s in s_rd.flatten() {
                     let p = s.path();
@@ -111,7 +114,7 @@ fn parse_description(content: &str) -> String {
 }
 
 /// 脚本首个注释行作描述（跳过 shebang/use strict/编码声明）
-fn first_comment(source: &str) -> String {
+pub fn first_comment(source: &str) -> String {
     for line in source.lines() {
         let t = line.trim();
         if t.starts_with("#!") || t.starts_with("\"use strict\"") || t.starts_with("'use strict'") {

@@ -1182,8 +1182,11 @@ pub async fn skill_detail(AxPath(dir): AxPath<String>) -> Response {
         .unwrap_or_else(|| dir.clone());
     let description = meta_map.get("description").cloned().unwrap_or_default();
     let mut scripts = Vec::new();
-    let script_dir = skill_dir.join("script");
-    if script_dir.is_dir() {
+    // 兼容双目录：scripts/（skill_create 脚手架 + 行业惯例）+ script/（旧约定）
+    for script_dir in [skill_dir.join("scripts"), skill_dir.join("script")] {
+        if !script_dir.is_dir() {
+            continue;
+        }
         if let Ok(rd) = std::fs::read_dir(&script_dir) {
             for e in rd.flatten() {
                 let p = e.path();
@@ -1192,7 +1195,7 @@ pub async fn skill_detail(AxPath(dir): AxPath<String>) -> Response {
                     let content_s = std::fs::read_to_string(&p).unwrap_or_default();
                     scripts.push(json!({
                         "name": p.file_stem().unwrap_or_default().to_string_lossy(),
-                        "description": content_s.lines().find(|l| l.trim().starts_with("# ")).map(|l| l.trim()[2..].trim().to_string()).unwrap_or_default(),
+                        "description": crate::service::skills::first_comment(&content_s),
                         "file": p.file_name().unwrap_or_default().to_string_lossy(),
                         "content": content_s,
                     }));
