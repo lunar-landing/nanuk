@@ -3300,6 +3300,81 @@ body:not(.light-theme) .bind-menu {
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 
+/* 灯箱查看态（缩放/旋转/拖拽/复位）：工具条悬浮底部居中，深空玻璃小条；变换经内联 style 驱动 */
+.lightbox.lb-zoomable img {
+    transition: transform 0.12s ease-out;
+    will-change: transform;
+    user-select: none;
+    touch-action: none;
+}
+.lb-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: rgba(18, 21, 28, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(10px);
+    z-index: 1;
+}
+.lb-bar button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 28px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+.lb-bar button:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary);
+}
+/* 文字档按钮（适应/宽度/1:1）：与图标钮同排，宽度随词 */
+.lb-bar button.lb-txt {
+    width: auto;
+    padding: 0 8px;
+    font-size: 12px;
+}
+.lb-bar .lb-pct {
+    min-width: 44px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+.lb-bar .lb-sep {
+    width: 1px;
+    height: 16px;
+    background: rgba(255, 255, 255, 0.08);
+    margin: 0 4px;
+}
+body.light-theme .lb-bar {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: #d0d7de;
+}
+body.light-theme .lb-bar button {
+    color: #57657a;
+}
+body.light-theme .lb-bar button:hover {
+    background: #e9edf1;
+    color: #1f2328;
+}
+body.light-theme .lb-sep {
+    background: #d0d7de;
+}
+
 @keyframes lightbox-fade {
     from { opacity: 0; }
     to { opacity: 1; }

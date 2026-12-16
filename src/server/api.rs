@@ -1153,7 +1153,7 @@ fn skills_list() -> Vec<Value> {
         .map(|s| {
             json!({
                 "name": s.name,
-                "dir": sanitize_dir(&s.name),
+                "dir": s.dir,
                 "description": s.description,
                 "source": "global",
                 "enabled": !cfg.disabled_skills.contains(&s.name),
@@ -1162,10 +1162,6 @@ fn skills_list() -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn sanitize_dir(name: &str) -> String {
-    name.to_string()
 }
 
 pub async fn list_skills() -> Response {
@@ -1391,17 +1387,36 @@ pub struct AttachQuery {
 }
 
 pub async fn upload_attachment(Query(q): Query<AttachQuery>, mut multipart: Multipart) -> Response {
-    let Some(sid) = q.session_id.filter(|s| !s.is_empty()) else {
-        return bad("缺少 sessionId");
-    };
+    // sessionId 双通道：query 优先，兼容 multipart 字段（前端 form.append 初始导入契约）。
+    // 必须把 multipart 全字段读完再校验——带着未消费的请求体 early-return 会让连接在
+    // 客户端仍在上传时被复位，浏览器端表现为「Failed to fetch」（大文件必现）
+    let mut sid = q.session_id.filter(|s| !s.is_empty());
     let mut name = String::new();
     let mut bytes: Option<Vec<u8>> = None;
     while let Ok(Some(field)) = multipart.next_field().await {
-        if field.name() == Some("file") {
-            name = field.file_name().unwrap_or("file").to_string();
-            bytes = field.bytes().await.ok().map(|b| b.to_vec());
+        match field.name() {
+            Some("sessionId") => {
+                if sid.is_none() {
+                    if let Ok(s) = field.text().await {
+                        let s = s.trim().to_string();
+                        if !s.is_empty() {
+                            sid = Some(s);
+                        }
+                    }
+                }
+            }
+            Some("file") => {
+                name = field.file_name().unwrap_or("file").to_string();
+                bytes = field.bytes().await.ok().map(|b| b.to_vec());
+            }
+            _ => {
+                let _ = field.bytes().await;
+            }
         }
     }
+    let Some(sid) = sid.filter(|s| !s.is_empty()) else {
+        return bad("缺少 sessionId");
+    };
     let Some(bytes) = bytes else { return bad("缺少 file 字段") };
     match crate::service::attachment::store(&sid, &name, &bytes) {
         Ok(info) => ok_json(serde_json::to_value(info).unwrap_or(json!({}))),

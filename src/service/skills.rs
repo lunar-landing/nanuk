@@ -20,6 +20,9 @@ pub struct SkillScript {
 #[derive(Debug, Clone, Default)]
 pub struct Skill {
     pub name: String,
+    /// 真实文件夹名（global_skills_dir 下的目录名）：API 的 dir 字段与 detail 路径的数据源。
+    /// name 是 SKILL.md 首个 H1 显示名，与文件夹名不同——把显示名当目录拼路径必然 404
+    pub dir: String,
     pub description: String,
     pub content: String,
     pub references: BTreeMap<String, String>,
@@ -75,7 +78,14 @@ pub fn load_all() -> Vec<Skill> {
                 }
             }
         }
-        out.push(Skill { name, description, content, references, scripts });
+        out.push(Skill {
+            dir: entry.file_name().to_string_lossy().to_string(),
+            name,
+            description,
+            content,
+            references,
+            scripts,
+        });
     }
     out
 }

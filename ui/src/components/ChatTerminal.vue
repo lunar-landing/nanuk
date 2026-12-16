@@ -662,7 +662,7 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
               <template v-for="(att, ai) in m.attachments" :key="att.name">
                 <span v-if="ai > 0"> · </span>
                 <a
-                  v-if="att.type === 'IMAGE'"
+                  v-if="att.type?.toLowerCase() === 'image'"
                   class="lk"
                   :title="att.name"
                   @click="openLightbox(imageSrc(att))"

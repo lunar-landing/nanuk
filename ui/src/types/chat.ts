@@ -97,10 +97,10 @@ export interface ArchivedOverview {
   sessions: ChatSession[]
 }
 
-/** 历史消息内附件引用（core 层 Attachment record 序列化） */
+/** 历史消息内附件引用（core 层 Attachment record 序列化；历史 API 返回小写，实时态为大写，渲染处一律 toLowerCase 兼容） */
 export interface HistoryAttachment {
   name: string
-  type: 'IMAGE' | 'DOCUMENT'
+  type: 'IMAGE' | 'DOCUMENT' | 'image' | 'document'
   /** 图片直传视觉模型时的 dataUrl，历史回显优先用它，缺省走 /api/attachments/{sid}/file/{name} */
   dataUrl?: string | null
   /** 文档解析正文（前端不展示） */

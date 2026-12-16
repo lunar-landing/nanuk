@@ -308,7 +308,7 @@ function editResend() {
       <div v-if="msg.attachments?.length" class="msg-attach">
         <template v-for="att in msg.attachments" :key="att.name">
           <img
-            v-if="att.type === 'IMAGE'"
+            v-if="att.type?.toLowerCase() === 'image'"
             class="history-image"
             :src="imageSrc(att)"
             :alt="'🖼 ' + att.name"
