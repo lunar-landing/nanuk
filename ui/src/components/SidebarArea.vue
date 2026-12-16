@@ -150,8 +150,9 @@ onBeforeUnmount(() => {
         >
           <i class="fas" :class="settings.open ? 'fa-arrow-left' : 'fa-sliders-h'"></i>
           <span>{{ settings.open ? t('sidebar.back') : t('sidebar.settings') }}</span>
-          <!-- 更新角标：待装新版本常驻品牌绿点（安装启动/复查已最新时随 ui.updateAvailable 清除） -->
-          <span v-if="ui.updateAvailable && !settings.open" class="update-dot"></span>
+          <!-- 更新可用指示：下载图标钉在按钮内部右侧（margin-left:auto 推到行尾，绿=待装新版本）；
+               点设置直达关于页，安装启动/复查已最新时随 ui.updateAvailable 消失 -->
+          <GIcon v-if="ui.updateAvailable && !settings.open" name="download" class="update-ico" />
         </button>
         <button
           class="icon-entry"

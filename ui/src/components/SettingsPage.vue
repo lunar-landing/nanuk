@@ -105,18 +105,6 @@ watch(
   },
   { immediate: true },
 )
-/** 更新卡片副标题：按状态机取文案 */
-const updSub = computed(() => {
-  const s = upd.value
-  if (s.phase === 'checking') return t('settings.updateChecking')
-  if (s.phase === 'uptodate') return t('settings.updateLatest')
-  if (s.phase === 'available') return t('settings.updateAvailable', { v: s.meta?.version ?? '' })
-  if (s.phase === 'downloading') {
-    return s.pct !== null ? t('settings.updateDownloadingPct', { p: s.pct }) : t('settings.updateDownloading')
-  }
-  if (s.phase === 'error') return s.err || t('settings.updateCheckFail')
-  return t('settings.updateIdle')
-})
 async function onCheckUpdate() {
   if (upd.value.busy) return
   upd.value.busy = true
@@ -838,13 +826,19 @@ onUnmounted(() => {
                 <div class="about-slogan">{{ t('switcher.brandSlogan') }}</div>
                 <p class="about-desc">{{ t('settings.aboutDesc') }}</p>
               </div>
-              <!-- 更新卡片：仅桌面壳渲染（装包版走在线升级；serve 浏览器无升级通道，手动换安装包） -->
-              <div v-if="updSupported" class="pref-card about-update">
-                <div class="pref-info">
-                  <span class="pref-title"><GIcon name="download" />{{ t('settings.updateTitle') }}</span>
-                  <span class="pref-desc">{{ updSub }}</span>
-                  <span v-if="upd.phase === 'available' && upd.meta?.notes" class="pref-desc au-notes">{{ upd.meta.notes }}</span>
-                </div>
+              <!-- 更新条：紧凑胶囊（对照板 v1 拍板 D）——绿 tag 图标 + 状态一行 + 动作按钮；
+                   发布说明进悬停 title；下载中进度细条压胶囊底边。仅桌面壳渲染 -->
+              <div v-if="updSupported" class="au-slim" :class="{ 'st-err': upd.phase === 'error' }" :title="upd.phase === 'available' && upd.meta?.notes ? upd.meta.notes : undefined">
+                <span class="au-slim-tag" :class="{ idle: upd.phase !== 'available' && upd.phase !== 'downloading' }">
+                  <GIcon :name="upd.phase === 'available' || upd.phase === 'downloading' ? 'download' : 'check'" />
+                </span>
+                <span class="au-slim-txt">
+                  <template v-if="upd.phase === 'available'"><b>v{{ upd.meta?.version }}</b> 可用 · 下载后自动安装并重启</template>
+                  <template v-else-if="upd.phase === 'downloading'">正在下载更新… {{ upd.pct !== null ? upd.pct + '%' : '' }}</template>
+                  <template v-else-if="upd.phase === 'checking'">{{ t('settings.updateChecking') }}</template>
+                  <template v-else-if="upd.phase === 'error'">{{ upd.err || t('settings.updateCheckFail') }}</template>
+                  <template v-else>{{ t('settings.updateLatest') }}</template>
+                </span>
                 <button
                   v-if="upd.phase === 'available'"
                   class="au-btn primary"
@@ -854,9 +848,9 @@ onUnmounted(() => {
                 <button v-else class="au-btn" :disabled="upd.busy" @click="onCheckUpdate">
                   {{ upd.busy ? t('settings.updateCheckingBtn') : t('settings.updateCheck') }}
                 </button>
-              </div>
-              <div v-if="updSupported && upd.phase === 'downloading' && upd.pct !== null" class="au-bar">
-                <div class="au-bar-fill" :style="{ width: upd.pct + '%' }"></div>
+                <div v-if="upd.phase === 'downloading' && upd.pct !== null" class="au-slim-bar">
+                  <div class="au-slim-bar-fill" :style="{ width: upd.pct + '%' }"></div>
+                </div>
               </div>
               <div class="about-foot">{{ t('settings.aboutCopyright') }}</div>
             </template>
@@ -2996,14 +2990,70 @@ body.light-theme .about-logo {
     color: var(--text-muted);
 }
 
-/* ===== 更新卡片（关于页）：居中窄栏对齐 about-hero；按钮/进度条走绿点缀（与反问卡同源） ===== */
-.about-update {
+/* ===== 更新条（关于页 · 对照板 v1 拍板 D 紧凑胶囊）：居中窄栏对齐 about-hero ===== */
+.au-slim {
+    position: relative;
     max-width: 430px;
     margin: 16px auto 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--bg-input);
+    padding: 6px 8px 6px 7px;
+    overflow: hidden;
 }
-
-.au-notes {
-    word-break: break-word;
+.au-slim-tag {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    background: var(--terminal-success, #4aad80);
+    color: var(--bg-app, #0b0e15);
+    font-size: 11px;
+}
+.au-slim-tag svg {
+    width: 11px;
+    height: 11px;
+}
+.au-slim-tag.idle {
+    background: var(--text-muted);
+}
+.au-slim.st-err .au-slim-tag {
+    background: #e5534b;
+}
+.au-slim-txt {
+    font-size: 12px;
+    color: var(--text-secondary);
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.au-slim-txt b {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+.au-slim .au-btn {
+    margin-left: auto;
+    padding: 4px 12px;
+}
+/* 下载中：进度细条压胶囊底边（board 拍板配套） */
+.au-slim-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 2px;
+}
+.au-slim-bar-fill {
+    height: 100%;
+    background: var(--terminal-success, #4aad80);
+    transition: width 0.2s ease;
 }
 
 .au-btn {
@@ -3038,19 +3088,4 @@ body.light-theme .about-logo {
     background: #3f9e73;
 }
 
-.au-bar {
-    max-width: 430px;
-    height: 4px;
-    margin: 10px auto 0;
-    border-radius: 2px;
-    background: var(--border-color);
-    overflow: hidden;
-}
-
-.au-bar-fill {
-    height: 100%;
-    border-radius: 2px;
-    background: var(--terminal-success, #4aad80);
-    transition: width 0.2s ease;
-}
 </style>

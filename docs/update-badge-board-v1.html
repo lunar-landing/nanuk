@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>更新角标设计对照板 v1</title>
+<style>
+  :root {
+    --sb: #12151c;
+    --tx1: #e4e9f2;
+    --tx2: #8f97ae;
+    --bd: rgba(255, 255, 255, 0.05);
+    --bh: rgba(255, 255, 255, 0.04);
+    --gs: #7ee787;
+    --page: #0d0f15;
+    --card: #141821;
+    --note: #8f97ae;
+    --acc: #7ee787;
+  }
+  body.day {
+    --sb: #f3f5f8;
+    --tx1: #1f2328;
+    --tx2: #57657a;
+    --bd: #d0d7de;
+    --bh: #e9edf1;
+    --gs: #0f7b4f;
+    --page: #f6f8fa;
+    --card: #ffffff;
+    --note: #57657a;
+    --acc: #0f7b4f;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--page);
+    color: var(--tx1);
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    font-size: 14px;
+    padding: 28px 36px 60px;
+    transition: background .2s, color .2s;
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  h1 { font-size: 20px; font-weight: 600; }
+  h1 .vt {
+    font-size: 11px; font-weight: 500; color: var(--acc);
+    border: 1px solid var(--acc); border-radius: 4px; padding: 1px 7px; margin-left: 8px;
+  }
+  .theme-sw { display: flex; gap: 6px; }
+  .theme-sw button {
+    border: 1px solid var(--bd); background: transparent; color: var(--tx2);
+    font-size: 12px; padding: 4px 12px; border-radius: 7px; cursor: pointer;
+    font-family: inherit;
+  }
+  .theme-sw button.on { color: var(--acc); border-color: var(--acc); }
+  .lead { color: var(--note); font-size: 13px; margin-bottom: 24px; }
+  .lead b { color: var(--tx1); font-weight: 500; }
+
+  /* ── 卡片 ── */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .card.base { grid-column: 1 / -1; border-color: color-mix(in srgb, #e5534b 45%, var(--bd)); }
+  .card-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--bd);
+  }
+  .card-head .ltr {
+    font-size: 11px; font-weight: 600; color: var(--acc);
+    border: 1px solid var(--acc); border-radius: 4px; padding: 0 6px; line-height: 18px;
+  }
+  .card-head .nm { font-size: 14px; font-weight: 600; }
+  .card-head .reco {
+    margin-left: auto; font-size: 11px; color: var(--acc);
+    border: 1px solid var(--acc); border-radius: 4px; padding: 1px 8px;
+  }
+  .card-head .reco.base { color: #e5534b; border-color: #e5534b; }
+  .stage {
+    padding: 22px 16px;
+    display: flex; justify-content: center;
+    background: color-mix(in srgb, var(--sb) 55%, var(--card));
+  }
+  .anno { padding: 12px 16px 14px; border-top: 1px solid var(--bd); }
+  .anno .why { font-size: 12.5px; color: var(--tx2); line-height: 1.7; }
+  .anno .why b { color: var(--tx1); font-weight: 500; }
+  .anno .mark { font-size: 12px; margin-top: 6px; color: #e5534b; }
+  .anno .good { color: var(--acc); }
+  .anno .day-note { color: var(--note); }
+
+  /* ── 侧栏底行复刻（真 DOM / 真尺寸 / 真令牌）── */
+  .shell {
+    width: 280px;
+    background: var(--sb);
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    padding: 14px 12px 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .shell .fake-list { height: 46px; margin-bottom: 10px; border-radius: 6px;
+    background: color-mix(in srgb, var(--tx1) 4%, transparent); }
+  .shell .sidebar-footer {
+    display: flex; flex-direction: column; gap: 4px;
+    padding-top: 6px; border-top: 1px solid var(--bd);
+  }
+  .settings-anchor { display: flex; gap: 4px; align-items: stretch; }
+  .settings-btn {
+    position: relative;
+    display: flex; align-items: center; gap: 9px;
+    width: auto; flex: 1; min-width: 0;
+    padding: 9px 11px;
+    background: transparent; border: none; border-radius: 7px;
+    color: color-mix(in srgb, var(--tx1) 45%, var(--tx2));
+    font-size: 12.5px; font-weight: 500; font-family: inherit;
+    cursor: pointer; text-align: left;
+    transition: background .15s ease, color .15s ease;
+  }
+  .settings-btn:hover { background: var(--bh); }
+  .settings-btn svg, .icon-entry svg {
+    width: 13px; height: 13px; flex: none;
+    stroke: currentColor; fill: none; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .icon-entry {
+    flex: none; width: 34px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 9px 0; background: transparent; border: none; border-radius: 7px;
+    color: color-mix(in srgb, var(--tx1) 45%, var(--tx2));
+    cursor: pointer; transition: background .15s ease;
+  }
+  .icon-entry:hover { background: var(--bh); }
+  .icon-entry svg { width: 14.5px; height: 14.5px; }
+
+  /* ── B0 基线：现状绿点（按钮右上 right:8px，飘在空白带）── */
+  .v-base .settings-btn .update-dot {
+    position: absolute; top: 4px; right: 8px;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gs);
+    box-shadow: 0 0 0 2px var(--sb), 0 0 6px color-mix(in srgb, var(--gs) 55%, transparent);
+    pointer-events: none;
+  }
+  .v-base .bias { position: absolute; top: 2px; height: 20px; border-left: 1px dashed #e5534b; }
+  .v-base .bias-tag {
+    position: absolute; top: -2px; font-size: 10px; color: #e5534b;
+    transform: translateX(-50%); white-space: nowrap;
+  }
+
+  /* ── A 点钉图标右上角（经典徽章，锚死图标）── */
+  .v-a .icon-wrap { position: relative; display: inline-flex; }
+  .v-a .icon-wrap .update-dot {
+    position: absolute; top: -3px; right: -4px;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--gs);
+    box-shadow: 0 0 0 1.5px var(--sb);
+    pointer-events: none;
+  }
+
+  /* ── B 按钮绿微染（无点，状态即按钮）── */
+  .v-b .settings-btn.has-update {
+    background: color-mix(in srgb, var(--gs) 13%, transparent);
+    color: var(--gs);
+  }
+  .v-b .settings-btn.has-update:hover {
+    background: color-mix(in srgb, var(--gs) 19%, transparent);
+  }
+
+  /* ── C 「新」字标签（跟在文字后）── */
+  .v-c .new-tag {
+    font-size: 10px; line-height: 1;
+    padding: 2.5px 5px; border-radius: 4px;
+    background: var(--gs); color: var(--sb);
+    font-weight: 600; letter-spacing: .5px;
+    pointer-events: none;
+  }
+
+  /* ── D 行尾独立点（设置按钮右侧，垂直居中）── */
+  .v-d .row-dot {
+    flex: none; align-self: center;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gs);
+    margin: 0 1px;
+    pointer-events: none;
+  }
+
+  .decide {
+    margin-top: 26px;
+    background: var(--card); border: 1px solid var(--bd); border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .decide h2 { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+  .decide p { font-size: 12.5px; color: var(--tx2); line-height: 1.8; }
+  .decide p b { color: var(--tx1); font-weight: 500; }
+  .fallback { font-size: 11px; color: var(--note); margin-top: 4px; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>更新角标设计对照板<span class="vt">v1</span></h1>
+    <div class="theme-sw">
+      <button class="on" id="swNight">夜间</button>
+      <button id="swDay">日间</button>
+    </div>
+  </div>
+  <p class="lead">针对两条反馈重设：<b>① 点的位置偏</b>——现状锚在「flex 撑满整行的按钮」右缘，视觉上飘进设置与时钟之间的空白带；<b>② 图标形态不喜欢</b>——所以四款变体里两款换形态、两款保形态修锚位。底行 DOM/尺寸/令牌 1:1 复刻现役侧栏。</p>
+
+  <div class="cards">
+
+    <!-- 基线 -->
+    <div class="card base">
+      <div class="card-head"><span class="ltr">现状</span><span class="nm">绿点 · 按钮右缘（今天上线版）</span><span class="reco base">待替换</span></div>
+      <div class="stage">
+        <div class="shell v-base">
+          <div class="fake-list"></div>
+          <div class="sidebar-footer">
+            <div class="settings-anchor">
+              <button class="settings-btn">
+                <span class="icon-wrap"><svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="var(--sb)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="var(--sb)"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="7" cy="17" r="2" fill="var(--sb)"/></svg></span>
+                <span>设置</span>
+                <span class="update-dot"></span>
+                <span class="bias" style="right: 118px;"></span>
+                <span class="bias-tag" style="right: 118px;">点飘在这条空白带里，远离「设置」本体</span>
+              </button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 4v13a3 3 0 0 0 3 3"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why"><b>偏位根因：</b>设置按钮 <b>flex:1</b> 会撑满「设置 + 定时任务 + 资料中心」整行剩余宽度，点锚在按钮右缘 <b>right:8px</b>——落点其实在按钮的空白尾部，远离「设置」图标与文字，看起来像悬浮在行中间的无主状态灯。</p>
+        <p class="mark">两难都在：形态（点）+ 锚位。以下四款按「保形态修锚位 / 换形态」两条路给。</p>
+      </div>
+    </div>
+
+    <!-- A -->
+    <div class="card v-a">
+      <div class="card-head"><span class="ltr">A</span><span class="nm">点钉图标右上角</span><span class="reco">推荐 ★</span></div>
+      <div class="stage">
+        <div class="shell">
+          <div class="fake-list"></div>
+          <div class="sidebar-footer">
+            <div class="settings-anchor">
+              <button class="settings-btn">
+                <span class="icon-wrap"><svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="var(--sb)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="var(--sb)"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="7" cy="17" r="2" fill="var(--sb)"/></svg><span class="update-dot"></span></span>
+                <span>设置</span>
+              </button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 4v13a3 3 0 0 0 3 3"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why">点缩小到 <b>6px</b>、锚死在滑块图标右上角（<b>top:-3 right:-4</b>），只留 1.5px 侧栏色描边、去光晕。<b>图标在哪点就在哪</b>，任何窗口宽度、任何字号下都不会飘。</p>
+        <p class="why"><span class="good">利：</span>全行业徽章惯例（消息红点/铃铛同构），零学习成本；最小干预。<b>弊：</b>形态仍是点——若你不喜欢的是「点」本身，选 C。</p>
+        <p class="why day-note">日间：绿转 #0f7b4f，描边随侧栏浅色，可读性同等级。</p>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="card v-b">
+      <div class="card-head"><span class="ltr">B</span><span class="nm">按钮整体绿微染</span></div>
+      <div class="stage">
+        <div class="shell">
+          <div class="fake-list"></div>
+          <div class="sidebar-footer">
+            <div class="settings-anchor">
+              <button class="settings-btn has-update">
+                <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="var(--sb)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="var(--sb)"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="7" cy="17" r="2" fill="var(--sb)"/></svg>
+                <span>设置</span>
+              </button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 4v13a3 3 0 0 0 3 3"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why">没有任何新增元素：有待更新时按钮底色转 <b>绿 13% 微染</b>、图标与文字一起转品牌绿（hover 加深到 19%）。平涂、无材质。</p>
+        <p class="why"><span class="good">利：</span>最安静，视觉零新增密度；状态即按钮本身。<b>弊：</b>远处扫一眼不如点/标签显眼；与「设置模式打开态」同用一个底色槽，需要权重规则（绿染让位于 active 底）。</p>
+        <p class="why day-note">日间：绿 #0f7b4f 13% 微染在浅底上同样成立。</p>
+      </div>
+    </div>
+
+    <!-- C -->
+    <div class="card v-c">
+      <div class="card-head"><span class="ltr">C</span><span class="nm">「新」字标签跟在文字后</span></div>
+      <div class="stage">
+        <div class="shell">
+          <div class="fake-list"></div>
+          <div class="sidebar-footer">
+            <div class="settings-anchor">
+              <button class="settings-btn">
+                <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="var(--sb)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="var(--sb)"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="7" cy="17" r="2" fill="var(--sb)"/></svg>
+                <span>设置</span><span class="new-tag">新</span>
+              </button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 4v13a3 3 0 0 0 3 3"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why">「设置」文字后跟一枚 <b>10px「新」字标签</b>（绿实底 + 侧栏深色字，4px 小圆角族，随文字排布、永不飘）。</p>
+        <p class="why"><span class="good">利：</span>自解释——不用猜就知道是「有新的」；信息量最高。<b>弊：</b>常驻一个文字元素，密度最高；日文/英文界面同样占位（英文版写 NEW）。</p>
+        <p class="why day-note">日间：绿底 #0f7b4f + 白字，对比更直接。</p>
+      </div>
+    </div>
+
+    <!-- D -->
+    <div class="card v-d">
+      <div class="card-head"><span class="ltr">D</span><span class="nm">行尾独立点（你的原提法：设置按钮右侧）</span></div>
+      <div class="stage">
+        <div class="shell">
+          <div class="fake-list"></div>
+          <div class="sidebar-footer">
+            <div class="settings-anchor">
+              <button class="settings-btn">
+                <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="var(--sb)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="var(--sb)"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="7" cy="17" r="2" fill="var(--sb)"/></svg>
+                <span>设置</span>
+              </button>
+              <span class="row-dot"></span>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
+              <button class="icon-entry"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 4v13a3 3 0 0 0 3 3"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why">按你最初提的「<b>设置按钮的右侧</b>」：点作为行内独立元素钉在设置与时钟之间、垂直居中（不再挂在按钮上，也就不存在飘）。</p>
+        <p class="why"><span class="good">利：</span>完全按原提议；位置固定可预期。<b>弊：</b>点悬在两个可点元素之间，可能被误读成第三个指示灯；行间距 4px 里塞 8px 点，两侧略挤（mock 已留 margin）。</p>
+        <p class="why day-note">日间：#0f7b4f 同位置。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="decide">
+    <h2>决策点</h2>
+    <p><b>① 选款：</b>回复字母即可（A / B / C / D，或「保持现状只修锚位」）。我的推荐是 <b>A</b>：形态惯例零学习成本、锚位物理上不可能再偏；若你对「点」这个形态本身无感只是嫌它飘，A 是最小改动；若想要自解释的信息量，选 C。<b>② 日间态：</b>板上已按真实令牌出双主题（右上角切换预览），选中后无需再单独拍。<b>③ 实装落点：</b>无论选哪款都只动 SidebarArea 角标模板 + index.css 一条规则，替换现版 right:8px 那条。</p>
+    <p class="fallback">板上 hover 态已可用真实鼠标悬停预览；选中字母后我按现版角标的替换流程直落（含日间回归截图）。</p>
+  </div>
+
+<script>
+  document.getElementById('swNight').addEventListener('click', function () {
+    document.body.classList.remove('day')
+    this.classList.add('on')
+    document.getElementById('swDay').classList.remove('on')
+  })
+  document.getElementById('swDay').addEventListener('click', function () {
+    document.body.classList.add('day')
+    this.classList.add('on')
+    document.getElementById('swNight').classList.remove('on')
+  })
+</script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>关于页 · 更新提示设计对照板 v1</title>
+<style>
+  :root {
+    --app: #0b0e15;
+    --card: rgba(255, 255, 255, 0.03);
+    --tx1: #e4e9f2;
+    --tx2: #8f97ae;
+    --tx3: #4f566b;
+    --bd: rgba(255, 255, 255, 0.05);
+    --bh: rgba(255, 255, 255, 0.04);
+    --gs: #7ee787;
+    --gs-ink: #0a130d;
+    --page: #0d0f15;
+    --panel: #141821;
+    --note: #8f97ae;
+    --acc: #7ee787;
+  }
+  body.day {
+    --app: #ffffff;
+    --card: #ffffff;
+    --tx1: #1f2328;
+    --tx2: #57657a;
+    --tx3: #8c959f;
+    --bd: #d0d7de;
+    --bh: #e9edf1;
+    --gs: #0f7b4f;
+    --gs-ink: #ffffff;
+    --page: #f6f8fa;
+    --panel: #ffffff;
+    --note: #57657a;
+    --acc: #0f7b4f;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--page); color: var(--tx1);
+    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    font-size: 14px; padding: 28px 36px 60px;
+    transition: background .2s, color .2s;
+  }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  h1 { font-size: 20px; font-weight: 600; }
+  h1 .vt { font-size: 11px; font-weight: 500; color: var(--acc); border: 1px solid var(--acc); border-radius: 4px; padding: 1px 7px; margin-left: 8px; }
+  .theme-sw { display: flex; gap: 6px; }
+  .theme-sw button { border: 1px solid var(--bd); background: transparent; color: var(--tx2); font-size: 12px; padding: 4px 12px; border-radius: 7px; cursor: pointer; font-family: inherit; }
+  .theme-sw button.on { color: var(--acc); border-color: var(--acc); }
+  .lead { color: var(--note); font-size: 13px; margin-bottom: 24px; }
+  .lead b { color: var(--tx1); font-weight: 500; }
+
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--bd); border-radius: 10px; overflow: hidden; }
+  .card.base { grid-column: 1 / -1; border-color: color-mix(in srgb, #e5534b 45%, var(--bd)); }
+  .card-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--bd); }
+  .card-head .ltr { font-size: 11px; font-weight: 600; color: var(--acc); border: 1px solid var(--acc); border-radius: 4px; padding: 0 6px; line-height: 18px; }
+  .card-head .nm { font-size: 14px; font-weight: 600; }
+  .card-head .reco { margin-left: auto; font-size: 11px; color: var(--acc); border: 1px solid var(--acc); border-radius: 4px; padding: 1px 8px; }
+  .card-head .reco.base { color: #e5534b; border-color: #e5534b; }
+  .anno { padding: 12px 16px 14px; border-top: 1px solid var(--bd); }
+  .anno .why { font-size: 12.5px; color: var(--tx2); line-height: 1.7; }
+  .anno .why b { color: var(--tx1); font-weight: 500; }
+  .anno .mark { font-size: 12px; margin-top: 6px; color: #e5534b; }
+  .anno .good { color: var(--acc); }
+  .anno .day-note { color: var(--note); }
+
+  /* ── 关于页复刻：430px 居中窄栏（settings-content 同宽）── */
+  .stage { padding: 24px 16px; display: flex; justify-content: center; background: color-mix(in srgb, var(--app) 72%, var(--panel)); }
+  .settings-col { width: 430px; max-width: 100%; }
+  .sec-title { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+  .sec-sub { font-size: 12px; color: var(--tx2); margin-bottom: 14px; }
+  .about-hero { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 18px 0 14px; }
+  .about-logo { width: 52px; height: 52px; border-radius: 15px; display: flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--tx1) 6%, transparent); font-size: 24px; }
+  .about-name-row { margin-top: 8px; display: flex; align-items: center; gap: 10px; }
+  .about-name { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+  .about-ver { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 10.5px; color: var(--tx2);
+    background: var(--card); border: 1px solid var(--bd); border-radius: 999px; padding: 2px 10px; }
+  .about-slogan { font-size: 12px; color: var(--tx2); }
+
+  /* 真值：pref-card / au-btn / au-bar */
+  .pref-card { border: 1px solid var(--bd); border-radius: 9px; background: var(--card); padding: 12px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 16px auto 0; max-width: 430px; }
+  .pref-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .pref-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+  .pref-title svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pref-desc { font-size: 12px; color: var(--tx2); line-height: 1.6; }
+  .au-btn { flex-shrink: 0; padding: 6px 14px; border-radius: 7px; border: 1px solid var(--bd); background: transparent;
+    color: var(--tx1); font-size: 12px; cursor: pointer; font-family: inherit; transition: background .15s ease; }
+  .au-btn:hover { background: var(--bh); }
+  .au-btn.primary { background: var(--gs); border-color: transparent; color: var(--gs-ink); font-weight: 600; }
+  .au-btn.primary:hover { background: color-mix(in srgb, var(--gs) 85%, #000); }
+  .au-bar { height: 4px; margin-top: 10px; border-radius: 2px; background: var(--bd); overflow: hidden; }
+  .au-bar-fill { height: 100%; border-radius: 2px; background: var(--gs); width: 64%; }
+
+  /* 真值小件：绿 tag 下载图标（与侧栏角标同语言） */
+  .gtag { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+    border-radius: 5px; background: var(--gs); color: var(--gs-ink); flex: none; }
+  .gtag svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ver-arrow { color: var(--tx3); font-size: 12px; }
+  .ver-pill.new { color: var(--gs); border-color: color-mix(in srgb, var(--gs) 55%, transparent);
+    background: color-mix(in srgb, var(--gs) 10%, transparent); font-weight: 600; }
+
+  /* ── A 状态化卡片 ── */
+  .v-a .pref-card.st-available { background: color-mix(in srgb, var(--gs) 8%, var(--card));
+    border-color: color-mix(in srgb, var(--gs) 35%, var(--bd)); align-items: flex-start; }
+  .v-a .pref-card.st-available .pref-title { font-size: 13.5px; }
+  .v-a .pref-title .vt-in { color: var(--gs); }
+  .v-a .au-notes-quote { margin-top: 6px; padding: 6px 9px; border-left: 2px solid color-mix(in srgb, var(--gs) 55%, transparent);
+    font-size: 11.5px; color: var(--tx2); line-height: 1.6; word-break: break-word; }
+  .v-a .au-bar { margin-top: 10px; }
+  .v-a .st-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+  .v-a .st-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+
+  /* ── B Hero 融合 ── */
+  .v-b .ver-upg { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .v-b .ver-upg .au-btn { padding: 4px 12px; }
+  .v-b .up-strip { max-width: 430px; margin: 12px auto 0; display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--bd); border-radius: 9px; background: var(--card); padding: 8px 12px; }
+  .v-b .up-strip .txt { font-size: 12px; color: var(--tx2); }
+  .v-b .up-strip .txt b { color: var(--tx1); font-weight: 600; }
+
+  /* ── C 发布事件卡 ── */
+  .v-c .event-card { max-width: 430px; margin: 16px auto 0; border: 1px solid color-mix(in srgb, var(--gs) 35%, var(--bd));
+    border-radius: 9px; background: color-mix(in srgb, var(--gs) 6%, var(--card)); overflow: hidden; }
+  .v-c .ev-head { display: flex; align-items: center; gap: 9px; padding: 10px 14px; }
+  .v-c .ev-head .t { font-size: 13px; font-weight: 600; }
+  .v-c .ev-head .t .vv { color: var(--gs); }
+  .v-c .ev-head .when { margin-left: auto; font-size: 11px; color: var(--tx3); }
+  .v-c .ev-body { padding: 0 14px 10px 45px; font-size: 12px; color: var(--tx2); line-height: 1.75; }
+  .v-c .ev-body .dot-li { position: relative; padding-left: 12px; }
+  .v-c .ev-body .dot-li::before { content: ''; position: absolute; left: 0; top: 8px; width: 4px; height: 4px;
+    border-radius: 50%; background: var(--gs); }
+  .v-c .ev-foot { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--bd);
+    background: color-mix(in srgb, var(--tx1) 3%, transparent); }
+  .v-c .ev-foot .more { font-size: 11.5px; color: var(--tx2); cursor: pointer; }
+  .v-c .ev-foot .more:hover { color: var(--tx1); }
+  .v-c .ev-foot .au-btn { margin-left: auto; }
+
+  /* ── D 紧凑单行条 ── */
+  .v-d .slim { max-width: 430px; margin: 16px auto 0; display: flex; align-items: center; gap: 10px;
+    border: 1px solid var(--bd); border-radius: 999px; background: var(--card); padding: 7px 8px 7px 8px; }
+  .v-d .slim .gtag { width: 20px; height: 20px; }
+  .v-d .slim .txt { font-size: 12px; color: var(--tx2); }
+  .v-d .slim .txt b { color: var(--tx1); font-weight: 600; }
+  .v-d .slim .au-btn { margin-left: auto; padding: 4px 12px; }
+
+  .decide { margin-top: 26px; background: var(--panel); border: 1px solid var(--bd); border-radius: 10px; padding: 16px 18px; }
+  .decide h2 { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+  .decide p { font-size: 12.5px; color: var(--tx2); line-height: 1.8; }
+  .decide p b { color: var(--tx1); font-weight: 500; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>关于页 · 更新提示设计对照板<span class="vt">v1</span></h1>
+    <div class="theme-sw">
+      <button class="on" id="swNight">夜间</button>
+      <button id="swDay">日间</button>
+    </div>
+  </div>
+  <p class="lead">现状问题：<b>更新卡与通知开关卡同款外观</b>，发现新版本没有任何状态视觉差；发布说明挤成一行小字；下载进度条游离在卡片外面。四款变体都带真实状态机（发现新版本 / 已最新 / 下载中），DOM 与令牌 1:1 取自现役关于页（430px 居中栏 + pref-card + au-btn）。</p>
+
+  <div class="cards">
+
+    <!-- 基线：两个状态并排 -->
+    <div class="card base">
+      <div class="card-head"><span class="ltr">现状</span><span class="nm">通用 pref-card（今天上线版）</span><span class="reco base">待替换</span></div>
+      <div class="stage">
+        <div class="settings-col">
+          <div class="sec-title">关于</div>
+          <div class="sec-sub">品牌信息与版本</div>
+          <div class="about-hero">
+            <div class="about-logo">🐻‍❄</div>
+            <div class="about-name-row"><span class="about-name">Nanuk</span><span class="about-ver">v0.1.3</span></div>
+            <div class="about-slogan">把 agent 装进每个人的电脑</div>
+          </div>
+          <div class="pref-card">
+            <div class="pref-info">
+              <span class="pref-title"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 19.5h15"/></svg>软件更新</span>
+              <span class="pref-desc">当前为最新发布版本，可手动检查更新</span>
+            </div>
+            <button class="au-btn">检查更新</button>
+          </div>
+          <div class="pref-card" style="border-color: color-mix(in srgb, var(--gs) 30%, var(--bd));">
+            <div class="pref-info">
+              <span class="pref-title"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 19.5h15"/></svg>软件更新</span>
+              <span class="pref-desc">发现新版本 v0.1.4，下载后自动安装并重启</span>
+              <span class="pref-desc">更新提示角标 · 长思考折叠 · 新建会话继承项目 · 解绑回沙箱 · 更新端点双轨 + 一批修复</span>
+            </div>
+            <button class="au-btn primary">下载并安装</button>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why"><b>三点不足：</b>①「已最新」和「发现新版本」两张卡外观几乎一样（后者只多了行小字），状态感知弱；②发布说明与状态文案同级挤在 pref-desc 里，长说明会把按钮顶变形；③下载进度条（au-bar）独立在卡片下方，与卡内状态脱节。</p>
+        <p class="mark">四款变体统一约定：绿 tag 下载图标与侧栏角标同语言；说明文字有了自己的版位；进度条收进卡片。</p>
+      </div>
+    </div>
+
+    <!-- A -->
+    <div class="card v-a">
+      <div class="card-head"><span class="ltr">A</span><span class="nm">状态化卡片（绿染 + 绿 tag 图标 + 进度收内）</span><span class="reco">推荐 ★</span></div>
+      <div class="stage">
+        <div class="settings-col">
+          <div class="about-hero">
+            <div class="about-logo">🐻‍❄</div>
+            <div class="about-name-row"><span class="about-name">Nanuk</span><span class="about-ver">v0.1.3</span></div>
+            <div class="about-slogan">把 agent 装进每个人的电脑</div>
+          </div>
+          <div class="pref-card st-available">
+            <div class="st-row">
+              <span class="gtag"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 19.5h15"/></svg></span>
+              <div class="pref-info">
+                <span class="pref-title"><span class="vt-in">发现新版本 v0.1.4</span></span>
+                <span class="pref-desc">下载后自动安装并重启</span>
+              </div>
+              <div class="st-actions"><button class="au-btn primary">下载并安装</button></div>
+            </div>
+            <div class="au-notes-quote">更新提示角标 · 长思考折叠 · 新建会话继承项目 · 解绑回沙箱 · 更新端点双轨 + 一批修复</div>
+            <div class="au-bar"><div class="au-bar-fill"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why">卡有状态：<b>发现新版 = 绿 8% 微染 + 绿描边</b>（呼应侧栏下载 tag）；<b>已最新 = 常规灰卡 + 灰勾</b>「已是最新版本」；<b>下载中 = 进度条收进卡内</b>+百分比（正在下载更新… 64%）；<b>失败 = 红染 + 重试</b>。发布说明有了自己的<b>左绿线引用块</b>。</p>
+        <p class="why"><span class="good">利：</span>状态一眼可辨、与侧栏角标同语言、所有元素归位。<b>弊：</b>比现版多一层视觉信息。</p>
+        <p class="why day-note">日间：绿 #0f7b4f 家族微染 + 白卡，令牌已按主题接好。</p>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="card v-b">
+      <div class="card-head"><span class="ltr">B</span><span class="nm">Hero 融合版（版本行即更新入口）</span></div>
+      <div class="stage">
+        <div class="settings-col">
+          <div class="about-hero">
+            <div class="about-logo">🐻‍❄</div>
+            <div class="about-name-row"><span class="about-name">Nanuk</span><span class="about-ver">v0.1.3</span><span class="ver-arrow">→</span><span class="about-ver ver-pill new">v0.1.4</span></div>
+            <div class="ver-upg">
+              <span style="font-size:12px;color:var(--tx2);">下载后自动安装并重启</span>
+              <button class="au-btn primary">下载并安装</button>
+            </div>
+            <div class="about-slogan">把 agent 装进每个人的电脑</div>
+          </div>
+          <div class="up-strip">
+            <svg width="13" height="13" viewBox="0 0 24 24" style="stroke:var(--tx2);fill:none;stroke-width:1.8;flex:none;"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 15.5v.5"/></svg>
+            <span class="txt"><b>v0.1.4</b> 更新提示角标 · 长思考折叠 · 新建继承项目 · 解绑回沙箱 等六项</span>
+          </div>
+          <div class="up-strip" style="opacity:.75;">
+            <svg width="13" height="13" viewBox="0 0 24 24" style="stroke:var(--tx2);fill:none;stroke-width:1.8;flex:none;"><path d="M5 12l4 4 10-10"/></svg>
+            <span class="txt">当前已是最新发布版本 <span style="margin-left:auto;font-size:11px;">检查更新</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why">取消独立卡片：<b>版本行直接变成更新入口</b>——当前版本 pill → 箭头 → 新版本绿 pill，动作按钮贴在旁边；说明与「已最新」降级为两条细条。<b>最省纵向空间</b>，关于页重心回到品牌。</p>
+        <p class="why"><span class="good">利：</span>极简、信息层级干净（版本对比一目了然）。<b>弊：</b>更新是「低频大事件」，融进 hero 后仪式感最弱；发布说明只留一行摘要。</p>
+        <p class="why day-note">日间同构，令牌随主题。</p>
+      </div>
+    </div>
+
+    <!-- C -->
+    <div class="card v-c">
+      <div class="card-head"><span class="ltr">C</span><span class="nm">发布事件卡（说明为主角的时间线）</span></div>
+      <div class="stage">
+        <div class="settings-col">
+          <div class="about-hero" style="padding: 10px 0 8px;">
+            <div class="about-name-row"><span class="about-name">Nanuk</span><span class="about-ver">v0.1.3</span></div>
+          </div>
+          <div class="event-card">
+            <div class="ev-head">
+              <span class="gtag"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 19.5h15"/></svg></span>
+              <span class="t">新版本 <span class="vv">v0.1.4</span> 可用</span>
+              <span class="when">今天发布</span>
+            </div>
+            <div class="ev-body">
+              <div class="dot-li">设置按钮更新提示角标：发现新版本不再错过</div>
+              <div class="dot-li">长思考步骤默认折叠，点开即看全文</div>
+              <div class="dot-li">编码模式新建会话自动继承当前项目；对话后可解绑回沙箱</div>
+            </div>
+            <div class="ev-foot">
+              <span class="more">查看全部说明 →</span>
+              <button class="au-btn primary">下载并安装</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why">把更新当<b>「发布事件」</b>呈现：绿 tag + 「新版本 v0.1.4 可用」+ 发布时间做卡头，<b>发布说明拆成圆点列表做主角</b>（长说明折叠进「查看全部」），底栏左链接右主按钮。下载中：底栏整条变进度（按钮转百分比）。</p>
+        <p class="why"><span class="good">利：</span>发布说明的展示位最体面，更新有「事件感」。<b>弊：</b>纵向最高；「已最新」态没有列表可放，卡片会退化成细条（需配套矮态）。</p>
+        <p class="why day-note">日间同构；notes 列表条数可配（默认 3）。</p>
+      </div>
+    </div>
+
+    <!-- D -->
+    <div class="card v-d">
+      <div class="card-head"><span class="ltr">D</span><span class="nm">紧凑单行条（胶囊态）</span></div>
+      <div class="stage">
+        <div class="settings-col">
+          <div class="about-hero">
+            <div class="about-logo">🐻‍❄</div>
+            <div class="about-name-row"><span class="about-name">Nanuk</span><span class="about-ver">v0.1.3</span></div>
+            <div class="about-slogan">把 agent 装进每个人的电脑</div>
+          </div>
+          <div class="slim">
+            <span class="gtag"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 19.5h15"/></svg></span>
+            <span class="txt"><b>v0.1.4</b> 可用 · 下载后自动安装并重启</span>
+            <button class="au-btn primary">安装</button>
+          </div>
+          <div class="slim" style="opacity:.72;">
+            <span class="gtag" style="background: var(--tx3);"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span>
+            <span class="txt">已是最新版本</span>
+            <button class="au-btn" style="margin-left:auto;padding:3px 10px;">检查更新</button>
+          </div>
+        </div>
+      </div>
+      <div class="anno">
+        <p class="why">整条压成<b>胶囊单行</b>：绿 tag 图标 + 「v0.1.4 可用 · 下载后自动安装并重启」+ 安装小按钮；已最新 = 灰 tag + 灰字 + 检查更新。发布说明不进卡片（点条目弹小浮层或跳发行页，配套件）。</p>
+        <p class="why"><span class="good">利：</span>占地最小、干净。<b>弊：</b>发布说明没有版位（必须配浮层/外链）；进度只能细条压在胶囊底边，感知弱。</p>
+        <p class="why day-note">日间同构，令牌随主题。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="decide">
+    <h2>决策点</h2>
+    <p><b>① 选款：</b>回复字母（A / B / C / D）。推荐 <b>A</b>：状态化绿染与侧栏下载 tag 同语言、发布说明有引用块版位、进度条归位卡内——四个状态（发现/已最新/下载中/失败）全部有着落，和角标是同一套语言。<b>② 说明展示密度：</b>A 引用块单行截断 / C 圆点列表 3 条，选中后可再调。<b>③ 落点：</b>只动 SettingsPage 关于页更新卡模板 + au-* 样式段，状态机（onCheckUpdate/onInstallUpdate）零改动。</p>
+  </div>
+
+<script>
+  document.getElementById('swNight').addEventListener('click', function () {
+    document.body.classList.remove('day')
+    this.classList.add('on')
+    document.getElementById('swDay').classList.remove('on')
+  })
+  document.getElementById('swDay').addEventListener('click', function () {
+    document.body.classList.add('day')
+    this.classList.add('on')
+    document.getElementById('swNight').classList.remove('on')
+  })
+</script>
+</body>
+</html>

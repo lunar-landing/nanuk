@@ -562,18 +562,17 @@ body.light-theme .sidebar {
     background: var(--bg-active);
     color: var(--text-primary);
 }
-/* 更新可用角标：设置按钮右上角品牌绿点（与反问卡 D1 同源 --terminal-success），
-   持久态替代 toast 的「看完即忘」，安装启动/复查已最新时随 ui.updateAvailable 消失 */
-.settings-btn .update-dot {
-    position: absolute;
-    top: 4px;
-    right: 8px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--terminal-success, #4aad80);
-    box-shadow: 0 0 0 2px var(--bg-sidebar, #12151c), 0 0 6px rgba(74, 173, 128, 0.55);
-    pointer-events: none;
+/* 更新可用指示：下载图标包在绿 tag 里，钉在设置按钮内部右侧（对照板 v1 拍板「新」字标签
+   落位 + 换下载图标 + 绿 tag 包裹）。margin-left:auto 推到 flex 行尾、垂直居中；
+   绿底反色图标（夜=侧栏深色 / 日=白），安装启动/复查已最新时消失 */
+.settings-btn .update-ico {
+    margin-left: auto;
+    font-size: 11px;
+    line-height: 1;
+    padding: 4px 4.5px;
+    border-radius: 4px;
+    background: var(--terminal-success, #7ee787);
+    color: var(--bg-app, #0b0e15);
 }
 /* 入口小图标钮：与 settings-btn 同高（垂直 padding 对齐 9px）、同色系同 hover/open 态；纯 icon 定宽 */
 .icon-entry {
