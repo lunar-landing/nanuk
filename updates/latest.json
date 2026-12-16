@@ -1,11 +1,11 @@
 {
-    "version":  "0.1.6",
-    "notes":  "热修复：附件上传恢复正常（含粘贴图片，Failed to fetch 根因修复）；技能详情点开不再报「技能不存在」；历史会话图片恢复图片预览；图片灯箱新增缩放/旋转/适应窗口/适应宽度/1:1/下载与拖拽平移",
-    "pub_date":  "2026-12-16T02:18:55Z",
+    "version":  "0.1.7",
+    "notes":  "新增 skill_create 技能创建工具（脚手架强约束：目录结构/frontmatter/分层一次建齐，创建即热重载）；技能详情页重做为文件树阅读器（左树右预览，SKILL.md 路径可点直达）；技能引擎三修（脚本双目录识别/对话每轮热刷新技能注册/脚本描述兼容 // 注释）",
+    "pub_date":  "2026-12-16T04:11:03Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTl4enpTL2tNMGRLTzhnZWM5OWhQeSt5ck52QUNqbzcrZ0lyYmdZcmVjQTRiWGFoaU4zbllLaUJPWUJ2TEo0Tk9EUUJMRXRzWWF0SmhpUTlrWVp0Z3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzg3NTAyCWZpbGU6TmFudWtfMC4xLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS42CnBCRHRVdGs3Ylg2Ni9lNll4a09JRndnYktvdngrYnd5SVpwR0NuOVRLVFFNK0x2bTZ3YnBLS0VTc2pQTHdXMmRRbkhIS3lBTEw3RmRwRkRjV2IrTkNBPT0K",
-                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.6/Nanuk_0.1.6_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTVLUTg4TCsyaTRCQS83Ym45UFRQWXJmd3pUdGo4VDI4MS9XM1RlYldNczhLN1MyV24xb1VQU0pZRnRkdEpRbzRUQTBFY2RtQXlRSS9FTkRxcUNXSUFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzk0MjQ1CWZpbGU6TmFudWtfMC4xLjdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS43CmM2dGhEaCtXRlNuMHltOVJJeFBEYzIwYXBGT0NCazI2bjBrWldveHVudmJIdHNBTHFRQmhzRVJocVNYdS9QR0l5d2YzL1NjbHErVExJaTlGcE5lK0JnPT0K",
+                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.7/Nanuk_0.1.7_x64-setup.exe"
                                          }
                   }
 }
