@@ -873,7 +873,7 @@ impl Agent {
                             }
                             // ── 权限审批（每次询问档：写类/删除/bash 每次审批卡；完全访问：放行）──
                             // 文件工具无工作区边界（绝对路径原生支持），权限门控是唯一闸门
-                            let is_write = matches!(tool_name.as_str(), "write" | "edit" | "delete");
+                            let is_write = matches!(tool_name.as_str(), "write" | "edit" | "delete" | "skill_create");
                             if options.perm == Perm::Ask && !read_only && (is_write || tool_name == "bash") {
                                 let rid = uuid::Uuid::new_v4().to_string();
                                 let display = ev.args.get("file_path").or_else(|| ev.args.get("path")).or_else(|| ev.args.get("command")).and_then(|v| v.as_str()).map(|s| s.to_string()).unwrap_or_else(|| tool_name.clone());

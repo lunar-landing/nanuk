@@ -363,3 +363,154 @@ pub fn reload_skills() -> Result<Vec<Skill>> {
     }
     Ok(skills)
 }
+
+// ───────────────────────── skill_create：脚手架创建（强约束） ─────────────────────────
+
+/// 脚手架核心：slug 归一/校验 → 建目录（含 scripts/references）→ 组装 frontmatter 写 SKILL.md。
+/// 返回带布局指引的回执文案（工具结果即规范输入，教模型后续怎么补脚本/文档）。
+/// root 参数化以便单测隔离（公开入口 create_skill 走全局技能目录）。
+fn create_skill_in(root: &std::path::Path, name: &str, description: &str, content: &str) -> Result<String> {
+    let slug = name.trim().to_lowercase().replace(' ', "-");
+    let slug_ok = !slug.is_empty()
+        && slug.len() <= 64
+        && !slug.starts_with('-')
+        && !slug.ends_with('-')
+        && slug.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    if !slug_ok {
+        return Err(anyhow!(
+            "name 必须是 kebab-case 目录名（小写字母/数字/连字符，≤64，勿用中文/空格/大写），收到：「{}」。中文标题请写进 content 的首行 H1",
+            name.trim()
+        ));
+    }
+    if root.join(&slug).exists() {
+        return Err(anyhow!(
+            "技能目录已存在：{}。若要更新请直接用 write 编辑其 SKILL.md；若要重建请先删除该技能",
+            slug
+        ));
+    }
+    if description.trim().is_empty() {
+        return Err(anyhow!("description 不能为空（技能选择依赖这句话）"));
+    }
+    let mut body = content.trim().to_string();
+    if body.is_empty() {
+        return Err(anyhow!("content 不能为空"));
+    }
+    // 剥离调用方自带的 frontmatter（frontmatter 由工具统一组装，name 与目录强一致）
+    if let Some(rest) = body.strip_prefix("---") {
+        if let Some(i) = rest.find("\n---") {
+            body = rest[i + 4..].trim_start().to_string();
+        }
+    }
+    let desc_line = description.trim().replace('\n', " ");
+    std::fs::create_dir_all(root.join(&slug).join("scripts"))?;
+    std::fs::create_dir_all(root.join(&slug).join("references"))?;
+    let md = format!("---\nname: {}\ndescription: {}\n---\n\n{}\n", slug, desc_line, body);
+    std::fs::write(root.join(&slug).join("SKILL.md"), md)?;
+    Ok(format!(
+        "技能已创建：skills/{slug}/\n- SKILL.md（frontmatter 已组装：name={slug} + description）\n- scripts/（空）：需要可执行脚本时用 write 写 .py 或 .js——文件首行注释会成为脚本工具描述，保存即自动注册为可调用工具\n- references/（空）：附属文档 .md，技能加载时可读取\n后续用 write 工具往上述路径补文件即可；本条消息结束后技能与新文件自动生效。"
+    ))
+}
+
+/// 全局技能目录入口（对话工具用）
+pub fn create_skill(name: &str, description: &str, content: &str) -> Result<String> {
+    create_skill_in(&config::global_skills_dir(), name, description, content)
+}
+
+/// 创建技能工具（强约束脚手架）：结构由工具兜底——目录/frontmatter/分层目录全部合规产出，
+/// 杜绝「单文件裸 SKILL.md」式坏形态；执行后热重载引擎使新技能当轮可见。
+pub struct SkillCreateTool;
+
+#[async_trait]
+impl FunctionTool for SkillCreateTool {
+    fn name(&self) -> &str {
+        "skill_create"
+    }
+    fn description(&self) -> &str {
+        "创建一个规范技能（脚手架工具）：自动生成目录、SKILL.md frontmatter 与 scripts/references 分层结构并注册进技能列表。name 必须是 kebab-case 英文目录名（如 style-essay-writer），中文标题写进 content 首行的「# 标题」；description 写「何时使用此技能」一句话（供技能选择）；content 为 SKILL.md 正文 Markdown（不要自带 frontmatter）。需要可执行脚本或附属文档时，创建后用 write 工具写入返回路径下的 scripts/ 或 references/ 子目录。"
+    }
+    fn parameters(&self) -> Vec<Parameter> {
+        vec![
+            Parameter::new("name", "技能目录名 slug：小写字母/数字/连字符（勿用中文/空格/大写）", "string", true),
+            Parameter::new("description", "何时使用此技能的一句话描述", "string", true),
+            Parameter::new("content", "SKILL.md 正文 Markdown（不含 frontmatter，首行为「# 中文标题」）", "string", true),
+        ]
+    }
+    async fn execute(&self, args: &Map<String, Value>) -> String {
+        let Some(name) = arg_str(args, "name") else {
+            return "错误：name 参数不能为空".into();
+        };
+        let Some(description) = arg_str(args, "description") else {
+            return "错误：description 参数不能为空".into();
+        };
+        let Some(content) = arg_str(args, "content") else {
+            return "错误：content 参数不能为空".into();
+        };
+        match create_skill(&name, &description, &content) {
+            Ok(receipt) => {
+                // 热重载引擎使新技能立即注册（对齐市场安装路径；异步不阻塞当轮）
+                tokio::spawn(async {
+                    if let Some(s) = crate::service::chat::active().await {
+                        s.reload().await;
+                    }
+                });
+                receipt
+            }
+            Err(e) => format!("错误：{}", e),
+        }
+    }
+}
+
+#[cfg(test)]
+mod create_skill_tests {
+    use super::*;
+
+    fn tmp_root(tag: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("skill-create-{}-{}", tag, std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn create_ok_layout_and_frontmatter() {
+        let root = tmp_root("ok");
+        let msg = create_skill_in(&root, "Style Essay", "何时使用：写第一人称随笔\n第二行测试", "---\nname: wrong-slug\n---\n\n# 随笔正文标题\n\n正文内容").unwrap();
+        assert!(msg.contains("style-essay"));
+        let md = std::fs::read_to_string(root.join("style-essay").join("SKILL.md")).unwrap();
+        assert!(md.starts_with("---\nname: style-essay\n"), "frontmatter name 与目录强一致");
+        assert!(md.contains("description: 何时使用：写第一人称随笔 第二行测试"), "多行 description 压成单行");
+        assert!(!md.contains("wrong-slug"), "调用方自带 frontmatter 被剥离");
+        assert!(md.contains("# 随笔正文标题"));
+        assert!(root.join("style-essay").join("scripts").is_dir());
+        assert!(root.join("style-essay").join("references").is_dir());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn duplicate_rejected() {
+        let root = tmp_root("dup");
+        create_skill_in(&root, "dup-skill", "d", "x").unwrap();
+        let err = create_skill_in(&root, "dup-skill", "d", "y").unwrap_err().to_string();
+        assert!(err.contains("已存在"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn bad_slug_rejected_with_guidance() {
+        let root = tmp_root("bad");
+        // 「Upper Case」属归一接受（lowercase+空格转连字符=upper-case），不在拒收列
+        for bad in ["中文名", "-lead", "trail-", ""] {
+            let err = create_skill_in(&root, bad, "d", "x").unwrap_err().to_string();
+            assert!(err.contains("kebab-case"), "bad={:?} err={}", bad, err);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn empty_fields_rejected() {
+        let root = tmp_root("empty");
+        assert!(create_skill_in(&root, "ok-slug", "", "x").is_err());
+        assert!(create_skill_in(&root, "ok-slug", "d", "").is_err());
+        assert!(!root.join("ok-slug").exists(), "校验失败不落盘");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

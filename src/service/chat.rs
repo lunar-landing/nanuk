@@ -164,6 +164,8 @@ impl ChatService {
             .collect();
         registry.set_has_skills(!skills.is_empty());
         registry.add_all(crate::service::skills::build_skill_tools(&skills));
+        // 创建技能工具（脚手架）：常驻注册——零技能时也能引导模型走规范创建
+        registry.add(Arc::new(crate::service::skills::SkillCreateTool));
         // MCP
         {
             let mut clients = self.mcp_clients.lock().await;
