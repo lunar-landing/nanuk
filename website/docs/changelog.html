@@ -26,7 +26,7 @@
 </head>
 <body>
 
-<div class="announce">🎉 <span class="v">v0.1.6</span> 已发布：附件上传修复 · 技能详情修复 · 历史图片恢复预览 · 图片灯箱查看器 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
+<div class="announce">🎉 <span class="v">v0.1.7</span> 已发布：skill_create 技能创建工具 · 技能详情文件树阅读器 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
 
 <header class="site">
   <div class="wrap-wide nav">
@@ -74,6 +74,15 @@
 
   <div class="tl-wrap">
     <div class="tl">
+      <div class="tl-node">
+        <div class="dt">2026-12-16 <span class="vt">v0.1.7</span></div>
+        <div class="tt">会做技能的技能：skill_create 脚手架工具 + 技能详情文件树阅读器</div>
+        <ul>
+          <li><b>新增 skill_create 工具：让模型生成「规范的技能」，不再是一篇孤零零的 Markdown。</b>以前让模型做一个技能，产出就是一个光秃秃的 SKILL.md——没有脚本、没有附属文档、没有分层概念。根因是引擎对「技能该怎么写」没有给模型任何规范输入，模型只能摸索出最小可用形态。现在新增 skill_create 脚手架工具：目录结构、frontmatter（name 与文件夹强一致）、scripts/references 分层目录一次建齐；技能名强制 kebab-case（中文名自动引导转英文 slug、标题进正文）；创建后自动热重载，当轮即可使用。实测自然语言生成「大写转换器」技能：slug 自主推导、脚本落位正确、创建后直接调用输出正确结果。</li>
+          <li><b>技能详情页重做为「文件树阅读器」。</b>以前是四个平铺标签页，空目录直接隐身、SKILL.md 里提到的文件路径没法跳转。现在改为左侧文件树（完整目录结构、空目录带标注）+ 右侧内容预览的双栏阅读器：点树上任何文件就地阅读（Markdown 渲染 / 脚本高亮 / 空目录显示写入指引）；SKILL.md 正文里出现的技能内文件路径变成可点链接，点击直达对应文件。</li>
+          <li><b>技能引擎三处配套修复：</b>脚本目录同时识别 scripts/ 与 script/ 两种命名；对话每轮自动刷新技能注册——新建技能、补写脚本后下一轮对话立即可用，不再需要重启；脚本描述提取兼容 // 注释（此前 JS 脚本的描述一直是空的）。</li>
+        </ul>
+      </div>
       <div class="tl-node">
         <div class="dt">2026-12-16 <span class="vt">v0.1.6</span></div>
         <div class="tt">热修复：附件上传、技能详情、历史图片、图片灯箱，四件一次修完</div>

@@ -59,13 +59,15 @@ async function onUninstall(s: SkillInfo) {
   }
 }
 
-// ===== 详情二级页（文件树阅读器）：左树=技能目录全量导航，右栏=选中项预览；SKILL.md 默认选中 =====
+// ===== 详情二级页（双 tab）：SKILL.md 主文档独立成 tab；「文件」tab = 左树右预览的文件树阅读器 =====
 // 结构约定（目录名/frontmatter/脚本自动注册）见 service::skills；阅读器只负责导航与预览
 const detail = ref<SkillDetail | null>(null)
 const detailLoading = ref(false)
 const detailError = ref('')
 const detailOpen = computed(() => detail.value !== null || detailLoading.value || detailError.value !== '')
-/** 阅读器选中项：技能目录内相对路径（默认 SKILL.md；目录节点选中显示目录说明/写入指引） */
+/** 二级页 tab：md=SKILL.md 主文档；files=文件树阅读器 */
+const kdTab = ref<'md' | 'files'>('md')
+/** 文件树选中项：技能目录内相对路径（默认 SKILL.md；目录节点选中显示目录说明/写入指引） */
 const kdSel = ref('SKILL.md')
 /** 代码块增强作用域：选中项切换重建 DOM，需整段重扫（dataset.enhanced 防重） */
 const kdRoot = ref<HTMLElement | null>(null)
@@ -139,10 +141,13 @@ const selPreview = computed(() => {
   return { kind: 'binary' as const, cap: p, html: '', note: '', hint: t('skills.noPreview') }
 })
 function selectNode(n: TreeNode) {
+  // 目录仅作结构导航：点击不触发预览切换（预览只属于文件）
+  if (n.isDir) return
   kdSel.value = n.path
 }
-/** SKILL.md 路径 linkify 点击：树内选中该文件（.sel 高亮即导航反馈） */
+/** SKILL.md 路径 linkify 点击：切到「文件」tab 并在树内选中该文件（.sel 高亮即导航反馈） */
 function goToNode(path: string) {
+  kdTab.value = 'files'
   kdSel.value = path
 }
 function fileIcon(f: string): string {
@@ -176,6 +181,7 @@ async function openDetail(s: SkillInfo) {
   const seq = ++detailSeq
   detail.value = null
   detailError.value = ''
+  kdTab.value = 'md'
   kdSel.value = 'SKILL.md'
   detailLoading.value = true
   try {
@@ -193,8 +199,8 @@ function closeDetail() {
   detailError.value = ''
   detailLoading.value = false
 }
-// 详情载入与选中项切换后统一增强代码块（预览重建 DOM 需重绑）；SKILL.md 路径跳转锚点同步重挂
-watch([detail, kdSel], async () => {
+// 详情载入与选中项/tab 切换后统一增强代码块（预览重建 DOM 需重绑）；SKILL.md 路径跳转锚点同步重挂
+watch([detail, kdTab, kdSel], async () => {
   if (!detail.value) return
   await nextTick()
   if (kdRoot.value) {
@@ -301,6 +307,16 @@ function formatInstalls(n: number): string {
             </button>
           </div>
           <div v-if="detail.description" class="kd-desc">{{ detail.description }}</div>
+          <!-- 凹槽分段（沿用列表页 .kv-seg 语言）：SKILL.md 主文档独立 tab；「文件」tab 带全量计数 -->
+          <div class="kv-seg kd-seg">
+            <button type="button" :class="{ on: kdTab === 'md' }" @click="kdTab = 'md'">
+              <GIcon name="file" />SKILL.md
+            </button>
+            <button type="button" :class="{ on: kdTab === 'files' }" @click="kdTab = 'files'">
+              <GIcon name="folder" />{{ t('skills.tabFiles') }}
+              <span class="k">{{ (detail.files?.length ?? 0) + (detail.dirs?.length ?? 0) }}</span>
+            </button>
+          </div>
         </template>
       </header>
       <div ref="kdRoot" class="kv-body kd-body">
@@ -311,6 +327,12 @@ function formatInstalls(n: number): string {
           <GIcon name="triangle-alert" />
           <div class="kve-title">{{ t('skills.loadFailed') }}</div>
           <div class="kve-hint">{{ detailError }}</div>
+        </div>
+        <!-- SKILL.md 主文档 tab -->
+        <div v-else-if="detail && kdTab === 'md'" class="kd-card">
+          <div class="kd-cap"><GIcon name="file" /><span>SKILL.md</span></div>
+          <!-- eslint-disable-next-line vue/no-v-html —— md 渲染经 renderMarkdown 统一出口（对齐聊天区）；路径跳转锚点点击切「文件」tab -->
+          <div class="mat-md kd-md" v-html="detailMd"></div>
         </div>
         <!-- 文件树阅读器：左树=技能目录全量导航（空目录带「空」标），右栏=选中项预览 -->
         <div v-else-if="detail" class="kd-explorer">
@@ -1179,17 +1201,19 @@ function formatInstalls(n: number): string {
     background: color-mix(in srgb, var(--terminal-success, #4aad80) 7%, var(--bg-surface));
   }
 }
-/* 文件树阅读器：左树（技能目录导航）+ 右预览（选中项就地阅读） */
+/* 文件树阅读器：左树（技能目录导航）+ 右预览（选中项就地阅读）
+   高度锁死在 kv-body 内、滚动收敛到两栏自身——预览再长文件树也不跟着滚 */
 .kd-explorer {
   display: flex;
   align-items: stretch;
   gap: 12px;
+  height: 100%;
   min-height: 0;
+  overflow: hidden;
 }
 .kd-tree-pane {
   flex: none;
   width: 232px;
-  max-height: 100%;
   overflow-y: auto;
   border: 1px solid var(--border-color);
   border-radius: 9px;
@@ -1239,6 +1263,9 @@ function formatInstalls(n: number): string {
   color: var(--terminal-success, #4aad80);
   opacity: 1;
 }
+.kd-tree-row.emptyDir {
+  cursor: default;
+}
 .kd-tree-row.emptyDir span:first-of-type {
   color: var(--text-muted);
 }
@@ -1250,11 +1277,13 @@ function formatInstalls(n: number): string {
 .kd-preview {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
   border: 1px solid var(--border-color);
   border-radius: 9px;
   background: var(--bg-surface);
   padding: 16px 20px 20px;
-  overflow-y: auto;
+  overflow-x: hidden;
 }
 .kd-preview .kd-md {
   font-size: 13px;
