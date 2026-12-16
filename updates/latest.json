@@ -1,11 +1,11 @@
 {
-    "version":  "0.1.5",
-    "notes":  "更新提示两个门面重做：侧栏设置按钮换绿tag下载徽标（点击直达关于页）；关于页更新提示重做为紧凑胶囊（绿tag + 一行状态 + 下载安装按钮 + 底边进度条）",
-    "pub_date":  "2026-12-16T01:14:45Z",
+    "version":  "0.1.6",
+    "notes":  "热修复：附件上传恢复正常（含粘贴图片，Failed to fetch 根因修复）；技能详情点开不再报「技能不存在」；历史会话图片恢复图片预览；图片灯箱新增缩放/旋转/适应窗口/适应宽度/1:1/下载与拖拽平移",
+    "pub_date":  "2026-12-16T02:18:55Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTBLT1lndXpINEM0dzFFbGR1REJlWVBiOVZ6MGZFVmtQMC8yZ3V4Z1hKOEhtZTRiYm5zWklDK2N0RkQwMkZYakVYUVNJd1RkOHVhV1E1QW5LWnZVMHdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzgzNjU4CWZpbGU6TmFudWtfMC4xLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS41Clp4WEk0cndPQVFCeUJXZGRvbW44M0hLb2NoVkJiNnBPVFBPU3VIVjlEZjhGbHRTLzVLcW9jZUNBRVlrMUw1VENPMUpNV0I1cEp5MFREV1ZieFp1Z0J3PT0K",
-                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.5/Nanuk_0.1.5_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTl4enpTL2tNMGRLTzhnZWM5OWhQeSt5ck52QUNqbzcrZ0lyYmdZcmVjQTRiWGFoaU4zbllLaUJPWUJ2TEo0Tk9EUUJMRXRzWWF0SmhpUTlrWVp0Z3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzg3NTAyCWZpbGU6TmFudWtfMC4xLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS42CnBCRHRVdGs3Ylg2Ni9lNll4a09JRndnYktvdngrYnd5SVpwR0NuOVRLVFFNK0x2bTZ3YnBLS0VTc2pQTHdXMmRRbkhIS3lBTEw3RmRwRkRjV2IrTkNBPT0K",
+                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.6/Nanuk_0.1.6_x64-setup.exe"
                                          }
                   }
 }
