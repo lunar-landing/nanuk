@@ -406,8 +406,13 @@ fn create_skill_in(root: &std::path::Path, name: &str, description: &str, conten
     std::fs::create_dir_all(root.join(&slug).join("references"))?;
     let md = format!("---\nname: {}\ndescription: {}\n---\n\n{}\n", slug, desc_line, body);
     std::fs::write(root.join(&slug).join("SKILL.md"), md)?;
+    // 回执给绝对路径：write 工具以会话工作区为根，相对路径会把脚本写进工作区而非技能目录
+    let abs = root.join(&slug);
     Ok(format!(
-        "技能已创建：skills/{slug}/\n- SKILL.md（frontmatter 已组装：name={slug} + description）\n- scripts/（空）：需要可执行脚本时用 write 写 .py 或 .js——文件首行注释会成为脚本工具描述，保存即自动注册为可调用工具\n- references/（空）：附属文档 .md，技能加载时可读取\n后续用 write 工具往上述路径补文件即可；本条消息结束后技能与新文件自动生效。"
+        "技能已创建：{}\n- SKILL.md（frontmatter 已组装：name={slug} + description）\n- {}\\scripts\\（空）：需要可执行脚本时，用 write 工具往这里的**绝对路径**写 .py 或 .js——文件首行注释会成为脚本工具描述，保存即自动注册\n- {}\\references\\（空）：附属文档 .md，技能加载时可读取\n注意：写脚本/文档必须用上面的绝对路径（write 相对路径会落到会话工作区，技能不会识别）。写完即自动生效。",
+        abs.display(),
+        abs.display(),
+        abs.display()
     ))
 }
 
