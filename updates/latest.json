@@ -1,11 +1,11 @@
 {
-  "version": "0.1.3",
-  "notes": "文件写互斥队列：跨会话并发写同一文件不再互相覆盖；write/edit 原子落盘；grep 行级帽。",
-  "pub_date": "2026-12-14T19:19:20Z",
-  "platforms": {
-    "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTVodTZveE1pZ1U3eUM3MURVUWdiRVJsUHVYSDFlS0s1VEJoM3hrd2hvWmlCK2xoL1FwV0RxUEZwSXp5NkVIMkJVbkpTc1A4UlZKZzRaaGpsNkl2REFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mjc1Nzk2CWZpbGU6TmFudWtfMC4xLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4zCk1PcVZ3RjhuUmx0QzJiTktIanFxYmxvM2E3enM5MitodVpHL3pndWxkU2JIVnBVSVZ5TzErSFZodVp1d0Mvdm1jUkR2ZXY1SjhacE5NTEtqbTY5UUFBPT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.1.3/Nanuk_0.1.3_x64-setup.exe"
-    }
-  }
+    "version":  "0.1.4",
+    "notes":  "更新提示角标（设置按钮直达关于页） · 长思考步骤折叠 · 编码模式新建会话继承项目 · 锁定会话解绑回沙箱 · 更新端点双轨 + 一批修复",
+    "pub_date":  "2026-12-16T00:43:10Z",
+    "platforms":  {
+                      "windows-x86_64":  {
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZSs3NCsvWjYvMzg4S1NrdWluMjFGNTcwa3FtVjl2bW9JNVc4ZFhycDJOQjZXMUxwc2pZeVVUcXU5SElaMGJTeEJ2WGNCVlIyZHZJcE9LblJXdG40UndrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzgxNTY4CWZpbGU6TmFudWtfMC4xLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS40CnU1RUJrQTMzNDAyNzJSWExaZG9ocU90YjVYTWtkdWJOKzZZakR1RksraEgvMXpQOVpQcmdCMXAwcVBNWFpwckpWWHhKUmZZc3FOVGJzczBER1prZUJ3PT0K",
+                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.4/Nanuk_0.1.4_x64-setup.exe"
+                                         }
+                  }
 }
