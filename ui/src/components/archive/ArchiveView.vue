@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getArchivedOverview } from '@/api/chat'
+import { archiveUnboundSessions, getArchivedOverview } from '@/api/chat'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useUiStore } from '@/stores/ui'
@@ -21,10 +21,13 @@ const overview = ref<ArchivedOverview | null>(null)
 const loading = ref(true)
 const loadError = ref('')
 const restoring = ref('')
+const batching = ref(false)
 
 const workspaces = computed(() => overview.value?.workspaces ?? [])
 const sessions = computed(() => overview.value?.sessions ?? [])
 const totalCount = computed(() => workspaces.value.length + sessions.value.length)
+/** 未绑定会话数（侧栏默认视图已滤掉已归档，剩 workspace 为空的散会话） */
+const unboundCount = computed(() => sessionStore.sessions.filter((s) => !s.workspace).length)
 
 async function load() {
   loading.value = true
@@ -38,6 +41,27 @@ async function load() {
   }
 }
 onMounted(load)
+
+/** 批量归档未绑定会话：一次收纳散会话，非破坏式，本页即可恢复 */
+async function archiveUnbound() {
+  if (batching.value || !unboundCount.value) return
+  const ok = await useUiStore().confirm({
+    title: t('archive.batchUnboundConfirm', { n: unboundCount.value }),
+    confirmText: t('archive.batchUnbound', { n: unboundCount.value }),
+  })
+  if (!ok) return
+  batching.value = true
+  try {
+    const r = await archiveUnboundSessions()
+    await sessionStore.loadSessions()
+    await load()
+    useUiStore().success(t('archive.batchUnboundDone', { n: r.archived }))
+  } catch (e) {
+    useUiStore().error(e instanceof Error ? e.message : String(e))
+  } finally {
+    batching.value = false
+  }
+}
 
 /** 恢复项目：最近列表回归 + 绑定会话回侧栏 */
 async function restoreWorkspace(item: ArchivedWorkspace) {
@@ -78,6 +102,17 @@ async function restoreSession(s: ChatSession) {
         <h1>{{ t('archive.title') }}</h1>
         <span class="av-count">{{ totalCount }} {{ t('archive.items') }}</span>
         <span class="spring"></span>
+        <button
+          v-if="unboundCount > 0"
+          type="button"
+          class="av-batch"
+          :disabled="batching"
+          @click="archiveUnbound"
+        >
+          <i v-if="batching" class="fas fa-circle-notch fa-spin"></i>
+          <GIcon v-else name="archive" />
+          {{ t('archive.batchUnbound', { n: unboundCount }) }}
+        </button>
         <button type="button" class="av-icon" :title="t('archive.refreshHint')" @click="load()">
           <i class="fas" :class="loading ? 'fa-circle-notch fa-spin' : 'fa-rotate'"></i>
         </button>
@@ -222,6 +257,37 @@ async function restoreSession(s: ChatSession) {
 }
 .av-icon i {
   font-size: 12.5px;
+}
+.av-batch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 550;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.av-batch:hover {
+  color: var(--mat-accent);
+  border-color: var(--mat-accent);
+  background: var(--mat-accent-wash);
+}
+.av-batch:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.av-batch .g-icon {
+  font-size: 12px;
+}
+.av-batch i {
+  font-size: 11px;
 }
 .av-sub {
   margin-top: 8px;

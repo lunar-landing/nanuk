@@ -105,6 +105,19 @@ pub async fn archive_session(AxPath(id): AxPath<String>) -> Response {
     }
 }
 
+/// 批量归档未绑定会话（workspace 为 None 且未归档）：设置 → 归档页一键收纳散会话
+pub async fn archive_unbound_sessions() -> Response {
+    let mut archived = 0usize;
+    for s in chat::scan_sessions() {
+        if s.workspace.is_none() && !s.archived {
+            if chat::archive_free(&s.id, true).is_ok() {
+                archived += 1;
+            }
+        }
+    }
+    ok_json(json!({ "success": true, "archived": archived }))
+}
+
 pub async fn unarchive_session(AxPath(id): AxPath<String>) -> Response {
     match chat::archive_free(&id, false) {
         Ok(_) => ok_json(json!({"success": true})),
@@ -168,6 +181,32 @@ pub async fn unarchive_workspace(Json(body): Json<WorkspacePathBody>) -> Respons
         Ok(_) => ok_json(json!({"success": true})),
         Err(e) => internal(e),
     }
+}
+
+#[derive(Deserialize)]
+pub struct PinBody {
+    pub path: String,
+    pub pinned: bool,
+}
+
+/// 置/清项目置顶（会话列表编码模式下该项目组浮顶）
+pub async fn pin_workspace(Json(body): Json<PinBody>) -> Response {
+    if body.path.trim().is_empty() {
+        return bad("缺少项目路径");
+    }
+    match config::set_workspace_pinned(&body.path, body.pinned) {
+        Ok(_) => ok_json(json!({"success": true})),
+        Err(e) => internal(e),
+    }
+}
+
+/// 已置顶项目清单（路径 + 置顶时刻；会话列表浮顶排序消费）
+pub async fn pinned_workspaces() -> Response {
+    let pins: Vec<Value> = config::pinned_workspaces()
+        .into_iter()
+        .map(|r| json!({ "path": r.path, "pinnedAt": r.pinned_at }))
+        .collect();
+    ok_json(Value::Array(pins))
 }
 
 pub async fn get_session(AxPath(id): AxPath<String>) -> Response {

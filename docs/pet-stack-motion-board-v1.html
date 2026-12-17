@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宠物叠牌动效设计板 v1 · 向上生长几何</title>
+<style>
+  :root {
+    --bg-app: #0d1018;
+    --panel: #12151c;
+    --glass: rgba(18, 21, 28, 0.92);
+    --border: rgba(255, 255, 255, 0.10);
+    --text: #e6edf3;
+    --muted: #9aa4b2;
+    --faint: #6b7686;
+    --green: #7ee787;
+    --red: #f87171;
+    --amber: #ffd76a;
+    --accent: #4AAD80;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg-app);
+    color: var(--text);
+    font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.65;
+    padding: 44px 32px 80px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .chip { font-size: 11.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 12px; background: var(--panel); }
+  .chip b { color: var(--text); font-weight: 500; }
+  section { margin-top: 44px; }
+  h2 { font-size: 16px; font-weight: 650; }
+  h2 .no { color: var(--faint); font-weight: 400; margin-right: 8px; font-family: "JetBrains Mono", monospace; }
+  .sec-sub { color: var(--muted); font-size: 12.5px; margin: 4px 0 16px; }
+
+  /* ===== 桌面底板 ===== */
+  .variant { display: grid; grid-template-columns: 400px 1fr; gap: 26px; align-items: start; }
+  .desk {
+    position: relative;
+    border-radius: 14px;
+    background:
+      radial-gradient(520px 220px at 70% 16%, rgba(74, 173, 128, 0.10), transparent 60%),
+      linear-gradient(160deg, #1a2030 0%, #141824 55%, #0f121a 100%);
+    border: 1px solid var(--border);
+    padding: 30px 24px 18px;
+    min-height: 470px;
+    display: flex; align-items: flex-end; justify-content: center;
+    overflow: hidden;
+  }
+  .desk::before {
+    content: "鼠标移到气泡上试试（或点 ▶）";
+    position: absolute; top: 10px; right: 14px;
+    font-size: 10px; color: rgba(255,255,255,0.22); letter-spacing: 1px;
+  }
+  .petwin { width: 340px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 6px; }
+  .bubbles { width: 340px; margin-bottom: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+
+  /* ===== 卡片（真样式） ===== */
+  .bubble {
+    display: flex; align-items: stretch;
+    background: var(--glass);
+    backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    position: relative; overflow: hidden;
+  }
+  .bubble.done { border-color: rgba(126, 231, 135, 0.35); }
+  .b-msg { flex: 1; min-width: 0; height: 96px; padding: 8px 8px 9px 13px; font-size: 12px; line-height: 1.5; color: var(--text); display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .bubble.done .b-msg { height: 46px; }
+  .b-msg .t-tag { display: block; font-size: 9.5px; color: var(--faint); margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .l { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .l .lv { flex: 1; min-width: 0; overflow: hidden; }
+  .l-in .lv, .l-think .lv { white-space: nowrap; text-overflow: ellipsis; }
+  .l-in .lv, .l-think .lv { color: var(--muted); }
+  .caret { display: inline-block; width: 5px; height: 11px; background: var(--green); vertical-align: -1px; animation: blink 0.9s steps(2) infinite; flex-shrink: 0; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .done-line { color: var(--green); font-weight: 600; }
+  .b-side { width: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .b-stop { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--red); border: none; cursor: pointer; border-radius: 8px; color: #fff; padding: 0; }
+  .b-stop svg { width: 16px; height: 16px; }
+  .b-check { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--green); background: rgba(126,231,135,.12); border-radius: 8px; }
+  .b-check svg { width: 14px; height: 14px; }
+  .bubble.has-tail .b-tail { display: block; }
+  .b-tail { display: none; position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 9px; height: 9px; background: var(--glass); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .pet { height: 84px; width: 84px; border-radius: 22px; background: linear-gradient(160deg, #1c2231, #141926); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 42px; filter: drop-shadow(0 10px 20px rgba(0,0,0,.45)); user-select: none; }
+  .hlabel { margin-top: 10px; font-size: 10.5px; color: var(--faint); font-family: "JetBrains Mono", monospace; text-align: center; }
+
+  /* ===== 叠牌几何（向上生长：最新卡=叠底贴宠物）===== */
+  /* 卡高 112 / 完成 62；露边 E=22；负 margin = -(H - 22 + 8gap) */
+  .sd .bubble { transition: filter 0.2s ease, transform 0.24s ease, margin-top 0.26s ease; will-change: margin-top, transform; }
+  .sd .b1 { height: 112px; } .sd .b2 { height: 112px; } .sd .b3 { height: 62px; }
+  .sd:not(.open) .c2 { margin-top: -98px; }
+  .sd:not(.open) .c3 { margin-top: -48px; } /* 62-22-8=-48 → 完成卡露边=实际高度-48+8gap? 见下：完成卡矮，露边按 -48 定 */
+  .sd:not(.open) .c2, .sd:not(.open) .c3 { transform: scale(0.965); transform-origin: top center; filter: brightness(0.8); cursor: pointer; }
+  .sd:not(.open) .c2:hover, .sd:not(.open) .c3:hover { filter: brightness(0.92); }
+
+  /* ===== 各案动效差异 ===== */
+  /* 一 瀑布逐张：均速直滑 + 出场 stagger 45ms（收合无延迟快速收回） */
+  .v1 .bubbles .bubble { transition-delay: 0s; }
+  .v1.open .bubbles .c2 { transition-delay: 45ms; }
+  .v1.open .bubbles .c3 { transition-delay: 90ms; }
+
+  /* 二 扇形摊开：叠牌态微扇形（交替旋转+横移），展开回正 */
+  .v2:not(.open) .c2 { transform: scale(0.965) rotate(-1.6deg) translateX(-5px); }
+  .v2:not(.open) .c3 { transform: scale(0.965) rotate(1.3deg) translateX(4px); }
+  .v2.open .c2, .v2.open .c3 { transition-duration: 0.3s; }
+
+  /* 三 弹性回弹：back 过冲曲线（展开时轻微过头再弹回） */
+  .v3.open .bubbles .bubble { transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .v3.open .bubbles .c2 { transition-delay: 50ms; }
+  .v3.open .bubbles .c3 { transition-delay: 100ms; }
+
+  /* 四 缩放爬升：下方卡从更深的缩放暗态逐张"爬"到全尺寸 */
+  .v4:not(.open) .c2 { transform: scale(0.935); filter: brightness(0.72); }
+  .v4:not(.open) .c3 { transform: scale(0.91); filter: brightness(0.62); }
+  .v4.open .bubbles .c2 { transition-duration: 0.32s; transition-delay: 55ms; }
+  .v4.open .bubbles .c3 { transition-duration: 0.32s; transition-delay: 110ms; }
+
+  /* 五 分层揭幕：顶卡先定格，其余卡以"揭幕"透明度+上滑逐张现身（opacity 参与） */
+  .v5 .bubbles .bubble { transition: filter 0.2s ease, transform 0.26s ease, margin-top 0.26s ease, opacity 0.26s ease; }
+  .v5:not(.open) .c2, .v5:not(.open) .c3 { opacity: 0.55; }
+  .v5.open .bubbles .c2 { transition-delay: 60ms; }
+  .v5.open .bubbles .c3 { transition-delay: 120ms; }
+
+  /* ===== 方案说明区 ===== */
+  .vinfo h3 { font-size: 15.5px; font-weight: 650; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tag { font-size: 10.5px; padding: 2px 10px; border-radius: 999px; font-weight: 500; }
+  .tag.rec { background: rgba(74,173,128,.14); color: var(--accent); border: 1px solid rgba(74,173,128,.35); }
+  .tag.dim { background: rgba(255,255,255,.05); color: var(--muted); border: 1px solid var(--border); }
+  .vinfo .desc { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .vinfo ul { list-style: none; margin-top: 10px; }
+  .vinfo li { font-size: 12.5px; color: var(--muted); padding: 3px 0 3px 18px; position: relative; }
+  .vinfo li::before { content: ""; position: absolute; left: 4px; top: 12px; width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
+  .vinfo li b { color: var(--text); font-weight: 500; }
+  .kv { margin-top: 10px; font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--faint); border-top: 1px dashed var(--border); padding-top: 10px; }
+  .kv b { color: var(--accent); font-weight: 500; }
+
+  .trig {
+    position: absolute; left: 14px; bottom: 14px; z-index: 20;
+    font-size: 11px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: rgba(18,21,28,.8); color: var(--muted);
+  }
+  .trig:hover { color: var(--accent); border-color: rgba(74,173,128,.4); }
+
+  /* ===== 边条形态附选 ===== */
+  .edges { display: grid; grid-template-columns: repeat(3, 340px); gap: 20px; }
+  .edge-demo { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .edge-demo .nm { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .edge-demo .nm b { color: var(--text); font-weight: 500; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 12.5px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  td { padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,.05); }
+  tr:last-child td { border-bottom: none; }
+  td.good { color: var(--accent); } td.mid { color: var(--amber); }
+  .foot { margin-top: 36px; color: var(--faint); font-size: 12px; border-top: 1px solid var(--border); padding-top: 14px; }
+
+  @media (max-width: 980px) { .variant { grid-template-columns: 1fr; } .edges { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .sd .bubble { transition-duration: 0.01s !important; transition-delay: 0s !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>宠物叠牌动效设计板 v1</h1>
+  <div class="sub">几何用你已拍板的形态：最新卡叠底贴宠物（完整可读带尾巴），更早的卡向上探出 22px 边条，悬停整叠向上平铺。本板只比「动效手感」——鼠标移到气泡上体验，或点 ▶ 按钮。</div>
+  <div class="meta">
+    <span class="chip">基线 <b>当前 v5：均速 0.22s 直滑，无 stagger</b></span>
+    <span class="chip">演示 <b>2 个运行中 + 1 个已完成</b></span>
+    <span class="chip">载体 <b>pet.html 纯前端，拍板即改</b></span>
+    <span class="chip">日期 <b>2026-12-16 · v1</b></span>
+  </div>
+
+  <!-- ═══ 一 ═══ -->
+  <section>
+    <h2><span class="no">一</span>瀑布逐张</h2>
+    <div class="sec-sub">展开时卡从叠牌位置依次向上滑出（每张延迟 45ms），收合时零延迟快速收回。最克制、最不打扰。</div>
+    <div class="variant">
+      <div class="desk">
+        <button class="trig" data-t="d1">▶ 模拟悬停</button>
+        <div class="petwin">
+          <div class="bubbles sd v1" id="d1">
+            <div class="bubble b1 c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble b2 c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done b3 c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 一 · 瀑布逐张 <span class="tag dim">接近现状</span></h3>
+        <div class="desc">当前实现的细化版：只加逐张 45ms 延迟。展开像瀑布往上淌，收合三张同时快速收回。</div>
+        <ul>
+          <li><b>节奏</b>：展开 0.26s/张 + 45ms 逐张延迟；收合约 0.15s 内完成（不拖泥带水）</li>
+          <li><b>气质</b>克制、工具感，注意力友好——适合边写码边瞄宠物</li>
+          <li>实现 = stagger delay 一行</li>
+        </ul>
+        <div class="kv">曲线 <b>ease-out</b> · 出场 stagger <b>45ms/张</b> · 收场 <b>零延迟</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 二 ═══ -->
+  <section>
+    <h2><span class="no">二</span>扇形摊开</h2>
+    <div class="sec-sub">叠牌态本身就是微扇形（交替旋转 + 横移错位，像随手搭的牌），悬停时旋转与错位回正、卡片向上铺平——展开过程自带"牌散开"的惯性。</div>
+    <div class="variant">
+      <div class="desk">
+        <button class="trig" data-t="d2">▶ 模拟悬停</button>
+        <div class="petwin">
+          <div class="bubbles sd v2" id="d2">
+            <div class="bubble b1 c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble b2 c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done b3 c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 二 · 扇形摊开 <span class="tag rec">推荐</span></h3>
+        <div class="desc">叠牌态带 ±1.6° 微旋转和 5px 横移——牌堆看着是"活的"；悬停回正铺平，收合再歪回去。动画幅度小但宠物味最浓。</div>
+        <ul>
+          <li><b>叠牌态即扇形</b>：不悬停也有松动的感觉，卡片像随手堆的而不是机器排的</li>
+          <li><b>展开 = 回正</b>：旋转过渡顺滑自然，无额外帧成本（纯 transform）</li>
+          <li>幅度保守（±1.6°/±5px），不会闹腾</li>
+        </ul>
+        <div class="kv">曲线 <b>ease-out</b> · 时长 <b>0.30s</b> · 叠牌态 <b>rotate ±1.6° + translateX ±5px</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 三 ═══ -->
+  <section>
+    <h2><span class="no">三</span>弹性回弹</h2>
+    <div class="sec-sub">展开用 back 过冲曲线：卡片滑过头一点点再弹回落位，逐张 50ms 延迟。有弹性玩具感，配牛哞的活泼气质。</div>
+    <div class="variant">
+      <div class="desk">
+        <button class="trig" data-t="d3">▶ 模拟悬停</button>
+        <div class="petwin">
+          <div class="bubbles sd v3" id="d3">
+            <div class="bubble b1 c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble b2 c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done b3 c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 三 · 弹性回弹 <span class="tag dim">最活泼</span></h3>
+        <div class="desc">cubic-bezier 过冲：每张卡展开时越过目标位 ~6% 再回弹，像弹簧被松开。多卡逐张延迟时有波浪感。</div>
+        <ul>
+          <li><b>手感</b>：Q弹、有生命感，和牛哞蹦跳庆祝的动作语言一致</li>
+          <li>过冲期间卡片短暂重叠加深，密集任务时略闹</li>
+          <li>实现 = 换一条 timing 曲线 + stagger，改动一行</li>
+        </ul>
+        <div class="kv">曲线 <b>cubic-bezier(.34, 1.56, .64, 1)</b> · 时长 <b>0.30s</b> · stagger <b>50ms/张</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 四 ═══ -->
+  <section>
+    <h2><span class="no">四</span>缩放爬升</h2>
+    <div class="sec-sub">叠牌态的缩放/暗度比现在更重（0.94/0.72、0.91/0.62），悬停时卡片逐张"爬"出来：边展开边放大变亮，层次起伏最强。</div>
+    <div class="variant">
+      <div class="desk">
+        <button class="trig" data-t="d4">▶ 模拟悬停</button>
+        <div class="petwin">
+          <div class="bubbles sd v4" id="d4">
+            <div class="bubble b1 c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble b2 c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done b3 c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 四 · 缩放爬升 <span class="tag dim">层次最强</span></h3>
+        <div class="desc">收合态的"埋没感"更重（更小更暗），悬停展开时逐张爬升回全尺寸——展开动作的存在感最大。</div>
+        <ul>
+          <li><b>叠牌态层次分明</b>：一眼看出深度差，最像真纸牌堆</li>
+          <li>展开时长 0.32s + 110ms 尾延迟，是五案里最慢的（有仪式感，但略拖）</li>
+          <li>暗度 0.62 时标题可读性下降，靠悬停补偿</li>
+        </ul>
+        <div class="kv">曲线 <b>ease-out</b> · 时长 <b>0.32s</b> · stagger <b>55/110ms</b> · 叠牌态 <b>scale .935/.91</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 五 ═══ -->
+  <section>
+    <h2><span class="no">五</span>分层揭幕</h2>
+    <div class="sec-sub">叠牌态下方卡半透明（0.55）如蒙尘；悬停时逐张"揭幕"——透明度+上滑同时进场，像蒙层被逐层掀开。</div>
+    <div class="variant">
+      <div class="desk">
+        <button class="trig" data-t="d5">▶ 模拟悬停</button>
+        <div class="petwin">
+          <div class="bubbles sd v5" id="d5">
+            <div class="bubble b1 c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble b2 c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done b3 c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 五 · 分层揭幕 <span class="tag dim">对比最柔</span></h3>
+        <div class="desc">透明度参与动效：收合时下方卡 0.55 透明度（比纯变暗更"退后"），展开逐张显影。信息层级靠"虚实"表达而非明暗。</div>
+        <ul>
+          <li><b>气质柔和</b>：玻璃卡半透明叠着有毛玻璃景深，收合态更安静</li>
+          <li>半透明态下露边文字可读性最差（靠展开补偿）</li>
+          <li>opacity 与 backdrop-filter 同用有轻微渲染开销，卡少无感</li>
+        </ul>
+        <div class="kv">曲线 <b>ease-out</b> · 时长 <b>0.26s</b> · stagger <b>60/120ms</b> · 叠牌态 <b>opacity .55</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 边条形态 ═══ -->
+  <section>
+    <h2><span class="no">06</span>附选：边条形态（与动效正交，可任配）</h2>
+    <div class="sec-sub">22px 露边现在只露一条卡边；三种形态让边条自身带信息。</div>
+    <div class="edges">
+      <div class="edge-demo">
+        <div class="nm"><b>甲 · 纯卡边</b>（现状）</div>
+        <div class="bubbles" style="margin-bottom:0">
+          <div class="bubble" style="height:44px"><div class="b-msg" style="height:auto;padding:6px 10px"><span class="t-tag">修复 pet 气泡折叠</span></div></div>
+          <div class="bubble done has-tail" style="height:56px"><div class="b-msg" style="height:auto;padding:6px 10px"><span class="t-tag">写单元测试</span></div><div class="b-tail"></div></div>
+        </div>
+        <div class="hlabel" style="text-align:left;margin-top:8px">露边 = 卡片上缘，无内容。最干净，但不知道下面是谁。</div>
+      </div>
+      <div class="edge-demo">
+        <div class="nm"><b>乙 · 标题露字</b></div>
+        <div class="bubbles" style="margin-bottom:0">
+          <div class="bubble" style="height:44px"><div class="b-msg" style="height:auto;padding:2px 10px"><span class="t-tag">修复 pet 气泡折叠</span></div></div>
+          <div class="bubble done has-tail" style="height:56px"><div class="b-msg" style="height:auto;padding:6px 10px"><span class="t-tag">写单元测试</span></div><div class="b-tail"></div></div>
+        </div>
+        <div class="hlabel" style="text-align:left;margin-top:8px">露边恰好露出标题行（22px ≈ 标签行高+边距）。扫一眼即知埋着谁。</div>
+      </div>
+      <div class="edge-demo">
+        <div class="nm"><b>丙 · 计数徽标</b></div>
+        <div class="bubbles" style="margin-bottom:0">
+          <div class="bubble" style="height:44px"><div class="b-msg" style="height:auto;padding:2px 10px;flex-direction:row;align-items:center;gap:8px"><span class="t-tag" style="margin:0">修复 pet 气泡折叠</span><span style="margin-left:auto;font-family:JetBrains Mono,monospace;font-size:9.5px;color:var(--accent);background:rgba(74,173,128,.12);border-radius:5px;padding:1px 7px">+1</span></div></div>
+          <div class="bubble done has-tail" style="height:56px"><div class="b-msg" style="height:auto;padding:6px 10px"><span class="t-tag">写单元测试</span></div><div class="b-tail"></div></div>
+        </div>
+        <div class="hlabel" style="text-align:left;margin-top:8px">露边右侧带 "+N" 徽标（被埋任务数）。信息密度最高，稍工整感。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 对照表 ═══ -->
+  <section>
+    <h2><span class="no">07</span>五案对照</h2>
+    <table>
+      <thead><tr><th>动效</th><th>关键词</th><th>活泼度</th><th>收合态可读性</th><th>节奏</th><th>实现成本</th></tr></thead>
+      <tbody>
+        <tr><td><b>一 瀑布逐张</b></td><td>克制 · 工具感</td><td class="mid">低</td><td class="good">高（同现状）</td><td>0.26s+45ms</td><td class="good">一行 delay</td></tr>
+        <tr><td><b>二 扇形摊开</b>（推荐）</td><td>活牌堆 · 宠物味</td><td class="mid">中</td><td class="good">高（边条带姿态）</td><td>0.30s</td><td class="good">两行 transform</td></tr>
+        <tr><td><b>三 弹性回弹</b></td><td>Q弹 · 玩具感</td><td class="good">高</td><td class="good">高（同现状）</td><td>0.30s 过冲</td><td class="good">一行曲线</td></tr>
+        <tr><td><b>四 缩放爬升</b></td><td>深景深 · 仪式感</td><td class="mid">中高</td><td class="mid">中（0.62 暗度）</td><td>0.32s+110ms</td><td class="good">两行数值</td></tr>
+        <tr><td><b>五 分层揭幕</b></td><td>毛玻璃景深 · 柔</td><td class="mid">低中</td><td class="mid">中（0.55 透明）</td><td>0.26s+120ms</td><td class="good">一行 opacity</td></tr>
+      </tbody>
+    </table>
+    <div class="foot">
+      全部动效与已上线的叠牌几何（最新卡叠底贴宠物 / 向上生长 / 底边锚定 fit）正交，拍板后只改 pet.html 的 transition 与叠牌态数值，其余逻辑零动。<br>
+      可组合：动效（一~五）与边条形态（甲乙丙）自由搭配，例如「二 扇形 + 乙 标题露字」。
+    </div>
+  </section>
+</div>
+
+<script>
+  // 悬停展开（与真实 hoverPeek 同语义）+ 按钮触发（触控板友好）
+  document.querySelectorAll('.desk').forEach((desk) => {
+    const box = desk.querySelector('.bubbles')
+    const btn = desk.querySelector('.trig')
+    if (!box) return
+    box.addEventListener('mouseenter', () => box.classList.add('open'))
+    box.addEventListener('mouseleave', () => box.classList.remove('open'))
+    if (btn) btn.addEventListener('click', () => {
+      const on = box.classList.toggle('open')
+      btn.textContent = on ? '⏸ 收回' : '▶ 模拟悬停'
+    })
+  })
+</script>
+</body>
+</html>

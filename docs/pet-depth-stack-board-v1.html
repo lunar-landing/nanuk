@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宠物叠牌 · 纵深堆叠设计板 v1</title>
+<style>
+  :root {
+    --bg-app: #0d1018;
+    --panel: #12151c;
+    --glass: rgba(18, 21, 28, 0.92);
+    --border: rgba(255, 255, 255, 0.10);
+    --text: #e6edf3;
+    --muted: #9aa4b2;
+    --faint: #6b7686;
+    --green: #7ee787;
+    --red: #f87171;
+    --amber: #ffd76a;
+    --accent: #4AAD80;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg-app);
+    color: var(--text);
+    font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.65;
+    padding: 44px 32px 80px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .chip { font-size: 11.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 12px; background: var(--panel); }
+  .chip b { color: var(--text); font-weight: 500; }
+  section { margin-top: 44px; }
+  h2 { font-size: 16px; font-weight: 650; }
+  h2 .no { color: var(--faint); font-weight: 400; margin-right: 8px; font-family: "JetBrains Mono", monospace; }
+  .sec-sub { color: var(--muted); font-size: 12.5px; margin: 4px 0 16px; }
+
+  .variant { display: grid; grid-template-columns: 400px 1fr; gap: 26px; align-items: start; }
+  .desk {
+    position: relative;
+    border-radius: 14px;
+    background:
+      radial-gradient(520px 220px at 70% 16%, rgba(74, 173, 128, 0.10), transparent 60%),
+      linear-gradient(160deg, #1a2030 0%, #141824 55%, #0f121a 100%);
+    border: 1px solid var(--border);
+    padding: 30px 24px 18px;
+    min-height: 500px;
+    display: flex; align-items: flex-end; justify-content: center;
+    overflow: hidden;
+  }
+  .desk::before {
+    content: "点击堆叠 → 往上展开 · 再点收回";
+    position: absolute; top: 10px; right: 14px;
+    font-size: 10px; color: rgba(255,255,255,0.22); letter-spacing: 1px;
+  }
+  .petwin { width: 340px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 6px; }
+  .bubbles { width: 340px; margin-bottom: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+  .bubble {
+    display: flex; align-items: stretch;
+    background: var(--glass);
+    backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    position: relative; overflow: hidden;
+    transition: transform 0.3s ease, margin-top 0.3s ease, filter 0.3s ease, opacity 0.3s ease;
+  }
+  .bubble.done { border-color: rgba(126, 231, 135, 0.35); }
+  .b-msg { flex: 1; min-width: 0; height: 96px; padding: 8px 8px 9px 13px; font-size: 12px; line-height: 1.5; color: var(--text); display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .bubble.done .b-msg { height: 46px; }
+  .b-msg .t-tag { display: block; font-size: 9.5px; color: var(--faint); margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .l { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .l .lv { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
+  .caret { display: inline-block; width: 5px; height: 11px; background: var(--green); vertical-align: -1px; animation: blink 0.9s steps(2) infinite; flex-shrink: 0; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .done-line { color: var(--green); font-weight: 600; }
+  .b-side { width: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .b-stop { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--red); border: none; cursor: pointer; border-radius: 8px; color: #fff; padding: 0; }
+  .b-stop svg { width: 16px; height: 16px; }
+  .b-check { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--green); background: rgba(126,231,135,.12); border-radius: 8px; }
+  .b-check svg { width: 14px; height: 14px; }
+  .bubble.has-tail .b-tail { display: block; }
+  .b-tail { display: none; position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 9px; height: 9px; background: var(--glass); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .pet { height: 84px; width: 84px; border-radius: 22px; background: linear-gradient(160deg, #1c2231, #141926); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 42px; filter: drop-shadow(0 10px 20px rgba(0,0,0,.45)); user-select: none; }
+  .hlabel { margin-top: 10px; font-size: 10.5px; color: var(--faint); font-family: "JetBrains Mono", monospace; text-align: center; }
+
+  /* ===== 通用：卡1=112(最底最大) 卡2/卡3 同高，transform 缩小 =====
+     展开态 .open：全部 scale(1)、margin 归位、滤镜清除，整叠向上铺开。 */
+  .pd .bubble { cursor: pointer; transform-origin: bottom center; will-change: transform, margin-top; }
+  .pd .c1 { height: 112px; }
+  .pd .c2, .pd .c3 { height: 112px; }
+  .pd .c3.done { height: 62px; }
+
+  /* ── A 透视纵深（居中套娃·中景深）：底卡最大，越往上越小，四周露边 ── */
+  .pA .c2 { transform: scale(0.86) translateY(-14px); filter: brightness(0.78) blur(0.6px); margin-top: -66px; }
+  .pA .c3 { transform: scale(0.74) translateY(-20px); filter: brightness(0.62) blur(1.2px); margin-top: -62px; }
+  .pA.open .c1, .pA.open .c2, .pA.open .c3 { transform: none; filter: none; margin-top: 0; }
+  .pA.open .c2 { transition-delay: 50ms; }
+  .pA.open .c3 { transition-delay: 100ms; }
+
+  /* ── B 底对齐阶梯（左上退缩·层叠窗·宽度已镜像）：底边右对齐，越往上越小越靠左上 ── */
+  .pB .bubble { transform-origin: bottom right; }
+  .pB .c2 { transform: scale(0.88) translate(-14px, -16px); filter: brightness(0.78); margin-top: -70px; }
+  .pB .c3 { transform: scale(0.78) translate(-26px, -22px); filter: brightness(0.62); margin-top: -64px; }
+  .pB.open .c1, .pB.open .c2, .pB.open .c3 { transform: none; filter: none; margin-top: 0; }
+  .pB.open .c2 { transition-delay: 50ms; }
+  .pB.open .c3 { transition-delay: 100ms; }
+
+  /* ── C 强景深（电影感·大幅递缩+真模糊）：前实后虚，焦点分层最夸张 ── */
+  .pC .c2 { transform: scale(0.8) translateY(-16px); filter: brightness(0.7) blur(2px); margin-top: -58px; }
+  .pC .c3 { transform: scale(0.64) translateY(-18px); filter: brightness(0.55) blur(3.5px); margin-top: -52px; }
+  .pC.open .c1, .pC.open .c2, .pC.open .c3 { transform: none; filter: none; margin-top: 0; }
+  .pC.open .c2 { transition-duration: 0.36s; transition-delay: 60ms; }
+  .pC.open .c3 { transition-duration: 0.36s; transition-delay: 120ms; }
+
+  /* ── D 轻纵深（含蓄·接近现状只加强）：小递缩+轻暗，克制的纵深提示 ── */
+  .pD .c2 { transform: scale(0.94) translateY(-12px); filter: brightness(0.82); margin-top: -76px; }
+  .pD .c3 { transform: scale(0.88) translateY(-16px); filter: brightness(0.7); margin-top: -70px; }
+  .pD.open .c1, .pD.open .c2, .pD.open .c3 { transform: none; filter: none; margin-top: 0; }
+  .pD.open .c2 { transition-delay: 45ms; }
+  .pD.open .c3 { transition-delay: 90ms; }
+
+  .vinfo h3 { font-size: 15.5px; font-weight: 650; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tag { font-size: 10.5px; padding: 2px 10px; border-radius: 999px; font-weight: 500; }
+  .tag.rec { background: rgba(74,173,128,.14); color: var(--accent); border: 1px solid rgba(74,173,128,.35); }
+  .tag.dim { background: rgba(255,255,255,.05); color: var(--muted); border: 1px solid var(--border); }
+  .vinfo .desc { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .vinfo ul { list-style: none; margin-top: 10px; }
+  .vinfo li { font-size: 12.5px; color: var(--muted); padding: 3px 0 3px 18px; position: relative; }
+  .vinfo li::before { content: ""; position: absolute; left: 4px; top: 12px; width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
+  .vinfo li b { color: var(--text); font-weight: 500; }
+  .kv { margin-top: 10px; font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--faint); border-top: 1px dashed var(--border); padding-top: 10px; }
+  .kv b { color: var(--accent); font-weight: 500; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 12.5px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  td { padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,.05); }
+  tr:last-child td { border-bottom: none; }
+  td.good { color: var(--accent); } td.mid { color: var(--amber); }
+  .foot { margin-top: 36px; color: var(--faint); font-size: 12px; border-top: 1px solid var(--border); padding-top: 14px; }
+
+  @media (max-width: 980px) { .variant { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .pd .bubble { transition-duration: 0.01s !important; transition-delay: 0s !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>宠物叠牌 · 纵深堆叠设计板 v1</h1>
+  <div class="sub">按你的概念出四案：<b>最底部的卡最大（最新任务·完整可读带尾巴），越往里（往上堆的更早任务）越小</b>，整叠向上收拢；点击堆叠 → 所有卡原地放大、往上展开成完整列表，再点收回。收合态小卡带景深（变暗/虚化），一眼有"前后层次"。</div>
+  <div class="meta">
+    <span class="chip">几何 <b>底卡最大 · 向上递缩 · 向上展开</b></span>
+    <span class="chip">演示 <b>2 运行中 + 1 已完成，点击堆叠体验</b></span>
+    <span class="chip">窗口 <b>底边锚定（已上线）：展开向上长高，宠物不动</b></span>
+    <span class="chip">日期 <b>2026-12-16 · v1</b></span>
+  </div>
+
+  <!-- ═══ A ═══ -->
+  <section>
+    <h2><span class="no">A</span>透视纵深 · 居中套娃</h2>
+    <div class="sec-sub">底卡 100%，往上每张缩到 86% / 74%，水平居中、四周露边，轻微变暗+极轻虚化。最"正"的纵深堆。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles pd pA" id="sA">
+            <div class="bubble c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>A · 居中套娃 <span class="tag rec">推荐</span></h3>
+        <div class="desc">递缩明显但不夸张：第二张 86%、第三张 74%，居中四周露边——"里面还有货"一眼可见，标题在小卡上也读得清。</div>
+        <ul>
+          <li><b>收合态</b>：三层套娃，底卡完整直播，上方卡顶边探出标题区</li>
+          <li><b>点击展开</b>：所有卡原地放大回 100%、向上铺平成完整列表（底卡纹丝不动）</li>
+          <li><b>收合</b>：再点整叠收回套娃，50/100ms 逐张延迟有涟漪感</li>
+        </ul>
+        <div class="kv">递缩 <b>1.00 / 0.86 / 0.74</b> · 展开 <b>0.30s+stagger</b> · 景深 <b>轻暗+≤1.2px 虚化</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ B ═══ -->
+  <section>
+    <h2><span class="no">B</span>底对齐阶梯 · 层叠窗</h2>
+    <div class="sec-sub">底边左对齐，越往上越小越往右上退缩——经典"层叠窗口"（Windows cascade）的纵深语言。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles pd pB" id="sB">
+            <div class="bubble c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>B · 层叠窗阶梯 <span class="tag dim">最像桌面隐喻</span></h3>
+        <div class="desc">每层向右上缩退一格，露出的不是"边条"而是整张小卡的右上角——每张卡的标题和状态都露在阶梯上，可读面积最大。</div>
+        <ul>
+          <li><b>收合态信息量最大</b>：每层露出的角里能看到标题+停止钮的位置</li>
+          <li>横向占位比居中案宽（右上漂移），但 340px 内可控</li>
+          <li>展开同样是原地放大回正、向上铺平</li>
+        </ul>
+        <div class="kv">递缩 <b>1.00 / 0.88 / 0.78</b> · 退缩 <b>右上 14~26px</b> · 展开 <b>0.30s+stagger</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ C ═══ -->
+  <section>
+    <h2><span class="no">C</span>强景深 · 电影焦点</h2>
+    <div class="sec-sub">递缩最夸张（80% / 64%）+ 真实模糊（2px / 3.5px）：前实后虚，像镜头对焦在最新任务上。展开 = 全部"拉焦"变实。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles pd pC" id="sC">
+            <div class="bubble c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>C · 电影焦点 <span class="tag dim">视觉最戏剧</span></h3>
+        <div class="desc">小卡虚化到只剩轮廓，像散景；点击展开时逐张"拉焦"变清晰——展开动作的戏剧感最强。</div>
+        <ul>
+          <li><b>收合态最安静</b>：虚化的小卡几乎不抢注意力，只有最新任务是主角</li>
+          <li>blur 有轻微 GPU 开销（卡少无感）</li>
+          <li>小卡标题不可读——想知道埋了谁必须展开</li>
+        </ul>
+        <div class="kv">递缩 <b>1.00 / 0.80 / 0.64</b> · 景深 <b>blur 2 / 3.5px</b> · 展开 <b>0.36s 拉焦</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ D ═══ -->
+  <section>
+    <h2><span class="no">D</span>轻纵深 · 含蓄版</h2>
+    <div class="sec-sub">只比现状多一点的纵深：94% / 88% + 轻暗，不虚化。想要"有层次但不抢戏"选这个。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles pd pD" id="sD">
+            <div class="bubble c1">
+              <div class="b-msg"><span class="t-tag">重构 config 模块</span>
+                <div class="l"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble c2">
+              <div class="b-msg"><span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l"><span class="lv">找到 syncCards 的重排…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done c3 has-tail">
+              <div class="b-msg"><span class="t-tag">写单元测试</span>
+                <div class="l"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>D · 轻纵深 <span class="tag dim">最克制</span></h3>
+        <div class="desc">递缩收着来（94/88），变暗不虚化——纵深只是"提示"而不是"表演"。长期挂在屏幕右下角最耐看。</div>
+        <ul>
+          <li><b>日常存在感最低</b>，长时间挂着不腻</li>
+          <li>层与层差异小，"还有货"的信号弱于 A/C</li>
+        </ul>
+        <div class="kv">递缩 <b>1.00 / 0.94 / 0.88</b> · 景深 <b>仅轻暗</b> · 展开 <b>0.30s+stagger</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 对照 ═══ -->
+  <section>
+    <h2><span class="no">05</span>四案对照</h2>
+    <table>
+      <thead><tr><th>纵深方案</th><th>递缩</th><th>收合态可读</th><th>气质</th><th>展开戏剧感</th><th>GPU 开销</th></tr></thead>
+      <tbody>
+        <tr><td><b>A 居中套娃</b>（推荐）</td><td class="good">86 / 74</td><td class="good">标题可读</td><td>端正纵深</td><td class="good">中（放大回正）</td><td class="good">轻</td></tr>
+        <tr><td><b>B 层叠窗</b></td><td class="good">88 / 78</td><td class="good">标题+状态全露</td><td>桌面隐喻</td><td class="mid">中</td><td class="good">轻</td></tr>
+        <tr><td><b>C 电影焦点</b></td><td class="good">80 / 64</td><td class="bad">仅轮廓</td><td>戏剧</td><td class="good">强（拉焦）</td><td class="mid">blur 中</td></tr>
+        <tr><td><b>D 轻纵深</b></td><td class="mid">94 / 88</td><td class="good">高</td><td>含蓄耐看</td><td class="mid">弱</td><td class="good">轻</td></tr>
+      </tbody>
+    </table>
+    <div class="foot">
+      共同行为（四案一致）：最新卡永远叠底贴宠物、完整可读、带尾巴；点击堆叠 → 全部卡原地放大 100%、向上铺开（窗口底边锚定向上长高，宠物不动）；再点收回透视堆。展开/收合逐张 50~60ms 涟漪延迟。<br>
+      拍板后只改 pet.html 的收合态数值（transform/filter/margin），展开逻辑与窗口 fit 已就绪。
+    </div>
+  </section>
+</div>
+
+<script>
+  // 点击堆叠 → 往上展开（.open）；再点收回。悬停不触发（按你说的"点击展开"）。
+  document.querySelectorAll('.bubbles').forEach((box) => {
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('.b-stop')) { e.stopPropagation(); return }
+      box.classList.toggle('open')
+    })
+  })
+</script>
+</body>
+</html>

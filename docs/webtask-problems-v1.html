@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nanuk 复杂任务实测问题与修复建议 · 网站构建任务</title>
+<style>
+  :root{
+    --bg:#080a10; --panel:#12151c; --panel2:#161a23; --line:#232a36;
+    --text:#e8eaf0; --muted:#8b93a1; --green:#4aad80; --green-bg:rgba(74,173,128,.12);
+    --red:#e5534b; --red-bg:rgba(229,83,75,.10); --orange:#d18616; --orange-bg:rgba(209,134,22,.10);
+    --blue:#5b9dd9; --blue-bg:rgba(91,157,217,.10); --purple:#a371f7; --purple-bg:rgba(163,113,247,.10);
+    --mono:'Cascadia Code','JetBrains Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Noto Sans SC','Microsoft YaHei',sans-serif;
+       line-height:1.7;font-size:15px}
+  .wrap{max-width:980px;margin:0 auto;padding:0 24px 80px}
+  header{padding:56px 0 24px;border-bottom:1px var(--line) solid;
+         background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(74,173,128,.08),transparent)}
+  h1{font-size:26px;font-weight:700}
+  h1 .brand{color:var(--green)}
+  .sub{color:var(--muted);margin-top:8px;font-size:14px}
+  .sub b{color:var(--text);font-weight:600}
+  h2{font-size:18px;margin:40px 0 16px;padding-left:12px;border-left:3px solid var(--green)}
+  h3{font-size:16px;margin:0 0 12px}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .chip{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .chip b{color:var(--text)}
+  table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13.5px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12.5px}
+  td.num{font-family:var(--mono);white-space:nowrap}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:14px 0}
+  .badge{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 10px;border-radius:6px;margin-right:8px;vertical-align:2px}
+  .b-p1{color:var(--red);background:var(--red-bg)}
+  .b-p2{color:var(--orange);background:var(--orange-bg)}
+  .b-p3{color:var(--blue);background:var(--blue-bg)}
+  .b-good{color:var(--green);background:var(--green-bg)}
+  .sec{margin-top:12px}
+  .sec .lab{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;margin-bottom:4px}
+  .ev{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 14px;
+      font-size:13.5px;color:var(--muted)}
+  .ev b{color:var(--text)}
+  .ev .mono{font-family:var(--mono);font-size:12.5px;color:var(--blue)}
+  .fix{border-left:2px solid var(--green);padding:2px 0 2px 14px;font-size:14px}
+  .fix .alt{color:var(--muted);font-size:13px}
+  .fix b{color:var(--green)}
+  .acc{font-size:13px;color:var(--muted)}
+  .acc b{color:var(--text)}
+  code{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);
+       border-radius:4px;padding:1px 6px}
+  .foot{margin-top:56px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+  .good-list li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1><span class="brand">Nanuk</span> 复杂任务实测 · 问题与修复建议</h1>
+  <div class="sub">任务：从零构建『南极科考日记』静态网站（3 页 + 共享 CSS + 主题切换 JS，零依赖） · 模型：glm-5.3-flash · 隔离实例 + 全程 SSE 录制 · <b>76 秒一次通过</b></div>
+  <div class="meta">
+    <span class="chip">端到端 <b>76s</b></span>
+    <span class="chip">工具调用 <b>6 次 / 零失败</b></span>
+    <span class="chip">tokens <b>19,891 prompt（cached 8,064）+ 4,894</b></span>
+    <span class="chip">产出验收 <b>静态检查 + 伺服 curl + 浏览器 DOM/交互实测 全过</b></span>
+    <span class="chip">[DONE] <b>恰 1 个</b></span>
+  </div>
+</header>
+
+<h2>问题总览</h2>
+<table>
+  <tr><th>#</th><th>级别</th><th>问题</th><th>一句话证据</th><th>修复方向</th></tr>
+  <tr><td class="num">1</td><td><span class="badge b-p1">P1</span></td><td>无运行时自验闭环</td><td>76s 全程无一次「打开页面」；自查=纯文本级</td><td>新增 web_check 只读工具 + 写后结构自检</td></tr>
+  <tr><td class="num">2</td><td><span class="badge b-p1">P1</span></td><td>无增量验证节奏</td><td>5 文件一批写完，无「写→验」中间点</td><td>提示词级任务分解指引</td></tr>
+  <tr><td class="num">3</td><td><span class="badge b-p2">P2</span></td><td>需求静默收窄</td><td>「两档断点」→ 产物 1 个 @media，未声明取舍</td><td>提示词级「完成前逐条对照需求」</td></tr>
+  <tr><td class="num">4</td><td><span class="badge b-p2">P2</span></td><td>视觉完成度偏模板化</td><td>style.css 仅 183 行，无装饰/动效/占位图</td><td>提示词级视觉指引（模型上限为主）</td></tr>
+  <tr><td class="num">5</td><td><span class="badge b-p2">P2</span></td><td>Ask 权限门逐文件打断</td><td>实测 2 次写 = 2 个独立权限门</td><td>interact 加 session 级授权</td></tr>
+  <tr><td class="num">6</td><td><span class="badge b-p3">P3</span></td><td>前导文本双通道重复</td><td>同一段话既走 answer_delta 又进 THOUGHT 帧</td><td>后端单一来源化</td></tr>
+  <tr><td class="num">7</td><td><span class="badge b-p3">P3</span></td><td>answer 终帧无显式标记</td><td>中间 answer 帧（usage=undefined）与终帧同类型</td><td>终帧加 final 标记</td></tr>
+  <tr><td class="num">8</td><td><span class="badge b-p3">P3</span></td><td>对已死请求批准静默成功</td><td>客户端断开→turn 取消，事后批准仍返回 resolved:true</td><td>死请求批准返回明确状态</td></tr>
+</table>
+
+<h2>问题详情与修复建议</h2>
+
+<div class="card">
+  <h3><span class="badge b-p1">P1</span>问题 1 · 无运行时自验闭环</h3>
+  <div class="sec"><div class="lab">实测证据</div>
+    <div class="ev">76 秒任务里模型的动作序列 = 规划 → 5×write → 一次文本级自查（发现中英混杂并 edit 修正）→ 收尾。<b>没有任何「打开页面/渲染验证」动作</b>。本次 JS 有运行时错误或 CSS 选择器写错的话，agent 不可能发现——是我（外部）用浏览器 DOM 实测才发现一切正常的。自查能力天花板 = grep 文本。</div>
+  </div>
+  <div class="sec"><div class="lab">修复建议</div>
+    <div class="fix">
+      <b>三步走，成本从低到高：</b><br>
+      ① <b>系统提示词</b>（当天可落）：前端任务收尾指令加一条「写完所有文件后，用 web_check 验证每个页面」。<br>
+      ② <b>write 工具写后自检</b>（轻量）：目标是 .html 的写操作，落盘后自动做结构校验（DOCTYPE 存在 / 标签配对 / href·src 引用文件存在性），结果附加进 OBSERVATION 文本——模型零成本看到自查结果。纯 Rust 实现，零新依赖。<br>
+      ③ <b>新增 web_check 只读工具</b>（正解）：内部用系统 Edge headless（<code>--headless --dump-dom</code> / screenshot + 控制台错误收集）对工作区 html 做真实渲染检查，把「DOM 是否出来 / JS 是否报错」回喂给模型。桌面端本就依赖 WebView2/Edge，无额外安装成本。注册为只读工具（read_only 模式也可用）。
+    </div>
+  </div>
+  <div class="sec"><div class="lab">验收标准</div>
+    <div class="acc">同类网站任务中，模型至少调用 1 次 web_check；人为注入一个 JS 运行时错误时，agent 能发现并自修。</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="badge b-p1">P1</span>问题 2 · 无增量验证节奏</h3>
+  <div class="sec"><div class="lab">实测证据</div>
+    <div class="ev">时间戳显示 5 个 write 在 <span class="mono">07:42:53.635 ~ 07:42:53.983</span>（<b>350ms 内</b>）全部发出，随后直接进入收尾。批量写是效率优势（保留），但结构性错误要等用户人工查看才暴露。</div>
+  </div>
+  <div class="sec"><div class="lab">修复建议</div>
+    <div class="fix">
+      <b>提示词级指引，不改循环逻辑</b>（并行写和批量写是这个 agent 的速度来源，不动）：多文件构建任务的系统提示词加「先写骨架文件 → 逐页补全 → 每个页面完成后用 web_check 验证再继续」。配合问题 1 的 ③ 生效。
+    </div>
+  </div>
+  <div class="sec"><div class="lab">验收标准</div>
+    <div class="acc">同类任务转录中出现「写→验→写」交替节奏（web_check 调用 ≥ 页面数）。</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="badge b-p2">P2</span>问题 3 · 需求静默收窄</h3>
+  <div class="sec"><div class="lab">实测证据</div>
+    <div class="ev">任务明文要求「响应式布局（桌面/移动<b>两档断点</b>）」，产物 CSS 只有 <b>1 处</b> <span class="mono">@media (max-width: 720px)</span>；收尾回答中<b>没有声明这个取舍</b>。模型的自查只覆盖了链接与中英混杂，没有对照需求清单逐条核对。</div>
+  </div>
+  <div class="sec"><div class="lab">修复建议</div>
+    <div class="fix">
+      <b>系统提示词</b>加通用规则：「用户的编号要求是验收清单；完成前逐条对照；任何无法满足或自行收窄的项，必须在回答中显式列出并说明原因」。<br>
+      <span class="alt">可选加强：收尾前把「原始需求 + 逐条满足情况」结构化回显（需要首轮解析编号要求，自动化成本较高，建议先只做提示词级观察效果）。</span>
+    </div>
+  </div>
+  <div class="sec"><div class="lab">验收标准</div>
+    <div class="acc">注入一条故意无法满足的要求，回答中必须显式声明未满足，而不是静默跳过。</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="badge b-p2">P2</span>问题 4 · 视觉完成度偏模板化</h3>
+  <div class="sec"><div class="lab">实测证据</div>
+    <div class="ev">style.css <b>183 行 / 5.5KB</b>，页面要素齐全（hero/卡片/页脚/表单）但无装饰、无过渡动效、无占位插画；一次性交付后<b>没有「可以继续打磨视觉」的追问或提议</b>。此项主要是 flash 模型能力上限，非 agent 架构缺陷。</div>
+  </div>
+  <div class="sec"><div class="lab">修复建议</div>
+    <div class="fix">
+      <b>提示词级</b>：前端任务指引加「视觉三件套」清单（占位图方案 / 过渡动效 / 细节打磨建议）。<br>
+      <span class="alt">根本解：前端/设计类任务建议用户切换更强模型（模型选择是用户侧动作，产品侧可在完成回答里附一句「可用更强模型迭代视觉」的提示）。</span>
+    </div>
+  </div>
+  <div class="sec"><div class="lab">验收标准</div>
+    <div class="acc">同类任务 CSS 体量与视觉要素（占位图/动效）显著提升；或至少出现主动迭代提议。</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="badge b-p2">P2</span>问题 5 · Ask 权限门逐文件打断（实测补全）</h3>
+  <div class="sec"><div class="lab">实测证据</div>
+    <div class="ev">补测（默认 Ask 模式，两次 write 任务）：interaction 帧去重后 <b>恰好 2 个独立权限门</b>——gate-a.txt 批准后，gate-b.txt <b>重新弹门</b>（唯一 id <span class="mono">e3615a0a…</span> / <span class="mono">db31073c…</span>）。推算 5 文件网站任务在 Ask 模式下 = <b>5 次打断</b>；长任务下打断密度随文件数线性涨。</div>
+  </div>
+  <div class="sec"><div class="lab">修复建议</div>
+    <div class="fix">
+      <b>interact 协议加授权范围</b>：<code>{action:"allow", scope:"once"|"session"}</code>（缺省 once = 现行为零破坏）。scope=session 时服务端把「工具名 + 会话 id」记入会话态授权表，同会话后续同工具调用免门；turn 结束不清除（会话内持续），新会话重置。前端权限卡加「仅此一次 / 本会话允许」双按钮。
+    </div>
+  </div>
+  <div class="sec"><div class="lab">验收标准</div>
+    <div class="acc">session 授权后，同会话后续同工具调用不再出现 interaction 帧；新会话恢复弹门。</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="badge b-p3">P3</span>问题 6 · 前导文本双通道重复下发</h3>
+  <div class="sec"><div class="lab">实测证据</div>
+    <div class="ev">转录比对：规划文本 <b>「我将直接创建网站的全部文件：三个 HTML 页面、样式表和脚本。」</b>同时以 <span class="mono">answer_delta</span>（17 帧流式）<b>和</b> <span class="mono">THOUGHT 步骤帧</span>两条通道下发，逐字相同。前端两个通道都会渲染 → 同一句话出现两次（回答气泡 + 思考时间轴）。</div>
+  </div>
+  <div class="sec"><div class="lab">修复建议</div>
+    <div class="fix">
+      <b>后端单一来源化</b>：迭代前导文本只走 THOUGHT 步骤通道，answer_delta 通道不再下发（推荐——时间轴保留完整推理痕迹，回答气泡只留最终答案）；若前端已有去重逻辑则反向二选一。改 agent.rs 迭代收尾的发帧路径，回归锁：转录断言「THOUGHT 内容不得再出现于 answer_delta 流」。
+    </div>
+  </div>
+  <div class="sec"><div class="lab">验收标准</div>
+    <div class="acc">SSE 转录中 THOUGHT 文本与 answer_delta 累计文本零交集（工具前导类）。</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="badge b-p3">P3</span>问题 7 · answer 终帧无显式标记</h3>
+  <div class="sec"><div class="lab">实测证据</div>
+    <div class="ev">转录中出现 <b>3 个</b> <span class="mono">responseType:"answer"</span> 帧：两个中间帧 <span class="mono">usage=undefined</span>（07:42:53 / 07:42:57），终帧带 usage（07:43:26）。消费方只能靠「带 usage」隐式识别终帧——第三方接入或前端重构时容易歧义。</div>
+  </div>
+  <div class="sec"><div class="lab">修复建议</div>
+    <div class="fix">
+      AgentResponse 收尾帧加 <code>"final": true</code>；前端 useChatStream 终帧判定同步改字段；<span class="mono">server::sse_tests</span> 加断言「恰一帧 final=true 且紧跟 [DONE]」（与现有 BUG-01 回归锁同款）。
+    </div>
+  </div>
+  <div class="sec"><div class="lab">验收标准</div>
+    <div class="acc">全量测试含新断言通过；前端判定逻辑切换后多轮对话收尾正常。</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="badge b-p3">P3</span>问题 8 · 对已死请求批准静默成功</h3>
+  <div class="sec"><div class="lab">实测证据</div>
+    <div class="ev">Ask 门等待期间客户端断开（120s 超时）→ 服务端放弃整轮（文件未写、消息未落盘）。<b>此后对该轮 interaction 请求批准，仍返回 <span class="mono">{"resolved":true}</span></b>——调用方无从知道这扇门后面的 turn 已经死了。正向面：放弃是干净的（无僵尸写入，崩溃安全成立）；问题只在应答不诚实。</div>
+  </div>
+  <div class="sec"><div class="lab">修复建议</div>
+    <div class="fix">
+      <code>resolve()</code> 对「请求已随 turn 取消/会话结束」的情况返回 <code>{"resolved":false,"reason":"expired"}</code>（或 resolved:true + expired 标记）。前端权限卡在 turn 已死时可就近消失。
+    </div>
+  </div>
+  <div class="sec"><div class="lab">验收标准</div>
+    <div class="acc">复现「断开→批准」序列，响应含 expired 标记。</div>
+  </div>
+</div>
+
+<h2>正向确认（本次实测通过的项）</h2>
+<div class="card">
+  <ul class="good-list" style="padding-left:18px">
+    <li><span class="badge b-good">✓</span> 5 个 write 一批连发（含子目录路径全对），350ms 内完成，零失败零重试</li>
+    <li><span class="badge b-good">✓</span> 自查发现真实缺陷（logs.html 中英混杂）并用精确 edit 修复——模型有真实自审行为</li>
+    <li><span class="badge b-good">✓</span> [DONE] 恰 1 个、fsChanges 5 条完整（变更清单 UI 数据源正确）、prompt cache 命中 8,064</li>
+    <li><span class="badge b-good">✓</span> 产出物三重验收：静态检查零缺陷；伺服全 200；浏览器 DOM/交互实测——主题切换 dark↔light、localStorage 跨页持久化、6 日志卡/表单/互链全部真实可用</li>
+    <li><span class="badge b-good">✓</span> 规划期 29s 有流式文本不断流（非死等）；SSE 心跳在位</li>
+    <li><span class="badge b-good">✓</span> 会话自定义标题全程保持（前轮修复③在真实流程中生效）；Ask 门拦截干净（未批准不落盘）</li>
+  </ul>
+</div>
+
+<div class="foot">
+  Nanuk 复杂任务实测报告 · 测试执行与观测均为实录数据（SSE 转录时间戳 / 文件系统 / 浏览器 DOM 探针）· 模型 glm-5.3-flash · 生成于 2026-12-15
+</div>
+
+</div>
+</body>
+</html>

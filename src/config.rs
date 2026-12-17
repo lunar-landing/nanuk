@@ -407,6 +407,11 @@ pub struct WorkspaceRef {
     pub archived: bool,
     #[serde(default, rename = "archivedAt", skip_serializing_if = "Option::is_none")]
     pub archived_at: Option<String>, // ISO-8601
+    /// 置顶标记：true = 会话列表编码模式下该项目组浮顶（组间按 pinnedAt 降序）
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
+    #[serde(default, rename = "pinnedAt", skip_serializing_if = "Option::is_none")]
+    pub pinned_at: Option<String>, // ISO-8601
 }
 
 const MAX_RECENT: usize = 10;
@@ -428,6 +433,8 @@ pub fn record_workspace(path: &Path) {
             last_opened: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true),
             archived: false,
             archived_at: None,
+            pinned: false,
+            pinned_at: None,
         },
     );
     let mut active: Vec<WorkspaceRef> = list.iter().filter(|r| !r.archived).cloned().collect();
@@ -491,10 +498,75 @@ pub fn latest_valid() -> Option<PathBuf> {
         .find(|p| p.is_dir())
 }
 
+/// 工作区路径匹配键：不分大小写 + Windows 下 / 与 \ 等价（归档/置顶共用口径）
+fn workspace_key(p: &str) -> String {
+    let mut s = p.to_lowercase();
+    if cfg!(windows) {
+        s = s.replace('/', "\\");
+    }
+    s
+}
+
+/// 归档/恢复的纯决策（不落盘，列表由调用方注入）：返回是否有变更需要保存。
+/// 恢复时若条目路径的目录已不存在（墓碑，或归档后目录被删）→ 移除条目而非激活：
+/// 激活会让最近列表常驻一个 exists=false 的打不开的死条目；
+/// 「重新打开 = 隐式清除」的既定语义下重开本就会重建条目，移除不丢任何东西。
+fn apply_workspace_archive(list: &mut Vec<WorkspaceRef>, raw: &str, archived: bool, now: &str) -> bool {
+    let target = workspace_key(raw);
+    match list.iter().position(|r| workspace_key(&r.path) == target) {
+        Some(idx) if archived => {
+            list[idx].archived = true;
+            list[idx].archived_at = Some(now.to_string());
+        }
+        Some(idx) => {
+            if Path::new(&list[idx].path).is_dir() {
+                list[idx].archived = false;
+                list[idx].archived_at = None;
+            } else {
+                list.remove(idx);
+            }
+        }
+        None if archived => {
+            // 未知路径落墓碑：侧栏分组来自会话绑定字符串，目录早已改名/删除或记录被
+            // MAX_RECENT 截断的旧项目组不在最近列表——拒绝会让僵尸组永远无法收纳。
+            // 墓碑条目让归档页显示「目录不存在」标签，恢复链路照常（重新打开=隐式清除）。
+            // 墓碑存储路径：Windows 用折叠键（不分大小写），其余平台原样（路径大小写敏感）。
+            list.push(WorkspaceRef {
+                path: if cfg!(windows) { target } else { raw.to_string() },
+                last_opened: now.to_string(),
+                archived: true,
+                archived_at: Some(now.to_string()),
+                pinned: false,
+                pinned_at: None,
+            });
+        }
+        None => return false, // 恢复未知路径 = 无操作
+    }
+    true
+}
+
 /// 置/清项目归档标记（只改 workspaces.json 条目；项目目录与绑定会话数据不动）。
 /// 匹配按分隔符折叠（Windows 下 / 与 \ 等价）+ 不分大小写：项目目录已删除后再恢复也能命中原条目。
 /// 只允许归档最近列表里已有的路径（绑定/打开过必留痕），未知路径拒绝，避免拼错路径造出幽灵条目。
 pub fn set_workspace_archived(path: &str, archived: bool) -> Result<()> {
+    let trimmed = path.trim();
+    anyhow::ensure!(!trimmed.is_empty(), "缺少项目路径");
+    let mut list = list_recent_raw();
+    let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+    if apply_workspace_archive(&mut list, trimmed, archived, &now) {
+        save_recent(&list);
+    }
+    Ok(())
+}
+
+/// 已归档项目清单（设置 → 归档页消费）
+pub fn archived_workspaces() -> Vec<WorkspaceRef> {
+    list_recent_raw().into_iter().filter(|r| r.archived).collect()
+}
+
+/// 置/清项目置顶标记（只改 workspaces.json 条目；匹配规则同归档：分隔符折叠+不分大小写）。
+/// 未知路径拒绝（同归档：避免拼错路径造出幽灵条目）；清未知路径 = 无操作。
+pub fn set_workspace_pinned(path: &str, pinned: bool) -> Result<()> {
     let trimmed = path.trim();
     anyhow::ensure!(!trimmed.is_empty(), "缺少项目路径");
     let mut list = list_recent_raw();
@@ -508,20 +580,20 @@ pub fn set_workspace_archived(path: &str, archived: bool) -> Result<()> {
     let target = key(trimmed);
     let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
     if let Some(r) = list.iter_mut().find(|r| key(&r.path) == target) {
-        r.archived = archived;
-        r.archived_at = if archived { Some(now) } else { None };
-    } else if archived {
-        anyhow::bail!("项目不存在或未在最近列表中，无法归档");
+        r.pinned = pinned;
+        r.pinned_at = if pinned { Some(now) } else { None };
+    } else if pinned {
+        anyhow::bail!("项目不存在或未在最近列表中，无法置顶");
     } else {
-        return Ok(()); // 恢复未知路径 = 无操作
+        return Ok(()); // 清未知路径 = 无操作
     }
     save_recent(&list);
     Ok(())
 }
 
-/// 已归档项目清单（设置 → 归档页消费）
-pub fn archived_workspaces() -> Vec<WorkspaceRef> {
-    list_recent_raw().into_iter().filter(|r| r.archived).collect()
+/// 已置顶项目清单（会话列表浮顶消费；pinnedAt 供组间降序）
+pub fn pinned_workspaces() -> Vec<WorkspaceRef> {
+    list_recent_raw().into_iter().filter(|r| r.pinned).collect()
 }
 
 /// 已归档项目路径集合（会话列表过滤用：绑定到归档项目的会话随项目隐藏）
@@ -685,5 +757,85 @@ mod summary_cumulative_switch_tests {
         // 旧配置文件缺键兼容（serde default_true）
         let legacy: Config = serde_json::from_str("{}").unwrap();
         assert!(legacy.summary_cumulative);
+    }
+}
+
+#[cfg(test)]
+mod workspace_archive_tests {
+    use super::*;
+
+    fn ws_entry(path: &str, archived: bool) -> WorkspaceRef {
+        WorkspaceRef {
+            path: path.to_string(),
+            last_opened: "2026-12-17T00:00:00Z".into(),
+            archived,
+            archived_at: if archived { Some("2026-12-17T00:00:00Z".into()) } else { None },
+            pinned: false,
+            pinned_at: None,
+        }
+    }
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("nanuk-ws-arch-{}-{}", tag, std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    /// 墓碑恢复 = 移除条目（而非激活成 exists=false 的幽灵死条目常驻最近列表）
+    #[test]
+    fn restore_tombstone_removes_entry_instead_of_activating() {
+        let mut list = vec![ws_entry("c:\\never_existed_dir_e2e", true)];
+        assert!(apply_workspace_archive(&mut list, "C:\\Never_Existed_DIR_E2E", false, "now"));
+        assert!(list.is_empty(), "目录不存在的墓碑恢复必须移除条目，实际={:?}", list);
+    }
+
+    /// 目录仍在的正常项目：恢复 = 激活回最近列表（标记清空，条目保留）
+    #[test]
+    fn restore_existing_dir_reactivates_entry() {
+        let dir = temp_dir("restore");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.to_string_lossy().to_string();
+        let mut list = vec![ws_entry(&p, true)];
+        assert!(apply_workspace_archive(&mut list, &p, false, "now"));
+        assert_eq!(list.len(), 1, "目录在的条目恢复后必须保留");
+        assert!(!list[0].archived);
+        assert_eq!(list[0].archived_at, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 未知路径归档 = 落墓碑（Windows 下折叠+小写）；恢复未知路径 = 无操作不落盘
+    #[test]
+    fn archive_unknown_pushes_tombstone_and_restore_unknown_is_noop() {
+        let mut list: Vec<WorkspaceRef> = Vec::new();
+        assert!(apply_workspace_archive(&mut list, "c:\\__ghost_dir_x__", true, "t1"));
+        assert_eq!(list.len(), 1);
+        assert!(list[0].archived);
+        if cfg!(windows) {
+            assert_eq!(list[0].path, "c:\\__ghost_dir_x__", "墓碑路径应为折叠小写键");
+        } else {
+            assert_eq!(list[0].path, "c:\\__ghost_dir_x__", "非 Windows 墓碑路径原样保留");
+        }
+        // 墓碑自身的恢复走「目录不存在 → 移除」分支
+        assert!(apply_workspace_archive(&mut list, "c:\\__ghost_dir_x__", false, "t2"));
+        assert!(list.is_empty());
+        // 完全未知的路径恢复 = 无操作
+        let mut fresh: Vec<WorkspaceRef> = Vec::new();
+        assert!(!apply_workspace_archive(&mut fresh, "c:\\__ghost_dir_y__", false, "t3"));
+        assert!(fresh.is_empty());
+    }
+
+    /// 已知条目归档 = 置标记；跨分隔符/大小写命中同一键（/ 与 \ 等价、不分大小写）
+    #[test]
+    fn archive_known_entry_flags_with_key_folding() {
+        let dir = temp_dir("flag");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.to_string_lossy().to_string();
+        let mut list = vec![ws_entry(&p, false)];
+        // 用正斜杠 + 大写形态的同一目标命中（Windows 折叠；非 Windows 原样小写化后仍等值）
+        let variant = if cfg!(windows) { p.replace('\\', "/").to_uppercase() } else { p.clone() };
+        assert!(apply_workspace_archive(&mut list, &variant, true, "t1"));
+        assert!(list[0].archived);
+        assert_eq!(list[0].archived_at, Some("t1".to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -106,16 +106,29 @@
 <body>
   <div id="bubbles"></div>
   <img id="bear" src="/pet/niumou/idle.webp" alt="pet" draggable="false" />
-<script>
+  <script>
+  // 启动自愈：桌面启动时 webview 可能早于 server 绑定端口，首次加载失败后页面永不恢复
+  // （表现为宠物窗空白/无卡）。/ping 连续探测失败 3 次 → 整页 reload。
+  let pingFail = 0
+  ;(function pingSelfHeal(attempt) {
+    fetch('/ping', { cache: 'no-store' })
+      .then((r) => { if (r.ok) pingFail = 0 })
+      .catch(() => {
+        pingFail++
+        if (pingFail >= 3) { location.reload(); return }
+      })
+      .finally(() => { if (pingFail < 3 && attempt < 10) setTimeout(() => pingSelfHeal(attempt + 1), 1000) })
+  })(0)
   /** 桌面宠物页 v4（牛哞默认形象 · 任务状态机 · 多气泡并行实时打印 · 零闪烁）：
    *  数据源 = 同源 /api/chat/busy → {busy, tasks:[{sessionId,title,userInput,reasoningTail,answerTail}]}，
    *  每个流式会话一张独立气泡（新任务置顶），卡片 DOM 常驻、每帧只改三行文本节点；
+   *  多任务竖着平铺：每卡完整展开、新任务置顶，无折叠；
    *  形象引擎：/api/config 的 pet.character 决定形象（niumou=默认牛哞 / bear=经典白熊），
    *  牛哞按能量态换 src：idle 待机 / waiting 仰眼思考 / review 抱臂输出，
    *  一次性动画：done 严肃地蹦+礼花 / fail 停止蔫一下 / greet 启动·单击打招呼（播完回判定态）；
    *  空闲彩蛋：无任务静默 90s 后随机播 running 溜达 / look 东张西望一轮（3.5s），之后 4~7 分钟一次；
-   *  ✕ 圆角方钮 = POST /api/chat/stop 停止该会话 → 本卡绿勾常驻，点击完成卡才隐去；
-   *  气泡数变化 → pet_cmd fit 调整窗口高度；拖拽走 pet_cmd grab/move/release。 */
+   *  ✕ 圆角方钮 = POST /api/chat/stop 停止该会话 → 本卡绿勾常驻，顶位完成卡点击才隐去；
+   *  拖拽走 pet_cmd grab/move/release。 */
   const tauri = () => window.__TAURI__ ?? window.__TAURI_INTERNALS__
   const invoker = () => { const t = tauri(); return t?.core?.invoke ?? t?.invoke }
   const bubblesEl = document.getElementById('bubbles')
@@ -334,8 +347,8 @@
       syncCards(list)
       maybeEgg(performance.now())
       applyLook()
-      const n = tasks.filter((t) => !t.hidden).length // 含完成卡，防窗口缩高截断
       syncBubbleVisible()
+      const n = tasks.filter((t) => !t.hidden).length // 含完成卡，防窗口缩高截断
       if (n !== fitSig) {
         fitSig = n
         fitWindow(n)

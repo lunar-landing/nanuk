@@ -475,7 +475,7 @@ impl ChatService {
             msgs.iter()
                 .find(|m| m.is_user())
                 .map(|m| truncate_plain(&m.content, 20))
-                .unwrap_or_else(|| "会话".to_string())
+                .unwrap_or_else(|| "新会话".to_string())
         });
         let (archived, archived_at) = archive_state(session_id);
         Ok(SessionInfo {
@@ -736,7 +736,7 @@ pub fn scan_sessions() -> Vec<SessionInfo> {
             let archived_at = data_store::session_archived_at(&sid);
             out.push(SessionInfo {
                 id: sid.clone(),
-                title: title.unwrap_or_else(|| "会话".to_string()),
+                title: title.unwrap_or_else(|| "新会话".to_string()),
                 created_at: created_at.unwrap_or(0),
                 workspace: data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string()),
                 locked: !msgs.is_empty(),
@@ -756,7 +756,7 @@ pub fn scan_sessions() -> Vec<SessionInfo> {
         let archived_at = data_store::session_archived_at(&sid);
         out.push(SessionInfo {
             id: sid.clone(),
-            title: title.unwrap_or_else(|| "会话".to_string()),
+            title: title.unwrap_or_else(|| "新会话".to_string()),
             created_at: created_at.unwrap_or(0),
             workspace: data_store::read_binding(&sid).map(|p| p.to_string_lossy().to_string()),
             locked,
@@ -784,7 +784,7 @@ pub fn session_info(session_id: &str) -> Result<SessionInfo> {
             msgs.iter()
                 .find(|m| m.is_user())
                 .map(|m| truncate_plain(&m.content, 20))
-                .unwrap_or_else(|| "会话".to_string())
+                .unwrap_or_else(|| "新会话".to_string())
         });
     let (archived, archived_at) = archive_state(session_id);
     Ok(SessionInfo {

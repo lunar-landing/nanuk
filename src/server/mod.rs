@@ -131,6 +131,7 @@ pub fn build_router() -> Router {
         .route("/api/chat/sessions/{id}/bind", post(api::bind_session))
         .route("/api/chat/sessions/{id}/title", put(api::rename_session))
         .route("/api/chat/sessions/{id}/archive", post(api::archive_session))
+        .route("/api/chat/sessions/archive-unbound", post(api::archive_unbound_sessions))
         .route("/api/chat/sessions/{id}/unarchive", post(api::unarchive_session))
         .route("/api/chat/archived", get(api::archived_list))
         .route("/api/chat/context", get(api::chat_context))
@@ -168,6 +169,8 @@ pub fn build_router() -> Router {
         .route("/api/workspace/switch", post(api::workspace_switch))
         .route("/api/workspace/archive", post(api::archive_workspace))
         .route("/api/workspace/unarchive", post(api::unarchive_workspace))
+        .route("/api/workspace/pin", post(api::pin_workspace))
+        .route("/api/workspace/pins", get(api::pinned_workspaces))
         // attachments
         .route("/api/attachments", post(api::upload_attachment))
         .route("/api/attachments/{sid}/file/{filename}", get(api::attachment_file))

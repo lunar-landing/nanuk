@@ -23,6 +23,11 @@ export function unarchiveSession(sessionId: string): Promise<{ success: boolean 
   return http.post(`/api/chat/sessions/${encodeURIComponent(sessionId)}/unarchive`, {})
 }
 
+/** 批量归档未绑定会话：workspace 为空的未归档会话一次收纳，设置 → 归档可恢复 */
+export function archiveUnboundSessions(): Promise<{ success: boolean; archived: number }> {
+  return http.post('/api/chat/sessions/archive-unbound', {})
+}
+
 /** 归档总览（设置 → 归档页）：已归档项目 + 已归档会话 */
 export function getArchivedOverview(): Promise<ArchivedOverview> {
   return http.get('/api/chat/archived')

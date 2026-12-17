@@ -29,3 +29,13 @@ export function archiveWorkspace(path: string): Promise<{ success: boolean }> {
 export function unarchiveWorkspace(path: string): Promise<{ success: boolean }> {
   return http.post('/api/workspace/unarchive', { path })
 }
+
+/** 置/清项目置顶（会话列表编码模式下该项目组浮顶） */
+export function pinWorkspace(path: string, pinned: boolean): Promise<{ success: boolean }> {
+  return http.post('/api/workspace/pin', { path, pinned })
+}
+
+/** 已置顶项目清单（路径 + 置顶时刻 ISO-8601，组间按 pinnedAt 降序） */
+export function getPinnedWorkspaces(): Promise<{ path: string; pinnedAt: string | null }[]> {
+  return http.get('/api/workspace/pins')
+}

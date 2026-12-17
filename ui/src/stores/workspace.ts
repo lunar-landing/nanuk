@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { archiveWorkspace as apiArchiveWs, getWorkspaceInfo, unarchiveWorkspace as apiUnarchiveWs } from '@/api/workspace'
+import { archiveWorkspace as apiArchiveWs, getPinnedWorkspaces, getWorkspaceInfo, pinWorkspace as apiPinWs, unarchiveWorkspace as apiUnarchiveWs } from '@/api/workspace'
 import { listWorkspaceFiles } from '@/api/config'
 import { pathBaseName } from '@/utils/format'
 import { usePreviewStore } from '@/stores/preview'
@@ -14,6 +14,8 @@ export const useWorkspaceStore = defineStore('workspace', {
     /** 活跃会话绑定工作区的镜像（session store 切会话/换绑时写入；null = 派生沙箱态） */
     current: null as { path: string; name: string } | null,
     recent: [] as WorkspaceRef[],
+    /** 已置顶项目（路径 + 置顶时刻；会话列表编码模式浮顶排序消费） */
+    pins: [] as { path: string; pinnedAt: string | null }[],
     /** 后端互斥标志：对话流进行中禁止换绑 */
     streaming: false,
     /** 根级文件列表（子目录由 TreeNode 懒加载；绑定/会话变化后清空待重载） */
@@ -52,6 +54,21 @@ export const useWorkspaceStore = defineStore('workspace', {
     async restoreWorkspace(path: string) {
       await apiUnarchiveWs(path)
       await this.refresh()
+    },
+
+    /** 已置顶项目清单（会话列表挂载/置顶操作后刷新） */
+    async loadPins() {
+      try {
+        this.pins = await getPinnedWorkspaces()
+      } catch {
+        this.pins = []
+      }
+    },
+
+    /** 置/清项目置顶：后端落 workspaces.json 后刷新本地镜像 */
+    async setPinned(path: string, pinned: boolean) {
+      await apiPinWs(path, pinned)
+      await this.loadPins()
     },
 
     /**

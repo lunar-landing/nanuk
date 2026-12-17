@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文档页设计方向 E1–E4 · Nanuk</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050608;color:#e8ecf1;font-size:15px;font-family:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif}
+.wrap{max-width:1060px;margin:0 auto;padding-inline:24px}
+.hd{padding:44px 0 6px}
+.hd .k{font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.2em;color:#4ade80;margin:0 0 8px}
+.hd h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.hd p{color:#8b95a6;font-size:13.5px;margin:0}
+.dir-head{display:flex;align-items:baseline;gap:10px;margin:42px 0 12px}
+.dir-head .no{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#4ade80}
+.dir-head .nm{font-weight:700;font-size:16px}
+.dir-head .rec{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#052b17;background:#4ade80;border-radius:5px;padding:2px 8px;font-weight:700}
+.dir-head .why{margin-left:auto;font-size:12px;color:#8b95a6}
+.pv-label{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:rgba(139,149,166,.9);letter-spacing:.14em;margin:14px 0 6px}
+.pv-outer{overflow:hidden;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#000}
+.src{margin-top:12px;font-size:11.5px;color:rgba(139,149,166,.85);line-height:1.8}
+.pick{border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#11141a;padding:14px 18px;margin:36px 0 50px;color:#8b95a6;font-size:13px}
+.pick b{color:#e8ecf1}
+
+/* ============ 公共 mock 基座（1160 设计宽，0.72 缩放） ============ */
+.mock{width:1160px;transform-origin:0 0;font-family:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif}
+.mnav{display:flex;align-items:center;gap:18px;height:60px;padding:0 30px}
+.mnav .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px}
+.mnav .brand img{width:24px;height:24px;border-radius:6px}
+.mnav ul{display:flex;gap:4px;list-style:none;padding:0;margin:0 0 0 auto}
+.mnav ul a{display:block;padding:6px 12px;border-radius:8px;font-size:13px}
+.mnav .right{display:flex;align-items:center;gap:8px}
+.mnav .gh{font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid var(--ln)}
+.mnav .cta{font-size:12px;padding:7px 13px;border-radius:8px;font-weight:600}
+/* 统一导航（首页同款，锁定不改） */
+.mnav.uni{background:rgba(11,13,18,.92);border-bottom:1px solid rgba(255,255,255,.09);color:#e8ecf1}
+.mnav.uni ul a{color:rgba(226,232,240,.68)}
+.mnav.uni ul a.on{color:#e8ecf1;background:#161a21}
+.mnav.uni .gh{color:rgba(226,232,240,.68);border-color:rgba(255,255,255,.09)}
+.mnav.uni .theme{font-size:13px}
+.mnav.uni .cta{color:#052b17;background:#4ade80;font-weight:700}
+.mcrumb{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--mt3)}
+.mcrumb .sep{margin:0 8px}
+
+/* ============ E1 蓝图图纸 ============ */
+.e1m{background:#071022;background-image:linear-gradient(rgba(120,170,230,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,230,.07) 1px,transparent 1px);background-size:26px 26px;color:#cfe4ff;font-family:ui-monospace,Consolas,monospace}
+.e1m .mnav{border-bottom:1px solid rgba(140,180,255,.25);color:#cfe4ff}
+.e1m .mnav ul a{color:#8fb8dd}
+.e1m .mnav ul a.on{color:#fff;background:rgba(140,180,255,.14)}
+.e1m .mnav .gh{color:#8fb8dd;border-color:rgba(140,180,255,.3)}
+.e1m .mnav .cta{color:#062b4f;background:#9cc4e4}
+.e1m .body{display:grid;grid-template-columns:250px 1fr;gap:0;min-height:760px}
+.e1m .idx{border-right:1px solid rgba(140,180,255,.25);padding:22px 0}
+.e1m .idx .t{font-size:10.5px;letter-spacing:.2em;color:#8fb8dd;padding:0 24px 12px}
+.e1m .idx a{display:flex;gap:10px;padding:11px 24px;font-size:12.5px;color:#8fb8dd;border-left:3px solid transparent}
+.e1m .idx a.on{color:#fff;border-left-color:#4ade80;background:rgba(74,222,128,.08)}
+.e1m .idx a .sn{color:#4ade80}
+.e1m .main{padding:30px 36px}
+.e1m .sheet{border:1px solid rgba(156,196,228,.4);position:relative;padding:26px 30px;background:rgba(10,38,70,.5)}
+.e1m .sheet::before,.e1m .sheet::after{content:"";position:absolute;width:10px;height:10px;border-color:#9cc4e4;border-style:solid}
+.e1m .sheet::before{top:6px;left:6px;border-width:1px 0 0 1px}
+.e1m .sheet::after{top:6px;right:6px;border-width:1px 1px 0 0}
+.e1m .sheet .tt{font-size:11px;letter-spacing:.18em;color:#9cc4e4;margin-bottom:18px}
+.e1m .sheet h1{font-size:26px;color:#fff;margin:0 0 8px;font-weight:700}
+.e1m .sheet p{color:#8fb8dd;font-size:12.5px;margin:0 0 16px}
+.e1m .itable{width:100%;border-collapse:collapse;font-size:12px}
+.e1m .itable th{text-align:left;color:#8fb8dd;border:1px solid rgba(156,196,228,.35);padding:8px 12px;font-weight:400;font-size:10.5px;letter-spacing:.1em}
+.e1m .itable td{border:1px solid rgba(156,196,228,.35);padding:9px 12px;color:#cfe4ff}
+.e1m .itable td .sn{color:#4ade80;margin-right:8px}
+.e1m .sheet .tblock{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid rgba(156,196,228,.4);margin-top:20px}
+.e1m .sheet .tblock div{padding:8px 12px;border-right:1px solid rgba(156,196,228,.4);font-size:10px;color:#8fb8dd}
+.e1m .sheet .tblock div:last-child{border-right:none}
+.e1m .sheet .tblock b{display:block;color:#fff;font-size:11px;margin-top:2px}
+
+/* ============ E2 现版精修 ============ */
+.e2m{background:#0b0d12;color:rgba(236,240,246,.94)}
+.e2m .mnav{border-bottom:1px solid rgba(255,255,255,.09);color:var(--fg)}
+.e2m .mnav ul a{color:rgba(226,232,240,.68)}
+.e2m .mnav ul a.on{color:#e8ecf1;background:#161a21}
+.e2m .mnav .gh{color:rgba(226,232,240,.68);border-color:rgba(255,255,255,.09)}
+.e2m .mnav .cta{color:#052b17;background:#4ade80}
+.e2m .body{display:grid;grid-template-columns:230px 1fr;gap:44px;padding:30px 30px 40px;min-height:860px;align-items:start}
+.e2m .side{position:relative}
+.e2m .side .grp{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:rgba(226,232,240,.42);letter-spacing:.18em;margin:4px 0 10px}
+.e2m .side a{position:relative;display:block;padding:8px 12px;border-radius:9px;font-size:13.5px;color:rgba(226,232,240,.68);margin-bottom:2px}
+.e2m .side a:hover{color:#fff;background:#161a21}
+.e2m .side a.on{color:#eaf1f8;background:linear-gradient(180deg,#141821,#101419);border:1px solid rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.e2m .side a.on::before{content:"";position:absolute;left:-1px;top:8px;bottom:8px;width:3px;border-radius:3px;background:linear-gradient(180deg,#4ade80,#38bdf8)}
+.e2m .main{min-width:0}
+.e2m .pill{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#4ade80;border:1px solid rgba(74,222,128,.35);border-radius:999px;padding:3px 12px;margin-bottom:14px}
+.e2m h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:0 0 10px;color:#f2f6fa}
+.e2m .lead{color:rgba(226,232,240,.68);font-size:14.5px;margin:0 0 6px}
+.e2m .meta{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:rgba(226,232,240,.42);margin-bottom:8px}
+.e2m h2{font-size:20px;font-weight:800;margin:34px 0 12px;color:#f2f6fa}
+.e2m h2::before{content:"";display:block;width:30px;height:3px;border-radius:2px;background:linear-gradient(90deg,#4ade80,#38bdf8);margin-bottom:12px}
+.e2m p{color:rgba(226,232,240,.68);font-size:14px;margin:0 0 14px}
+.e2m .code{background:#12151c;border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:14px 18px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#c9d6e4;line-height:1.9}
+.e2m .code .p{color:#4ade80;font-weight:700}
+.e2m .tipb{border:1px solid rgba(74,222,128,.3);border-left:3px solid #4ade80;border-radius:10px;background:rgba(74,222,128,.06);padding:12px 16px;font-size:13px;color:rgba(226,232,240,.75);margin:16px 0}
+.e2m .tipb b{color:#eaf1f8}
+
+/* ============ E3 三栏文档门户 ============ */
+.e3m{background:#ffffff;color:#1f2a37}
+.e3m .mnav{border-bottom:1px solid #e5e9f0;color:#1f2a37;background:#fff}
+.e3m .mnav ul a{color:#5b6b7c}
+.e3m .mnav ul a.on{color:#0f8a4d;background:rgba(15,138,77,.08)}
+.e3m .mnav .gh{color:#1f2a37;border-color:#dbe2ea}
+.e3m .mnav .cta{color:#fff;background:#0f8a4d}
+.e3m .body{display:grid;grid-template-columns:230px minmax(0,1fr) 180px;gap:36px;padding:30px 30px 40px;min-height:900px;align-items:start}
+.e3m .side .grp{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#98a3b3;letter-spacing:.18em;margin:14px 0 8px}
+.e3m .side .grp:first-child{margin-top:0}
+.e3m .side a{display:block;padding:7px 12px;border-radius:8px;font-size:13.5px;color:#5b6b7c;margin-bottom:2px}
+.e3m .side a.on{color:#0f8a4d;background:rgba(15,138,77,.08);font-weight:600}
+.e3m .main h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0 0 10px;color:#1f2a37}
+.e3m .main .lead{color:#5b6b7c;font-size:14.5px;margin:0 0 20px}
+.e3m .main h2{font-size:19px;font-weight:700;margin:30px 0 10px;color:#1f2a37}
+.e3m .main p{color:#5b6b7c;font-size:14px;margin:0 0 14px}
+.e3m .code{background:#f6f8fa;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#24292f;line-height:1.9}
+.e3m .code .p{color:#0f8a4d;font-weight:700}
+.e3m .toc{position:relative;top:6px}
+.e3m .toc .t{font-size:11px;font-weight:700;color:#1f2a37;margin-bottom:10px}
+.e3m .toc a{display:block;padding:4px 0 4px 14px;font-size:12.5px;color:#5b6b7c;border-left:1px solid #e5e9f0}
+.e3m .toc a.on{color:#0f8a4d;border-left:2px solid #0f8a4d;font-weight:600}
+.e3m .pager{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:34px}
+.e3m .pager div{border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;font-size:12.5px;color:#5b6b7c}
+.e3m .pager .n{text-align:right}
+.e3m .pager .n b{color:#0f8a4d}
+
+/* ============ E4 深空玻璃 ============ */
+.e4m{background:radial-gradient(70% 60% at 50% 0%,rgba(74,222,128,.09),transparent 70%),#0b0e15;color:rgba(236,240,246,.94)}
+.e4m .mnav{border-bottom:1px solid rgba(255,255,255,.08);color:var(--fg)}
+.e4m .mnav ul a{color:rgba(226,232,240,.68)}
+.e4m .mnav ul a.on{color:#4ade80;background:rgba(74,222,128,.1)}
+.e4m .mnav .gh{color:rgba(226,232,240,.68);border-color:rgba(255,255,255,.1)}
+.e4m .mnav .cta{color:#062512;background:linear-gradient(135deg,#22c55e,#0ea5e9);font-weight:700}
+.e4m .body{display:grid;grid-template-columns:240px 1fr;gap:40px;padding:30px 30px 40px;min-height:880px;align-items:start}
+.e4m .side{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px;position:sticky;top:20px}
+.e4m .side a{display:block;padding:9px 14px;border-radius:10px;font-size:13.5px;color:rgba(226,232,240,.68);margin-bottom:2px}
+.e4m .side a.on{color:#eaf6ff;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3);font-weight:600}
+.e4m .side a:hover{color:#eaf6ff}
+.e4m .main{min-width:0}
+.e4m .main>*{box-shadow:none}
+.e4m .glass{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:22px 26px;margin-bottom:18px}
+.e4m h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0 0 10px;color:#eaf6ff}
+.e4m .lead{color:rgba(226,232,240,.68);font-size:14.5px;margin:0 0 18px}
+.e4m h2{font-size:19px;font-weight:700;margin:6px 0 10px;color:#eaf6ff}
+.e4m p{color:rgba(226,232,240,.68);font-size:14px;margin:0 0 12px}
+.e4m .code{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px 18px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#d5e2ec;line-height:1.9}
+.e4m .code .p{color:#4ade80;font-weight:700}
+.e4m .cchip{display:inline-flex;gap:8px;margin-top:16px}
+.e4m .cchip span{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#c6d3de;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:7px;padding:5px 12px}
+</style>
+</head>
+<body>
+
+<div class="wrap hd">
+  <p class="k">DOCS PAGE DESIGN · 文档页设计方向 · 四选一</p>
+  <h1>文档页设计 E1–E4</h1>
+  <p>每方向=「文档中心」+「教程页」两张完整成稿（真实内容）。确认方向后我落码替换线上全部文档页。</p>
+</div>
+
+<div class="wrap">
+
+  <!-- ============ E1 蓝图图纸 ============ -->
+  <div class="dir-head"><span class="no">E1</span><span class="nm">蓝图图纸延伸</span><span class="rec">首推</span><span class="why">效率区已拍蓝图——文档=同一套图纸语言，全站一体</span></div>
+  <div class="pv-label">视图 1 · 文档中心（图纸索引）</div>
+  <div class="pv-outer" style="height:560px">
+    <div class="mock e1m" style="transform:scale(0.72);height:780px">
+      <div class="mnav uni">
+        <span class="brand"><img src="../website/assets/nanuk-logo.png" alt="">Nanuk</span>
+        <ul><li><a href="#">首页</a></li><li><a class="on" href="#">文档</a></li></ul>
+        <span class="right"><span class="gh">★ GitHub</span><span class="theme">🌙</span><span class="cta">获取安装包</span></span>
+      </div>
+      <div class="body">
+        <div class="idx">
+          <div class="t">DRAWING INDEX · 图纸目录</div>
+          <a class="on" href="#"><span class="sn">S-00</span>文档中心 INDEX</a>
+          <a href="#"><span class="sn">S-01</span>快速开始 QUICKSTART</a>
+          <a href="#"><span class="sn">S-02</span>四种形态 FORMS</a>
+          <a href="#"><span class="sn">S-03</span>模型接入 MODELS</a>
+          <a href="#"><span class="sn">S-04</span>MCP 与技能 SKILLS</a>
+          <a href="#"><span class="sn">S-05</span>记忆与定时 MEMORY</a>
+          <a href="#"><span class="sn">S-06</span>用量与安全 USAGE</a>
+        </div>
+        <div class="main">
+          <div class="sheet">
+            <div class="tt">SHEET S-00 · 文档中心 INDEX</div>
+            <h1>文档中心</h1>
+            <p>从安装到进阶——六张图纸覆盖 nanuk 的日常使用。所有尺寸均经实测标注。</p>
+            <table class="itable">
+              <tr><th>NO.</th><th>图纸名称</th><th>覆盖内容</th><th>SCALE</th></tr>
+              <tr><td><span class="sn">S-01</span></td><td>快速开始 QUICKSTART</td><td>安装 · init 三步 · 首个任务</td><td>1:1</td></tr>
+              <tr><td><span class="sn">S-02</span></td><td>四种形态 FORMS</td><td>Desktop / serve / TUI / CLI</td><td>1:1</td></tr>
+              <tr><td><span class="sn">S-03</span></td><td>模型接入 MODELS</td><td>11 家预设 · 兼容端点 · Key 加密</td><td>1:1</td></tr>
+              <tr><td><span class="sn">S-04</span></td><td>MCP 与技能 SKILLS</td><td>MCP 挂载 · 技能市场 · 工具边界</td><td>1:1</td></tr>
+              <tr><td><span class="sn">S-05</span></td><td>记忆与定时 MEMORY</td><td>长期记忆 · cron 任务 · 桌面通知</td><td>1:1</td></tr>
+              <tr><td><span class="sn">S-06</span></td><td>用量与安全 USAGE</td><td>token 账本 · 自动压缩 · DPAPI</td><td>1:1</td></tr>
+            </table>
+            <div class="tblock">
+              <div>项目<b>NANUK DOCS</b></div>
+              <div>图纸<b>6 SHEETS + INDEX</b></div>
+              <div>语言<b>ZH-CN</b></div>
+              <div>日期<b>2026-12-15</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pv-label">视图 2 · 教程页（图纸成稿）</div>
+  <div class="pv-outer" style="height:620px">
+    <div class="mock e1m" style="transform:scale(0.72);height:862px">
+      <div class="mnav uni">
+        <span class="brand"><img src="../website/assets/nanuk-logo.png" alt="">Nanuk</span>
+        <ul><li><a href="#">首页</a></li><li><a class="on" href="#">文档</a></li></ul>
+        <span class="right"><span class="gh">★ GitHub</span><span class="theme">🌙</span><span class="cta">获取安装包</span></span>
+      </div>
+      <div class="body">
+        <div class="idx">
+          <div class="t">DRAWING INDEX</div>
+          <a href="#"><span class="sn">S-00</span>文档中心</a>
+          <a class="on" href="#"><span class="sn">S-01</span>快速开始</a>
+          <a href="#"><span class="sn">S-02</span>四种形态</a>
+          <a href="#"><span class="sn">S-03</span>模型接入</a>
+          <a href="#"><span class="sn">S-04</span>MCP 与技能</a>
+          <a href="#"><span class="sn">S-05</span>记忆与定时</a>
+          <a href="#"><span class="sn">S-06</span>用量与安全</a>
+        </div>
+        <div class="main">
+          <div class="sheet">
+            <div class="tt">SHEET S-01 · 快速开始 QUICKSTART</div>
+            <h1>快速开始</h1>
+            <p>签名安装包双击即用，或源码构建单二进制。配好模型，一分钟开干。</p>
+            <p style="margin-bottom:6px">第一步 · 获取安装包（11.6MB · ed25519 签名 · 内置更新检查）：</p>
+            <div class="bar" style="height:24px;border:1px solid rgba(156,196,228,.4);border-radius:6px;background:rgba(10,38,70,.5);display:flex;align-items:center;padding:0 14px;color:#cfe4ff;font-size:12px">Nanuk_0.3.0_x64-setup.exe —— 双击安装，无需任何运行时</div>
+            <p style="margin:16px 0 6px">第二步 · 初始化（选厂商 → 填 Key → 定模型）：</p>
+            <div class="bar" style="height:24px;border:1px solid rgba(156,196,228,.4);border-radius:6px;background:rgba(10,38,70,.5);display:flex;align-items:center;padding:0 14px;color:#fff;font-size:12px">❯ nanuk init&nbsp;&nbsp;<span style="color:#8fb8dd">—— API Key 经 DPAPI 静态加密</span></div>
+            <p style="margin:16px 0 6px">第三步 · 启动并跑通第一个任务：</p>
+            <div class="bar" style="height:24px;border:1px solid rgba(156,196,228,.4);border-radius:6px;background:rgba(10,38,70,.5);display:flex;align-items:center;padding:0 14px;color:#fff;font-size:12px">❯ nanuk serve --port 9090&nbsp;&nbsp;<span style="color:#8fb8dd">—— 浏览器打开 localhost:9090</span></div>
+            <div class="tblock">
+              <div>数据目录<b>~/.nanuk</b></div>
+              <div>网络边界<b>127.0.0.1 · --lan 开放</b></div>
+              <div>更新<b>设置 → 关于 · 一键升级</b></div>
+              <div>下一张<b>S-02 四种形态 →</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="src">设计语言：文档=图纸。列表页=图纸索引表（SHEET 号 + 名称 + 内容），教程页=带图框的成图（每节一条「标注条」，页脚图框记录数据目录/网络边界/下一张）。与效率区蓝图完全同源——效率区是图纸，教程自然也是图纸。</p>
+
+  <!-- ============ E2 现版精修 ============ -->
+  <div class="dir-head"><span class="no">E2</span><span class="nm">现版精修 · 深度升级</span><span class="why">结构与现版一致，只把质感做足（v13 深度系统全量应用）</span></div>
+  <div class="pv-label">视图 1 · 教程页（快速开始 · 深色）</div>
+  <div class="pv-outer" style="height:620px">
+    <div class="mock e2m" style="transform:scale(0.72);height:862px">
+      <div class="mnav uni">
+        <span class="brand"><img src="../website/assets/nanuk-logo.png" alt="">Nanuk</span>
+        <ul><li><a href="#">首页</a></li><li><a class="on" href="#">文档</a></li></ul>
+        <span class="right"><span class="gh">★ GitHub</span><span class="theme">🌙</span><span class="cta">获取安装包</span></span>
+      </div>
+      <div class="body">
+        <div class="side">
+          <div class="grp">文档 · DOCS</div>
+          <a href="#">文档中心</a>
+          <a class="on" href="#">01 · 快速开始</a>
+          <a href="#">02 · 四种形态</a>
+          <a href="#">03 · 模型接入</a>
+          <a href="#">04 · MCP 与技能</a>
+          <a href="#">05 · 记忆与定时</a>
+          <a href="#">06 · 用量与安全</a>
+        </div>
+        <div class="main">
+          <span class="pill">01 · QUICKSTART</span>
+          <h1>快速开始</h1>
+          <p class="lead">两条路拿到 Nanuk：签名安装包双击即用，或源码构建单二进制。</p>
+          <div class="meta">约 3 分钟 · v0.3.0 · WINDOWS</div>
+          <h2>1 · 安装</h2>
+          <p>推荐安装包路线——无需任何运行时：<strong>11.6MB 签名安装包</strong>（ed25519 校验），双击安装，内置更新检查。</p>
+          <div class="code"><span class="p">$</span> git clone https://github.com/lunar-landing/nanuk.git
+<span class="p">$</span> cd nanuk && cargo build --release
+<span class="p">#</span> 产物 target/release/nanuk.exe · 12MB 单文件</div>
+          <h2>2 · 初始化</h2>
+          <p><strong>选厂商 → 填 Key → 定模型</strong>，三步完成。API Key 经 DPAPI 静态加密。</p>
+          <div class="tipb"><b>本地模型？</b>选 Ollama 预设即可对接本机模型——整条链路完全离线。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="src">语言：保持现版双栏骨架，全量套用 v13 深度系统——侧栏当前项渐变左线+描边浮起、标题渐变刻度线、代码块深嵌、提示条品牌左线。改动最小、风险最低。</p>
+
+  <!-- ============ E3 三栏门户 ============ -->
+  <div class="dir-head"><span class="no">E3</span><span class="nm">三栏文档门户</span><span class="why">VitePress/Docusaurus 式：左菜单 + 内容 + 右侧本页目录，文档站正统</span></div>
+  <div class="pv-label">视图 · 教程页（浅色 · 含右侧本页目录）</div>
+  <div class="pv-outer" style="height:620px">
+    <div class="mock e3m" style="transform:scale(0.72);height:862px">
+      <div class="mnav uni">
+        <span class="brand"><img src="../website/assets/nanuk-logo.png" alt="">Nanuk</span>
+        <ul><li><a href="#">首页</a></li><li><a class="on" href="#">文档</a></li></ul>
+        <span class="right"><span class="gh">★ GitHub</span><span class="theme">🌙</span><span class="cta">获取安装包</span></span>
+      </div>
+      <div class="body">
+        <div class="side">
+          <div class="grp">入门</div>
+          <a class="on" href="#">快速开始</a>
+          <a href="#">四种形态</a>
+          <div class="grp">配置</div>
+          <a href="#">模型接入</a>
+          <a href="#">MCP 与技能</a>
+          <div class="grp">进阶</div>
+          <a href="#">记忆与定时</a>
+          <a href="#">用量与安全</a>
+        </div>
+        <div class="main">
+          <h1>快速开始</h1>
+          <p class="lead">两条路拿到 Nanuk：签名安装包双击即用，或源码构建单二进制。配好模型，一分钟开干。</p>
+          <h2>安装</h2>
+          <p>推荐安装包路线——无需任何运行时：11.6MB 签名安装包（ed25519 校验），双击安装，内置更新检查。</p>
+          <div class="code"><span class="p">$</span> git clone https://github.com/lunar-landing/nanuk.git
+<span class="p">$</span> cd nanuk && cargo build --release</div>
+          <h2>初始化配置</h2>
+          <p>首次运行交互式向导，三步完成：<strong>选厂商 → 填 API Key → 定模型</strong>。</p>
+          <h2>启动并跑通第一个任务</h2>
+          <p>浏览器打开 localhost:9090，在输入台直接说任务。四种形态共用同一份会话。</p>
+          <div class="pager"><div>← 上一篇<br><b>四种形态</b></div><div class="n">下一篇 →<br><b>模型接入</b></div></div>
+        </div>
+        <div class="toc">
+          <div class="t">本页目录</div>
+          <a class="on" href="#">安装</a>
+          <a href="#">初始化配置</a>
+          <a href="#">启动并跑通第一个任务</a>
+          <a href="#">数据在哪</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="src">语言：浅色文档门户正统——左菜单带分组（入门/配置/进阶）、正文、右侧「本页目录」随滚动高亮；上下篇大卡收尾。文档站的行业标配形态。</p>
+
+  <!-- ============ E4 深空玻璃 ============ -->
+  <div class="dir-head"><span class="no">E4</span><span class="nm">深空玻璃 · 产品同源</span><span class="why">玻璃面板 + 品牌绿，与 Nanuk 应用同源</span></div>
+  <div class="pv-label">视图 · 教程页（快速开始 · 玻璃面板）</div>
+  <div class="pv-outer" style="height:620px">
+    <div class="mock e4m" style="transform:scale(0.72);height:862px">
+      <div class="mnav uni">
+        <span class="brand"><img src="../website/assets/nanuk-logo.png" alt="">Nanuk</span>
+        <ul><li><a href="#">首页</a></li><li><a class="on" href="#">文档</a></li></ul>
+        <span class="right"><span class="gh">★ GitHub</span><span class="theme">🌙</span><span class="cta">获取安装包</span></span>
+      </div>
+      <div class="body">
+        <div class="side">
+          <a href="#">文档中心</a>
+          <a class="on" href="#">01 · 快速开始</a>
+          <a href="#">02 · 四种形态</a>
+          <a href="#">03 · 模型接入</a>
+          <a href="#">04 · MCP 与技能</a>
+          <a href="#">05 · 记忆与定时</a>
+          <a href="#">06 · 用量与安全</a>
+        </div>
+        <div class="main">
+          <div class="glass">
+            <h1>快速开始</h1>
+            <p class="lead">两条路拿到 Nanuk：签名安装包双击即用，或源码构建单二进制。</p>
+          </div>
+          <div class="glass">
+            <h2>1 · 安装</h2>
+            <p>11.6MB 签名安装包（ed25519 校验），双击安装，内置更新检查。</p>
+            <div class="code"><span class="p">$</span> git clone https://github.com/lunar-landing/nanuk.git
+<span class="p">$</span> cd nanuk && cargo build --release</div>
+          </div>
+          <div class="glass">
+            <h2>2 · 初始化</h2>
+            <p>选厂商 → 填 Key → 定模型，API Key 经 DPAPI 静态加密。</p>
+            <div class="cchip"><span>11 家厂商预设</span><span>OpenAI 兼容</span><span>Ollama 离线</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="src">语言：深空底 + 极光 tint + 玻璃面板分段包内容——每节一块玻璃。与产品设置页的玻璃卡同源，氛围最「Nanuk」。</p>
+
+  <div class="pick">拍一个字母（E1–E4）→ 我按该方向把 website/docs/ 全部页面重做上线（列表页 + 六篇教程 + 首页导航联动）。</div>
+</div>
+
+</body>
+</html>

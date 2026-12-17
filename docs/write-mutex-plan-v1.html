@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>写互斥队列 + 截断入口对照方案 · Nanuk × pi</title>
+<style>
+  :root{
+    --bg:#080a10; --panel:#12151c; --panel2:#161a23; --line:#232a36;
+    --text:#e8eaf0; --muted:#8b93a1; --green:#4aad80; --green-bg:rgba(74,173,128,.12);
+    --red:#e5534b; --red-bg:rgba(229,83,75,.10); --orange:#d18616; --orange-bg:rgba(209,134,22,.10);
+    --blue:#5b9dd9; --blue-bg:rgba(91,157,217,.10); --mono:'Cascadia Code',Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Noto Sans SC','Microsoft YaHei',sans-serif;line-height:1.75;font-size:15px;padding-bottom:80px}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 28px}
+  header{padding:52px 0 22px;border-bottom:1px solid var(--line);background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(74,173,128,.08),transparent)}
+  h1{font-size:28px;font-weight:700}.h-brand{color:var(--green)}
+  .sub{color:var(--muted);margin-top:8px;font-size:14px}.sub b{color:var(--text)}
+  section{padding:34px 0 4px}
+  h2{font-size:19px;font-weight:700;display:flex;gap:12px;align-items:center;margin-bottom:6px}
+  h2 .no{font-size:12px;color:var(--bg);background:var(--green);border-radius:6px;padding:2px 9px;letter-spacing:1px;font-weight:700}
+  .hsub{color:var(--muted);font-size:13.5px;margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:14px;border-left:3px solid var(--line)}
+  .card.green{border-left-color:var(--green)} .card.red{border-left-color:var(--red)} .card.orange{border-left-color:var(--orange)} .card.blue{border-left-color:var(--blue)}
+  .card h3{font-size:15.5px;font-weight:700;margin-bottom:8px}
+  .card p{color:#c6cbd4;font-size:14px;margin-top:6px}
+  .card p b{color:var(--text)}
+  code{font-family:var(--mono);font-size:12.5px;color:#9fd4b7;background:rgba(74,173,128,.07);padding:1px 6px;border-radius:5px}
+  .loc{font-family:var(--mono);font-size:12px;color:var(--muted);background:var(--panel2);padding:1px 7px;border-radius:5px}
+  pre{margin-top:12px;background:#0b0e15;border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.66;color:#c6cbd4}
+  pre .cm{color:#5d6570} pre .kw{color:#c39cf0} pre .good{color:var(--green)} pre .bad{color:var(--red)} pre .fn{color:#7fb3e8}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 10px;border-radius:11px;margin-left:8px;vertical-align:2px}
+  .t-red{background:var(--red-bg);color:var(--red)} .t-green{background:var(--green-bg);color:var(--green)}
+  .t-orange{background:var(--orange-bg);color:var(--orange)} .t-blue{background:var(--blue-bg);color:var(--blue)}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;color:#c6cbd4}
+  th{background:var(--panel2);color:var(--muted);font-weight:600;font-size:12.5px}
+  td b{color:var(--text)}
+  .svgbox{background:#0b0e15;border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:14px}
+  .fix{margin-top:12px;background:var(--green-bg);border-radius:8px;padding:10px 14px;font-size:13.5px}
+  .fix b{color:var(--green)}
+  .warn{margin-top:12px;background:var(--orange-bg);border-radius:8px;padding:10px 14px;font-size:13.5px}
+  .warn b{color:var(--orange)}
+  footer{margin-top:44px;border-top:1px solid var(--line);padding-top:18px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1><span class="h-brand">写互斥队列 + 截断入口</span>对照方案</h1>
+    <div class="sub">pi（earendil-works）设计拆解 × Nanuk 现状实地复核 · 2026-12-15 · 结论先行：<b>截断入口 Nanuk 已达标，真正缺口是跨会话写互斥</b></div>
+  <div class="sub" style="color:var(--green)">★ <b>2026-12-15 进度批注：方案 A+B 已落地并随 v0.1.3 发布</b>（提交 af2fcb5）——file_mutation.rs 互斥队列 / write·edit 原子落盘 / grep 行级帽 / 7 个新单测（含 8 任务并发 edit 零丢失照妖镜）全过，全量 47 过 0 挂。<a href="https://github.com/lunar-landing/nanuk/releases/tag/v0.1.3" target="_blank" style="color:var(--green)">Release v0.1.3 →</a></div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<!-- ═══ 1 问题是什么 ═══ -->
+<section>
+  <h2><span class="no">01</span>这是什么问题</h2>
+  <div class="hsub">一句话：多个 agent 会话并行干活时，<b>两个会话同时改同一个文件会互相踩掉对方的修改</b>。</div>
+
+  <div class="card red">
+    <h3>踩踏现场：两个会话并发 edit 同一文件 <span class="tag t-red">竞态真实存在</span></h3>
+    <p>Nanuk 的会话粒度互斥只挡「同会话重复流」，<b>跨会话是明确支持并行的</b>（P0-2 设计）。会话 A 和会话 B 各自的 agent 同时对 <code>config.yaml</code> 执行 edit（读→改→写）时，会发生这样的交错：</p>
+    <div class="svgbox">
+    <svg viewBox="0 0 880 250" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Consolas,monospace" font-size="12">
+      <line x1="150" y1="30" x2="150" y2="230" stroke="#5b9dd9" stroke-width="2"/>
+      <line x1="450" y1="30" x2="450" y2="230" stroke="#d18616" stroke-width="2"/>
+      <line x1="720" y1="30" x2="720" y2="230" stroke="#e5534b" stroke-width="2"/>
+      <text x="150" y="22" fill="#5b9dd9" text-anchor="middle" font-weight="bold">会话 A 的 agent</text>
+      <text x="450" y="22" fill="#d18616" text-anchor="middle" font-weight="bold">会话 B 的 agent</text>
+      <text x="720" y="22" fill="#e5534b" text-anchor="middle" font-weight="bold">config.yaml</text>
+      <text x="160" y="55" fill="#c6cbd4">① read  → 拿到 100 行版本</text>
+      <text x="160" y="90" fill="#c6cbd4">② 内存里改（+第 101 行 A1）</text>
+      <text x="460" y="75" fill="#c6cbd4">③ read → 也拿到 100 行版本</text>
+      <text x="460" y="110" fill="#c6cbd4">④ 内存里改（+第 101 行 B1）</text>
+      <text x="160" y="130" fill="#4aad80">⑤ write → 落盘 101 行（含 A1）</text>
+      <text x="460" y="160" fill="#e5534b">⑥ write → 落盘 101 行（含 B1）</text>
+      <line x1="700" y1="125" x2="700" y2="165" stroke="#e5534b" stroke-width="6" stroke-linecap="round"/>
+      <text x="620" y="195" fill="#e5534b" font-weight="bold">✗ A1 被覆盖丢失</text>
+      <text x="60" y="222" fill="#8b93a1">⑤⑥ 都基于同一份旧底稿，后写的整文件覆盖先写的——A 的修改凭空消失，且双方 agent 都以为自己成功了</text>
+    </svg>
+    </div>
+    <p style="margin-top:10px">三个叠加因素让这个窗口在 Nanuk 里真实开着：① 跨会话并行是官方特性；② <code>edit</code> 的读与写隔着 <code>await</code>（tokio 调度随时切换）；③ <code>write</code> 用 <code>tokio::fs::write</code> 直接覆盖——<b>连进程崩溃时的半截文件保护都没有</b>（仓库里有 <code>util::atomic_write</code>，但写工具没用它）。</p>
+  </div>
+
+  <div class="card green">
+    <h3>pi 的解法：按文件路径分键的串行队列 <span class="tag t-green">file-mutation-queue.ts</span></h3>
+    <p>pi 把「改同一个文件」的操作强制排队，<b>不同文件仍然并行</b>。核心只有一个函数 <code>withFileMutationQueue(path, fn)</code>：同路径的操作链成promise 链依次执行，路径队列在无人排队时自动清理。三个工程细节值得注意：</p>
+    <p>① <b>键是 realpath</b>——符号链接、<code>./</code>、<code>../</code> 拼出来的不同写法指向同一文件时进同一队列；② <b>Windows 大小写归一</b>——新建文件还没法 realpath，<code>a.txt</code> 和 <code>A.txt</code> 必须被识别为同一个键；③ <b>注册本身也排队</b>（registrationQueue），防止两个并发调用同时初始化同一文件的队列。</p>
+<pre><span class="cm">// pi: packages/coding-agent/src/core/tools/file-mutation-queue.ts（节选语义）</span>
+<span class="kw">const</span> fileMutationQueues = <span class="kw">new</span> Map&lt;<span class="fn">realpathKey</span>, Promise&gt;();
+<span class="kw">export async function</span> <span class="fn">withFileMutationQueue</span>(path, fn) {
+  <span class="kw">const</span> key = <span class="kw">await</span> getMutationQueueKey(path);      <span class="cm">// realpath + Windows 大小写归一</span>
+  <span class="kw">await</span> fileMutationQueues.<span class="fn">get</span>(key);                <span class="cm">// 等前一个同文件操作完成</span>
+  <span class="kw">try</span> { <span class="kw">return await</span> <span class="fn">fn</span>(); }                       <span class="cm">// 临界区：读改写整体执行</span>
+  <span class="kw">finally</span> { <span class="fn">releaseNext</span>(); <span class="fn">cleanup</span>(key); }          <span class="cm">// 释放，队尾清理</span>
+}
+<span class="cm">// write.ts / edit.ts 的 execute 全体包进这个队列；read/grep/find 不包（读无害）</span></pre>
+  </div>
+</section>
+
+<!-- ═══ 2 Nanuk 现状 ═══ -->
+<section>
+  <h2><span class="no">02</span>Nanuk 现状实地复核</h2>
+  <div class="hsub">好消息比坏消息多：截断入口已经达标，写串行做了一半。</div>
+
+  <div class="card green">
+    <h3>截断统一入口：已经有了，而且局部比 pi 更讲究 <span class="tag t-green">领先项</span></h3>
+    <div class="sub" style="margin-bottom:8px">证据：<span class="loc">src/agent.rs:1001</span> <span class="loc">src/truncate.rs:189 apply_gate</span> <span class="loc">src/agent.rs:950</span></div>
+    <table>
+      <tr><th>能力</th><th>pi</th><th>Nanuk 现状</th></tr>
+      <tr><td>截断挂载点</td><td>分散在各工具内部（read/bash/grep 各自调 truncate.ts）</td><td><b>agent 循环单点闸门 apply_gate</b>：所有工具结果回注模型前统一过闸，按工具名分流（read→头、bash→尾、其余→头）</td></tr>
+      <tr><td>截谁</td><td>工具内部截完，观察记录即截后文本</td><td><b>只截「给模型的副本」</b>，OBSERVATION 步骤与会话存档保留全量真值——审计与 UI 永远看得到原文</td></tr>
+      <tr><td>read 分页</td><td>工具内 chunk 存储 + 续读</td><td>已有：截断附「用 begin=N 继续读取」指令（模型可直接执行），begin/end 行范围参数在 read 工具上</td></tr>
+      <tr><td>双帽可调</td><td>常量 2000 行 / 50KB</td><td>toolResultMaxLines / toolResultMaxBytes 配置键 + AB 开关 + n_trunc 命中计数</td></tr>
+      <tr><td>UTF-8 边界</td><td>字节级安全（不劈中文）</td><td>同实现（truncate.rs 从 pi 翻译而来）</td></tr>
+      <tr><td>grep 行级帽</td><td>单行 500 字符截断（truncateLine）</td><td><b>缺</b>——grep 超长匹配行走通用 head 闸</td></tr>
+      <tr><td>结构化元数据</td><td>TruncationResult 全量字段给 UI 渲染「已截断」徽章</td><td>文本提示代替（对模型更直接）；UI 结构化徽章可选增强</td></tr>
+    </table>
+  </div>
+
+  <div class="card orange">
+    <h3>写互斥：同会话已串行，跨会话是敞开的窗口 <span class="tag t-orange">真缺口</span></h3>
+    <div class="sub" style="margin-bottom:8px">证据：<span class="loc">src/agent.rs:950 「含写类或单条 → 串行保语义」</span> <span class="loc">src/tools/file.rs:172 write 直写</span> <span class="loc">file.rs edit 读改写跨 await</span></div>
+    <p>① <b>同会话安全</b>：一轮多个工具调用里只要含写类，整个批次退化为串行执行——单会话内不会自我踩踏；② <b>跨会话无任何防护</b>：两个会话的 agent 各自独立执行，写同一文件就是 01 节那张时序图；③ <b>写非原子</b>：<code>tokio::fs::write</code> 直接截断覆盖，中途崩溃留半截文件；④ <b>edit 最脆弱</b>：读→改→写隔着 await 点，窗口最大；⑤ bash 工具的写天然绕过一切工具层防护——pi 也一样，靠 fsdiff 快照差集兜底发现变更。</p>
+  </div>
+</section>
+
+<!-- ═══ 3 方案 ═══ -->
+<section>
+  <h2><span class="no">03</span>改进方案</h2>
+  <div class="hsub">两件事：A. 落 Rust 版文件互斥队列（核心）；B. 截断入口补两个 pi 细节（顺手）。</div>
+
+  <div class="card blue">
+    <h3>A. 新增 <code>src/file_mutation.rs</code>：per-path 异步互斥队列 <span class="tag t-blue">核心件 · 约 60 行</span></h3>
+<pre><span class="cm">// 设计草图（对齐 pi 语义的 Rust 版）</span>
+<span class="kw">static</span> <span class="fn">LOCKS</span>: Lazy&lt;DashMap&lt;String, Arc&lt;tokio::sync::Mutex&lt;()&gt;&gt;&gt;&gt; = ...;
+
+<span class="kw">pub async fn</span> <span class="fn">with_file_mutation</span>&lt;T&gt;(path: &Path, f: <span class="kw">impl</span> FnOnce() -&gt; T) -&gt; T {
+    <span class="kw">let</span> key = <span class="fn">mutation_key</span>(path);          <span class="cm">// 绝对路径 + Windows 下 ascii 小写归一（等价 pi 的 realpath 键）</span>
+    <span class="kw">let</span> lock = LOCKS.entry(key).or_default().clone();
+    <span class="kw">let</span> _g = lock.lock().await;             <span class="cm">// 同文件串行；不同文件各锁各的，天然并行</span>
+    <span class="fn">f</span>().await                               <span class="cm">// 临界区：edit 的读改写整体在锁内</span>
+}                                          <span class="cm">// Drop 时若无人再排队 → remove 键（防 Map 无界增长）</span></pre>
+    <table>
+      <tr><th>接线点</th><th>改法</th><th>为什么</th></tr>
+      <tr><td><b>write</b>（overwrite / insert）</td><td>整个执行体包队列 + 落盘改<b>原子写</b>（同目录 .tmp → rename，复用 util::atomic_write 思路）</td><td>覆盖写是全量替换，最怕交错与半截</td></tr>
+      <tr><td><b>edit</b></td><td>读→替换→写<b>全部挪进临界区</b>，中间不留 await 缝隙</td><td>读改写是原子的语义单元，01 节竞态的主犯</td></tr>
+      <tr><td><b>write append</b></td><td>同样进队列（单 OS append 原子性够，但与 edit/write 互斥才能防「边追加边重排」）</td><td>统一心智：改文件 = 过队列</td></tr>
+      <tr><td><b>delete</b></td><td>进队列</td><td>防「A 正 edit、B 删了文件」的幽灵写</td></tr>
+      <tr><td><b>read / grep / glob</b></td><td><b>不进队列</b></td><td>读无害；加锁反而伤并行度（pi 同口径）</td></tr>
+      <tr><td><b>bash / material_write</b></td><td>bash 豁免（无法拦截 shell 内部写，<b>fsdiff 差集兜底</b>不变）；材料库文件可选纳管</td><td>与 pi 边界一致，诚实标注防护边界</td></tr>
+    </table>
+    <div class="fix"><b>与 pi 的实现差异说明：</b>pi 用 Promise 链是因为 JS 没有 per-key 锁原语；Rust 直接 <code>DashMap&lt;key, Arc&lt;Mutex&gt;&gt;</code> 更简单——entry().or_default() 天然处理「同时初始化」，Drop 清理等价 pi 的队尾 delete。pi 的 realpath 细节我们用「绝对化 + 大小写归一」达到同等效果（Nanuk 工具路径都过 resolve_tool_path，无符号链接穿透场景）。</div>
+  </div>
+
+  <div class="card blue">
+    <h3>B. 截断入口补两个 pi 细节 <span class="tag t-blue">顺手件 · 约 30 行</span></h3>
+    <p>① <b>grep 行级帽</b>：apply_gate 增加 <code>"grep"</code> 分支——超长匹配行截到 500 字符加 <code>... [truncated]</code> 后缀（对齐 pi truncateLine），再走通用 head 闸；② <b>（可选）截断元数据透出</b>：apply_gate 返回结构附带 truncatedBy/totalLines，前端工具步骤可渲染「已截断」徽章。现有「文本内嵌续读指令」保留不动——对模型更直接。</p>
+  </div>
+
+  <div class="card">
+    <h3>测试计划（发布门槛）</h3>
+    <table>
+      <tr><th>#</th><th>用例</th><th>断言</th></tr>
+      <tr><td>1</td><td><b>竞态回归</b>：8 个 tokio 任务并发对同一文件 edit 追加各自标记行</td><td>最终文件恰含 8 行标记——修复前必挂，修复后必过（竞态的照妖镜）</td></tr>
+      <tr><td>2</td><td>edit 与 write 交错（A edit / B overwrite 同文件 ×50 轮）</td><td>文件任一时刻都是合法完整版本，无半截内容</td></tr>
+      <tr><td>3</td><td>Windows 大小写：<code>a.txt</code> 与 <code>A.txt</code> 双键并发</td><td>串行进同一队列（键归一生效）</td></tr>
+      <tr><td>4</td><td>不同文件并发写 ×100</td><td>总耗时≈并行（证明锁是 per-file 粒度，没退化成全局大锁）</td></tr>
+      <tr><td>5</td><td>现有工具行为回归</td><td>write/edit/delete 输出文案与语义零变化；cargo test 全量绿</td></tr>
+    </table>
+    <div class="warn"><b>诚实边界：</b>本方案不防 bash（shell 内部写无法拦截，靠 fsdiff 快照差集兜底——与 pi 完全同口径），不解决「用户手动改文件与 agent 并发」（编辑器场景属人机协调，超出 agent 间互斥范畴）。</div>
+  </div>
+
+  <div class="card green">
+    <h3>工作量与批次建议</h3>
+    <p><b>A 写互斥队列</b>：file_mutation.rs 新模块 ~60 行 + 三工具接线 + 5 组单测 ≈ <b>0.5～1 天</b>，建议进下一补丁包（v0.1.3）。<b>B 截断细节</b>：≈ <b>0.5 天</b>，grep 行级帽低风险可同批；UI 结构化徽章依赖前端，可拆到独立批次。两者都不阻塞当前发版节奏。</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">事实来源：pi <span style="font-family:var(--mono)">packages/coding-agent/src/core/tools/{file-mutation-queue,truncate,write,edit}.ts</span> · Nanuk <span style="font-family:var(--mono)">src/{agent.rs:950,1001, truncate.rs, tools/file.rs:130-290}</span> 全部实地读取 · 2026-12-15 · Qoder 生成</div>
+</footer>
+
+</div>
+</body>
+</html>

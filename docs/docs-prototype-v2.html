@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文档区重设计原型 v2 · Nanuk</title>
+<style>
+:root{
+  --bg:#0b0d12; --bg-soft:#161a21; --fg:rgba(236,240,246,.94); --t2:rgba(226,232,240,.68); --t3:rgba(226,232,240,.42);
+  --divider:rgba(255,255,255,.09); --border:rgba(255,255,255,.18);
+  --brand:#4ade80; --brand-soft:rgba(74,222,128,.16); --sky:#38bdf8;
+  --code-bg:#12151c;
+  --grad:linear-gradient(90deg,#4ade80,#38bdf8);
+  --sans:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#050608;color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.85;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1060px;margin:0 auto;padding-inline:24px}
+.k{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--brand);margin:0 0 10px}
+.k::before{content:"";display:inline-block;width:22px;height:2px;border-radius:2px;background:var(--grad);vertical-align:middle;margin-right:12px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.note{border:1px solid var(--divider);border-radius:12px;background:#11141a;padding:13px 18px;color:var(--t2);font-size:13px;margin-top:14px}
+.note b{color:var(--fg)}
+.req{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+.req div{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:11px 14px;font-size:12.5px;color:var(--t2)}
+.req b{display:block;color:var(--fg);font-size:13px;margin-bottom:3px}
+.req .ok{color:var(--lime,#4ade80)}
+
+.dir-head{display:flex;align-items:baseline;gap:10px;margin:42px 0 12px}
+.dir-head .no{font-family:var(--mono);font-size:12px;color:#4ade80}
+.dir-head .nm{font-weight:700;font-size:16px}
+.dir-head .why{margin-left:auto;font-size:12px;color:var(--t3)}
+.pv{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--bg)}
+
+/* ===== 统一导航（全站一致） ===== */
+.mnav{display:flex;align-items:center;gap:18px;height:60px;padding:0 30px;background:rgba(11,13,18,.92);border-bottom:1px solid var(--divider)}
+.mnav .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;color:#eaf6ff}
+.mnav .brand img{width:24px;height:24px;border-radius:6px}
+.mnav ul{display:flex;gap:4px;list-style:none;padding:0;margin:0}
+.mnav ul a{display:block;padding:6px 12px;border-radius:8px;font-size:13.5px;color:var(--t2)}
+.mnav ul a.on{color:#eaf6ff;background:#161a21}
+.mnav .right{display:flex;align-items:center;gap:8px;margin-left:auto}
+.mnav .gh{font-size:12px;color:var(--t2);border:1px solid var(--divider);border-radius:8px;padding:6px 12px}
+.mnav .theme{font-size:13px}
+.mnav .cta{font-size:12px;padding:7px 13px;border-radius:8px;font-weight:700;color:#052b17;background:#4ade80}
+
+/* ===== 文档布局（侧栏 + 内容） ===== */
+.dlayout{display:grid;grid-template-columns:216px minmax(0,1fr);gap:0;align-items:start;min-height:900px}
+.dside{position:sticky;top:0;padding:24px 16px 30px;border-right:1px solid var(--divider);min-height:900px}
+.dside .grp{font-family:var(--mono);font-size:10px;color:var(--t3);letter-spacing:.18em;margin:16px 0 8px;text-transform:uppercase}
+.dside .grp:first-child{margin-top:0}
+.dside a{display:block;padding:8px 14px;border-radius:9px;font-size:13.5px;color:var(--t2);margin-bottom:2px}
+.dside a:hover{color:var(--fg);background:var(--bg-soft)}
+.dside a.on{color:#eaf6ff;background:linear-gradient(180deg,#141821,#101419);border:1px solid var(--border);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);font-weight:600;position:relative}
+.dside a.on::before{content:"";position:absolute;left:-1px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--grad)}
+.dmain{padding:30px 34px 46px;min-width:0}
+.dmain .pill{display:inline-block;font-family:var(--mono);font-size:11px;color:var(--brand);border:1px solid var(--divider);border-radius:999px;padding:4px 14px;letter-spacing:.14em;margin-bottom:16px;text-transform:uppercase}
+.dmain h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin:0 0 10px;color:#eaf6ff}
+.dmain .lead{color:var(--t2);font-size:14.5px;margin:0 0 24px}
+.dmain h2{font-size:17px;font-weight:700;margin:0 0 14px;color:#eaf6ff}
+.dmain h2::before{content:"";display:inline-block;width:18px;height:2px;border-radius:2px;background:var(--grad);vertical-align:middle;margin-right:10px}
+
+/* 分组文档卡 */
+.grp-block{margin-bottom:34px}
+.grp-block .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dcard{border:1px solid var(--divider);border-radius:12px;background:linear-gradient(180deg,#141821,#101419);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);padding:18px 20px;transition:border-color .16s ease}
+.dcard:hover{border-color:var(--brand)}
+.dcard b{display:block;font-size:14.5px;color:#eaf6ff;margin-bottom:5px}
+.dcard p{margin:0;font-size:12.5px;color:var(--t2);line-height:1.75}
+.dcard .no{font-family:var(--mono);font-size:10.5px;color:var(--t3);letter-spacing:.14em;display:block;margin-bottom:8px}
+
+/* 时间线 */
+.tl-wrap{margin-top:10px;border:1px solid var(--divider);border-radius:12px;background:#101419;padding:22px 24px}
+.tl{position:relative;padding-left:26px}
+.tl::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:linear-gradient(180deg,#4ade80,rgba(74,222,128,.15))}
+.tl-node{position:relative;padding-bottom:22px}
+.tl-node:last-child{padding-bottom:4px}
+.tl-node::before{content:"";position:absolute;left:-26px;top:6px;width:11px;height:11px;border-radius:50%;background:#4ade80;box-shadow:0 0 12px rgba(74,222,128,.6)}
+.tl-node.minor::before{background:#161a21;border:2px solid #4ade80;box-shadow:none;width:9px;height:9px}
+.tl-node .dt{font-family:var(--mono);font-size:11px;color:var(--brand);letter-spacing:.1em}
+.tl-node .vt{display:inline-block;font-family:var(--mono);font-size:10px;color:#0b0d12;background:#4ade80;border-radius:5px;padding:1px 8px;font-weight:700;margin-left:8px}
+.tl-node .tt{font-size:14.5px;font-weight:700;color:#eaf6ff;margin:4px 0 6px}
+.tl-node ul{list-style:none;margin:0;padding:0}
+.tl-node li{font-size:12.5px;color:var(--t2);padding:2px 0}
+.tl-node li::before{content:"·";color:var(--brand);margin-right:8px;font-weight:700}
+
+/* 教程页内容 */
+.tut h2{font-size:19px;font-weight:800;margin:32px 0 12px;color:#eaf6ff}
+.tut h2::before{content:"";display:block;width:26px;height:3px;border-radius:2px;background:var(--grad);margin-bottom:12px}
+.tut p{color:var(--t2);font-size:14px;margin:0 0 14px}
+.tut .code{background:#12151c;border:1px solid var(--divider);border-radius:10px;padding:14px 18px;font-family:var(--mono);font-size:12.5px;color:#c9d6e4;line-height:1.9}
+.tut .code .p{color:#4ade80;font-weight:700}
+.tut .tipb{border:1px solid rgba(74,222,128,.3);border-left:3px solid #4ade80;border-radius:10px;background:rgba(74,222,128,.06);padding:12px 16px;font-size:13px;color:var(--t2);margin:16px 0}
+.tut .tipb b{color:#eaf6ff}
+.foot{border-top:1px solid var(--divider);padding:18px 30px;font-size:12px;color:var(--t3);display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+
+<div class="wrap" style="padding-top:40px">
+  <p class="k">DOCS REDESIGN · 原型 v2 · 确认后落码</p>
+  <h1>文档区重设计 · 分组菜单 + 时间线</h1>
+  <div class="req">
+    <div><b>① 菜单项统一四字</b><span class="ok">✔ 快速开始 / 四种形态 / 模型接入 / 扩展能力 / 记忆定时 / 用量安全 / 文档中心</span></div>
+    <div><b>② 按文档内容分组</b><span class="ok">✔ 侧栏三组：入门 / 接入 / 进阶，卡片同组排布</span></div>
+    <div><b>③ 更新日志撤独立页</b><span class="ok">✔ 改为文档中心页内「更新时间线」模块</span></div>
+    <div><b>④ 设计感</b><span class="ok">✔ E2 精修语言 + v13 深度系统延续</span></div>
+  </div>
+  <div class="note">原型为真实尺寸可滚动稿（非缩略）。确认后：①②③ 一次落进 website/docs/ 全部页面并推送上线；changelog.html 撤下，内容并入时间线。</div>
+</div>
+
+<!-- ============ 视图 1 · 文档中心（Hub） ============ -->
+<div class="wrap">
+  <div class="dir-head"><span class="no">视图 1</span><span class="nm">文档中心 · 分组导航 + 更新时间线</span><span class="why">侧栏=纯四字菜单分组；内容=分组文档卡 + 更新时间线（更新日志并入）</span></div>
+  <div class="pv">
+    <div class="mnav">
+      <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk</span>
+      <ul><li><a href="#">首页</a></li><li><a class="on" href="#">文档</a></li></ul>
+      <span class="right"><span class="gh">★ GitHub</span><span class="theme">🌙</span><span class="cta">获取安装包</span></span>
+    </div>
+    <div class="dlayout">
+      <div class="dside">
+        <div class="grp">文档 · DOCS</div>
+        <a class="on" href="#">文档中心</a>
+        <div class="grp">入门 · START</div>
+        <a href="#">快速开始</a>
+        <a href="#">四种形态</a>
+        <div class="grp">接入 · CONNECT</div>
+        <a href="#">模型接入</a>
+        <a href="#">扩展能力</a>
+        <div class="grp">进阶 · ADVANCED</div>
+        <a href="#">记忆定时</a>
+        <a href="#">用量安全</a>
+        <div class="grp">更新 · CHANGELOG</div>
+        <a href="#">更新日志</a>
+      </div>
+      <div class="dmain">
+        <span class="pill">DOCS · 文档中心</span>
+        <h1>文档中心</h1>
+        <p class="lead">从安装到进阶——六篇教程 + 一条更新时间线，覆盖 nanuk 的日常使用与版本演进。</p>
+
+        <div class="grp-block">
+          <h2>入门 · START</h2>
+          <div class="cards">
+            <div class="dcard"><span class="no">01</span><b>快速开始</b><p>下载安装包或源码构建，nanuk init 三步完成配置，跑通第一个任务。</p></div>
+            <div class="dcard"><span class="no">02</span><b>四种形态</b><p>桌面壳 / serve 常驻 / TUI 终端 / CLI 管道——同一内核随场景切换。</p></div>
+          </div>
+        </div>
+        <div class="grp-block">
+          <h2>接入 · CONNECT</h2>
+          <div class="cards">
+            <div class="dcard"><span class="no">03</span><b>模型接入</b><p>11 家厂商预设 + 任意 OpenAI 兼容端点，向导三步：选厂商、填 Key、定模型。</p></div>
+            <div class="dcard"><span class="no">04</span><b>扩展能力</b><p>MCP 标准协议挂载外部服务，技能市场一键安装社区能力。</p></div>
+          </div>
+        </div>
+        <div class="grp-block">
+          <h2>进阶 · ADVANCED</h2>
+          <div class="cards">
+            <div class="dcard"><span class="no">05</span><b>记忆定时</b><p>长期记忆随项目沉淀，cron 定时任务常驻执行并桌面通知回执。</p></div>
+            <div class="dcard"><span class="no">06</span><b>用量安全</b><p>token 按月归档可回溯；数据不出 ~/.nanuk，Key 加密不落盘。</p></div>
+          </div>
+        </div>
+
+        <p class="lead" style="margin-bottom:0">版本演进请见侧栏「更新日志」——时间线完整记录每一次发布与能力批次。</p>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>首页 · GitHub · Gitee</span></div>
+  </div>
+</div>
+
+<!-- ============ 视图 2 · 教程页 ============ -->
+<div class="wrap">
+  <div class="dir-head"><span class="no">视图 2</span><span class="nm">教程页 · 快速开始</span><span class="why">侧栏同款分组（当前项高亮），内容不变</span></div>
+  <div class="pv">
+    <div class="mnav">
+      <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk</span>
+      <ul><li><a href="#">首页</a></li><li><a class="on" href="#">文档</a></li></ul>
+      <span class="right"><span class="gh">★ GitHub</span><span class="theme">🌙</span><span class="cta">获取安装包</span></span>
+    </div>
+    <div class="dlayout">
+      <div class="dside">
+        <div class="grp">文档 · DOCS</div>
+        <a href="#">文档中心</a>
+        <div class="grp">入门 · START</div>
+        <a class="on" href="#">快速开始</a>
+        <a href="#">四种形态</a>
+        <div class="grp">接入 · CONNECT</div>
+        <a href="#">模型接入</a>
+        <a href="#">扩展能力</a>
+        <div class="grp">进阶 · ADVANCED</div>
+        <a href="#">记忆定时</a>
+        <a href="#">用量安全</a>
+        <div class="grp">更新 · CHANGELOG</div>
+        <a href="#">更新日志</a>
+      </div>
+      <div class="dmain tut">
+        <span class="pill">01 · QUICKSTART</span>
+        <h1>快速开始</h1>
+        <p class="lead">两条路拿到 Nanuk：签名安装包双击即用，或源码构建单二进制。配好模型，一分钟开干。</p>
+        <h2>1 · 安装</h2>
+        <p>推荐大多数用户走<strong style="color:#eaf6ff">安装包</strong>路线——无需任何运行时：12.1MB 签名安装包（ed25519 校验），双击安装，内置更新检查。</p>
+        <div class="code"><span class="p">$</span> git clone https://github.com/lunar-landing/nanuk.git
+<span class="p">$</span> cd nanuk && cargo build --release</div>
+        <h2>2 · 初始化</h2>
+        <p><strong>选厂商 → 填 Key → 定模型</strong>，三步完成。API Key 经 DPAPI 静态加密，密钥不落盘。</p>
+        <div class="code"><span class="p">$</span> nanuk init</div>
+        <h2>3 · 启动</h2>
+        <div class="code"><span class="p">$</span> nanuk serve --port 9090</div>
+        <div class="tipb"><b>本地模型？</b>选 Ollama 预设即可对接本机模型——整条链路完全离线。</div>
+      </div>
+    </div>
+    <div class="foot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>← 上一页：文档中心 · 下一页：四种形态 →</span></div>
+  </div>
+</div>
+
+<!-- ============ 视图 3 · 更新日志（独立菜单 · 时间线展示） ============ -->
+<div class="wrap">
+  <div class="dir-head"><span class="no">视图 3</span><span class="nm">更新日志 · 时间线展示</span><span class="why">独立菜单项「更新日志」→ 整页时间线，随每次发布追加节点</span></div>
+  <div class="pv">
+    <div class="mnav">
+      <span class="brand"><img src="../website/assets/nanuk-logo.png">Nanuk</span>
+      <ul><li><a href="#">首页</a></li><li><a class="on" href="#">文档</a></li></ul>
+      <span class="right"><span class="gh">★ GitHub</span><span class="theme">🌙</span><span class="cta">获取安装包</span></span>
+    </div>
+    <div class="dlayout">
+      <div class="dside">
+        <div class="grp">文档 · DOCS</div>
+        <a href="#">文档中心</a>
+        <div class="grp">入门 · START</div>
+        <a href="#">快速开始</a>
+        <a href="#">四种形态</a>
+        <div class="grp">接入 · CONNECT</div>
+        <a href="#">模型接入</a>
+        <a href="#">扩展能力</a>
+        <div class="grp">进阶 · ADVANCED</div>
+        <a href="#">记忆定时</a>
+        <a href="#">用量安全</a>
+        <div class="grp">更新 · CHANGELOG</div>
+        <a class="on" href="#">更新日志</a>
+      </div>
+      <div class="dmain">
+        <span class="pill">CHANGELOG · 更新日志</span>
+        <h1>更新日志</h1>
+        <p class="lead">每一次发布、每一批能力，都在这条时间线上——全部实测，无一编造。</p>
+        <div class="tl-wrap">
+          <div class="tl">
+            <div class="tl-node">
+              <div><span class="dt">2026-12-15</span><span class="vt">v0.1.0</span></div>
+              <div class="tt">GitHub 首个公开发布 · 全线版本 0.1.0</div>
+              <ul>
+                <li>三平台核心二进制（Windows zip · macOS arm64 · Linux musl 静态）+ Windows 签名安装包 12.1MB</li>
+                <li>官网 + 文档中心上线，GitHub Pages push 自动部署</li>
+                <li>更新价签首次入库：minisign 签名 + GitHub 资产源</li>
+                <li>顺修：全局基准提示词旧名漏改（模型自报旧名的根因）</li>
+              </ul>
+            </div>
+            <div class="tl-node minor">
+              <div><span class="dt">2026-12-15</span><span class="vt">能力</span></div>
+              <div class="tt">安全与数据批次</div>
+              <ul>
+                <li>API Key 与 MCP headers 经 DPAPI 静态加密，serve 默认仅绑本机回环</li>
+                <li>用量账本历史回补 171 条 · 15 天，页面点亮 831.8 万 tokens</li>
+                <li>WAL 原生存史 · 会话与项目归档 · web_search 四引擎链式回退</li>
+              </ul>
+            </div>
+            <div class="tl-node minor">
+              <div><span class="dt">2026-12-14</span><span class="vt">质量</span></div>
+              <div class="tt">测试资产扩容</div>
+              <ul>
+                <li>cargo 测试套件 47 → 67 用例，全部修复项带回归测试</li>
+                <li>基准：真 LLM 会话压缩实测 -98.9%（47,826 → 516 tok）</li>
+              </ul>
+            </div>
+            <div class="tl-node minor">
+              <div><span class="dt">2026-12-14</span><span class="vt">品牌</span></div>
+              <div class="tt">Pharos → Nanook → Nanuk 全链改名</div>
+              <ul>
+                <li>130 个会话跨两轮迁移零损失，配置与记忆逐项可续跑</li>
+                <li>GitHub 直连发布：release 资产 5 件全部 uploaded</li>
+              </ul>
+            </div>
+            <div class="tl-node minor">
+              <div><span class="dt">持续</span><span class="vt">NEXT</span></div>
+              <div class="tt">下一站</div>
+              <ul>
+                <li>macOS / Linux 桌面壳（CI 扩展）· 花费统计 · 更多社区技能</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>© 2026 Nanuk Authors · Apache-2.0</span><span>订阅更新：Watch GitHub 仓库 → 启动时自动收到更新提示</span></div>
+  </div>
+</div>
+
+<div class="wrap" style="margin-bottom:60px">
+  <div class="note">确认后落码清单：①侧栏三组重排 + 菜单项全部四字（扩展能力=原 MCP 页 / 记忆定时=原记忆与定时页 / 用量安全=原用量与安全页）②文档中心页新增「更新时间线」模块（changelog.html 撤下，内容并入）③侧栏入口全页同步。有要调的直接说。</div>
+</div>
+
+</body>
+</html>

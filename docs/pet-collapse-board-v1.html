@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宠物悬浮窗 · 多消息折叠设计板 v1</title>
+<style>
+  :root {
+    --bg-app: #0d1018;
+    --panel: #12151c;
+    --glass: rgba(18, 21, 28, 0.92);
+    --border: rgba(255, 255, 255, 0.10);
+    --text: #e6edf3;
+    --muted: #9aa4b2;
+    --faint: #6b7686;
+    --green: #7ee787;
+    --red: #f87171;
+    --amber: #ffd76a;
+    --accent: #4AAD80;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg-app);
+    color: var(--text);
+    font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.65;
+    padding: 44px 32px 80px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .chip { font-size: 11.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 12px; background: var(--panel); }
+  .chip b { color: var(--text); font-weight: 500; }
+  section { margin-top: 46px; }
+  h2 { font-size: 16px; font-weight: 650; }
+  h2 .no { color: var(--faint); font-weight: 400; margin-right: 8px; font-family: "JetBrains Mono", monospace; }
+  .sec-sub { color: var(--muted); font-size: 12.5px; margin: 4px 0 18px; }
+
+  /* ===== 现状区 ===== */
+  .现状 { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .现状 .note { flex: 1; min-width: 320px; font-size: 13px; color: var(--muted); }
+  .现状 .note b { color: var(--text); font-weight: 500; }
+
+  /* ===== 桌面底板（模拟宠物窗悬浮在桌面上） ===== */
+  .desk {
+    position: relative;
+    border-radius: 14px;
+    background:
+      radial-gradient(600px 240px at 70% 20%, rgba(74, 173, 128, 0.10), transparent 60%),
+      linear-gradient(160deg, #1a2030 0%, #141824 55%, #0f121a 100%);
+    border: 1px solid var(--border);
+    padding: 26px 24px 18px;
+    min-height: 620px;
+    display: flex; align-items: flex-end; justify-content: center;
+    overflow: hidden;
+  }
+  .desk::before {
+    content: "桌面（示意底板）";
+    position: absolute; top: 10px; right: 14px;
+    font-size: 10px; color: rgba(255,255,255,0.18); letter-spacing: 2px;
+  }
+
+  /* ===== 宠物窗本体（真尺寸：宽 340）===== */
+  .petwin {
+    width: 340px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding-bottom: 6px;
+  }
+  #bubbles, .bubbles {
+    width: 340px; margin-bottom: 8px;
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  }
+  .bubble {
+    display: flex; align-items: stretch;
+    background: var(--glass);
+    backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    position: relative; overflow: hidden;
+  }
+  .bubble.done { border-color: rgba(126, 231, 135, 0.35); }
+  .b-msg { flex: 1; min-width: 0; min-height: 96px; padding: 8px 8px 9px 13px; font-size: 12px; line-height: 1.5; color: var(--text); display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .bubble.done .b-msg { min-height: 40px; }
+  .b-msg .t-tag { display: block; font-size: 9.5px; color: var(--faint); margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .l { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .l .lv { flex: 1; min-width: 0; overflow: hidden; }
+  .l-in .lv, .l-think .lv { white-space: nowrap; text-overflow: ellipsis; }
+  .l-ans .lv { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.55; }
+  .l-in .lv, .l-think .lv { color: var(--muted); }
+  .l-ans .lv { color: var(--text); }
+  .caret { display: inline-block; width: 5px; height: 11px; background: var(--green); vertical-align: -1px; animation: blink 0.9s steps(2) infinite; flex-shrink: 0; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .done-line { color: var(--green); font-weight: 600; }
+  .b-side { width: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .b-stop { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--red); border: none; cursor: pointer; border-radius: 8px; color: #fff; padding: 0; box-shadow: 0 3px 10px rgba(248,113,113,.35); }
+  .b-stop svg { width: 16px; height: 16px; }
+  .b-check { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--green); background: rgba(126,231,135,.12); border-radius: 8px; }
+  .b-check svg { width: 14px; height: 14px; }
+  .bubble.has-tail .b-tail { display: block; }
+  .b-tail { display: none; position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 9px; height: 9px; background: var(--glass); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .pet {
+    height: 92px; width: 92px; border-radius: 24px;
+    background: linear-gradient(160deg, #1c2231, #141926);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 46px;
+    filter: drop-shadow(0 10px 20px rgba(0,0,0,.45));
+    user-select: none;
+  }
+  .hlabel { margin-top: 10px; font-size: 10.5px; color: var(--faint); font-family: "JetBrains Mono", monospace; }
+
+  /* ===== 方案区布局 ===== */
+  .variant { display: grid; grid-template-columns: 420px 1fr; gap: 26px; align-items: start; }
+  .vinfo h3 { font-size: 15.5px; font-weight: 650; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tag { font-size: 10.5px; padding: 2px 10px; border-radius: 999px; font-weight: 500; }
+  .tag.rec { background: rgba(74,173,128,.14); color: var(--accent); border: 1px solid rgba(74,173,128,.35); }
+  .tag.dim { background: rgba(255,255,255,.05); color: var(--muted); border: 1px solid var(--border); }
+  .vinfo .desc { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .vinfo ul { list-style: none; margin-top: 12px; }
+  .vinfo li { font-size: 12.5px; color: var(--muted); padding: 4px 0 4px 18px; position: relative; }
+  .vinfo li::before { content: ""; position: absolute; left: 4px; top: 13px; width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
+  .vinfo li b { color: var(--text); font-weight: 500; }
+  .math { margin-top: 12px; font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--faint); border-top: 1px dashed var(--border); padding-top: 10px; }
+  .math b { color: var(--accent); font-weight: 500; }
+  .hint { margin-top: 10px; font-size: 11.5px; color: var(--faint); }
+  .hint b { color: var(--amber); font-weight: 500; }
+
+  /* ===== 折叠态专属样式 ===== */
+  /* A/E 摘要条 */
+  .row-chip {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--glass); backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 0 10px 0 12px; height: 36px; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0,0,0,.28);
+    transition: border-color .15s ease, transform .15s ease;
+  }
+  .row-chip:hover { border-color: rgba(255,255,255,.22); }
+  .row-chip.done { border-color: rgba(126,231,135,.30); }
+  .chip-title { flex: 1; min-width: 0; font-size: 11.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip-title .st { color: var(--faint); font-size: 10px; margin-right: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 99px; flex-shrink: 0; }
+  .dot.run { background: var(--green); animation: pulse 1.2s ease-in-out infinite; }
+  .dot.done { background: var(--green); opacity: .55; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .mini-stop { width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(248,113,113,.16); color: var(--red); border: none; border-radius: 6px; cursor: pointer; padding: 0; }
+  .mini-stop:hover { background: var(--red); color: #fff; }
+  .mini-stop svg { width: 11px; height: 11px; }
+  .chip-chev { color: var(--faint); font-size: 10px; flex-shrink: 0; font-family: "JetBrains Mono", monospace; }
+  /* B 汇总卡头行 */
+  .sum-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px 7px; border-bottom: 1px solid rgba(255,255,255,.07); cursor: pointer; }
+  .sum-head .bolt { color: var(--amber); font-size: 12px; }
+  .sum-head .t { flex: 1; font-size: 12px; font-weight: 600; }
+  .sum-head .arr { color: var(--faint); font-size: 10px; font-family: "JetBrains Mono", monospace; }
+  .sum-rows { display: none; flex-direction: column; }
+  .bubble.expanded .sum-rows { display: flex; }
+  .sum-row { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 11.5px; color: var(--muted); }
+  .sum-row + .sum-row { border-top: 1px solid rgba(255,255,255,.05); }
+  .sum-row .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: 11.5px; }
+  /* C 胶囊 */
+  .pill {
+    display: flex; align-items: center; gap: 9px;
+    background: var(--glass); backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid var(--border); border-radius: 999px;
+    height: 38px; padding: 0 16px 0 14px; cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0,0,0,.32); width: fit-content;
+    margin: 0 auto;
+  }
+  .pill:hover { border-color: rgba(255,255,255,.22); }
+  .pill .tri { color: var(--accent); font-size: 11px; font-family: "JetBrains Mono", monospace; }
+  .pill .t { font-size: 12px; font-weight: 600; }
+  .pill .dots { display: flex; gap: 4px; }
+  /* D 叠牌 */
+  .stack { position: relative; }
+  .stack .bubble + .bubble { margin-top: -74px; }
+  .stack .bubble { cursor: pointer; }
+  .stack .bubble:not(:first-child) { transform: scale(.965); filter: brightness(.82); }
+  .stack .bubble:not(:first-child):hover { filter: brightness(.92); }
+
+  /* ===== 对照表 ===== */
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 12.5px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  td { padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+  td.good { color: var(--accent); }
+  td.bad { color: var(--red); }
+  td.mid { color: var(--amber); }
+  .foot { margin-top: 40px; color: var(--faint); font-size: 12px; border-top: 1px solid var(--border); padding-top: 14px; }
+
+  @media (max-width: 900px) { .variant { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>宠物悬浮窗 · 多消息折叠设计板</h1>
+  <div class="sub">现状多任务时每张卡固定 120px 全展开，窗口随卡数线性长高。本板 5 种折叠交互，全部真尺寸（340px 宽）+ 可点击体验，点完选一个拍板。</div>
+  <div class="meta">
+    <span class="chip">载体 <b>ui/public/pet.html（零闪烁架构不变）</b></span>
+    <span class="chip">底板 <b>桌面示意，窗口真宽 340px</b></span>
+    <span class="chip">形象 <b>🐮 占位（实际为牛哞动图）</b></span>
+    <span class="chip">日期 <b>2026-12-16 · v1</b></span>
+  </div>
+
+  <!-- ═══ 现状 ═══ -->
+  <section>
+    <h2><span class="no">00</span>现状（对照基线）</h2>
+    <div class="sec-sub">3 个并行任务 = 560px 高的窗，全部卡全展开；已有收起手段只有「双击全部隐藏」和「点完成卡消失」。</div>
+    <div class="现状">
+      <div class="desk">
+        <div class="petwin">
+          <div id="bubbles">
+            <div class="bubble">
+              <div class="b-msg">
+                <span class="t-tag">重构 config 模块</span>
+                <div class="l l-in"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l l-think"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+                <div class="l l-ans" style="display:none"><span class="lv"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+              <div class="b-tail"></div>
+            </div>
+            <div class="bubble">
+              <div class="b-msg">
+                <span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l l-in"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l l-think"><span class="lv">找到 syncCards 的重排逻辑</span><span class="caret"></span></div>
+                <div class="l l-ans" style="display:none"><span class="lv"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+              <div class="b-tail"></div>
+            </div>
+            <div class="bubble done">
+              <div class="b-msg">
+                <span class="t-tag">写单元测试</span>
+                <div class="l l-ans"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+          <div class="hlabel">窗口高 = 200 + 3×120 = 560px</div>
+        </div>
+      </div>
+      <div class="note">
+        <b>三个任务的屏幕代价</b>：窗体 560px 高、340px 宽，常驻右下角；任务再多线性长高。<br><br>
+        <b>约束</b>：①流式直播文本是核心价值，折叠不能全部藏掉；②每个任务要能单独停止；③完成卡点击消失的既有习惯保留；④双击全部隐藏保留；⑤零闪烁：卡片 DOM 常驻，折叠只改 class/高度。
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ A 手风琴 ═══ -->
+  <section>
+    <h2><span class="no">A</span>手风琴式：一张展开 + 其余单行摘要条</h2>
+    <div class="sec-sub">默认最新任务全展开直播，其余任务收成 36px 摘要条（标题 + 状态点 + 停止钮）。点摘要条 = 换它展开，原展开卡收回；再点已展开卡标题收回它（全摘要态）。完成卡自动落为摘要条，点击消失的既有习惯不变。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles" id="bubblesA">
+            <div class="row-chip" data-v="a1"><span class="dot done"></span><span class="chip-title"><span class="st">完成</span>写单元测试</span><span class="mini-stop" title="移除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span class="chip-chev">▸</span></div>
+            <div class="row-chip" data-v="a2"><span class="dot run"></span><span class="chip-title">重构 config 模块</span><span class="mini-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></span><span class="chip-chev">▸</span></div>
+            <div class="bubble">
+              <div class="b-msg">
+                <span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l l-in"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l l-think"><span class="lv">找到 syncCards 的重排逻辑…</span><span class="caret"></span></div>
+                <div class="l l-ans" style="display:none"><span class="lv"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+          <div class="hlabel">窗口高 = 200 + 120 + 2×36 ≈ 392px（省 30%）</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 A <span class="tag rec">推荐</span></h3>
+        <div class="desc">「直播位唯一 + 全员可停」：任何时刻都有一张卡在播实时文本，其余任务一行一个不丢状态，任务数再多每个只占 36px。</div>
+        <ul>
+          <li><b>点摘要条</b> → 换它展开直播，原卡收回摘要（焦点跟随点击）</li>
+          <li><b>停止钮在摘要条上直达</b>，不用先展开</li>
+          <li><b>完成卡自动落摘要</b>（绿点变淡 + 打勾文案），点摘要消失的旧习惯不变</li>
+          <li>新任务到达自动抢直播位（现状置顶逻辑平移）</li>
+          <li>全摘要态（无展开卡）时窗口最矮，牛哞照样按能量态换形象</li>
+        </ul>
+        <div class="math">高度 = 200 + 120(直播位) + 36×(n-1) ｜ n=5 时 <b>440px vs 现状 800px</b></div>
+        <div class="hint">试试：点上面两条摘要条，看直播位怎么换 →</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ B 汇总卡 ═══ -->
+  <section>
+    <h2><span class="no">B</span>汇总卡式：全部任务收进一张卡</h2>
+    <div class="sec-sub">卡头一行「⚡ N 个任务运行中」，卡内固定直播最新任务三行文本；点卡头展开全任务清单（单行一行个），再点收回。最省空间、窗高恒定，代价是其他任务的实时文本不可见。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles">
+            <div class="bubble expanded">
+              <div class="sum-head" data-v="b1"><span class="bolt">⚡</span><span class="t">3 个任务运行中</span><span class="arr">▾ 收起清单</span></div>
+              <div class="sum-rows">
+                <div class="sum-row"><span class="dot done"></span><span class="nm">写单元测试</span><span class="chip-chev">已完成</span></div>
+                <div class="sum-row"><span class="dot run"></span><span class="nm">重构 config 模块</span><span class="mini-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></span></div>
+                <div class="sum-row"><span class="dot run"></span><span class="nm">修复 pet 气泡折叠</span><span class="mini-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></span></div>
+              </div>
+              <div class="b-msg" style="min-height:auto">
+                <span class="t-tag">修复 pet 气泡折叠 · 直播中</span>
+                <div class="l l-in"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l l-think"><span class="lv">找到 syncCards 的重排逻辑…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side" style="position:absolute;right:0;top:44px"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+          <div class="hlabel">窗口高 ≈ 200 + 150 = 350px 恒定（省 38%）</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 B <span class="tag dim">最紧凑</span></h3>
+        <div class="desc">一张卡扛所有任务：数量一眼可见、清单点开可查可停，但直播位只有一个（永远跟最新任务）。</div>
+        <ul>
+          <li><b>窗高恒定</b>：任务 3 个和 8 个一样高，宠物窗存在感最低</li>
+          <li><b>清单展开可逐个停止</b>，收起时也能停最新任务</li>
+          <li>看老任务的实时文本要点开清单（单行，无直播）</li>
+          <li>实现最贴现有结构：多卡合一卡，syncCards 差分逻辑重写量中等</li>
+        </ul>
+        <div class="math">高度 = 200 + 150 恒定 ｜ n=5 时 <b>350px vs 现状 800px</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ C 胶囊 ═══ -->
+  <section>
+    <h2><span class="no">C</span>胶囊开关式：超 2 张自动收成一颗胶囊</h2>
+    <div class="sec-sub">维持逐卡展开的现有形态，但任务数超过 2 张时自动全收成一颗「▶ N 个任务进行中」胶囊；点胶囊全部展开、再点全部收回。改动最小，收起态只显示数量+呼吸点。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles">
+            <div class="pill" data-v="c1"><span class="tri">▶</span><span class="t">3 个任务进行中</span><span class="dots"><span class="dot run"></span><span class="dot run"></span><span class="dot done"></span></div>
+          </div>
+          <div class="pet">🐮</div>
+          <div class="hlabel">收起态窗口高 ≈ 236px（省 58%）</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 C <span class="tag dim">改动最小</span></h3>
+        <div class="desc">两态开关：≤2 张维持现状体验；≥3 张自动收胶囊。收起时零信息量只有数量，展开后回到现状全展开。</div>
+        <ul>
+          <li><b>实现最薄</b>：只加一个容器显隐切换 + fitWindow 分支，卡片逻辑零改动</li>
+          <li>收起态停止任务要先展开（多一步）</li>
+          <li>收起时看不到是谁在跑，只有呼吸点数量</li>
+        </ul>
+        <div class="math">高度 = 200 + 36（收起）/ 200 + 120n（展开）｜ n=5 时 <b>236px / 800px</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ D 叠牌 ═══ -->
+  <section>
+    <h2><span class="no">D</span>叠牌式：纸牌堆叠，只露顶卡</h2>
+    <div class="sec-sub">任务卡像纸牌一样堆叠，顶卡完整直播，下面的卡缩小变暗只露上边缘（每张露 18px），点顶卡循环切下一张到顶。空间最省且保留了「还有几张」的厚度感。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles stack" id="stackD">
+            <div class="bubble">
+              <div class="b-msg">
+                <span class="t-tag">修复 pet 气泡折叠</span>
+                <div class="l l-in"><span class="lv">气泡太多挡屏幕了</span></div>
+                <div class="l l-think"><span class="lv">找到 syncCards 的重排逻辑…</span><span class="caret"></span></div>
+                <div class="l l-ans" style="display:none"><span class="lv"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble">
+              <div class="b-msg">
+                <span class="t-tag">重构 config 模块</span>
+                <div class="l l-in"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l l-think"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="bubble done">
+              <div class="b-msg">
+                <span class="t-tag">写单元测试</span>
+                <div class="l l-ans"><span class="lv"><span class="done-line">已完成 · 3 个测试全过</span></span></div>
+              </div>
+              <div class="b-side"><span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span></div>
+              <div class="b-tail"></div>
+            </div>
+          </div>
+          <div class="pet">🐮</div>
+          <div class="hlabel">窗口高 ≈ 200 + 120 + 2×18 = 356px（省 36%）</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 D <span class="tag dim">视觉最有宠物感</span></h3>
+        <div class="desc">厚度即数量：底下的卡只露一条边，鼠标点顶卡把它压下去、下一张翻上来（循环）。适合把宠物窗当「桌面摆件」的审美。</div>
+        <ul>
+          <li><b>叠牌层级透出数量</b>，不点也知道还有几张</li>
+          <li>切卡是循环式：想看第 3 张要按 2 次，随机访问成本最高</li>
+          <li>非顶卡完全不可读（只有边缘），直播位唯一</li>
+          <li>边缘露出的卡带停止钮被裁切 → 停止必须先切到顶</li>
+        </ul>
+        <div class="math">高度 = 200 + 120 + 18×(n-1) ｜ n=5 时 <b>392px vs 现状 800px</b></div>
+        <div class="hint">试试：点顶卡，看牌怎么翻 →</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ E 缩略行 ═══ -->
+  <section>
+    <h2><span class="no">E</span>缩略行式：全员摘要，点谁谁临时展开</h2>
+    <div class="sec-sub">没有固定直播位：所有任务一律 36px 摘要行，点任何一行临时展开成完整卡（其余保持摘要），点卡外区域或再点收回到摘要。全摘要态最矮，适合「挂机盯着多个」的用法。</div>
+    <div class="variant">
+      <div class="desk">
+        <div class="petwin">
+          <div class="bubbles">
+            <div class="row-chip done"><span class="dot done"></span><span class="chip-title"><span class="st">完成</span>写单元测试</span><span class="chip-chev">✕</span></div>
+            <div class="bubble" style="box-shadow:0 12px 30px rgba(0,0,0,.45)">
+              <div class="b-msg">
+                <span class="t-tag">重构 config 模块 · 临时展开</span>
+                <div class="l l-in"><span class="lv">把宠物窗口高度改成自适应</span></div>
+                <div class="l l-think"><span class="lv">先看 fitWindow 的调用点…</span><span class="caret"></span></div>
+                <div class="l l-ans" style="display:none"><span class="lv"></span></div>
+              </div>
+              <div class="b-side"><button class="b-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button></div>
+            </div>
+            <div class="row-chip"><span class="dot run"></span><span class="chip-title">修复 pet 气泡折叠</span><span class="mini-stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></span><span class="chip-chev">▸</span></div>
+          </div>
+          <div class="pet">🐮</div>
+          <div class="hlabel">常态窗口高 = 200 + 3×36 ≈ 308px（省 45%）</div>
+        </div>
+      </div>
+      <div class="vinfo">
+        <h3>方案 E <span class="tag dim">最矮常态</span></h3>
+        <div class="desc">默认全部收行，展开是「点谁看谁」的临时行为，不驻留。常态高度全场最低，且每行状态永远可见。</div>
+        <ul>
+          <li><b>常态最矮</b>：5 个任务也只有 380px 窗</li>
+          <li>没有常驻直播位——不点就看不到任何实时文本（流式文本只在展开那几秒看）</li>
+          <li>与「双击全部隐藏」语义有重叠：本方案更像它的细粒度版</li>
+          <li>完成行点 ✕ 消失的既有习惯平移到行上</li>
+        </ul>
+        <div class="math">高度 = 200 + 36n（常态）｜ n=5 时 <b>380px vs 现状 800px</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 对照表 ═══ -->
+  <section>
+    <h2><span class="no">06</span>五案对照</h2>
+    <div class="sec-sub">按 n=5 并行任务算窗口高度账；「实时文本」指不点任何东西就能看到的直播行数。</div>
+    <table>
+      <thead><tr><th>方案</th><th>窗口高 n=5</th><th>实时文本</th><th>停止直达</th><th>随机看某任务</th><th>改动量</th></tr></thead>
+      <tbody>
+        <tr><td><b>A 手风琴</b>（推荐）</td><td class="good">440px</td><td class="good">1 路直播</td><td class="good">摘要条直达</td><td class="good">点一下即换直播</td><td>中（reorder/syncCards 加态）</td></tr>
+        <tr><td><b>B 汇总卡</b></td><td class="good">350px 恒定</td><td class="mid">仅最新 1 路</td><td class="mid">清单点开可达</td><td class="mid">点开清单单行</td><td>中大（多卡合一重构）</td></tr>
+        <tr><td><b>C 胶囊</b></td><td class="good">236px 收起</td><td class="bad">0 路</td><td class="bad">先展开</td><td class="bad">先展开</td><td class="good">最小（显隐切换）</td></tr>
+        <tr><td><b>D 叠牌</b></td><td class="mid">392px</td><td class="good">1 路直播</td><td class="bad">先切到顶</td><td class="bad">循环点按</td><td>中（CSS 为主）</td></tr>
+        <tr><td><b>E 缩略行</b></td><td class="good">380px 常态</td><td class="bad">0 路（点开临时看）</td><td class="good">行上直达</td><td class="mid">点一下临时展开</td><td>中</td></tr>
+      </tbody>
+    </table>
+    <div class="foot">
+      都基于现有零闪烁架构：卡片 DOM 常驻、每帧只改文本节点，折叠只是 class/高度变化；fitWindow 的高度账、双击隐藏、新任务自动恢复三个既有行为全部保留。<br>
+      拍板后落 ui/public/pet.html（纯前端，桌面窗口刷新即生效，exe 不用重编）。
+    </div>
+  </section>
+</div>
+
+<script>
+  const STOP = '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>'
+  // ── A：点摘要条换直播位（演示用简化版）──
+  const wrapA = document.getElementById('bubblesA')
+  wrapA.addEventListener('click', (e) => {
+    const stop = e.target.closest('.mini-stop')
+    if (stop) { e.stopPropagation(); const chip = stop.closest('.row-chip'); if (chip) chip.remove(); return }
+    const chip = e.target.closest('.row-chip')
+    if (!chip) return
+    const card = wrapA.querySelector('.bubble')
+    const chipTitle = chip.querySelector('.chip-title').textContent.replace(/^(完成|运行中|思考中)\s*/, '')
+    // 摘要条 → 完整卡
+    const newCard = document.createElement('div')
+    newCard.className = 'bubble'
+    newCard.innerHTML =
+      '<div class="b-msg"><span class="t-tag">' + chipTitle + '</span>' +
+      '<div class="l l-in"><span class="lv">（点击前该任务的实时文本）</span></div>' +
+      '<div class="l l-think"><span class="lv">切换直播位演示…</span><span class="caret"></span></div>' +
+      '<div class="l l-ans" style="display:none"><span class="lv"></span></div></div>' +
+      '<div class="b-side"><button class="b-stop">' + STOP + '</button></div><div class="b-tail"></div>'
+    wrapA.insertBefore(newCard, chip)
+    // 原卡 → 摘要条
+    const oldTag = card.querySelector('.t-tag').textContent
+    const oldChip = document.createElement('div')
+    oldChip.className = 'row-chip'
+    oldChip.innerHTML = '<span class="dot run"></span><span class="chip-title">' + oldTag + '</span><span class="mini-stop">' + STOP + '</span><span class="chip-chev">▸</span>'
+    card.replaceWith(oldChip)
+    tailFix(wrapA)
+  })
+
+  // ── B：清单开合 ──
+  document.querySelectorAll('.sum-head').forEach((h) => {
+    h.addEventListener('click', () => {
+      const card = h.closest('.bubble')
+      card.classList.toggle('expanded')
+      h.querySelector('.arr').textContent = card.classList.contains('expanded') ? '▾ 收起清单' : '▸ 展开清单'
+    })
+  })
+
+  // ── C：胶囊两态演示 ──
+  const pill = document.querySelector('.pill')
+  pill.addEventListener('click', () => {
+    const wrap = pill.parentElement
+    if (pill.dataset.exp) { pill.dataset.exp = ''; pill.querySelector('.tri').textContent = '▶'; pill.querySelector('.t').textContent = '3 个任务进行中'; return }
+    pill.dataset.exp = '1'; pill.querySelector('.tri').textContent = '▼'; pill.querySelector('.t').textContent = '已全部展开（演示到此，真实为三张完整卡）'
+  })
+
+  // ── D：叠牌循环 ──
+  const stack = document.getElementById('stackD')
+  stack.addEventListener('click', (e) => {
+    if (e.target.closest('.b-stop')) return
+    const cards = [...stack.children]
+    stack.appendChild(cards[0])
+    tailFix(stack)
+  })
+
+  function tailFix(wrap) {
+    const els = [...wrap.querySelectorAll('.bubble')].filter((el) => el.offsetParent !== null || el.style.display !== 'none')
+    wrap.querySelectorAll('.bubble').forEach((el) => el.classList.remove('has-tail'))
+    const vis = [...wrap.children].filter((el) => el.classList.contains('bubble'))
+    if (vis.length) vis[vis.length - 1].classList.add('has-tail')
+  }
+  tailFix(document.getElementById('bubblesA'))
+  tailFix(stack)
+</script>
+</body>
+</html>

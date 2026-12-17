@@ -443,7 +443,7 @@
 每轮发送前 recompose —— 无状态派生，改记忆/改 AGENT.md 热生效
 
 Agent.build_system_prompt(read_only) =
-    基准 + "\n\n" + REACT_PROMPT_NO_SKILLS           // ReAct 工作流与调用约定（逐字对齐 Constant.java）
+    基准 + "\n\n" + REACT_PROMPT_NO_SKILLS           // ReAct 工作流与调用约定（源出 Constant.java，2026-12-16 起按自有质量目标演进）
         + (只读模式 ? 只读声明 : "")                 // msg[0] 字节级稳定，命中前缀缓存</code></pre>
 </section>
 

@@ -4151,6 +4151,16 @@ body.light-theme .lb-sep {
     color: var(--text-muted);
     opacity: 0.75;
 }
+.fg-pin {
+    /* 置顶组标记：名称右侧小图钉，跟随主题强调色 */
+    display: inline-flex;
+    align-items: center;
+    color: var(--mat-accent);
+    opacity: 0.8;
+}
+.fg-pin .g-icon {
+    font-size: 10.5px;
+}
 .fg-dot {
     /* 未读组：绿点置于行尾计数左侧（chevron 常驻折叠位） */
     width: 6px;

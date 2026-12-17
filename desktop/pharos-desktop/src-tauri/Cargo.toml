@@ -21,7 +21,7 @@ name = "nanuk_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Threading"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 raw-window-handle = "0.6"
 # 任务完成系统通知（Windows Toast）：未打包 exe 经 HKCU AUMID 登记后可弹原生通知
 tauri-winrt-notification = "0.8"

@@ -118,7 +118,12 @@ pub fn run() {
             // 主窗口：直接以本地服务 URL 打开（对齐 MainWindow 加载 baseUrl）
             // 主题/底色与 ui 深色默认对齐：--bg-app #080a10；标题栏经 Theme::Dark 走 DWM 深色，
             // 恢复旧契约「侧栏/工作区面板与外壳标题栏三方同色」，并消除 WebView 白闪
-            let url: tauri::Url = base.parse().expect("服务地址解析失败");
+            // 主窗 URL 同样带时间戳：index.html 本身无哈希，靠它杜绝「改了前端桌面还是旧 UI」
+            let cache_bust_main = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            let url: tauri::Url = format!("{}?v={}", base, cache_bust_main).parse().expect("服务地址解析失败");
             let win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(url))
                 .title("Nanuk")
                 .theme(Some(Theme::Dark))
@@ -177,7 +182,12 @@ pub fn run() {
             });
 
             // 桌面宠物：透明置顶无边框小窗（可拖动，多气泡任务卡；位置记忆 ~/.nanuk/pet-pos.json）
-            let pet_url: tauri::Url = format!("{}/pet.html", base).parse().expect("pet 地址解析失败");
+            // URL 带启动时间戳：任何按 URL 键控的缓存（WebView2 磁盘缓存/代理）都不可能命中旧页
+            let cache_bust = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            let pet_url: tauri::Url = format!("{}/pet.html?v={}", base, cache_bust).parse().expect("pet 地址解析失败");
             let pet_win = tauri::WebviewWindowBuilder::new(app, "pet", tauri::WebviewUrl::External(pet_url))
                 .title("Nanuk Pet")
                 .transparent(true)
@@ -463,7 +473,64 @@ fn pet_cmd(app: tauri::AppHandle, action: String, height: Option<f64>) -> Result
             save_pet_position(&win);
         }
         "fit" => {
-            let h = height.unwrap_or(240.0).clamp(180.0, 460.0);
+            // 底边锚定 + 原子提交：SetWindowPos 单次调用同时改位置与尺寸，
+            // 消除「先挪后长」两步可视帧（展开时宠物上弹后落下的抖动根因）。
+            let scale = win.scale_factor().unwrap_or(1.0);
+            let h = height.unwrap_or(240.0).clamp(180.0, 900.0);
+            let mut new_h_phys = (h * scale).round() as i32;
+            #[cfg(windows)]
+            {
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                if let Ok(handle) = win.window_handle() {
+                    if let RawWindowHandle::Win32(h32) = handle.as_raw() {
+                        let hwnd = h32.hwnd.get();
+                        let atomic = unsafe {
+                            use windows_sys::Win32::Foundation::{HWND, RECT};
+                            use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoA, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+                            use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+                            let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                            if GetWindowRect(hwnd as HWND, &mut rect) != 0 {
+                                let cur_w = rect.right - rect.left;
+                                let cur_h = rect.bottom - rect.top;
+                                let d = new_h_phys - cur_h;
+                                let mut new_top = rect.top - d;
+                                // 工作区顶钳制：宠物停靠屏幕上沿时向上生长会探出屏幕，
+                                // 越界部分改为收窄高度贴顶（直播卡在底部永远完整可见）。
+                                let hmon = MonitorFromWindow(hwnd as HWND, MONITOR_DEFAULTTONEAREST);
+                                if !hmon.is_null() {
+                                    let mut mi = MONITORINFO {
+                                        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                                        rcMonitor: RECT { left: 0, top: 0, right: 0, bottom: 0 },
+                                        rcWork: RECT { left: 0, top: 0, right: 0, bottom: 0 },
+                                        dwFlags: 0,
+                                    };
+                                    if GetMonitorInfoA(hmon, &mut mi) != 0 && new_top < mi.rcWork.top {
+                                        let overflow = mi.rcWork.top - new_top;
+                                        if new_h_phys - overflow >= 180 {
+                                            new_h_phys -= overflow;
+                                            new_top = mi.rcWork.top;
+                                        }
+                                    }
+                                }
+                                eprintln!("[pet] fit atomic {} -> {} (dy={})", cur_h, new_h_phys, rect.top - new_top);
+                                SetWindowPos(hwnd as HWND, 0 as HWND, rect.left, new_top, cur_w, new_h_phys, SWP_NOZORDER | SWP_NOACTIVATE) != 0
+                            } else {
+                                false
+                            }
+                        };
+                        if atomic {
+                            return Ok(serde_json::json!({ "ok": true, "anchor": "bottom" }));
+                        }
+                    }
+                }
+            }
+            // 非 Windows / Win32 失败回退：逻辑坐标两步（先挪后长）
+            let old_h = win.outer_size().map(|s| s.height as f64 / scale).unwrap_or(h);
+            let delta = h - old_h;
+            if delta.abs() > 0.5 {
+                let wp = win.outer_position().map_err(|e| e.to_string())?;
+                let _ = win.set_position(tauri::PhysicalPosition::new(wp.x, (wp.y as f64 - delta * scale).round() as i32));
+            }
             let _ = win.set_size(tauri::LogicalSize::new(360.0, h));
         }
         "open_main" => {
@@ -533,10 +600,55 @@ fn restore_pet_position(app: &tauri::AppHandle, win: &tauri::WebviewWindow) {
     match saved {
         Some((x, y)) => {
             let _ = win.set_position(tauri::PhysicalPosition::new(x as i32, y as i32));
+            #[cfg(windows)]
+            clamp_pet_into_work_area(win);
         }
         None => {
             if let Some((x, y)) = default_pet_position(app, scale) {
                 let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+            }
+        }
+    }
+}
+
+/// 把宠物窗整体钳回所在显示器的工作区（历史遗留越界位置/拖拽出屏的恢复口）
+#[cfg(windows)]
+fn clamp_pet_into_work_area(win: &tauri::WebviewWindow) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(handle) = win.window_handle() {
+        if let RawWindowHandle::Win32(h32) = handle.as_raw() {
+            let hwnd = h32.hwnd.get();
+            unsafe {
+                use windows_sys::Win32::Foundation::{HWND, RECT};
+                use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoA, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+                use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+                let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                if GetWindowRect(hwnd as HWND, &mut rect) == 0 {
+                    return;
+                }
+                let w = rect.right - rect.left;
+                let h = rect.bottom - rect.top;
+                let hmon = MonitorFromWindow(hwnd as HWND, MONITOR_DEFAULTTONEAREST);
+                if hmon.is_null() {
+                    return;
+                }
+                let mut mi = MONITORINFO {
+                    cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                    rcMonitor: RECT { left: 0, top: 0, right: 0, bottom: 0 },
+                    rcWork: RECT { left: 0, top: 0, right: 0, bottom: 0 },
+                    dwFlags: 0,
+                };
+                if GetMonitorInfoA(hmon, &mut mi) == 0 {
+                    return;
+                }
+                let wa = &mi.rcWork;
+                if rect.left >= wa.left && rect.top >= wa.top && rect.right <= wa.right && rect.bottom <= wa.bottom {
+                    return; // 已在工作区内，不动
+                }
+                let new_left = (rect.left).max(wa.left).min((wa.right - w).max(wa.left));
+                let new_top = (rect.top).max(wa.top).min((wa.bottom - h).max(wa.top));
+                eprintln!("[pet] restore clamp {} {} -> {} {}", rect.left, rect.top, new_left, new_top);
+                SetWindowPos(hwnd as HWND, 0 as HWND, new_left, new_top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
             }
         }
     }

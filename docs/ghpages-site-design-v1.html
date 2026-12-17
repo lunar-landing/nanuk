@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Pages 官网设计板 · Nanuk</title>
+<style>
+:root{
+  --bg:#0a0c10; --fg:#eceff3; --muted:#8b95a6; --accent:#4ade80; --on-accent:#052b17;
+  --panel:#10131a; --line:rgba(255,255,255,.07); --line-strong:rgba(255,255,255,.14);
+  --amber:#f5c04a; --radius:12px;
+  --font:"PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14.5px;line-height:1.75;-webkit-font-smoothing:antialiased}
+img{max-width:100%}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:24px}
+code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.05);border-radius:5px;padding:1px 6px}
+h2{font-size:26px;letter-spacing:-.02em;margin:0 0 8px}
+h3{font-size:16px;margin:0 0 6px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+.sect{padding:52px 0 8px}
+.sect + .sect{border-top:1px solid var(--line);margin-top:52px}
+
+/* 板头 */
+.board-head{padding:44px 0 26px;border-bottom:1px solid var(--line)}
+.board-head h1{font-size:32px;letter-spacing:-.02em;margin:0 0 10px}
+.board-head .meta{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.board-head .meta span{border:1px solid var(--line);border-radius:7px;padding:3px 10px}
+.board-head .meta .on{color:var(--amber);border-color:rgba(245,192,74,.35)}
+
+/* 结论条 */
+.verdict{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:26px}
+.verdict .cell{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:20px 22px}
+.verdict .cell b{color:var(--fg)}
+.verdict .cell p{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+.verdict .tag{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:.14em}
+
+/* 现状快照 */
+.now-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.now-cell{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:18px 20px}
+.now-cell ul{margin:8px 0 0;padding:0;list-style:none;color:var(--muted);font-size:13px;display:flex;flex-direction:column;gap:5px}
+.now-cell li::before{content:"·";color:var(--accent);margin-right:8px;font-weight:700}
+.tok{display:flex;gap:8px;align-items:center;margin-top:6px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.tok i{width:16px;height:16px;border-radius:5px;border:1px solid var(--line-strong);flex:none}
+.shot-wrap{margin-top:18px;border:1px solid var(--line-strong);border-radius:14px;overflow:hidden}
+.shot-wrap img{display:block}
+
+/* mockup 舞台 */
+.stage{margin-top:24px;border:1px solid var(--line-strong);border-radius:16px;overflow:hidden;box-shadow:0 32px 80px -36px rgba(0,0,0,.65)}
+.stage-bar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.stage-bar .lbl{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.14em;margin-right:6px}
+.vbtn{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);background:none;color:var(--muted);border-radius:8px;padding:5px 12px;cursor:pointer;transition:all .15s ease}
+.vbtn:hover{color:var(--fg);border-color:var(--line-strong)}
+.vbtn.on{color:var(--on-accent);background:var(--accent);border-color:var(--accent);font-weight:700}
+.stage-note{margin-left:auto;font-size:11.5px;color:var(--muted)}
+
+/* ===== 内嵌官网 mockup（token 与 website/index.html 同源）===== */
+.mock{--mbg:#0a0c10;--mfg:#eceff3;--mmuted:#8b95a6;--maccent:#4ade80;--mon-accent:#052b17;
+  --mline:rgba(255,255,255,.07);--mline-strong:rgba(255,255,255,.14);--mpanel:#10131a;
+  background:var(--mbg);color:var(--mfg)}
+.mock .mnav{display:flex;align-items:center;gap:18px;padding:14px 28px;border-bottom:1px solid var(--mline)}
+.mock .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+.mock .brand img{width:26px;height:26px;border-radius:8px}
+.mock .brand .dot{color:var(--maccent)}
+.mock .brand .ver{font-family:var(--mono);font-size:10px;color:var(--mmuted);border:1px solid var(--mline);border-radius:6px;padding:2px 7px}
+.mock .mlinks{display:flex;gap:2px;margin-inline:auto;list-style:none;padding:0}
+.mock .mlinks a{padding:6px 12px;border-radius:8px;color:var(--mmuted);font-size:13px}
+.mock .mlinks a:hover{color:var(--mfg);background:rgba(255,255,255,.06)}
+.mock .mcta{display:flex;align-items:center;gap:8px}
+.lang-pill{display:inline-flex;border:1px solid var(--mline);border-radius:8px;overflow:hidden}
+.lang-pill button{font-family:var(--mono);font-size:11px;background:none;border:none;color:var(--mmuted);padding:5px 11px;cursor:pointer}
+.lang-pill button.on{background:rgba(74,222,128,.14);color:var(--maccent)}
+.mbtn{display:inline-flex;align-items:center;gap:7px;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:600;border:1px solid transparent;cursor:pointer}
+.mbtn-accent{background:var(--maccent);color:var(--mon-accent)}
+.mbtn-ghost{border-color:var(--mline-strong);color:var(--mfg)}
+.mhero{padding:64px 28px 40px;text-align:center}
+.mbadge{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--mline);border-radius:999px;padding:6px 15px;font-size:12px;color:var(--mmuted)}
+.mbadge .pulse{width:6px;height:6px;border-radius:50%;background:var(--maccent);animation:pp 2.6s ease-in-out infinite}
+@keyframes pp{0%,100%{opacity:1}50%{opacity:.35}}
+.mhero h1{font-size:clamp(30px,4.6vw,48px);line-height:1.16;font-weight:800;letter-spacing:-.025em;margin:24px auto 16px;max-width:640px}
+.mhero h1 .gd{color:var(--maccent)}
+.mhero .msub{color:var(--mmuted);font-size:15px;max-width:520px;margin:0 auto 30px}
+.mhero .msub strong{color:var(--mfg)}
+.mcta-row{display:flex;justify-content:center;gap:11px;flex-wrap:wrap}
+.mtrust{margin-top:20px;display:flex;justify-content:center;gap:18px;flex-wrap:wrap;color:var(--mmuted);font-size:12.5px}
+.mtrust .ok{color:var(--maccent);margin-right:4px}
+.gh-pill{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;border:1px solid var(--mline);border-radius:999px;padding:5px 13px;color:var(--mmuted)}
+.gh-pill .st{color:var(--maccent)}
+.mstats{margin-top:48px;display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--mline)}
+.mstat{padding:22px 8px;text-align:center;position:relative}
+.mstat+.mstat::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:var(--mline)}
+.mstat .n{font-family:var(--mono);font-size:26px;font-weight:700;letter-spacing:-.02em}
+.mstat .n small{font-size:14px;color:var(--mmuted)}
+.mstat .l{color:var(--mmuted);font-size:12px;margin-top:2px}
+.mshot{display:block;margin:40px auto 0;width:calc(100% - 56px);border:1px solid var(--mline-strong);border-radius:14px;box-shadow:0 32px 80px -36px rgba(0,0,0,.65)}
+.mfeats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:44px 28px 8px}
+.mfeat{border:1px solid var(--mline);border-radius:12px;background:var(--mpanel);padding:22px 20px}
+.mfeat h3{font-size:15px;margin:0 0 6px;font-weight:600}
+.mfeat p{color:var(--mmuted);font-size:12.5px;margin:0;line-height:1.7}
+.mfeat .no{font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,.15);letter-spacing:.16em;display:block;margin-bottom:10px}
+.mpets{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:36px 28px 8px}
+.mpet{border:1px solid var(--mline);border-radius:12px;background:var(--mpanel);text-align:center;padding:20px 12px 14px}
+.mpet img{width:104px;margin:0 auto;filter:drop-shadow(0 10px 16px rgba(0,0,0,.38))}
+.mpet .st{font-family:var(--mono);font-size:10px;color:var(--maccent);letter-spacing:.16em;margin-top:12px}
+.mpet .ds{color:var(--mmuted);font-size:12px;margin-top:2px}
+.mfoot{border-top:1px solid var(--mline);margin-top:40px;padding:22px 28px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--mmuted);font-size:12px}
+.mfoot .gh{display:flex;gap:14px;flex-wrap:wrap}
+.mfoot a:hover{color:var(--mfg)}
+
+/* 变体差异 */
+.mock[data-variant="intl"] .mcta-row .btn-gitee-main{background:var(--mfg);color:#0a0c10}
+.mock[data-variant="intl"] .mcta-row .btn-gh-main{background:var(--maccent);color:var(--mon-accent)}
+.mock[data-variant="cn"] .mcta-row .btn-gitee-main{background:var(--maccent);color:var(--mon-accent)}
+.mock[data-variant="cn"] .mcta-row .btn-gh-main{background:none;border:1px solid var(--mline-strong);color:var(--mfg)}
+.mock[data-lang="en"] [data-zh]{display:none}
+.mock[data-lang="zh"] [data-en]{display:none}
+
+/* 决策卡 */
+.d-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.dcard{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:20px 22px}
+.dcard .dn{font-family:var(--mono);font-size:11px;color:var(--amber);letter-spacing:.14em}
+.dcard h3{margin:6px 0 10px}
+.opt{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;margin-top:8px;font-size:13px;color:var(--muted)}
+.opt.rec{border-color:rgba(74,222,128,.4);color:var(--fg)}
+.opt .b{font-family:var(--mono);font-size:10.5px;border-radius:6px;padding:2px 8px;height:fit-content;flex:none;border:1px solid var(--line)}
+.opt.rec .b{color:var(--on-accent);background:var(--accent);border-color:var(--accent);font-weight:700}
+.opt .why{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+
+/* 部署架构 */
+.deploy{display:flex;gap:0;align-items:stretch;margin-top:22px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden;flex-wrap:wrap}
+.dstep{flex:1;min-width:180px;padding:18px 20px;border-right:1px solid var(--line);position:relative}
+.dstep:last-child{border-right:none}
+.dstep .sn{font-family:var(--mono);font-size:10.5px;color:var(--accent);letter-spacing:.16em}
+.dstep h4{margin:6px 0 4px;font-size:14px}
+.dstep p{color:var(--mmuted);color:var(--muted);font-size:12.5px;margin:0}
+.dstep .arr{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,.2);font-family:var(--mono)}
+details.yaml{margin-top:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+details.yaml summary{cursor:pointer;padding:14px 20px;font-size:13.5px;font-weight:600;color:var(--fg)}
+details.yaml pre{margin:0;padding:0 20px 18px;font-family:var(--mono);font-size:12px;color:var(--muted);overflow:auto;line-height:1.8}
+
+/* SEO 清单 */
+.seo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.seo-item{border:1px solid var(--line);border-radius:10px;padding:13px 16px;font-size:13px;color:var(--muted);background:var(--panel)}
+.seo-item b{color:var(--fg);font-weight:600;margin-right:8px}
+.seo-item .ok{color:var(--accent);margin-right:8px;font-family:var(--mono)}
+
+.board-foot{border-top:1px solid var(--line);margin-top:56px;padding:26px 0 60px;color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media (max-width:900px){.verdict,.now-grid,.d-grid,.seo-grid{grid-template-columns:1fr}.mstats{grid-template-columns:repeat(2,1fr)}.mfeats,.mpets{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<div class="wrap board-head">
+  <p class="kicker">Design Board · v1 · 待拍板</p>
+  <h1>GitHub Pages 官网 · Nanuk</h1>
+  <div class="meta">
+    <span>2026-12-15</span>
+    <span>目标 URL：lunar-landing.github.io/nanuk</span>
+    <span>底子：website/（b36662f 刚改版）</span>
+    <span class="on">4 个决策点待拍板</span>
+  </div>
+
+  <div class="verdict">
+    <div class="cell">
+      <span class="tag">现状结论</span>
+      <h3 style="margin:8px 0 0">官网本体已是高完成度，不需要重画</h3>
+      <p>524 行单文件暗色站：hero / 数据带 / 产品概览 / 三大功能 / 宠物动效区（真 webp） / 用户声音 / FAQ / footer，含移动端适配、滚动 reveal、无障碍与 reduced-motion。设计语言与产品同源（深空底 + 绿 accent + 7px 圆角族）。</p>
+    </div>
+    <div class="cell">
+      <span class="tag">设计任务重述</span>
+      <h3 style="margin:8px 0 0">GitHub Pages 语境的增量设计</h3>
+      <p>受众从「Gitee 国内用户」扩为「GitHub 全球用户」：①双语切换 ②下载双货架 ③GitHub 社区触点 ④部署管线与 SEO 元信息。下面 mockup 可实时切换变体预览。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 现状 ================= -->
+<div class="wrap sect">
+  <p class="kicker">§1 现状快照</p>
+  <h2>已有资产清点</h2>
+  <div class="now-grid">
+    <div class="now-cell">
+      <h3>设计 token（与产品同源）</h3>
+      <div class="tok"><i style="background:#0a0c10"></i>bg · #0a0c10 深空底（产品内容区 #0b0e15 同族）</div>
+      <div class="tok"><i style="background:#4ade80"></i>accent · #4ade80 绿（TUI #4AAD80 同族）</div>
+      <div class="tok"><i style="background:#10131a"></i>panel · #10131a 卡底</div>
+      <div class="tok"><i style="background:#2a3340;border-style:dashed"></i>line · 白 7% / 14% 两档</div>
+    </div>
+    <div class="now-cell">
+      <h3>资产与内容</h3>
+      <ul>
+        <li>北极熊 logo（brand-512 / nanuk-logo）+ favicon 已接</li>
+        <li>牛哞宠物四态 webp 动画（待机/思考/干活/完成）——现站已用</li>
+        <li>桌面实拍三张：welcome / workspace / preview-dark</li>
+        <li>文案：中文主张、FAQ 六条、用户声音三条（早期用户）</li>
+        <li>全部外链当前只指 Gitee</li>
+      </ul>
+    </div>
+  </div>
+  <div class="shot-wrap"><img src="../website/assets/welcome-dark.png" alt="现站引用的桌面实拍"></div>
+</div>
+
+<!-- ================= mockup ================= -->
+<div class="wrap sect">
+  <p class="kicker">§2 高保真 Mockup · 可切换变体与语言</p>
+  <h2>GitHub Pages 版首页（增量设计实时预览）</h2>
+  <div class="stage">
+    <div class="stage-bar">
+      <span class="lbl">变体</span>
+      <button class="vbtn on" data-v="cn" onclick="setV('cn',this)">A · 双货架（国内优先）</button>
+      <button class="vbtn" data-v="intl" onclick="setV('intl',this)">B · 国际优先</button>
+      <span class="lbl" style="margin-left:14px">语言</span>
+      <button class="vbtn on" data-l="zh" onclick="setL('zh',this)">中</button>
+      <button class="vbtn" data-l="en" onclick="setL('en',this)">EN</button>
+      <span class="stage-note">资产为真实文件（logo + 宠物 webp 动画），文案为拍板用稿</span>
+    </div>
+
+    <div class="mock" id="mock" data-variant="cn" data-lang="zh">
+      <div class="mnav">
+        <span class="brand"><img src="../website/assets/nanuk-logo.png" alt="Nanuk logo">Nanuk<span class="dot">.</span><span class="ver">v0.3.0</span></span>
+        <ul class="mlinks">
+          <li><a href="#" data-zh>产品概览</a><a href="#" data-en>Overview</a></li>
+          <li><a href="#" data-zh>核心功能</a><a href="#" data-en>Features</a></li>
+          <li><a href="#" data-zh>桌面宠物</a><a href="#" data-en>Pet</a></li>
+          <li><a href="#" data-zh>常见问题</a><a href="#" data-en>FAQ</a></li>
+        </ul>
+        <div class="mcta">
+          <span class="lang-pill"><button class="on" onclick="setL('zh',this)">中</button><button onclick="setL('en',this)">EN</button></span>
+          <span class="mbtn mbtn-accent"><span data-zh>下载安装包</span><span data-en>Download</span></span>
+        </div>
+      </div>
+
+      <div class="mhero">
+        <span class="mbadge"><span class="pulse"></span><span data-zh>本地优先 · 单二进制</span><span data-en>Local-first · Single binary</span></span>
+        <h1><span data-zh>把编码交给智能体，<br>把专注留给自己<span class="gd">。</span></span><span data-en>Hand your coding<br>to an agent<span class="gd">.</span><br>Keep your focus.</span></h1>
+        <p class="msub">
+          <span data-zh>Nanuk 是<strong>本地优先</strong>的 AI 编码助手：读写代码、执行命令、接入 MCP 与技能，全程跑在你自己的机器上，会话与数据一步都不出门。</span>
+          <span data-en>A <strong>local-first</strong> AI coding agent that reads and writes code, runs commands, and plugs into MCP &amp; skills — entirely on your own machine. Your sessions never leave it.</span>
+        </p>
+        <div class="mcta-row">
+          <span class="mbtn mbtn-accent btn-gitee-main"><span data-zh>下载 Windows 安装包</span><span data-en>Download for Windows</span></span>
+          <span class="mbtn btn-gh-main"><span data-zh>GitHub 仓库</span><span data-en>Star on GitHub</span></span>
+        </div>
+        <div class="mtrust">
+          <span class="gh-pill">★ <span class="st">star</span>&nbsp;·&nbsp;Issues · PRs welcome</span>
+          <span><span class="ok">✓</span><span data-zh>Apache-2.0 开源</span><span data-en>Apache-2.0</span></span>
+          <span><span class="ok">✓</span><span data-zh>数据留在</span><span data-en>Data stays in</span> <code>~/.nanuk</code></span>
+        </div>
+        <div class="mstats">
+          <div class="mstat"><div class="n">21<small>MB</small></div><div class="l"><span data-zh>Rust 单二进制</span><span data-en>Single Rust binary</span></div></div>
+          <div class="mstat"><div class="n">4</div><div class="l"><span data-zh>运行形态共用一核</span><span data-en>Forms, one kernel</span></div></div>
+          <div class="mstat"><div class="n">11</div><div class="l"><span data-zh>模型厂商预设</span><span data-en>Provider presets</span></div></div>
+          <div class="mstat"><div class="n">100<small>%</small></div><div class="l"><span data-zh>数据留在本机</span><span data-en>On-device data</span></div></div>
+        </div>
+        <img class="mshot" src="../website/assets/preview-dark.png" alt="桌面实拍">
+      </div>
+
+      <div class="mfeats">
+        <div class="mfeat"><span class="no">01 · AGENT</span><h3><span data-zh>真正动手干活的 ReAct 循环</span><span data-en>A ReAct loop that actually ships</span></h3><p><span data-zh>读、写、改、搜、跑命令、抓网页——内置工具随任务编排，MCP 与技能市场按需扩展。</span><span data-en>Read, write, search, run commands, fetch pages — tools orchestrated per task, extensible via MCP &amp; the skill market.</span></p></div>
+        <div class="mfeat"><span class="no">02 · CONTEXT</span><h3><span data-zh>上下文超限，自动压缩</span><span data-en>Auto-compaction when context runs hot</span></h3><p><span data-zh>预算按当前模型推导，逼近上限自动压缩历史，过程实时可见。</span><span data-en>Per-model budgeting with visible, automatic history compaction.</span></p></div>
+        <div class="mfeat"><span class="no">03 · LOCAL-FIRST</span><h3><span data-zh>数据不出机器，形态随你挑</span><span data-en>Everything stays on your machine</span></h3><p><span data-zh>serve · TUI · CLI · 桌面共用同一后端，会话记忆技能全在本机。</span><span data-en>serve, TUI, CLI and desktop share one backend; sessions, memory and skills live locally.</span></p></div>
+      </div>
+
+      <div class="mpets">
+        <figure class="mpet"><img src="../website/assets/idle.webp" alt="待机"><div class="st">IDLE</div><div class="ds"><span data-zh>安静站岗</span><span data-en>Standing by</span></div></figure>
+        <figure class="mpet"><img src="../website/assets/waiting.webp" alt="思考"><div class="st">THINKING</div><div class="ds"><span data-zh>琢磨方案</span><span data-en>Mulling it over</span></div></figure>
+        <figure class="mpet"><img src="../website/assets/review.webp" alt="干活"><div class="st">WORKING</div><div class="ds"><span data-zh>认真输出</span><span data-en>Heads down</span></div></figure>
+        <figure class="mpet"><img src="../website/assets/jumping.webp" alt="完成"><div class="st">DONE</div><div class="ds"><span data-zh>蹦跳庆祝</span><span data-en>Little victory hop</span></div></figure>
+      </div>
+
+      <div class="mfoot">
+        <span data-zh>© 2026 Nanuk Authors · Apache-2.0 · 会话与代码，都留在 ~/.nanuk</span>
+        <span data-en>© 2026 Nanuk Authors · Apache-2.0 · Sessions and code stay in ~/.nanuk</span>
+        <span class="gh">
+          <a href="#">Gitee</a><a href="#">GitHub</a><a href="#" data-zh>使用手册</a><a href="#" data-en>Docs</a><a href="#" data-zh>问题反馈</a><a href="#" data-en>Issues</a>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 决策点 ================= -->
+<div class="wrap sect">
+  <p class="kicker">§3 决策点 · 4 张待拍板</p>
+  <h2>拍板即落码</h2>
+  <div class="d-grid">
+    <div class="dcard">
+      <span class="dn">D1 · 语言策略</span>
+      <h3>站点要不要出英文</h3>
+      <div class="opt rec"><span class="b">首推</span><div>中文为主 + EN 一键切换（单页内双语）<span class="why">GitHub 受众全球，但产品文档/社区在国内；单页双语成本最低，SEO 用 hreflang 收口</span></div></div>
+      <div class="opt"><span class="b">B</span><div>中英双独立页 /en/<span class="why">SEO 最正，但两份文案长期维护成本翻倍</span></div></div>
+      <div class="opt"><span class="b">C</span><div>仅中文<span class="why">最省，但 GitHub 货架的第一屏触点就弱了</span></div></div>
+    </div>
+    <div class="dcard">
+      <span class="dn">D2 · 下载货架</span>
+      <h3>主下载按钮指哪里</h3>
+      <div class="opt rec"><span class="b">首推</span><div>Gitee 主（安装包货架）+ GitHub 副<span class="why">安装包与更新签名链在 Gitee 已通；国内可达性是刚需，页脚与 hero 副钮照顾国际</span></div></div>
+      <div class="opt"><span class="b">B</span><div>GitHub 主<span class="why">与 Pages 站同域观感统一，但 release 货架尚空、国内下载不稳</span></div></div>
+    </div>
+    <div class="dcard">
+      <span class="dn">D3 · 社区触点</span>
+      <h3>GitHub 社区元素放多重</h3>
+      <div class="opt rec"><span class="b">首推</span><div>轻量：trust 行加 star/issues 胶囊 + footer 双仓库（mockup 已含）<span class="why">不引入 GH 在线徽章的请求阻塞（国内加载慢），静态文案胶囊零依赖</span></div></div>
+      <div class="opt"><span class="b">B</span><div>独立「开源社区」区块（贡献指南/路线图）<span class="why">内容厚，但前期 star 少时容易显空</span></div></div>
+    </div>
+    <div class="dcard">
+      <span class="dn">D4 · 部署管线</span>
+      <h3>Pages 用哪种发布方式</h3>
+      <div class="opt rec"><span class="b">首推</span><div>GitHub Actions workflow，源 = website/<span class="why">仓库零重构：website/ 仍是唯一真相源，Gitee Pages（若开）可复用同一目录；push 即发布</span></div></div>
+      <div class="opt"><span class="b">B</span><div>site/ 改名 docs/ 由 Pages 直发<span class="why">与现有 docs/ 设计板目录冲突，且 Pages 会把全部设计板一起发布——否</span></div></div>
+      <div class="opt"><span class="b">C</span><div>gh-pages 分支<span class="why">多一条分支要维护，Actions 已成 Pages 事实标准</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 部署 ================= -->
+<div class="wrap sect">
+  <p class="kicker">§4 部署架构（按 D4 首推绘制）</p>
+  <h2>push 即发布</h2>
+  <div class="deploy">
+    <div class="dstep"><div class="sn">STEP 1</div><h4>git push</h4><p>website/ 变更推到 GitHub master（与 Gitee 双远端并存）</p><span class="arr">→</span></div>
+    <div class="dstep"><div class="sn">STEP 2</div><h4>Actions 构建</h4><p>pages-build-deployment：打包 website/ 为 Pages artifact，加 .nojekyll</p><span class="arr">→</span></div>
+    <div class="dstep"><div class="sn">STEP 3</div><h4>Pages 发布</h4><p>Settings → Pages → Source: GitHub Actions（一次性配置）</p><span class="arr">→</span></div>
+    <div class="dstep"><div class="sn">LIVE</div><h4>lunar-landing.github.io/nanuk</h4><p>静态站直出；自定义域可选绑（如 www.nanuk.dev，需 DNS CNAME）</p></div>
+  </div>
+  <details class="yaml">
+    <summary>展开 · .github/workflows/pages.yml（拍板后我直接落这个文件）</summary>
+<pre>name: Deploy site to GitHub Pages
+on:
+  push:
+    branches: [master]
+    paths: ['website/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - run: cp .nojekyll website/.nojekyll 2>/dev/null || touch website/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website
+      - id: deployment
+        uses: actions/deploy-pages@v4</pre>
+  </details>
+</div>
+
+<!-- ================= SEO ================= -->
+<div class="wrap sect">
+  <p class="kicker">§5 元信息与可达性</p>
+  <h2>SEO / OG / 国内可达</h2>
+  <div class="seo-grid">
+    <div class="seo-item"><span class="ok">✓</span><b>OG / Twitter 卡</b>og:image 用 preview-dark.png（1200px 宽截图），标题双语两套</div>
+    <div class="seo-item"><span class="ok">✓</span><b>canonical + hreflang</b>指向 github.io/nanuk/；zh-CN / en 互指；sitemap.xml 一并出</div>
+    <div class="seo-item"><span class="ok">✓</span><b>.nojekyll</b>跳过 Jekyll 处理，assets 下划线文件不受 GitHub Pages 默认规则影响</div>
+    <div class="seo-item"><span class="ok">✓</span><b>国内可达性</b>github.io 时通时断——站内所有「下载」动作始终提供 Gitee 通道（D2 双货架的原因）</div>
+    <div class="seo-item"><span class="ok">✓</span><b>404.html</b>Pages 自定义 404，风格沿用站内 token</div>
+    <div class="seo-item"><span class="ok">✓</span><b>统计（可选）</b>不引第三方重脚本；如需可后加 umami 自托管（产品哲学：不外送数据）</div>
+  </div>
+</div>
+
+<div class="wrap board-foot">
+  <span>拍板项：D1 语言 · D2 货架 · D3 社区触点 · D4 部署 —— 拍完我落 website/ 增量 + workflow，push 即上线</span>
+  <span>Nanuk · ghpages-site-design-v1</span>
+</div>
+
+<script>
+function setV(v,btn){
+  document.getElementById('mock').setAttribute('data-variant',v);
+  document.querySelectorAll('.vbtn[data-v]').forEach(function(b){b.classList.toggle('on',b===btn)});
+}
+function setL(l,btn){
+  document.getElementById('mock').setAttribute('data-lang',l);
+  var bar=document.querySelectorAll('.vbtn[data-l]');
+  bar.forEach(function(b){b.classList.toggle('on',b.getAttribute('data-l')===l)});
+  var pill=btn.parentElement.querySelectorAll('button');
+  pill.forEach(function(b){b.classList.toggle('on',b===btn)});
+}
+</script>
+</body>
+</html>

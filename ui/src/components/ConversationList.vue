@@ -14,11 +14,18 @@ import type { ChatSession } from '@/types'
 const sessionStore = useSessionStore()
 const chat = useChatStore()
 const sched = useSchedulesStore()
+const wsStore = useWorkspaceStore()
 const { t } = useI18n()
 const { mode: groupMode } = useSessionGroupMode()
 
+/** 置顶匹配的路径归一（对齐后端 key() 口径：分隔符折叠+不分大小写） */
+function pinAtOf(wsPath: string): string {
+  const norm = (p: string) => p.replace(/\//g, '\\').toLowerCase()
+  return wsStore.pins.find((r) => norm(r.path) === norm(wsPath))?.pinnedAt ?? ''
+}
+
 type Row =
-  | { kind: 'group'; key: string; label: string; tip?: string; gkey?: string; folded?: boolean; hasUnread?: boolean; n?: number }
+  | { kind: 'group'; key: string; label: string; tip?: string; gkey?: string; folded?: boolean; hasUnread?: boolean; n?: number; pinned?: boolean }
   | { kind: 'session'; key: string; id: string; title: string; active: boolean; streaming: boolean; unread: boolean; time: string; schedCron?: string }
 
 // ===== 工作空间分组折叠（编码模式）：组头点击收起/展开；折叠态持久化；展开即全量 =====
@@ -45,7 +52,10 @@ function toggleFold(gkey?: string) {
   persistFold()
 }
 
-onMounted(restoreFold)
+onMounted(() => {
+  restoreFold()
+  void wsStore.loadPins()
+})
 
 /** 拍板⑤：新会话入未绑定组时若该组折叠，自动展开一次（不对已绑定组的建会行为做隐式展开） */
 const knownIds = new Set<string>()
@@ -115,11 +125,16 @@ const rows = computed<Row[]>(() => {
       groups.set(g.key, bucket)
     }
     const out: Row[] = []
-    for (const { meta, rows: list, hasUnread } of groups.values()) {
+    // 置顶组浮顶：pinnedAt 降序（后置顶者更靠前），其余保持组内最近活跃序
+    const entries = [...groups.entries()]
+    const pinnedEntries = entries.filter(([k]) => pinAtOf(k))
+    const restEntries = entries.filter(([k]) => !pinAtOf(k))
+    pinnedEntries.sort((a, b) => (pinAtOf(b[0]) ?? '').localeCompare(pinAtOf(a[0]) ?? ''))
+    for (const [, { meta, rows: list, hasUnread }] of [...pinnedEntries, ...restEntries]) {
       const folded = foldedGroups.value.has(meta.key)
       out.push({
         kind: 'group', key: `gw-${meta.key}`, label: meta.label, tip: meta.tip, gkey: meta.key,
-        folded, hasUnread, n: list.length,
+        folded, hasUnread, n: list.length, pinned: !!pinAtOf(meta.key),
       })
       if (folded) continue
       out.push(...list)
@@ -146,8 +161,8 @@ const rows = computed<Row[]>(() => {
 /** 刷新新增行：session.refreshSessions 记录的 freshIds（软色落位动画的消费端） */
 const freshSet = computed(() => new Set(sessionStore.freshIds))
 
-// ===== 右键菜单（会话：重命名/导出/归档/删除；工作区组头：归档项目） =====
-const menu = ref({ open: false, x: 0, y: 0, sid: '', kind: 'session' as 'session' | 'workspace', wsPath: '', wsLabel: '' })
+// ===== 右键菜单（会话：重命名/导出/归档/删除；工作区组头：置顶/归档项目） =====
+const menu = ref({ open: false, x: 0, y: 0, sid: '', kind: 'session' as 'session' | 'workspace', wsPath: '', wsLabel: '', wsPinned: false })
 
 function placeMenu(e: MouseEvent, mh: number) {
   const mw = 160
@@ -161,15 +176,15 @@ function placeMenu(e: MouseEvent, mh: number) {
 function openMenu(e: MouseEvent, sid: string) {
   e.preventDefault()
   const { x, y } = placeMenu(e, 150)
-  menu.value = { open: true, x, y, sid, kind: 'session', wsPath: '', wsLabel: '' }
+  menu.value = { open: true, x, y, sid, kind: 'session', wsPath: '', wsLabel: '', wsPinned: false }
 }
 
-/** 工作区组头右键（编码模式，未绑定组除外）：归档整个项目 */
+/** 工作区组头右键（编码模式，未绑定组除外）：置顶/取消置顶 + 归档整个项目 */
 function openWsMenu(e: MouseEvent, gkey: string | undefined, label: string) {
   if (!gkey || gkey === 'none') return
   e.preventDefault()
-  const { x, y } = placeMenu(e, 46)
-  menu.value = { open: true, x, y, sid: '', kind: 'workspace', wsPath: gkey, wsLabel: label }
+  const { x, y } = placeMenu(e, 92)
+  menu.value = { open: true, x, y, sid: '', kind: 'workspace', wsPath: gkey, wsLabel: label, wsPinned: !!pinAtOf(gkey) }
 }
 
 function closeMenu() {
@@ -182,6 +197,8 @@ function onMenuAction(act: string) {
   closeMenu()
   if (kind === 'workspace') {
     if (act === 'archiveWs') void archiveWorkspace(wsPath, wsLabel)
+    if (act === 'pinWs') void togglePin(wsPath, true)
+    if (act === 'unpinWs') void togglePin(wsPath, false)
     return
   }
   if (!sid) return
@@ -189,6 +206,16 @@ function onMenuAction(act: string) {
   if (act === 'delete') removeSession(sid)
   if (act === 'export') exportSession(sid)
   if (act === 'archive') archiveSession(sid)
+}
+
+/** 置顶/取消置顶项目：workspaces.json 持久化（桌面与浏览器通道共享），浮顶即时生效 */
+async function togglePin(path: string, pinned: boolean) {
+  try {
+    await wsStore.setPinned(path, pinned)
+    useUiStore().success(t(pinned ? 'conversation.pinnedToast' : 'conversation.unpinnedToast'))
+  } catch (e) {
+    useUiStore().error(e instanceof Error ? e.message : String(e))
+  }
 }
 
 /** 导出会话为 Markdown（右键菜单）：内容来自服务端历史，Blob 下载 */
@@ -308,6 +335,7 @@ onBeforeUnmount(() => {
         >
           <svg v-if="groupMode === 'workspace'" class="fg-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
           <span class="cg-name">{{ row.label }}</span>
+          <span v-if="row.pinned" class="fg-pin" :title="t('conversation.pinnedTip')"><GIcon name="pin" /></span>
           <span v-if="groupMode === 'workspace' && row.hasUnread" class="fg-dot" :title="t('conversation.unreadInGroup')"></span>
           <span v-if="groupMode === 'workspace'" class="fg-count">{{ row.n }}</span>
         </li>
@@ -346,6 +374,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div v-show="menu.open" class="session-menu open" :style="{ left: menu.x + 'px', top: menu.y + 'px' }">
       <template v-if="menu.kind === 'workspace'">
+        <button @click.stop="onMenuAction(menu.wsPinned ? 'unpinWs' : 'pinWs')"><GIcon name="pin" />{{ menu.wsPinned ? t('conversation.unpinProject') : t('conversation.pinProject') }}</button>
         <button @click.stop="onMenuAction('archiveWs')"><GIcon name="archive" />{{ t('conversation.archiveProject') }}</button>
       </template>
       <template v-else>
