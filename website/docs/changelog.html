@@ -26,21 +26,7 @@
 </head>
 <body>
 
-<div class="announce">🎉 <span class="v">v0.1.7</span> 已发布：skill_create 技能创建工具 · 技能详情文件树阅读器 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
-
-<header class="site">
-  <div class="wrap-wide nav">
-    <a class="brand" href="../index.html"><img src="../assets/nanuk-logo.png" alt="Nanuk logo">Nanuk</a>
-    <ul class="nav-links"><li><a href="../index.html">首页</a></li><li><a class="active" href="index.html">文档</a></li></ul>
-    <div class="nav-right">
-      <a class="gh-btn" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">★ GitHub</a>
-      <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
-      <a class="gh-btn" style="background:var(--brand);color:#fff;border-color:var(--brand)" href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">获取安装包</a>
-      <button class="menu-btn icon-btn" id="menuBtn">☰</button>
-    </div>
-  </div>
-</header>
-<nav class="mobile-menu" id="mobileMenu"><a href="index.html">文档中心</a><a href="../index.html">首页</a></nav>
+<script src="../assets/site-nav.js"></script>
 
 <div class="wrap-wide doc-layout">
   <aside class="dside">
@@ -74,6 +60,15 @@
 
   <div class="tl-wrap">
     <div class="tl">
+      <div class="tl-node">
+        <div class="dt">2026-12-19 <span class="vt">v0.1.8 · 未发布</span></div>
+        <div class="tt">提示词分层叠加 · 宠物窗不再挡点击</div>
+        <ul>
+          <li><b>AGENT.md 改为分层叠加：全局打底、项目追加，两份同时生效。</b>以前全局文件一存在就把项目级整体覆盖——项目里写的约定形同虚设，只能全局一份走天下。现在对齐 Claude Code 的记忆层级：全局 <code>~/.nanuk/AGENT.md</code> 打底在前，项目 <code>&lt;工作区&gt;/.nanuk/AGENT.md</code> 追加在后——后文更贴近当前任务，项目里只写增量即可，不必复抄全局纪律；空白文件按不存在处理，老项目 <code>.qualia/AGENT.md</code> 回退保留，读写接口支持 global / project 两档。实测：绑定项目的会话提示词双层 266 → 删项目级 212，差值与项目文本字数分毫不差，保存热生效照常；新增 2 个分层回归单测，全量 70 用例零失败。</li>
+          <li><b>宠物窗不再挡点击：透明区域鼠标直接穿透。</b>以前宠物窗是一整块矩形——为了装下任务卡把窗口开大后，周围的透明区域照样吞点击，背景内容看得到点不到；把窗口缩小又会裁掉上方的卡片。现在只有宠物形象和任务卡的实际区域拦截鼠标，其余透明区域点击直接穿透到底层窗口：50ms 光标轮询 + 页面上报命中矩形（卡片增减、窗口调高、菜单开关实时刷新），拖拽过程中自动保持接管。OS 级探针实测：透明区点击落到背景窗口、宠物与卡片区域正常接管、来回切换正确。</li>
+          <li><b>文档同步：</b>官网「全局提示」页从「全局整体替换」改写为分层叠加语义，并补 scope 接口说明。</li>
+        </ul>
+      </div>
       <div class="tl-node">
         <div class="dt">2026-12-16 <span class="vt">v0.1.7</span></div>
         <div class="tt">会做技能的技能：skill_create 脚手架工具 + 技能详情文件树阅读器</div>
@@ -203,7 +198,7 @@
 
 <script>
 (function(){
-  function apply(t){document.documentElement.classList.toggle("dark",t==="dark");var b=document.getElementById("themeBtn");if(b)b.textContent=t==="dark"?"☀️":"🌙"}
+  function apply(t){document.documentElement.classList.toggle("dark",t==="dark");var b=document.getElementById("themeBtn");var b=document.getElementById("themeBtn");if(b)b.innerHTML=t==="dark"?window.SN_ICONS.sun:window.SN_ICONS.moon}
   var q=new URLSearchParams(location.search).get("theme");
   var saved=null;try{saved=localStorage.getItem("nanuk-site-theme")}catch(e){}
   apply(q||saved||"dark");

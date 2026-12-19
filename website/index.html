@@ -19,7 +19,7 @@
   --vp-c-accentA:#4ade80; --vp-c-accentB:#38bdf8;
   --vp-c-indigo-soft:rgba(100,108,255,.14);
   --font:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,-apple-system,sans-serif;
-  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,"JetBrains Mono",monospace;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,"JetBrains Mono","Microsoft YaHei UI","Microsoft YaHei",monospace;
 }
 html.dark{
   --vp-c-bg:#0b0d12; --vp-c-bg-soft:#161a21; --vp-c-bg-alt:#11141a;
@@ -29,7 +29,7 @@ html.dark{
   --vp-c-accentA:#4ade80; --vp-c-accentB:#38bdf8;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:88px}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
 body{margin:0;background:var(--vp-c-bg);color:var(--vp-c-text-1);font-family:var(--font);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased;transition:background .25s ease,color .25s ease}
 img{max-width:100%;display:block}
 a{color:inherit;text-decoration:none}
@@ -39,35 +39,8 @@ button{font-family:inherit;cursor:pointer}
 code{font-family:var(--mono);font-size:.9em;background:var(--vp-c-bg-soft);border-radius:5px;padding:2px 6px}
 .wrap{max-width:1152px;margin:0 auto;padding-inline:24px}
 
-/* 公告条（Vite 版本公告位） */
-.announce{font-size:13px;padding:8px 44px 8px 24px;text-align:center;color:var(--vp-c-text-2);background:var(--vp-c-bg-alt);border-bottom:1px solid var(--vp-c-divider);position:relative}
-.announce a{color:var(--vp-c-brand);font-weight:600}
-.announce .v{font-family:var(--mono);font-size:12px}
-.announce-x{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--vp-c-text-3);font-size:12px;padding:4px 8px;border-radius:6px}
-.announce-x:hover{color:var(--vp-c-text-1);background:var(--vp-c-bg-soft)}
+/* 公告条 + 顶栏：全站由 assets/site-nav.js 统一渲染（公告/品牌/页签/工具钮/移动菜单一处定义） */
 
-/* 顶栏 */
-header.site{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--vp-c-bg) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--vp-c-divider);transition:box-shadow .2s ease}
-header.site.scrolled{box-shadow:0 6px 20px -8px rgba(0,0,0,.14)}
-html.dark header.site.scrolled{box-shadow:0 6px 20px -8px rgba(0,0,0,.5)}
-.nav{display:flex;align-items:center;gap:20px;height:64px}
-.brand{display:flex;align-items:flex-end;gap:10px;font-weight:700;font-size:17px}
-.brand img{width:30px;height:30px;border-radius:8px}
-.brand .gd{color:var(--vp-c-brand)}
-.nav-links{display:flex;gap:4px;list-style:none;padding:0;margin:0}
-.nav-links a{display:block;padding:6px 12px;border-radius:8px;color:var(--vp-c-text-2);font-size:14px;font-weight:500}
-.nav-links a:hover{color:var(--vp-c-text-1)}
-.nav-links a.active{color:var(--vp-c-text-1);background:var(--vp-c-bg-soft)}
-.nav-right{display:flex;align-items:center;gap:10px;margin-left:auto}
-.icon-btn{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--vp-c-divider);border-radius:9px;background:none;color:var(--vp-c-text-2);font-size:14px}
-.icon-btn:hover{color:var(--vp-c-text-1);border-color:var(--vp-c-border)}
-.gh-btn{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border:1px solid var(--vp-c-divider);border-radius:10px;font-size:13.5px;font-weight:600;color:var(--vp-c-text-1)}
-.gh-btn:hover{border-color:var(--vp-c-border);background:var(--vp-c-bg-soft)}
-.nav-cta-primary{display:inline-flex;align-items:center;padding:8px 14px;border-radius:10px;background:var(--vp-c-brand);color:#fff;font-size:13.5px;font-weight:600;transition:background .18s ease}
-.nav-cta-primary:hover{background:var(--vp-c-brand-strong)}
-html.dark .nav-cta-primary{color:#052b17}
-.menu-btn{display:none}
-.mobile-menu{display:none}
 
 /* 按钮（VitePress 按钮族） */
 .vp-btn{display:inline-flex;align-items:center;gap:8px;border-radius:20px;padding:0 24px;height:48px;font-size:15px;font-weight:600;border:1px solid transparent;transition:all .18s ease}
@@ -258,14 +231,6 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
   .hero-grid{grid-template-columns:1fr;gap:36px}
   .hero h1{font-size:clamp(44px,10vw,64px)}
 }
-@media (max-width:760px){
-  .nav-links,.nav-right .gh-btn{display:none}
-  .menu-btn{display:grid;place-items:center;margin-left:auto}
-  .mobile-menu{display:none;position:fixed;z-index:49;left:12px;right:12px;top:70px;background:var(--vp-c-bg);border:1px solid var(--vp-c-divider);border-radius:14px;padding:8px;box-shadow:0 30px 70px -20px rgba(0,0,0,.35)}
-  .mobile-menu.show{display:block}
-  .mobile-menu a{display:block;padding:11px 13px;border-radius:9px;color:var(--vp-c-text-1);font-size:14px}
-  .mobile-menu a:hover{background:var(--vp-c-bg-soft)}
-}
 @media (max-width:600px){
   .feat-grid,.form-grid{grid-template-columns:1fr}
   .prov-grid{grid-template-columns:repeat(2,1fr)}
@@ -276,25 +241,7 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
 </head>
 <body>
 
-<div class="announce" id="announce"><span>🎉 <span class="v">v0.1.0</span> 已发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></span><button class="announce-x" id="announceX" aria-label="关闭公告">✕</button></div>
-
-<header class="site" id="top">
-  <div class="wrap nav">
-    <a class="brand" href="#top"><img src="assets/nanuk-logo.png" alt="Nanuk logo"><span class="gd">Nanuk</span></a>
-    <ul class="nav-links"><li><a class="active" href="index.html">首页</a></li><li><a href="docs/quickstart.html">文档</a></li></ul>
-    <div class="nav-right">
-      <a class="gh-btn" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">★ GitHub</a>
-      <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
-      <a class="nav-cta-primary" href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">获取安装包</a>
-      <button class="icon-btn menu-btn" id="menuBtn" aria-label="菜单">☰</button>
-    </div>
-  </div>
-</header>
-<nav class="mobile-menu" id="mobileMenu">
-  <a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub ↗</a>
-  <a href="docs/quickstart.html">快速开始</a>
-  <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">获取安装包 →</a>
-</nav>
+<script src="assets/site-nav.js"></script>
 
 <!-- ===== hero ===== -->
 <section class="hero" aria-label="首屏">
@@ -471,7 +418,7 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
   var themeBtn=$("#themeBtn");
   function applyTheme(t){
     document.documentElement.classList.toggle("dark",t==="dark");
-    themeBtn.textContent=t==="dark"?"☀️":"🌙";
+    themeBtn.innerHTML=t==="dark"?window.SN_ICONS.sun:window.SN_ICONS.moon;
     try{localStorage.setItem("nanuk-site-theme",t)}catch(e){}
   }
   var q=new URLSearchParams(location.search).get("theme");
@@ -485,14 +432,7 @@ footer.site{border-top:1px solid var(--vp-c-divider);padding:44px 0 40px;margin-
   var onScroll=function(){header.classList.toggle("scrolled",window.scrollY>4)};
   window.addEventListener("scroll",onScroll,{passive:true});onScroll();
 
-  var announce=$("#announce");
-  var dismissed=null;try{dismissed=localStorage.getItem("nanuk-announce-dismissed")}catch(e){}
-  if(dismissed==="v0.1.0"&&announce){announce.style.display="none"}
-  var announceX=$("#announceX");
-  if(announceX){announceX.addEventListener("click",function(){
-    announce.style.display="none";
-    try{localStorage.setItem("nanuk-announce-dismissed","v0.1.0")}catch(e){}
-  })}
+  /* 公告条关闭：由 assets/site-nav.js 统一接线（按版本记忆） */
 
   var menuBtn=$("#menuBtn"),mobileMenu=$("#mobileMenu");
   menuBtn.addEventListener("click",function(){

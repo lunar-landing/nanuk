@@ -10,21 +10,7 @@
 </head>
 <body>
 
-<div class="announce">🎉 <span class="v">v0.1.0</span> 已发布：桌面安装包 · 桌面伙伴 · 用量账本 · 在线更新 <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">查看发行说明 →</a></div>
-
-<header class="site">
-  <div class="wrap-wide nav">
-    <a class="brand" href="../index.html"><img src="../assets/nanuk-logo.png" alt="Nanuk logo">Nanuk</a>
-    <ul class="nav-links"><li><a href="../index.html">首页</a></li><li><a class="active" href="index.html">文档</a></li></ul>
-    <div class="nav-right">
-      <a class="gh-btn" href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">★ GitHub</a>
-      <button class="icon-btn" id="themeBtn" aria-label="切换主题">🌙</button>
-      <a class="gh-btn" style="background:var(--brand);color:#fff;border-color:var(--brand)" href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">获取安装包</a>
-      <button class="menu-btn icon-btn" id="menuBtn">☰</button>
-    </div>
-  </div>
-</header>
-<nav class="mobile-menu" id="mobileMenu"><a href="index.html">文档中心</a><a href="../index.html">首页</a></nav>
+<script src="../assets/site-nav.js"></script>
 
 <div class="wrap-wide doc-layout">
   <aside class="dside">
@@ -102,7 +88,7 @@
 
 <script>
 (function(){
-  function apply(t){document.documentElement.classList.toggle("dark",t==="dark");var b=document.getElementById("themeBtn");if(b)b.textContent=t==="dark"?"☀️":"🌙"}
+  function apply(t){document.documentElement.classList.toggle("dark",t==="dark");var b=document.getElementById("themeBtn");var b=document.getElementById("themeBtn");if(b)b.innerHTML=t==="dark"?window.SN_ICONS.sun:window.SN_ICONS.moon}
   var q=new URLSearchParams(location.search).get("theme");
   var saved=null;try{saved=localStorage.getItem("nanuk-site-theme")}catch(e){}
   apply(q||saved||"dark");

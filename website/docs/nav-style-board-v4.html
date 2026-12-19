@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>导航栏样式板 v4 · 纯条对比 · Nanuk</title>
+<style>
+:root{
+  --bg:#ffffff; --bg-soft:#f6f6f7; --text-1:#1f2a37; --text-2:rgba(60,60,67,.78); --text-3:rgba(60,60,67,.45);
+  --divider:rgba(60,60,67,.12); --border:rgba(60,60,67,.29);
+  --brand:#0f8a4d; --brand-soft:rgba(15,138,77,.14);
+  --accentA:#4ade80; --accentB:#38bdf8;
+  --sans:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,"JetBrains Mono",monospace;
+}
+html.dark{
+  --bg:#0b0d12; --bg-soft:#161a21; --text-1:rgba(236,240,246,.94); --text-2:rgba(226,232,240,.68); --text-3:rgba(226,232,240,.42);
+  --divider:rgba(255,255,255,.09); --border:rgba(255,255,255,.18);
+  --brand:#4ade80; --brand-soft:rgba(74,222,128,.16);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#07080c;color:rgba(236,240,246,.94);font-family:var(--sans);padding:30px clamp(16px,4vw,56px) 80px}
+.b-head{max-width:1160px;margin:0 auto 6px}
+.b-head h1{font-size:20px;margin:0 0 6px}
+.b-head p{margin:0;font-size:12.5px;color:rgba(226,232,240,.6);line-height:1.8}
+.b-bar{max-width:1160px;margin:14px auto 26px;display:flex;align-items:center;gap:10px}
+.b-btn{border:1px solid rgba(255,255,255,.14);background:#161a21;color:rgba(236,240,246,.94);border-radius:8px;padding:6px 13px;font-size:12px;cursor:pointer;font-family:inherit}
+.b-btn:hover{background:#1d2230}
+.b-btn.on{outline:1px solid rgba(74,222,128,.5)}
+.item{max-width:1160px;margin:0 auto 30px}
+.lbl{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.lbl .no{font-family:var(--mono);font-size:11.5px;color:#4ade80;letter-spacing:.12em}
+.lbl .nm{font-size:14px;font-weight:700}
+.lbl .note{font-size:11.5px;color:rgba(226,232,240,.5)}
+/* 导航条本体（真实尺寸 61px 档） */
+.nav{position:relative;display:flex;align-items:center;gap:16px;padding:12px 22px;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:10px;overflow:hidden;color:var(--text-1)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;color:var(--text-1)}
+.logo{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,var(--accentA),var(--accentB));flex-shrink:0}
+.links{display:flex;gap:6px;list-style:none;padding:0;margin:0}
+.links a{display:block;padding:6px 11px;color:var(--text-2);font-size:13.5px;text-decoration:none;position:relative;cursor:pointer}
+.links a:hover{color:var(--text-1)}
+.links a.on{color:var(--text-1);background:var(--bg-soft);border-radius:8px;font-weight:600}
+.right{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:12px;color:var(--text-2)}
+.gh{border:1px solid var(--border);border-radius:8px;padding:5px 10px;text-decoration:none;color:var(--text-2);cursor:pointer}
+.cta{background:var(--brand);color:#04120a;border-radius:8px;padding:6px 12px;font-weight:600;text-decoration:none;cursor:pointer}
+.moon{opacity:.7;font-size:13px;cursor:pointer}
+/* B1 首页极简 */
+.b1 .links{display:none}
+/* B2 巨牌 */
+.b2 .nav{align-items:baseline;gap:22px;padding:16px 22px 14px}
+.b2 .wordmark{font-size:27px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.b2 .wordmark .dot{color:var(--brand)}
+.b2 .links{align-items:baseline;gap:14px;margin-left:6px}
+.b2 .links a{padding:0;font-size:13px}
+.b2 .links a.on{background:transparent;font-weight:700;border-bottom:2px solid var(--brand);padding-bottom:3px;border-radius:0}
+.b2 .right{align-items:baseline}
+/* B3 中轴 */
+.b3 .nav{display:block;padding:0}
+.b3 .r1{display:flex;justify-content:center;align-items:center;padding:15px 22px 0;position:relative}
+.b3 .r1 .right{position:absolute;right:20px;top:17px}
+.b3 .r2{display:flex;justify-content:center;gap:26px;padding:9px 22px 12px}
+.b3 .r2 a{font-size:12.5px;letter-spacing:.14em;color:var(--text-3);text-decoration:none;cursor:pointer}
+.b3 .r2 a:hover{color:var(--text-1)}
+.b3 .r2 a.on{color:var(--text-1);font-weight:700}
+/* B4 制图 */
+.b4 .nav::before{content:"NANUK DOCS · REV 0.1.7";position:absolute;right:22px;top:3px;font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;color:var(--text-3)}
+.b4 .links a{font-family:var(--mono);font-size:12px;letter-spacing:.06em}
+.b4 .links a.on{background:transparent;font-weight:700}
+.b4 .links a.on::after{content:"";position:absolute;left:8px;right:8px;bottom:-13px;height:2px;background:var(--text-1)}
+/* B5 报头 */
+.b5 .nav{border-top:3px solid var(--text-1);border-radius:0 0 10px 10px}
+.b5 .brand{font-size:16.5px;font-weight:800;letter-spacing:.06em}
+.b5 .links{align-items:center}
+.b5 .links li+li::before{content:"·";color:var(--text-3);margin-right:6px}
+.b5 .links a{padding:6px 4px;font-size:12.5px;letter-spacing:.14em}
+.b5 .links a:hover{background:transparent}
+.b5 .links a.on{background:transparent;font-weight:800}
+.b5 .links a.on::before{content:"●";color:var(--brand);font-size:8px;margin-right:6px;vertical-align:2px}
+/* B6 终端 */
+.b6 .nav{background:var(--code-bg,#12151c);font-family:var(--mono)}
+html:not(.dark) .b6 .nav{background:#f6f8fa}
+.b6 .brand{font-family:var(--sans);font-weight:800}
+.b6 .links a{font-family:var(--mono);font-size:12.5px;color:var(--text-3)}
+.b6 .links a::before{content:"❯ ";color:var(--text-3)}
+.b6 .links a:hover{color:var(--text-2);background:transparent}
+.b6 .links a.on{color:var(--text-1);background:transparent;font-weight:700}
+.b6 .links a.on::before{color:var(--brand)}
+@media(max-width:760px){.nav{flex-wrap:wrap}.b3 .r1 .right{position:static;margin-left:auto}}
+</style>
+</head>
+<body>
+
+<div class="b-head">
+  <h1>导航栏样式板 v4 —— 只看条</h1>
+  <p>去掉页面骨架，每轮方向里能独立成立的一根导航条从上到下排开，真实尺寸直接对比。当前正式站 = B0。</p>
+</div>
+<div class="b-bar">
+  <button class="b-btn on" id="thDark">🌙 暗色</button>
+  <button class="b-btn" id="thLight">☀️ 亮色</button>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">B0</span><span class="nm">现状基线</span><span class="note">当前正式站，对照用</span></div>
+  <div class="nav b0">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon">🌙</span><span class="cta">获取安装包</span></span>
+  </div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">B1</span><span class="nm">首页极简</span><span class="note">零页签，只有品牌+工具；页内定位交给面包屑和侧栏</span></div>
+  <div class="nav b1">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon">🌙</span><span class="cta">获取安装包</span></span>
+  </div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">B2</span><span class="nm">巨牌单行</span><span class="note">首页「Nanuk.」签名进顶栏，导航贴基线，当前项绿底线</span></div>
+  <div class="nav b2">
+    <span class="wordmark">Nanuk<span class="dot">.</span></span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon">🌙</span><span class="cta">获取安装包</span></span>
+  </div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">B3</span><span class="nm">中轴对称</span><span class="note">品牌居中，导航第二行居中大字距，工具钮绝对右上</span></div>
+  <div class="nav b3">
+    <div class="r1">
+      <span class="brand"><span class="logo"></span>Nanuk</span>
+      <span class="right"><span class="gh">★ GitHub</span><span class="moon">🌙</span><span class="cta">获取安装包</span></span>
+    </div>
+    <div class="r2"><a>首页</a><a class="on">文档</a><a>更新日志</a></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">B4</span><span class="nm">制图标注</span><span class="note">等宽字体 + 图号注记，当前项墨色底线（效率区 D5 同源）</span></div>
+  <div class="nav b4">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon">🌙</span><span class="cta">获取安装包</span></span>
+  </div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">B5</span><span class="nm">报头排版</span><span class="note">粗规则线压顶，全大写字距 + 中点分隔，当前项墨点</span></div>
+  <div class="nav b5">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon">🌙</span><span class="cta">获取安装包</span></span>
+  </div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">B6</span><span class="nm">终端行</span><span class="note">代码底色 + 等宽 + ❯ 提示符，当前项提示符点亮</span></div>
+  <div class="nav b6">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon">🌙</span><span class="cta">获取安装包</span></span>
+  </div>
+</div>
+
+<script>
+(function(){
+  var d=document.getElementById('thDark'),l=document.getElementById('thLight');
+  function set(t){document.documentElement.classList.toggle('dark',t==='dark');d.classList.toggle('on',t==='dark');l.classList.toggle('on',t==='light');}
+  d.addEventListener('click',function(){set('dark')});
+  l.addEventListener('click',function(){set('light')});
+  set('dark');
+})();
+</script>
+</body>
+</html>

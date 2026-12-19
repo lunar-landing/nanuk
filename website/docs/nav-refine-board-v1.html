@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>导航精修板 · 站内语言 · Nanuk</title>
+<style>
+:root{
+  --bg:#ffffff; --bg-soft:#f6f6f7; --text-1:#1f2a37; --text-2:rgba(60,60,67,.78); --text-3:rgba(60,60,67,.42);
+  --divider:rgba(60,60,67,.12); --border:rgba(60,60,67,.29);
+  --brand:#0f8a4d; --brand-strong:#0b6b3c; --on-brand:#ffffff;
+  --accentA:#4ade80; --accentB:#38bdf8;
+  --sans:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+}
+html.dark{
+  --bg:#0b0d12; --bg-soft:#161a21; --text-1:rgba(236,240,246,.94); --text-2:rgba(226,232,240,.68); --text-3:rgba(226,232,240,.42);
+  --divider:rgba(255,255,255,.09); --border:rgba(255,255,255,.18);
+  --brand:#4ade80; --brand-strong:#6ee7a0; --on-brand:#052b17;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#07080c;color:rgba(236,240,246,.94);font-family:var(--sans);padding:30px clamp(16px,4vw,56px) 80px}
+.b-head{max-width:1160px;margin:0 auto 6px}
+.b-head h1{font-size:20px;margin:0 0 6px}
+.b-head p{margin:0;font-size:12.5px;color:rgba(226,232,240,.6);line-height:1.8}
+.b-bar{max-width:1160px;margin:14px auto 26px;display:flex;gap:10px}
+.b-btn{border:1px solid rgba(255,255,255,.14);background:#161a21;color:rgba(236,240,246,.94);border-radius:8px;padding:6px 13px;font-size:12px;cursor:pointer;font-family:inherit}
+.b-btn:hover{background:#1d2230}
+.b-btn.on{outline:1px solid rgba(74,222,128,.5)}
+.item{max-width:1160px;margin:0 auto 30px}
+.lbl{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.lbl .no{font-family:ui-monospace,monospace;font-size:11.5px;color:#4ade80;letter-spacing:.12em}
+.lbl .nm{font-size:14px;font-weight:700}
+.lbl .note{font-size:11.5px;color:rgba(226,232,240,.5)}
+/* ── 导航条基座 ── */
+.nav{position:relative;display:flex;align-items:center;gap:18px;height:60px;padding:0 22px;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:10px;overflow:hidden;color:var(--text-1)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--text-1)}
+.logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--accentA),var(--accentB));flex-shrink:0}
+.links{display:flex;gap:2px;list-style:none;padding:0;margin:0}
+.links a{display:block;padding:7px 13px;border-radius:8px;color:var(--text-2);font-size:13.5px;font-weight:500;text-decoration:none;transition:color .15s ease,background .15s ease}
+.links a:hover{color:var(--text-1);background:var(--bg-soft)}
+.links a.on{color:var(--text-1);background:var(--bg-soft);font-weight:600}
+.right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.gh{display:inline-flex;align-items:center;height:34px;padding:0 13px;border:1px solid var(--divider);border-radius:8px;color:var(--text-2);font-size:13px;font-weight:600;text-decoration:none;transition:color .15s ease,border-color .15s ease}
+.gh:hover{color:var(--text-1);border-color:var(--border)}
+.moon{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--divider);border-radius:8px;background:none;color:var(--text-2);cursor:pointer;transition:color .15s ease,border-color .15s ease}
+.moon:hover{color:var(--text-1);border-color:var(--border)}
+.moon svg{width:15px;height:15px}
+.cta{display:inline-flex;align-items:center;height:34px;padding:0 15px;border-radius:8px;background:var(--brand);color:var(--on-brand);font-size:13px;font-weight:600;text-decoration:none;transition:background .15s ease}
+.cta:hover{background:var(--brand-strong)}
+/* C2 刻度尺签名（首页 v13 母题：底边渐变刻度，向右渐隐） */
+.c2 .nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;pointer-events:none;
+  background:
+    repeating-linear-gradient(90deg, rgba(74,222,128,.55) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, rgba(56,189,248,.38) 0 1px, transparent 1px 50px),
+    linear-gradient(90deg, rgba(74,222,128,.14), rgba(56,189,248,.06) 55%, transparent);
+  background-size:auto 3px, auto 6px, auto 100%;
+  background-repeat:repeat-x;background-position:bottom left,bottom left,bottom}
+/* C3 分段构型（发丝线分区：品牌│页签│工具） */
+.c3 .links{padding:0 18px;border-left:1px solid var(--divider);margin-left:6px}
+.c3 .right{padding-left:18px;border-left:1px solid var(--divider)}
+.c3 .links a{padding:7px 12px}
+/* C4 双墨线（编辑部级：页首粗细规则线对，安静而有力） */
+.c4 .nav{border-top:3px solid var(--text-1);border-radius:0 0 10px 10px}
+.c4 .nav::before{content:"";position:absolute;left:0;right:0;top:3px;height:1px;background:var(--divider)}
+@media(max-width:760px){.nav{flex-wrap:wrap;height:auto;padding:10px 16px}}
+</style>
+</head>
+<body>
+
+<div class="b-head">
+  <h1>导航精修板 —— 站内语言，零新概念</h1>
+  <p>四根全是「现在这根」的精修：同一结构同一气质，只动 UI 工艺（控件等高、节奏、过渡、图标、签名母题）。真实尺寸可 hover；右上切亮暗。选中编号即改 site-nav.js 一处全站生效。</p>
+</div>
+<div class="b-bar">
+  <button class="b-btn on" id="thDark">🌙 暗色</button>
+  <button class="b-btn" id="thLight">☀️ 亮色</button>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">C0</span><span class="nm">现状基线</span><span class="note">当前正式站，对照用</span></div>
+  <div class="nav">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon">🌙</span><span class="cta">获取安装包</span></span>
+  </div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">C1</span><span class="nm">工艺精修</span><span class="tag">推荐</span></div>
+  <div class="nav c1">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><span class="cta">获取安装包</span></span>
+  </div>
+  <div style="max-width:1160px;margin:8px auto 0;font-size:11.5px;color:rgba(226,232,240,.55);line-height:1.9">三个控件统一 34px 等高（原来 GitHub 钮和安装包钮一高一矮）；🌙 emoji 换线性月牙图标；链接/按钮全部 150ms 过渡；logo 垂直居中（原底部对齐是历史妥协）；栏高 64→60 收一档。远看几乎没变，近看每处都对。</div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">C2</span><span class="nm">C1 + 刻度尺签名</span><span class="tag">首页母题同源</span></div>
+  <div class="nav c2">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><span class="cta">获取安装包</span></span>
+  </div>
+  <div style="max-width:1160px;margin:8px auto 0;font-size:11.5px;color:rgba(226,232,240,.55);line-height:1.9">C1 全部工艺 + 底边 6px 渐变刻度尺（首页 hero kicker 的签名母题延伸到全站顶栏，绿→蓝向右渐隐）。给导航一个「属于这套设计」的身份，不新增任何图形语言。</div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">C3</span><span class="nm">C1 + 分段发丝线</span><span class="tag">结构感</span></div>
+  <div class="nav c3">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><span class="cta">获取安装包</span></span>
+  </div>
+  <div style="max-width:1160px;margin:8px auto 0;font-size:11.5px;color:rgba(226,232,240,.55);line-height:1.9">C1 全部工艺 + 品牌区/页签区/工具区之间两道发丝竖线，三段结构一眼可读。安静，但比 C1 多一点「被设计过」的秩序。</div>
+</div>
+
+<div class="item">
+  <div class="lbl"><span class="no">C4</span><span class="nm">C1 + 双墨线报头</span><span class="tag">编辑部</span></div>
+  <div class="nav c4">
+    <span class="brand"><span class="logo"></span>Nanuk</span>
+    <ul class="links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+    <span class="right"><span class="gh">★ GitHub</span><span class="moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><span class="cta">获取安装包</span></span>
+  </div>
+  <div style="max-width:1160px;margin:8px auto 0;font-size:11.5px;color:rgba(226,232,240,.55);line-height:1.9">C1 全部工艺 + 页首粗细双规则线（3px 墨线 + 1px 细线一对）。给整页一个「印刷品」的起势，力量感最强，也最挑版式——正文区排版必须跟得上。</div>
+</div>
+
+<script>
+(function(){
+  var d=document.getElementById('thDark'),l=document.getElementById('thLight');
+  function set(t){document.documentElement.classList.toggle('dark',t==='dark');d.classList.toggle('on',t==='dark');l.classList.toggle('on',t==='light');}
+  d.addEventListener('click',function(){set('dark')});
+  l.addEventListener('click',function(){set('light')});
+  set('dark');
+})();
+</script>
+</body>
+</html>

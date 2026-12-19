@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>导航设计 v3 · 结构轴 · Nanuk</title>
+<style>
+:root{
+  --bg:#ffffff; --bg-soft:#f6f6f7; --text-1:#1f2a37; --text-2:rgba(60,60,67,.78); --text-3:rgba(60,60,67,.45);
+  --divider:rgba(60,60,67,.12); --border:rgba(60,60,67,.29);
+  --brand:#0f8a4d; --brand-strong:#0b6b3c; --brand-soft:rgba(15,138,77,.14);
+  --accentA:#4ade80; --accentB:#38bdf8;
+  --sans:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,"JetBrains Mono",monospace;
+}
+html.dark{
+  --bg:#0b0d12; --bg-soft:#161a21; --text-1:rgba(236,240,246,.94); --text-2:rgba(226,232,240,.68); --text-3:rgba(226,232,240,.42);
+  --divider:rgba(255,255,255,.09); --border:rgba(255,255,255,.18);
+  --brand:#4ade80; --brand-strong:#6ee7a0; --brand-soft:rgba(74,222,128,.16);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#07080c;color:rgba(236,240,246,.94);font-family:var(--sans);padding:34px clamp(16px,4vw,56px) 90px}
+.b-head{max-width:1160px;margin:0 auto 8px}
+.b-head h1{font-size:21px;margin:0 0 8px}
+.b-head p{margin:0;font-size:13px;color:rgba(226,232,240,.6);line-height:1.9}
+.b-bar{max-width:1160px;margin:16px auto 0;display:flex;align-items:center;gap:10px}
+.b-bar .sp{flex:1}
+.b-btn{border:1px solid rgba(255,255,255,.14);background:#161a21;color:rgba(236,240,246,.94);border-radius:8px;padding:7px 14px;font-size:12.5px;cursor:pointer;font-family:inherit}
+.b-btn:hover{background:#1d2230}
+.b-btn.on{outline:1px solid rgba(74,222,128,.5)}
+/* 三轮对照表 */
+.batches{max-width:1160px;margin:20px auto 0;border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden;font-size:12.5px}
+.batches .row{display:grid;grid-template-columns:120px 1fr 200px;gap:14px;padding:10px 18px;border-bottom:1px solid rgba(255,255,255,.06);color:rgba(226,232,240,.62)}
+.batches .row:last-child{border-bottom:none}
+.batches .row b{color:rgba(236,240,246,.9);font-weight:600}
+.batches .hd{background:#10141d;color:var(--text-3);font-family:var(--mono);font-size:10.5px;letter-spacing:.16em}
+.b-wrap{max-width:1160px;margin:20px auto 0;display:flex;flex-direction:column;gap:34px}
+.card{border:1px solid rgba(255,255,255,.08);border-radius:14px;background:#0d1017;overflow:hidden}
+.card-head{display:flex;align-items:baseline;gap:12px;padding:18px 22px 4px}
+.card-head .no{font-family:var(--mono);font-size:12px;color:#4ade80;letter-spacing:.12em}
+.card-head .nm{font-size:16px;font-weight:700}
+.card-head .tag{font-size:11px;color:rgba(226,232,240,.55);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:2px 10px}
+.card-desc{padding:8px 22px 16px;font-size:12.5px;color:rgba(226,232,240,.62);line-height:1.9}
+.card-desc b{color:rgba(236,240,246,.9)}
+/* ── 原型骨架：真实内容真实尺寸 ── */
+.mock{margin:0 22px 8px;border:1px solid rgba(255,255,255,.08);border-radius:10px;overflow:hidden;background:var(--bg);color:var(--text-1)}
+.m-announce{font-size:11px;padding:6px 18px;text-align:center;color:var(--text-2);background:var(--bg-soft);border-bottom:1px solid var(--divider)}
+.m-gh{border:1px solid var(--border);border-radius:8px;padding:5px 10px;text-decoration:none;color:var(--text-2);font-size:12px;cursor:pointer}
+.m-cta{background:var(--brand);color:#04120a;border-radius:8px;padding:6px 12px;font-weight:600;text-decoration:none;font-size:12px;cursor:pointer}
+.m-moon{opacity:.7;font-size:13px;cursor:pointer}
+.m-brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;color:var(--text-1)}
+.m-logo{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,var(--accentA),var(--accentB));flex-shrink:0}
+.m-layout{display:grid;grid-template-columns:216px minmax(0,1fr);gap:36px;padding:22px;align-items:start}
+.m-dside{display:flex;flex-direction:column;font-size:13px}
+.m-dside .grp{font-family:var(--mono);font-size:10px;color:var(--text-3);letter-spacing:.18em;margin:14px 0 7px;text-transform:uppercase}
+.m-dside .grp:first-child{margin-top:0}
+.m-dside a{padding:6px 11px;color:var(--text-2);text-decoration:none;cursor:pointer;display:block}
+.m-dside a:hover{color:var(--text-1)}
+.m-dside a.on{color:var(--text-1);background:var(--bg-soft);border:1px solid var(--divider);border-radius:8px;font-weight:600}
+.m-main{min-width:0}
+.m-main .h{font-size:20px;font-weight:800;color:var(--text-1);margin:0 0 8px}
+.m-main .lead{font-size:12.5px;color:var(--text-2);margin:0 0 18px;line-height:1.8}
+.m-node{border-left:2px solid var(--divider);padding:2px 0 14px 16px;margin-left:4px}
+.m-node .dt{font-family:var(--mono);font-size:10.5px;color:var(--text-3);letter-spacing:.08em}
+.m-node .tt{font-size:13px;font-weight:700;color:var(--text-1);margin:4px 0 5px}
+.m-node p{font-size:11.5px;color:var(--text-2);margin:0;line-height:1.7}
+.m-node .hot{border-left-color:var(--brand)}
+.m-node .hot .dt{color:var(--brand)}
+.m-node.hot{border-left-color:var(--brand)}
+.m-node.hot .dt{color:var(--brand)}
+.card-note{padding:6px 22px 18px;font-size:12px;color:rgba(226,232,240,.55);line-height:1.9}
+.card-note b{color:rgba(236,240,246,.85);font-weight:600}
+/* ═══ N1 融合无顶栏 ═══ */
+.n1 .m-dside{padding-right:6px}
+.n1 .sidebrand{display:flex;align-items:center;gap:9px;padding-bottom:14px;margin-bottom:8px;border-bottom:1px solid var(--divider)}
+.n1 .sidebrand .sub{font-size:9.5px;color:var(--text-3);line-height:1.4;font-weight:400}
+.n1 .utility{display:flex;justify-content:flex-end;align-items:center;gap:9px;margin-bottom:16px}
+/* ═══ N2 首页同款极简 ═══ */
+.n2 .m-site{padding:13px 22px;border-bottom:1px solid var(--divider)}
+.n2 .m-links{display:none}
+.n2 .crumb{display:flex;align-items:center;gap:8px;padding:9px 22px;font-family:var(--mono);font-size:11px;color:var(--text-3);border-bottom:1px solid var(--divider);background:color-mix(in srgb,var(--bg-soft) 40%,var(--bg))}
+.n2 .crumb a{color:var(--text-3);text-decoration:none;cursor:pointer}
+.n2 .crumb a:hover{color:var(--text-1)}
+.n2 .crumb .cur{color:var(--text-1);font-weight:600}
+.n2 .crumb .sep{opacity:.5}
+.n2 .m-layout{padding-top:20px}
+/* ═══ N3 巨牌单行 ═══ */
+.n3 .m-site{align-items:baseline;gap:22px;padding:16px 22px 14px;border-bottom:1px solid var(--divider)}
+.n3 .wordmark{font-size:27px;font-weight:800;letter-spacing:-.02em;color:var(--text-1);line-height:1}
+.n3 .wordmark .dot{color:var(--brand)}
+.n3 .m-links{align-items:baseline;gap:14px;margin-left:6px}
+.n3 .m-links a{padding:0;font-size:13px}
+.n3 .m-links a.on{background:transparent;font-weight:700;border-bottom:2px solid var(--brand);padding-bottom:3px;border-radius:0}
+.n3 .m-right{align-items:baseline}
+/* ═══ N4 中轴对称 ═══ */
+.n4 .m-site{display:block;padding:0;border-bottom:1px solid var(--divider);position:relative}
+.n4 .row1{display:flex;justify-content:center;align-items:center;padding:16px 22px 0;position:relative}
+.n4 .row1 .m-right{position:absolute;right:20px;top:18px}
+.n4 .row2{display:flex;justify-content:center;gap:26px;padding:10px 22px 12px}
+.n4 .row2 a{font-size:12.5px;letter-spacing:.14em;color:var(--text-3);text-decoration:none;cursor:pointer}
+.n4 .row2 a:hover{color:var(--text-1)}
+.n4 .row2 a.on{color:var(--text-1);font-weight:700}
+@media(max-width:760px){.m-layout{grid-template-columns:1fr}.batches .row{grid-template-columns:90px 1fr}}
+</style>
+</head>
+<body>
+
+<div class="b-head">
+  <h1>导航设计 v3 —— 结构轴</h1>
+  <p>前两轮都在换顶栏的「皮肤」，这轮换<b>结构</b>：顶栏要不要存在、导航住在哪里、品牌占多大。侧栏维持当前基线（左侧标线已按你的要求去掉）。</p>
+</div>
+<div class="b-bar">
+  <span style="font-size:12px;color:rgba(226,232,240,.55)">主题：</span>
+  <button class="b-btn on" id="thDark">🌙 暗色</button>
+  <button class="b-btn" id="thLight">☀️ 亮色</button>
+</div>
+
+<div class="batches">
+  <div class="row hd"><span>轮次</span><span>方向</span><span>状态</span></div>
+  <div class="row"><span><b>v1</b> 五向</span><span>绿晶线 / 胶囊 / 下划线 / 玻璃舱 等</span><span>整板否（都不好看）</span></div>
+  <div class="row"><span><b>v2</b> 五向</span><span>精修基线 / 刻度尺 / 制图标注 / 报头 / 终端行</span><span>待拍（未逐个点评）</span></div>
+  <div class="row"><span><b>v3</b> 四向</span><span>本轮：结构轴——顶栏去留 × 导航归属 × 品牌尺度</span><span>待拍</span></div>
+</div>
+
+<div class="b-wrap">
+
+<!-- N1 -->
+<div class="card">
+  <div class="card-head"><span class="no">N1</span><span class="nm">融合无顶栏</span><span class="tag">结构极简</span></div>
+  <div class="card-desc"><b>顶栏整个消失</b>。品牌块住进侧栏顶部（logo + 名字 + 一行小注），GitHub / 主题 / 安装包收成一行小工具条贴在内容区右上。页面只剩「侧栏 + 内容」两块，视野里没有任何横条，正文起点比现在高出一截。<b>最激进的减法</b>——文档站的导航本来就该在侧栏，顶栏是重复设施。</div>
+  <div class="mock n1">
+    <div class="m-announce">🎉 <b>v0.1.7</b> 已发布：skill_create 技能创建工具 · 技能详情文件树阅读器</div>
+    <div class="m-layout">
+      <aside class="m-dside">
+        <div class="sidebrand">
+          <span class="m-logo"></span>
+          <span class="m-brand">Nanuk<span class="sub">local-first coding agent<br>文档 · v0.1.7</span></span>
+        </div>
+        <div class="grp">入门 · Start</div>
+        <a>快速开始</a><a class="on">会话管理</a><a>四种形态</a>
+        <div class="grp">进阶 · Advanced</div>
+        <a>会话压缩</a><a>全局提示</a>
+        <div class="grp">更新 · Changelog</div>
+        <a>更新日志</a>
+      </aside>
+      <main class="m-main">
+        <div class="utility"><span class="m-gh">★ GitHub</span><span class="m-moon">🌙</span><span class="m-cta">获取安装包</span></div>
+        <div class="h">更新日志</div>
+        <p class="lead">每一次发布、每一批能力，都在这条时间线上——全部实测，无一编造。</p>
+        <div class="m-node hot"><div class="dt">2026-12-19 · V0.1.8 未发布</div><div class="tt">提示词分层叠加 · 宠物窗不再挡点击</div><p>AGENT.md 改为分层叠加：全局打底、项目追加，两份同时生效……</p></div>
+        <div class="m-node"><div class="dt">2026-12-16 · V0.1.7</div><div class="tt">会做技能的技能：skill_create 脚手架工具</div><p>让模型生成「规范的技能」，目录结构、frontmatter、分层目录一次建齐……</p></div>
+      </main>
+    </div>
+  </div>
+  <div class="card-note"><b>结构</b>：无顶栏；品牌入侧栏头；工具条贴内容右上。<b>代价</b>：回首页要靠品牌块点击或侧栏分组，首页直达感弱一档。</div>
+</div>
+
+<!-- N2 -->
+<div class="card">
+  <div class="card-head"><span class="no">N2</span><span class="nm">首页同款极简</span><span class="tag">跨页一致</span></div>
+  <div class="card-desc">顶栏换成<b>首页的极简口径</b>（品牌 | GitHub · 主题 · 获取安装包，没有任何页签——首页 v11 你拍过的「只做了一个首页为什么有这么多导航」同款逻辑）；文档定位交给侧栏，当前页身份由内容区顶部一条<b>细面包屑</b>（首页 / 文档 / 更新日志）承担。全站顶栏完全一致，跨页零跳变。</div>
+  <div class="mock n2">
+    <div class="m-announce">🎉 <b>v0.1.7</b> 已发布：skill_create 技能创建工具 · 技能详情文件树阅读器</div>
+    <header class="m-site">
+      <span class="m-brand"><span class="m-logo"></span>Nanuk</span>
+      <span style="margin-left:auto"></span>
+      <span class="m-right"><span class="m-gh">★ GitHub</span><span class="m-moon">🌙</span><span class="m-cta">获取安装包</span></span>
+    </header>
+    <div class="crumb"><a>首页</a><span class="sep">/</span><a>文档</a><span class="sep">/</span><span class="cur">更新日志</span></div>
+    <div class="m-layout">
+      <aside class="m-dside">
+        <div class="grp">入门 · Start</div>
+        <a>快速开始</a><a class="on">会话管理</a><a>四种形态</a>
+        <div class="grp">进阶 · Advanced</div>
+        <a>会话压缩</a><a>全局提示</a>
+        <div class="grp">更新 · Changelog</div>
+        <a>更新日志</a>
+      </aside>
+      <main class="m-main">
+        <div class="h">更新日志</div>
+        <p class="lead">每一次发布、每一批能力，都在这条时间线上——全部实测，无一编造。</p>
+        <div class="m-node hot"><div class="dt">2026-12-19 · V0.1.8 未发布</div><div class="tt">提示词分层叠加 · 宠物窗不再挡点击</div><p>AGENT.md 改为分层叠加：全局打底、项目追加，两份同时生效……</p></div>
+        <div class="m-node"><div class="dt">2026-12-16 · V0.1.7</div><div class="tt">会做技能的技能：skill_create 脚手架工具</div><p>让模型生成「规范的技能」，目录结构、frontmatter、分层目录一次建齐……</p></div>
+      </main>
+    </div>
+  </div>
+  <div class="card-note"><b>结构</b>：顶栏只留品牌+工具；位置感交给面包屑。<b>代价</b>：首页/文档之间切换多一跳（顶栏没有页签了）。</div>
+</div>
+
+<!-- N3 -->
+<div class="card">
+  <div class="card-head"><span class="no">N3</span><span class="nm">巨牌单行</span><span class="tag">首页 v9 同源</span></div>
+  <div class="card-desc">把首页 hero 的巨型签名<b>「Nanuk.」</b>（句点品牌绿）搬进顶栏：一行里大字标坐左，导航贴着它的基线排开，当前项一道 2px 品牌底线；工具钮最右。文档页抬头自带「作品署名」的分量，<b>品牌尺度跨页统一</b>。</div>
+  <div class="mock n3">
+    <div class="m-announce">🎉 <b>v0.1.7</b> 已发布：skill_create 技能创建工具 · 技能详情文件树阅读器</div>
+    <header class="m-site">
+      <span class="wordmark">Nanuk<span class="dot">.</span></span>
+      <ul class="m-links"><li><a>首页</a></li><li><a class="on">文档</a></li></ul>
+      <span style="margin-left:auto"></span>
+      <span class="m-right"><span class="m-gh">★ GitHub</span><span class="m-moon">🌙</span><span class="m-cta">获取安装包</span></span>
+    </header>
+    <div class="m-layout">
+      <aside class="m-dside">
+        <div class="grp">入门 · Start</div>
+        <a>快速开始</a><a class="on">会话管理</a><a>四种形态</a>
+        <div class="grp">进阶 · Advanced</div>
+        <a>会话压缩</a><a>全局提示</a>
+        <div class="grp">更新 · Changelog</div>
+        <a>更新日志</a>
+      </aside>
+      <main class="m-main">
+        <div class="h">更新日志</div>
+        <p class="lead">每一次发布、每一批能力，都在这条时间线上——全部实测，无一编造。</p>
+        <div class="m-node hot"><div class="dt">2026-12-19 · V0.1.8 未发布</div><div class="tt">提示词分层叠加 · 宠物窗不再挡点击</div><p>AGENT.md 改为分层叠加：全局打底、项目追加，两份同时生效……</p></div>
+        <div class="m-node"><div class="dt">2026-12-16 · V0.1.7</div><div class="tt">会做技能的技能：skill_create 脚手架工具</div><p>让模型生成「规范的技能」，目录结构、frontmatter、分层目录一次建齐……</p></div>
+      </main>
+    </div>
+  </div>
+  <div class="card-note"><b>结构</b>：大字标单行 + 基线导航 + 品牌绿底线。<b>代价</b>：顶栏比现在高约 10px，窄屏时大字标要降级成小 logo。</div>
+</div>
+
+<!-- N4 -->
+<div class="card">
+  <div class="card-head"><span class="no">N4</span><span class="nm">中轴对称</span><span class="tag">静气</span></div>
+  <div class="card-desc">两行居中版式：<b>品牌居中</b>在上，导航项居中一字排开在下（大字距、小字号），工具钮绝对定位右上不参与中轴。上下各一道发丝线，左右完全对称——最安静、最「展馆」的一种，和内容区的时间线排版（居中轴线）暗暗呼应。</div>
+  <div class="mock n4">
+    <div class="m-announce">🎉 <b>v0.1.7</b> 已发布：skill_create 技能创建工具 · 技能详情文件树阅读器</div>
+    <header class="m-site">
+      <div class="row1">
+        <span class="m-brand"><span class="m-logo"></span>Nanuk</span>
+        <span class="m-right"><span class="m-gh">★ GitHub</span><span class="m-moon">🌙</span><span class="m-cta">获取安装包</span></span>
+      </div>
+      <div class="row2"><a>首页</a><a class="on">文档</a><a>更新日志</a></div>
+    </header>
+    <div class="m-layout">
+      <aside class="m-dside">
+        <div class="grp">入门 · Start</div>
+        <a>快速开始</a><a class="on">会话管理</a><a>四种形态</a>
+        <div class="grp">进阶 · Advanced</div>
+        <a>会话压缩</a><a>全局提示</a>
+        <div class="grp">更新 · Changelog</div>
+        <a>更新日志</a>
+      </aside>
+      <main class="m-main">
+        <div class="h">更新日志</div>
+        <p class="lead">每一次发布、每一批能力，都在这条时间线上——全部实测，无一编造。</p>
+        <div class="m-node hot"><div class="dt">2026-12-19 · V0.1.8 未发布</div><div class="tt">提示词分层叠加 · 宠物窗不再挡点击</div><p>AGENT.md 改为分层叠加：全局打底、项目追加，两份同时生效……</p></div>
+        <div class="m-node"><div class="dt">2026-12-16 · V0.1.7</div><div class="tt">会做技能的技能：skill_create 脚手架工具</div><p>让模型生成「规范的技能」，目录结构、frontmatter、分层目录一次建齐……</p></div>
+      </main>
+    </div>
+  </div>
+  <div class="card-note"><b>结构</b>：品牌居中 + 导航第二行居中，工具钮绝对右上。<b>代价</b>：顶栏最高（约两行），且居中版式与左对齐的正文轴线不同轴。</div>
+</div>
+
+</div>
+
+<script>
+(function(){
+  var d=document.getElementById('thDark'),l=document.getElementById('thLight');
+  function set(t){document.documentElement.classList.toggle('dark',t==='dark');d.classList.toggle('on',t==='dark');l.classList.toggle('on',t==='light');}
+  d.addEventListener('click',function(){set('dark')});
+  l.addEventListener('click',function(){set('light')});
+  set('dark');
+})();
+</script>
+</body>
+</html>
