@@ -762,9 +762,31 @@ fn migrate_all_derived(default_root: &std::path::Path, new_root: &std::path::Pat
     }
 }
 
-pub async fn get_agent_md() -> Response {
+#[derive(Deserialize)]
+pub struct AgentMdQuery {
+    /// global = 全局 ~/.nanuk/AGENT.md（缺省）；project = 项目级 <工作区>/.nanuk/AGENT.md
+    #[serde(default)]
+    pub scope: Option<String>,
+}
+
+pub async fn get_agent_md(Query(q): Query<AgentMdQuery>) -> Response {
+    if q.scope.as_deref() == Some("project") {
+        let s = match require_default().await {
+            Ok(s) => s,
+            Err(e) => return internal(e),
+        };
+        let content = config::read_project_agent_md(&s.root).unwrap_or_default();
+        return ok_json(json!({
+            "scope": "project",
+            "exists": !content.is_empty(),
+            "root": s.root.display().to_string(),
+            "defaultPrompt": "",
+            "content": content,
+        }));
+    }
     let content = config::read_global_agent_md().unwrap_or_default();
     ok_json(json!({
+        "scope": "global",
         "exists": !content.is_empty(),
         "defaultPrompt": "你是一个智能助手。",
         "content": content,
@@ -775,14 +797,25 @@ pub async fn get_agent_md() -> Response {
 pub struct AgentMdBody {
     #[serde(default)]
     pub content: Option<String>,
+    /// global = 全局（缺省）；project = 项目级（空内容 = 删除文件回退仅全局）
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 pub async fn put_agent_md(Json(body): Json<AgentMdBody>) -> Response {
     let content = body.content.unwrap_or_default();
-    if content.trim().is_empty() {
-        let _ = std::fs::remove_file(config::global_agent_md());
+    let path = if body.scope.as_deref() == Some("project") {
+        match require_default().await {
+            Ok(s) => config::project_agent_md(&s.root),
+            Err(e) => return internal(e),
+        }
     } else {
-        if let Err(e) = crate::util::atomic_write(&config::global_agent_md(), &content) {
+        config::global_agent_md()
+    };
+    if content.trim().is_empty() {
+        let _ = std::fs::remove_file(&path);
+    } else {
+        if let Err(e) = crate::util::atomic_write(&path, &content) {
             return internal(e);
         }
     }

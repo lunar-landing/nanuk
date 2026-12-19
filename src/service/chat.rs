@@ -204,13 +204,11 @@ impl ChatService {
             }
         }
 
-        // 系统提示词基准：项目级 .nanuk/AGENT.md（旧项目回退 .qualia/AGENT.md）→ 全局 AGENT.md 覆盖
-        let mut base = std::fs::read_to_string(self.root.join(".nanuk").join("AGENT.md"))
-            .or_else(|_| std::fs::read_to_string(self.root.join(".qualia").join("AGENT.md")))
-            .unwrap_or_default();
-        if let Some(global) = config::read_global_agent_md() {
-            base = global;
-        }
+        // 系统提示词分层（CC 同款拼接叠加）：全局 AGENT.md 打底在前，
+        // 项目级 .nanuk/AGENT.md 追加在后（旧项目回退 .qualia/AGENT.md）；空白文件按不存在处理
+        let global_md = config::read_global_agent_md();
+        let project_md = config::read_project_agent_md(&self.root);
+        let base = config::compose_agent_md(global_md.as_deref(), project_md.as_deref());
         *self.prompt_base.write().unwrap() = base;
         self.recompose_system_prompt(&agent);
         // 压缩预算跟随模型窗口：window/2（16k~120k 钳制），未配置窗口按 128k 估（P1-1）

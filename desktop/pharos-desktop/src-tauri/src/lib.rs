@@ -97,7 +97,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![set_shell_theme, notify_task_complete, notify_diag, update_check, update_install, pet_cmd])
+        .invoke_handler(tauri::generate_handler![set_shell_theme, notify_task_complete, notify_diag, update_check, update_install, pet_cmd, pet_hit_rects])
         .setup(move |app| {
             // 未打包 exe 弹 Windows Toast 的身份登记（HKCU AUMID + DisplayName/IconUri），幂等
             #[cfg(windows)]
@@ -201,6 +201,9 @@ pub fn run() {
                 .build()?;
             apply_pet_config(&pet_win);
             restore_pet_position(app.handle(), &pet_win);
+            // 启动即穿透：页面加载期空窗不挡背景点击；前端上报矩形后轮询线程按需翻回拦截
+            let _ = pet_win.set_ignore_cursor_events(true);
+            spawn_pet_clickthrough_thread(pet_win.clone());
             {
                 let pw = pet_win.clone();
                 let last_save = std::cell::Cell::new(std::time::Instant::now() - std::time::Duration::from_secs(2));
@@ -439,6 +442,67 @@ static PET_GRAB: OnceLock<std::sync::Mutex<Option<(i32, i32)>>> = OnceLock::new(
 
 fn pet_grab() -> &'static std::sync::Mutex<Option<(i32, i32)>> {
     PET_GRAB.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+/// 宠物窗命中矩形表（窗口局部逻辑坐标 [x, y, w, h]）：pet.html 上报实际有内容的区域
+/// （宠物形象/各任务卡/右键菜单）。轮询线程只在光标命中这些矩形时拦截鼠标，
+/// 其余透明区域 set_ignore_cursor_events 放行点击——窗口尺寸不再遮挡背景。
+/// 空表 = 整窗拦截（旧页/上报缺失时回退现状，不丢功能）。
+static PET_HIT: OnceLock<std::sync::Mutex<Vec<[f64; 4]>>> = OnceLock::new();
+
+fn pet_hit() -> &'static std::sync::Mutex<Vec<[f64; 4]>> {
+    PET_HIT.get_or_init(|| std::sync::Mutex::new(Vec::new()))
+}
+
+/// pet.html 布局变化后上报命中矩形（CSS px，窗口左上为原点）
+#[tauri::command]
+fn pet_hit_rects(rects: Vec<[f64; 4]>) {
+    *pet_hit().lock().unwrap() = rects;
+}
+
+/// 宠物窗点击穿透轮询（50ms）：光标在窗内且命中矩形表 → 拦截；否则放行。
+/// 拖拽进行中强制拦截（move 指令靠 webview mousemove 驱动，穿透会拖丢）。
+fn spawn_pet_clickthrough_thread(pet: tauri::WebviewWindow) {
+    std::thread::spawn(move || {
+        let mut ignore = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            if !pet.is_visible().unwrap_or(false) {
+                continue;
+            }
+            let desired = if pet_grab().lock().unwrap().is_some() {
+                false
+            } else {
+                match (pet.cursor_position(), pet.outer_position(), pet.outer_size(), pet.scale_factor()) {
+                    (Ok(cur), Ok(wp), Ok(sz), Ok(scale)) => {
+                        let inside = cur.x >= wp.x as f64
+                            && cur.x < wp.x as f64 + sz.width as f64
+                            && cur.y >= wp.y as f64
+                            && cur.y < wp.y as f64 + sz.height as f64;
+                        if !inside {
+                            true // 光标不在窗内：穿透态待命（不影响窗外行为）
+                        } else {
+                            let rects = pet_hit().lock().unwrap().clone();
+                            if rects.is_empty() {
+                                false
+                            } else {
+                                let lx = (cur.x - wp.x as f64) / scale;
+                                let ly = (cur.y - wp.y as f64) / scale;
+                                !rects.iter().any(|r| lx >= r[0] && lx < r[0] + r[2] && ly >= r[1] && ly < r[1] + r[3])
+                            }
+                        }
+                    }
+                    _ => false,
+                }
+            };
+            if desired != ignore {
+                if pet.set_ignore_cursor_events(desired).is_ok() {
+                    ignore = desired;
+                    eprintln!("[pet] click-through -> {desired}");
+                }
+            }
+        }
+    });
 }
 
 /// 宠物窗控制命令（设置页 / pet.html 调用）：

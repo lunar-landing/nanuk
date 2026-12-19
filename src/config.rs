@@ -607,6 +607,44 @@ pub fn read_global_agent_md() -> Option<String> {
     std::fs::read_to_string(global_agent_md()).ok().filter(|s| !s.trim().is_empty())
 }
 
+// ───────────────────────── 项目级 AGENT.md（分层：CC 同款拼接叠加） ─────────────────────────
+
+/// 项目级 AGENT.md 路径：<工作区>/.nanuk/AGENT.md
+pub fn project_agent_md(root: &std::path::Path) -> std::path::PathBuf {
+    root.join(".nanuk").join("AGENT.md")
+}
+
+/// 旧项目回退路径：<工作区>/.qualia/AGENT.md（改名前遗留项目）
+pub fn project_agent_md_legacy(root: &std::path::Path) -> std::path::PathBuf {
+    root.join(".qualia").join("AGENT.md")
+}
+
+/// 项目级 AGENT.md 读取：.nanuk 优先，旧项目回退 .qualia；空白文件按不存在处理
+pub fn read_project_agent_md(root: &std::path::Path) -> Option<String> {
+    for p in [project_agent_md(root), project_agent_md_legacy(root)] {
+        if let Ok(s) = std::fs::read_to_string(&p) {
+            if !s.trim().is_empty() {
+                return Some(s);
+            }
+        }
+    }
+    None
+}
+
+/// AGENT.md 分层合成（拼接叠加，对齐 Claude Code 记忆层级语义）：
+/// 全局打底在前、项目级追加在后（后文更贴近任务，冲突时自然取胜）；
+/// 任一层空白（或不存在）按缺席处理，双缺席 = 空串（走内置默认提示词）。
+pub fn compose_agent_md(global: Option<&str>, project: Option<&str>) -> String {
+    let g = global.filter(|s| !s.trim().is_empty());
+    let p = project.filter(|s| !s.trim().is_empty());
+    match (g, p) {
+        (Some(g), Some(p)) => format!("{}\n\n{}", g, p),
+        (Some(g), None) => g.to_string(),
+        (None, Some(p)) => p.to_string(),
+        (None, None) => String::new(),
+    }
+}
+
 /// init 向导产物（对齐 InitCommand.buildConfig）
 pub fn build_init_config(provider: &str, api_key: &str, model: &str, base_url: &str, display_name: &str) -> Config {
     let mut models = Vec::new();
@@ -706,6 +744,53 @@ mod config_tests {
         // 旧配置文件（无此键）反序列化不受影响
         let legacy: Config = serde_json::from_str("{}").unwrap();
         assert!(legacy.max_context_tokens.is_none());
+    }
+
+    /// AGENT.md 分层合成回归锁：拼接叠加语义 + 空白按缺席 + 双缺席空串
+    #[test]
+    fn compose_agent_md_layering() {
+        // 双层齐全：全局在前、项目级在后（\n\n 拼接）
+        let out = compose_agent_md(Some("全局纪律"), Some("项目补充"));
+        assert_eq!(out, "全局纪律\n\n项目补充");
+
+        // 单层：各自独立成立
+        assert_eq!(compose_agent_md(Some("只有全局"), None), "只有全局");
+        assert_eq!(compose_agent_md(None, Some("只有项目")), "只有项目");
+
+        // 空白文件按缺席处理（含纯空白字符）
+        assert_eq!(compose_agent_md(Some("全局"), Some("   \n  ")), "全局");
+        assert_eq!(compose_agent_md(Some(" \t "), Some("项目")), "项目");
+
+        // 双缺席 = 空串（加载侧回退内置默认提示词）
+        assert_eq!(compose_agent_md(None, None), "");
+        assert_eq!(compose_agent_md(Some(""), Some("")), "");
+    }
+
+    /// 项目级 AGENT.md 读取回归锁：.nanuk 优先、旧项目 .qualia 回退、空白文件跳过
+    #[test]
+    fn read_project_agent_md_precedence() {
+        let tmp = std::env::temp_dir().join(format!("nanuk-agentmd-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let root = tmp.join("ws");
+        std::fs::create_dir_all(root.join(".nanuk")).unwrap();
+
+        // 两层都无 → None
+        assert!(read_project_agent_md(&root).is_none());
+
+        // 旧项目回退：只有 .qualia/AGENT.md → 读到它
+        std::fs::create_dir_all(root.join(".qualia")).unwrap();
+        std::fs::write(project_agent_md_legacy(&root), "老项目规则").unwrap();
+        assert_eq!(read_project_agent_md(&root).as_deref(), Some("老项目规则"));
+
+        // .nanuk 出现后优先于 .qualia
+        std::fs::write(project_agent_md(&root), "新项目规则").unwrap();
+        assert_eq!(read_project_agent_md(&root).as_deref(), Some("新项目规则"));
+
+        // .nanuk 空白 → 回退 .qualia
+        std::fs::write(project_agent_md(&root), "  \n").unwrap();
+        assert_eq!(read_project_agent_md(&root).as_deref(), Some("老项目规则"));
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     /// MCP header 打码/合并回归锁：明文不出户 + 打码回传保真 + 真改值生效

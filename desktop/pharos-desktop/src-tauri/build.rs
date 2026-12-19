@@ -9,7 +9,7 @@ fn main() {
     // capability（capabilities/remote-ui.json）里引用 allow-set-shell-theme 即可放行。
     tauri_build::try_build(
         tauri_build::Attributes::new().app_manifest(
-            tauri_build::AppManifest::new().commands(&["set_shell_theme", "notify_task_complete", "notify_diag"]),
+            tauri_build::AppManifest::new().commands(&["set_shell_theme", "notify_task_complete", "notify_diag", "pet_hit_rects"]),
         ),
     )
     .expect("tauri build failed");

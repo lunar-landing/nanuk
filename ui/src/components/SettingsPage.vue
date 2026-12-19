@@ -247,18 +247,21 @@ async function loadConfig() {
   } catch { /* 忽略 */ }
 }
 
+/** 按全局作用域拉取 AGENT.md（挂载共用） */
+async function loadAgentMd() {
+  try {
+    const md = await getAgentMd()
+    agentMdExists.value = md.exists
+    agentMdDefault.value = md.defaultPrompt
+    agentMd.value = md.exists ? md.content : md.defaultPrompt
+    agentMdSaved.value = agentMd.value
+  } catch { /* 忽略 */ }
+}
+
 onMounted(() => {
   void loadConfig()
   // 系统提示词为独立接口，随首次挂载拉一次
-  void (async () => {
-    try {
-      const md = await getAgentMd()
-      agentMdExists.value = md.exists
-      agentMdDefault.value = md.defaultPrompt
-      agentMd.value = md.exists ? md.content : md.defaultPrompt
-      agentMdSaved.value = agentMd.value
-    } catch { /* 忽略 */ }
-  })()
+  void loadAgentMd()
 })
 
 // 设置页整栏常驻挂载：每次打开都重读配置（否则首启向导写入的模型在列表里不可见）

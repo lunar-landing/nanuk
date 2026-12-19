@@ -273,7 +273,32 @@
 
   function fitWindow(n) {
     const iv = invoker()
-    if (iv) iv('pet_cmd', { action: 'fit', height: 200 + n * 120 }).catch(() => {})
+    if (iv) {
+      iv('pet_cmd', { action: 'fit', height: 200 + n * 120 }).catch(() => {})
+      // fit 底边锚定调高后内容相对窗口原点整体下沉，矩形须在 resize 落地后重测
+      setTimeout(reportHit, 150)
+    }
+  }
+
+  /** 命中矩形上报：宠物形象/各在场卡/右键菜单的实际区域（CSS px，窗左上原点）。
+   *  壳层只在光标命中这些矩形时拦截鼠标，其余透明区域放行点击——
+   *  窗口矩形不再遮挡背景（页面加载完成/布局变化后各调一次；tick 兜底刷新）。 */
+  function reportHit() {
+    const iv = invoker()
+    if (!iv) return
+    const rects = []
+    const push = (el) => {
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      if (r.width <= 0 || r.height <= 0) return
+      rects.push([r.left - 2, r.top - 2, r.width + 4, r.height + 4])
+    }
+    push(bearEl)
+    if (getComputedStyle(bubblesEl).display !== 'none') {
+      for (const el of bubblesEl.children) push(el)
+    }
+    if (menuEl.style.display !== 'none') push(menuEl)
+    iv('pet_hit_rects', { rects }).catch(() => {})
   }
 
   function syncBubbleVisible() {
@@ -353,6 +378,7 @@
         fitSig = n
         fitWindow(n)
       }
+      reportHit() // 兜底刷新：文本换行/卡片增减导致的矩形漂移每周期校正
     }).catch(() => {})
   }
   setInterval(tick, 1200)
@@ -369,7 +395,7 @@
     if (!t || t.hidden) return
     t.hidden = true
     t.el.classList.add('fade')
-    setTimeout(() => { t.el.remove(); reorder() }, 460)
+    setTimeout(() => { t.el.remove(); reorder(); reportHit() }, 460)
     if (tasks.every((x) => x.hidden)) {
       tasks = []
       applyFit()
@@ -385,7 +411,7 @@
   })
 
   // 双击气泡 = 临时收起全部（下次新任务到达恢复）
-  bubblesEl.addEventListener('dblclick', () => { userHidden = true; syncBubbleVisible() })
+  bubblesEl.addEventListener('dblclick', () => { userHidden = true; syncBubbleVisible(); reportHit() })
 
   // 拖拽三段（真实 OS 光标由壳层计算）
   document.addEventListener('mousedown', (e) => {
@@ -449,10 +475,13 @@
     menuEl.style.left = Math.min(e.clientX, window.innerWidth - mw - 6) + 'px'
     menuEl.style.top = Math.min(e.clientY, window.innerHeight - mh - 6) + 'px'
     menuEl.style.display = 'block'
+    reportHit() // 菜单出现 = 新增可点区域
   })
   // 点击其他区域 → 隐藏菜单
   document.addEventListener('mousedown', (e) => {
-    if (!e.target.closest('#ctx-menu')) menuEl.style.display = 'none'
+    if (!e.target.closest('#ctx-menu')) {
+      if (menuEl.style.display !== 'none') { menuEl.style.display = 'none'; reportHit() }
+    }
   })
   // 菜单条目点击 → 分发动作
   menuEl.addEventListener('click', (e) => {
@@ -464,10 +493,13 @@
     if (act === 'hide_bubbles') {
       userHidden = true
       syncBubbleVisible()
+      reportHit()
     } else if (iv) {
       iv('pet_cmd', { action: act }).catch(() => {})
     }
   })
+
+  reportHit() // 首报：页面就绪即放行透明区（彼时仅宠物形象可点）
 </script>
 </body>
 </html>
