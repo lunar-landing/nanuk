@@ -1,11 +1,11 @@
 {
-    "version":  "0.1.7",
-    "notes":  "新增 skill_create 技能创建工具（脚手架强约束：目录结构/frontmatter/分层一次建齐，创建即热重载）；技能详情页重做为文件树阅读器（左树右预览，SKILL.md 路径可点直达）；技能引擎三修（脚本双目录识别/对话每轮热刷新技能注册/脚本描述兼容 // 注释）",
-    "pub_date":  "2026-12-16T04:11:03Z",
+    "version":  "0.1.8",
+    "notes":  "## AGENT.md 分层叠加\n全局打底 + 项目追加，两份同时生效（对齐 Claude Code 记忆层级）。以前全局文件一存在就把项目级整体覆盖——项目约定形同虚设；现在全局 ~/.nanuk/AGENT.md 打底在前，项目 \u003c工作区\u003e/.nanuk/AGENT.md 追加在后，项目里只写增量即可。空白文件按不存在处理，老项目 .qualia/AGENT.md 回退保留；读写接口新增 scope=global/project 两档。实测：绑定项目的会话提示词双层 266 → 删项目级 212，差值与项目文本字数分毫不差；新增 2 个分层回归单测，全量 70 用例零失败。\n\n## 宠物窗动态点击穿透\n透明区域鼠标直接穿透，不再\"看得到点不到\"。以前宠物窗是一整块矩形，为装下任务卡开大窗口后透明区域照样吞点击；现在只有宠物形象和任务卡的实际区域拦截鼠标，其余区域点击穿透到底层窗口（50ms 光标轮询 + 命中矩形上报，拖拽中自动保持接管）。OS 级探针实测：透明区点击落到背景窗口、宠物与卡片区域正常接管、来回切换正确。\n\n## 文档官网\n导航统一组件化（公告条+顶栏+移动菜单全站单源，公告陈旧缺陷根治）；更新日志新增 v0.1.8 时间线节点；全局提示文档改写为分层叠加语义。\n",
+    "pub_date":  "2026-12-19T09:02:39Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTVLUTg4TCsyaTRCQS83Ym45UFRQWXJmd3pUdGo4VDI4MS9XM1RlYldNczhLN1MyV24xb1VQU0pZRnRkdEpRbzRUQTBFY2RtQXlRSS9FTkRxcUNXSUFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mzk0MjQ1CWZpbGU6TmFudWtfMC4xLjdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS43CmM2dGhEaCtXRlNuMHltOVJJeFBEYzIwYXBGT0NCazI2bjBrWldveHVudmJIdHNBTHFRQmhzRVJocVNYdS9QR0l5d2YzL1NjbHErVExJaTlGcE5lK0JnPT0K",
-                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.7/Nanuk_0.1.7_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTB4eXFRSDdZTk52VVR3ZEQ5L0hLbWg4V0VONkhPRTNnMUJuVGl1L0FsRFZ6cVBIYlE0dENmcXJLUEpMSmhwc0FOMy96L2ZncjNmQkxSNTBrSGMvcmdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjcwOTM0CWZpbGU6TmFudWtfMC4xLjhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS44ClVMcTVwc3lZa1oyS1paaWpSSVRlSnlTU2NlV29vUU9xQmN2MHdTR1dxa2JHb0RKc1ZBSnhPMnowSHIyKzdtOTJKYTRneVo0V051NXBwQ1VZelB0eURnPT0K",
+                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.8/Nanuk_0.1.8_x64-setup.exe"
                                          }
                   }
 }
