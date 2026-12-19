@@ -61,7 +61,7 @@
   <div class="tl-wrap">
     <div class="tl">
       <div class="tl-node">
-        <div class="dt">2026-12-19 <span class="vt">v0.1.8 · 未发布</span></div>
+        <div class="dt">2026-12-19 <span class="vt">v0.1.8</span></div>
         <div class="tt">提示词分层叠加 · 宠物窗不再挡点击</div>
         <ul>
           <li><b>AGENT.md 改为分层叠加：全局打底、项目追加，两份同时生效。</b>以前全局文件一存在就把项目级整体覆盖——项目里写的约定形同虚设，只能全局一份走天下。现在对齐 Claude Code 的记忆层级：全局 <code>~/.nanuk/AGENT.md</code> 打底在前，项目 <code>&lt;工作区&gt;/.nanuk/AGENT.md</code> 追加在后——后文更贴近当前任务，项目里只写增量即可，不必复抄全局纪律；空白文件按不存在处理，老项目 <code>.qualia/AGENT.md</code> 回退保留，读写接口支持 global / project 两档。实测：绑定项目的会话提示词双层 266 → 删项目级 212，差值与项目文本字数分毫不差，保存热生效照常；新增 2 个分层回归单测，全量 70 用例零失败。</li>
