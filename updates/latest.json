@@ -1,11 +1,11 @@
 {
-    "version":  "0.2.0",
-    "notes":  "## 上下文压缩 v2：一次压一段，记得更牢\n超触发线后不再分批摘要，而是一次性把较早历史压成一段 ≤300 字连贯概述（保留最近 4 条原文；文件路径、命令、数值、报错逐字保留，已放弃方案与未完成事项也写入）。触发线可在设置里调（预算的 50~95%，默认 80%）；过小碎渣段不再空转压缩；坏摘要拒收走滑窗兜底；模型报上下文超限时自动压缩重试一次。实测：全量 68 用例零失败。\n\n## 手动压缩 + 压缩详情\n占用条上随时点「手动压缩」立即整理历史（生成中除外）；「压缩详情」弹层可看每段摘要的时间、覆盖条数与 token 前后对比；占用条新增触发线刻度，压缩在哪一刻发生一眼可见。\n\n## 「需要我」：反问与审批一处看\n新增整栏视图聚合全部会话的 ask_user 反问与文件/命令审批事件（待处理/已完成两态，时间倒序）；事件落盘台账（interactions.json）防丢，应用重启后自动结清僵尸挂起、漏记自动补登记；审批卡正文（路径/命令）此前未落账——已修。\n\n## 压缩预算改实填值，设置页可配\n不再按模型窗口自动折半派生——显式 maxContextTokens 优先，缺省 500k（16k~2M 可调）；设置页「系统 → 历史压缩」新增开关/预算/触发线三项，即改即存热生效。\n\n## 文档\n官网「会话压缩」页改写为 v2 语义；配置页补全触发线/预算/开关键位说明。\n",
-    "pub_date":  "2026-12-20T02:29:46Z",
+    "version":  "0.2.1",
+    "notes":  "## 整栏视图分隔线自适应\n自动化、资料库、「需要我」三个整栏视图从导航栏右缘铺开时，侧栏与主区之间那条自中线而下的短分隔线自动隐藏——整栏铺满不再被一条多余的线横穿内容顶部，关掉视图即恢复。\n\n## 「需要我」页头排版升级\n标题放大到 24px、字重加大、收紧字距，计数与标题改为基线对齐，页头留白加宽，与整栏视图的大标题层级一致。\n\n## 关于页更新条圆角卡\n更新提示条由 999px 全圆角胶囊改为 9px 圆角卡片，说明文字较长时不再两端局促，与关于页其余卡片形态统一。\n",
+    "pub_date":  "2026-12-20T03:22:25Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZXdjS3dnQXFwUXd4VzhHcnVPcGxOM0VmVGt0aFgzQzJIY0N0MUlwOC9COWtoc0kxeWkxL0NiZjRHeWRFMEdFUkZubVB5SjBVS1dJdDVyaHdJemRyNkF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzMzNzY2CWZpbGU6TmFudWtfMC4yLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4wCjhHb0hBZlkzUnhYQWV2a2dkdHlUR1UvaTE2bnl1T05kVTVPNUVGdWVQV0N1UExWOTQzYVB5eGJPMVErRU1ZU1hFcVI0emJHMC9leXRJRlRiQnJ3ZUJBPT0K",
-                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.2.0/Nanuk_0.2.0_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTNudW5xRXpPQzM3b3lMUVI5bCtJMnVEQ21xTm5RZFY1UW01ZExhL1l0Yy9lV21mem9PUDQzWnVGaE1Ud1dBZmtCNTJwUTNwTjRTclJaeWtCRGNqMmdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzM2OTI1CWZpbGU6TmFudWtfMC4yLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xClZGRzhRZGtFU3AyVGJTSHhiQWhnSkpLTjFudzFzb1hZRVM0QmovSDNUQUtuZUkxWXJnUmNnYjJMNE1EZmwzWWVTcmdPUEFYcWxVVGc3cjBOVkl4MEF3PT0K",
+                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.2.1/Nanuk_0.2.1_x64-setup.exe"
                                          }
                   }
 }
