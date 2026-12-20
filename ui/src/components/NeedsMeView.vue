@@ -154,16 +154,20 @@ function goSession(sid: string) {
   overflow: hidden;
 }
 .nm-head {
-  padding: 22px 24px 0;
+  padding: 26px 30px 0;
 }
 .nm-title-row {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-end;
+  gap: 10px;
 }
 .nm-title-row h1 {
-  font-size: 20px;
-  letter-spacing: -0.01em;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--text-primary);
 }
 .nm-count {
   font-size: 12.5px;

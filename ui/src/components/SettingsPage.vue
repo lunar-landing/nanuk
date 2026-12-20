@@ -3163,7 +3163,7 @@ body.light-theme .about-logo {
     color: var(--text-muted);
 }
 
-/* ===== 更新条（关于页 · 对照板 v1 拍板 D 紧凑胶囊）：居中窄栏对齐 about-hero ===== */
+/* ===== 更新条（关于页）：居中窄栏对齐 about-hero ===== */
 .au-slim {
     position: relative;
     max-width: 430px;
@@ -3172,7 +3172,7 @@ body.light-theme .about-logo {
     align-items: center;
     gap: 10px;
     border: 1px solid var(--border-color);
-    border-radius: 999px;
+    border-radius: 9px;
     background: var(--bg-input);
     padding: 6px 8px 6px 7px;
     overflow: hidden;

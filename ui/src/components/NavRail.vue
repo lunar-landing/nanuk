@@ -60,7 +60,10 @@ function toggleSettings() {
 </script>
 
 <template>
-  <nav class="nav-rail">
+  <nav
+    class="nav-rail"
+    :class="{ 'rail-bleed': sched.open || materials.open || ui.needsmeOpen }"
+  >
     <button
       v-for="it in items"
       :key="it.id"

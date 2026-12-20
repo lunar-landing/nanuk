@@ -4658,7 +4658,8 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
     height: 100vh;
     align-self: stretch;
     /* 底色=会话列表同源（夜间 #12151c 平涂 / 日间同款纵向微渐变）；
-       与侧栏的分隔线：::after 从中线起向下约 50% 高度的短分割线（替代通高 border） */
+       与侧栏的分隔线：::after 中线起向下约 80% 高度的短分割线；
+       整栏视图（自动化/资料库/需要我）从导航栏右缘铺开时隐藏（.rail-bleed） */
     background: #12151c;
     display: flex;
     flex-direction: column;
@@ -4675,6 +4676,9 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
     width: 1px;
     height: 80%;
     background: var(--border-color);
+}
+.nav-rail.rail-bleed::after {
+    display: none;
 }
 .rail-item {
     width: 48px;
