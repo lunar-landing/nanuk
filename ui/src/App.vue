@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import NavRail from '@/components/NavRail.vue'
 import SidebarArea from '@/components/SidebarArea.vue'
 import ChatArea from '@/components/ChatArea.vue'
 import ChatTerminal from '@/components/ChatTerminal.vue'
@@ -8,6 +9,7 @@ import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import FileTabsView from '@/components/FileTabsView.vue'
 import MaterialsView from '@/components/materials/MaterialsView.vue'
 import SchedulesView from '@/components/schedules/SchedulesView.vue'
+import NeedsMeView from '@/components/NeedsMeView.vue'
 import ScheduleDialog from '@/components/schedules/ScheduleDialog.vue'
 import SkillsView from '@/components/skills/SkillsView.vue'
 import MemoryView from '@/components/memory/MemoryView.vue'
@@ -27,6 +29,7 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useConfigStore } from '@/stores/config'
 import { useSessionStore } from '@/stores/session'
 import { useSchedulesStore } from '@/stores/schedules'
+import { useMaterialsStore } from '@/stores/materials'
 import { useSettingsStore } from '@/stores/settings'
 import { usePreviewStore } from '@/stores/preview'
 import { useUiStore } from '@/stores/ui'
@@ -41,6 +44,10 @@ const { view: chatView } = useChatView()
 
 const wsStore = useWorkspaceStore()
 const schedStore = useSchedulesStore()
+const matStore = useMaterialsStore()
+const uiStore = useUiStore()
+/** 自动化/资料库/需要我整栏视图打开时隐藏会话侧栏，让视图从导航栏右缘铺开（设置模式侧栏保留二级菜单） */
+const sidebarVisible = computed(() => !schedStore.open && !matStore.open && !uiStore.needsmeOpen)
 /** 聊天位文件预览：有签即占住聊天区位置（FileTabsView），签全关回到聊天 */
 const preview = usePreviewStore()
 
@@ -97,8 +104,12 @@ function onOnboardSkip() {
     <!-- 首启向导：模型未配置时全屏拉起（品牌主视觉版，跳过落 sessionStorage 本会话不再弹） -->
     <OnboardingWizard v-if="showOnboarding" @done="onOnboardDone" @skip="onOnboardSkip" />
 
-    <!-- 侧栏（会话库 ⇄ 设置菜单双模式 + 底部入口行）；设置 deep-link（全局搜索技能项 → 技能页）经 settings.show(tab) -->
-    <SidebarArea />
+    <!-- 左侧 60px 导航栏：功能入口逐个上架（工作台 = 主工作视图） -->
+    <NavRail />
+
+    <!-- 侧栏（会话库 ⇄ 设置菜单双模式 + 底部入口行）；自动化/资料库整栏视图打开时隐藏让位；
+         设置 deep-link（全局搜索技能项 → 技能页）经 settings.show(tab) -->
+    <SidebarArea v-show="sidebarVisible" />
 
     <!-- MAIN：内容层内聊天区与工作区面板水平排列（对齐旧版 .main-content > .steps-panel） -->
     <div class="main">
@@ -113,6 +124,8 @@ function onOnboardSkip() {
         <MaterialsView />
         <!-- 定时任务中心：同款整栏覆盖视图（内部随 schedules store 开合） -->
         <SchedulesView />
+        <!-- 需要我整栏视图：全会话 ask_user/审批事件聚合（待处理/已完成两态） -->
+        <NeedsMeView />
         <!-- 设置整栏视图：侧栏切菜单，本层渲染当前设置页（内部随 settings store 开合，与资料/任务互斥） -->
         <SettingsPage />
       </div>

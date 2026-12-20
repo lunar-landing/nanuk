@@ -81,7 +81,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 /** 产品版本（与根 pom.xml <revision> 保持同步；纯静态展示，后端暂无版本接口） */
-const APP_VERSION = '0.1.7'
+const APP_VERSION = '0.1.8'
 
 // ===== 在线更新（仅桌面壳）：检查 → 展示新版本 → 下载安装（NSIS 静默升级 + 自动重启） =====
 const updSupported = isDesktopShell()
@@ -191,6 +191,107 @@ const maxIterSaving = ref(false)
 const maxIterTip = ref('')
 const maxIterTipOk = ref(false)
 const maxIterDirty = computed(() => Number(maxIter.value) !== maxIterSaved.value)
+// ===== 历史压缩（路径①滞回摘要压缩）：开关/预算即改即存；预算空 = 自动（模型窗口 ÷2，0 哨兵清空）=====
+const compactOn = ref(true)
+const compactBudget = ref<string | number>('500') // 输入框原始值；单位 k（1k=1000 tokens）；v-model on type=number 会赋数字
+const compactBudgetSaved = ref(500)
+const compactTrigger = ref<string | number>(80)
+const compactTriggerSaved = ref(80)
+const compactSaving = ref(false)
+const compactTip = ref('')
+const compactTipOk = ref(false)
+/** 归一化预算输入（k）：4~2000 整数；空/非法 = undefined。
+    入参兼容 string|number——v-model on type=number 赋的是数字，调 trim 会崩（踩过实录） */
+const normBudget = (s: string | number): number | undefined => {
+  const n = Math.floor(Number(s))
+  return Number.isFinite(n) && n >= 4 && n <= 2000 ? n : undefined
+}
+/** 归一化触发线输入：50~95 整数；空/非法 = undefined */
+const normPct = (s: string | number): number | undefined => {
+  const n = Math.floor(Number(s))
+  return Number.isFinite(n) && n >= 50 && n <= 95 ? n : undefined
+}
+/** 即时保存开关（失败回滚 UI 态） */
+async function toggleCompact() {
+  if (compactSaving.value) return
+  compactSaving.value = true
+  compactTip.value = ''
+  const next = compactOn.value
+  try {
+    const res = await config.save({ summaryCompressionEnabled: next })
+    if (!res.success) {
+      compactOn.value = !next
+      compactTip.value = res.message || t('settings.saveFailed')
+      compactTipOk.value = false
+    }
+  } catch (e) {
+    compactOn.value = !next
+    compactTip.value = e instanceof Error ? e.message : String(e)
+    compactTipOk.value = false
+  } finally {
+    compactSaving.value = false
+  }
+}
+/** 即时保存预算（change 触发；必须实填，空/非法回滚输入框） */
+async function saveBudget() {
+  const b = normBudget(compactBudget.value)
+  if (b === undefined) {
+    compactTip.value = t('settings.sysCompactInvalid')
+    compactTipOk.value = false
+    compactBudget.value = String(compactBudgetSaved.value)
+    return
+  }
+  if (b === compactBudgetSaved.value) return
+  compactSaving.value = true
+  compactTip.value = ''
+  try {
+    const res = await config.save({ maxContextTokens: b * 1000 })
+    if (res.success) {
+      compactBudgetSaved.value = b
+      compactTipOk.value = true
+    } else {
+      compactTip.value = res.message || t('settings.saveFailed')
+      compactTipOk.value = false
+      compactBudget.value = String(compactBudgetSaved.value)
+    }
+  } catch (e) {
+    compactTip.value = e instanceof Error ? e.message : String(e)
+    compactTipOk.value = false
+    compactBudget.value = String(compactBudgetSaved.value)
+  } finally {
+    compactSaving.value = false
+  }
+}
+/** 即时保存触发线（change 触发；非法/失败回滚输入框） */
+async function saveTrigger() {
+  const p = normPct(compactTrigger.value)
+  if (p === undefined) {
+    compactTip.value = t('settings.sysCompactTriggerInvalid')
+    compactTipOk.value = false
+    compactTrigger.value = String(compactTriggerSaved.value)
+    return
+  }
+  if (p === compactTriggerSaved.value) return
+  compactSaving.value = true
+  compactTip.value = ''
+  try {
+    const res = await config.save({ compactTriggerPct: p })
+    if (res.success) {
+      compactTriggerSaved.value = p
+      compactTipOk.value = true
+    } else {
+      compactTip.value = res.message || t('settings.saveFailed')
+      compactTipOk.value = false
+      compactTrigger.value = String(compactTriggerSaved.value)
+    }
+  } catch (e) {
+    compactTip.value = e instanceof Error ? e.message : String(e)
+    compactTipOk.value = false
+    compactTrigger.value = String(compactTriggerSaved.value)
+  } finally {
+    compactSaving.value = false
+  }
+}
 /** 预览模式：markdown 渲染结果 */
 const agentMdPreviewHtml = computed(() => renderMarkdown(agentMd.value || ''))
 /** 进入编辑：快照当前内容，取消时可回滚 */
@@ -235,6 +336,15 @@ async function loadConfig() {
     defaultDerivedDir.value = cfg.defaultDerivedDir ?? ''
     maxIter.value = cfg.maxIterations ?? 100
     maxIterSaved.value = maxIter.value
+    compactOn.value = cfg.summaryCompressionEnabled !== false
+    compactBudget.value = String(
+      typeof cfg.maxContextTokens === 'number' && cfg.maxContextTokens > 0
+        ? Math.max(4, Math.floor(cfg.maxContextTokens / 1000))
+        : 500,
+    )
+    compactBudgetSaved.value = Math.floor(Number(compactBudget.value))
+    compactTrigger.value = String(typeof cfg.compactTriggerPct === 'number' ? Math.floor(cfg.compactTriggerPct) : 80)
+    compactTriggerSaved.value = Math.floor(Number(compactTrigger.value))
     petCfg.value = { ...PET_DEFAULT, ...(cfg.pet ?? {}) } as PetCfg
   } catch {
     loadError.value = true
@@ -1145,6 +1255,46 @@ onUnmounted(() => {
                 <div class="sys-derived-hint">{{ t('settings.maxIterHint') }}</div>
                 <div v-if="maxIterTip" class="sys-derived-tip" :class="{ err: !maxIterTipOk }">{{ maxIterTip }}</div>
               </div>
+              <!-- 历史压缩（路径①滞回摘要压缩）：头部右侧开关即改即存；预算（留空=自动 窗口÷2）失焦即存 -->
+              <div class="sys-derived">
+                <div class="sys-derived-head">
+                  <span class="sys-derived-title"><i class="fas fa-compress"></i>{{ t('settings.sysCompactTitle') }}</span>
+                  <label class="toggle-switch">
+                    <input v-model="compactOn" type="checkbox" tabindex="-1" @change="toggleCompact" />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="sys-compact-budget">
+                  <div class="sys-compact-cell">
+                    <span class="sys-compact-budget-label">{{ t('settings.sysCompactBudget') }}</span>
+                    <input
+                      v-model="compactBudget"
+                      type="number"
+                      min="4"
+                      max="2000"
+                      class="sys-derived-input sys-compact-input"
+                      spellcheck="false"
+                      @change="saveBudget"
+                      @keydown.enter="($event) => ($event.target as HTMLInputElement).blur()"
+                    />
+                  </div>
+                  <div class="sys-compact-cell">
+                    <span class="sys-compact-budget-label">{{ t('settings.sysCompactTrigger') }}</span>
+                    <input
+                      v-model="compactTrigger"
+                      type="number"
+                      min="50"
+                      max="95"
+                      class="sys-derived-input sys-compact-sm"
+                      spellcheck="false"
+                      @change="saveTrigger"
+                      @keydown.enter="($event) => ($event.target as HTMLInputElement).blur()"
+                    />
+                  </div>
+                </div>
+                <div class="sys-derived-hint">{{ t('settings.sysCompactHint') }}</div>
+                <div v-if="compactTip" class="sys-derived-tip" :class="{ err: !compactTipOk }">{{ compactTip }}</div>
+              </div>
               <div class="app-md-hint">
                 <GIcon name="circle-info" />
                 <span>{{ t('settings.appHint') }}<code>~/.nanuk/AGENT.md</code></span>
@@ -1748,6 +1898,26 @@ body.light-theme .model-edit-dialog {
 /* 最大迭代数：数字输入窄宽（与派生目录全宽输入区分） */
 .sys-maxiter-input {
     width: 140px;
+}
+/* 历史压缩：预算+触发线各占 50% 一行。预算单位 k（输入 k，存储 ×1000 tokens） */
+.sys-compact-budget {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.sys-compact-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 50%;
+    min-width: 0;
+}
+.sys-compact-budget-label {
+    flex: none;
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
 }
 .sys-derived-title i {
     font-size: 12px;

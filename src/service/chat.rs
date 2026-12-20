@@ -211,8 +211,8 @@ impl ChatService {
         let base = config::compose_agent_md(global_md.as_deref(), project_md.as_deref());
         *self.prompt_base.write().unwrap() = base;
         self.recompose_system_prompt(&agent);
-        // 压缩预算跟随模型窗口：window/2（16k~120k 钳制），未配置窗口按 128k 估（P1-1）
-        agent.set_max_context_tokens(self.compression_budget_for(cfg.default_model.as_str()));
+        // 压缩预算 = 实填值（无自动派生；config 缺字段落钳制默认 500k）
+        agent.set_max_context_tokens(self.compression_budget_value());
         // 工具结果双帽（truncate v2）：config 可调，双 0 = 关（AB 对照开关）
         agent.set_tool_caps(cfg.tool_result_max_lines, cfg.tool_result_max_bytes);
         // 切点压缩配置（阶段 2）：触发线 = 窗口 − 保留区（pi 同构），保留最近原文
@@ -222,8 +222,10 @@ impl ChatService {
             cfg.compact_reserve_tokens,
             cfg.compact_keep_recent_tokens,
         );
-        // 累积摘要开关（阶段 1，summaryCumulative；false = 旧独立批摘要，AB 对照开关）
-        agent.set_summary_cumulative(cfg.summary_cumulative);
+        // 摘要压缩开关（路径①，summaryCompressionEnabled；false = 超预算仅滑窗兜底硬截）
+        agent.set_summary_compression(cfg.summary_compression_enabled);
+        // 历史压缩触发线（预算百分比 50~95）
+        agent.set_compact_trigger(cfg.compact_trigger_pct);
         // 历史原生消息对回喂（阶段 3）：false = 旧旁白形态（AB 对照开关）
         agent.set_history_native(cfg.history_native_pairs);
         *self.agent.write().unwrap() = Some(agent.clone());
@@ -254,11 +256,17 @@ impl ChatService {
 
     /// 压缩预算：显式 maxContextTokens 优先（FEAT-01，4k~2M 钳制）；
     /// 未配置按模型窗口的一半（16k~120k 钳制），未配置窗口的模型按 128k 估（P1-1）
-    fn compression_budget_for(&self, model_name: &str) -> i64 {
-        if let Some(v) = self.config().ok().and_then(|c| c.max_context_tokens) {
-            return v.clamp(4_000, 2_000_000);
+    /// 压缩预算（实填值，无按模型派生）：config 缺字段时落到钳制默认（500k）
+    fn compression_budget_value(&self) -> i64 {
+        match self.config().ok().and_then(|c| c.max_context_tokens) {
+            Some(v) => v.clamp(4_000, 2_000_000),
+            None => self
+                .config()
+                .ok()
+                .and_then(|c| Some(c.compact_budget_clamp as i64))
+                .unwrap_or(500_000)
+                .max(16_000),
         }
-        (self.context_window_for(model_name) / 2).clamp(16_000, 120_000)
     }
 
     /// 模型上下文窗口（未配置按 128k 估）——切点压缩触发线的基数（阶段 2）
@@ -336,15 +344,39 @@ impl ChatService {
             .collect()
     }
 
-    /// 当前生效压缩预算（ctx 条 contextWindow 的数据源；70% 刻度 = 真实触发线）
+    /// 当前生效压缩预算（ctx 条 contextWindow 的数据源；触发线刻度 = 真实触发点）
     pub fn compression_budget(&self) -> i64 {
         match self.agent.read().unwrap().as_ref().map(|a| a.max_context_tokens()) {
             Some(v) => v,
-            None => {
-                let name = self.config().map(|c| c.default_model.clone()).unwrap_or_default();
-                self.compression_budget_for(&name).max(16_000)
-            }
+            None => self.compression_budget_value().max(16_000),
         }
+    }
+
+    /// 当前生效压缩触发线（预算百分比；ctx 条刻度位置的数据源）
+    pub fn compact_trigger_pct(&self) -> u32 {
+        self.agent
+            .read()
+            .unwrap()
+            .as_ref()
+            .map(|a| a.compact_trigger_pct())
+            .unwrap_or(80)
+    }
+
+    /// 手动压缩会话历史（无视触发线；生成中拒绝；Some((from, to)) = 实际发生压缩）
+    pub async fn compact_manual(&self, session_id: &str) -> Result<Option<(i64, i64)>> {
+        if crate::service::is_session_streaming(session_id) {
+            anyhow::bail!("该会话已有对话进行中");
+        }
+        self.ensure_agent().await?;
+        let agent = self.agent.read().unwrap().clone().ok_or_else(|| anyhow!("Agent 未初始化"))?;
+        Ok(agent.compact_now(session_id).await)
+    }
+
+    /// 当前会话全部压缩摘要（压缩详情弹层数据源，时间正序）
+    pub async fn list_summaries(&self, session_id: &str) -> Result<Vec<crate::memory::SummaryRecord>> {
+        self.ensure_agent().await?;
+        let agent = self.agent.read().unwrap().clone().ok_or_else(|| anyhow!("Agent 未初始化"))?;
+        Ok(agent.all_summaries(session_id))
     }
 
     /// 模型动态切换（只换 ChatModel 不重建 Agent；缓存复用）
@@ -358,8 +390,11 @@ impl ChatService {
             .clone();
         if let Some(agent) = self.agent.read().unwrap().clone() {
             *agent.model.write().unwrap() = (*client).clone();
-            // 换模型同步压缩预算（新窗口模型不沿用旧预算）
-            agent.set_max_context_tokens(self.compression_budget_for(name));
+            // 换模型同步压缩预算（实填值）与工具结果双帽/切点压缩/摘要压缩开关（config 可能已热改）
+            agent.set_max_context_tokens(self.compression_budget_value());
+            // 换模型同步摘要压缩开关与触发线（config 可能已热改）
+            agent.set_summary_compression(cfg.summary_compression_enabled);
+            agent.set_compact_trigger(cfg.compact_trigger_pct);
             // 换模型同步工具结果双帽与切点压缩（config 可能已热改/窗口随模型变）
             agent.set_tool_caps(cfg.tool_result_max_lines, cfg.tool_result_max_bytes);
             agent.set_compact_cfg(
@@ -368,8 +403,6 @@ impl ChatService {
                 cfg.compact_reserve_tokens,
                 cfg.compact_keep_recent_tokens,
             );
-            // 累积摘要开关同步（config 可能已热改）
-            agent.set_summary_cumulative(cfg.summary_cumulative);
             // 历史回喂形态同步
             agent.set_history_native(cfg.history_native_pairs);
         }

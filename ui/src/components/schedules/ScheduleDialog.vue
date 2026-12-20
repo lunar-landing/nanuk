@@ -225,13 +225,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   display: flex;
   flex-direction: column;
   background: var(--bg-surface);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--border-color);
   border-radius: 14px;
   box-shadow: var(--shadow);
   overflow: hidden;
   animation: sdPop 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* 夜间实心：--bg-surface 去 alpha = #12151c，弹窗不透底（对齐 AppConfirm cmdk 配方） */
+body:not(.light-theme) .sd-dialog {
+  background: #12151c;
 }
 @keyframes sdPop {
   from { opacity: 0; transform: translateY(12px) scale(0.985); }

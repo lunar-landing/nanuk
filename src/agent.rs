@@ -420,9 +420,29 @@ impl Agent {
         self.compact_keep_recent.store(keep_recent as i64, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// 累积摘要开关（阶段 1，config: summaryCumulative；false = 旧独立批摘要，AB 对照开关）
-    pub fn set_summary_cumulative(&self, v: bool) {
-        self.context.summary_cumulative.store(v, std::sync::atomic::Ordering::SeqCst);
+    /// 摘要压缩开关（路径①滞回摘要压缩，config: summaryCompressionEnabled；false = 超预算仅滑窗兜底硬截）
+    pub fn set_summary_compression(&self, v: bool) {
+        self.context.enable_summary_compression.store(v, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// 历史压缩触发线写入（config: compactTriggerPct，预算百分比 50~95）
+    pub fn set_compact_trigger(&self, pct: u32) {
+        self.context.compact_trigger_pct.store(pct, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// 历史压缩触发线读取（预算百分比；ctx 条刻度位置的数据源）
+    pub fn compact_trigger_pct(&self) -> u32 {
+        self.context.compact_trigger_pct.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// 手动压缩会话历史（无视触发线；Some((from, to)) = 实际发生压缩，估算口径）
+    pub async fn compact_now(&self, session_id: &str) -> Option<(i64, i64)> {
+        self.context.compact_now(session_id).await
+    }
+
+    /// 当前会话全部压缩摘要（压缩详情弹层数据源，时间正序）
+    pub fn all_summaries(&self, session_id: &str) -> Vec<crate::memory::SummaryRecord> {
+        self.context.all_summaries(session_id)
     }
 
     /// 历史回喂形态写入（阶段 3:true=原生消息对,false=旧旁白;AB 对照开关）
@@ -873,7 +893,7 @@ impl Agent {
                                     _ = tokio::time::sleep(std::time::Duration::from_secs(600)) => "（用户暂时不在，请基于已有信息继续，不要再反问）".to_string(),
                                 };
                                 // 挂起收尾即清 PENDING 残留（应答臂已在 resolve 内移除，此处兜停止/超时臂）
-                                crate::service::permission::remove(session_id, &rid);
+                                crate::service::permission::remove(session_id, &rid, &answer);
                                 let ap = AgentStep::approval(format!("反问 · {} — {}", question, answer));
                                 all_steps.push(ap.clone());
                                 let _ = tx.send(StreamFrame::Frame(AgentResponse {
@@ -898,7 +918,8 @@ impl Agent {
                                         kind: if tool_name == "bash" { "bash".into() } else { "file".into() },
                                         tool: tool_name.clone(),
                                         path: display.clone(),
-                                        detail: String::new(),
+                                        // 需要我台账/聚合端点只透传 detail——审批卡正文（路径/命令）必须随 detail 落账
+                                        detail: display.clone(),
                                         sender: answer_tx,
                                     },
                                 );
@@ -921,7 +942,7 @@ impl Agent {
                                     _ = tokio::time::sleep(std::time::Duration::from_secs(600)) => { eprintln!("[sandbox] 挂起完成：600s 超时臂"); "审批超时".to_string() },
                                 };
                                 // 挂起收尾即清 PENDING 残留（同 ask_user：兜停止/超时臂）
-                                crate::service::permission::remove(session_id, &rid);
+                                crate::service::permission::remove(session_id, &rid, &decision);
                                     let answer = decision;
                                 let decision_text = match answer.as_str() {
                                     "allow" => "允许一次",

@@ -47,14 +47,22 @@ export interface AppConfig {
   configFile: string
   /** ReAct 循环最大迭代数（后端缺省 100） */
   maxIterations: number
+  /** 摘要压缩开关（路径①滞回压缩；后端缺省 true） */
+  summaryCompressionEnabled?: boolean
+  /** 历史压缩触发线（预算百分比 50~95；后端缺省 80） */
+  compactTriggerPct?: number
+  /** 历史压缩预算钳制上限 tokens（后端缺省 500k） */
+  compactBudgetClamp?: number
+  /** 压缩预算 tokens（实填值；config 缺字段时后端按钳制默认 500k 生效） */
+  maxContextTokens?: number | null
   /** 桌面宠物（后端缺省 None = 壳层默认值） */
   pet?: PetConfig
 }
 
-/** PUT /api/config 请求体：仅传需要更新的字段 */
+/** PUT /api/config 请求体：仅传需要更新的字段；maxContextTokens 用 0 作「清空=自动」哨兵（JSON 无法表达 null 清除） */
 export type AppConfigPatch = Partial<
-  Pick<AppConfig, 'defaultModel' | 'models' | 'mcpServers' | 'disabledSkills' | 'disabledTools' | 'derivedWorkspaceDir' | 'maxIterations' | 'pet'>
->
+  Pick<AppConfig, 'defaultModel' | 'models' | 'mcpServers' | 'disabledSkills' | 'disabledTools' | 'derivedWorkspaceDir' | 'maxIterations' | 'summaryCompressionEnabled' | 'pet'>
+> & { maxContextTokens?: number; compactTriggerPct?: number }
 
 /** PUT /api/config 响应：保存派生工作区存储位置时附带全量迁移统计 */
 export interface SaveConfigResult {

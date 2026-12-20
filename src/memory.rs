@@ -105,8 +105,8 @@ pub struct SummaryRecord {
     pub summary_tokens: i64,
     #[serde(default)]
     pub created_at: i64,
-    /// 累积链标记：true = 摘要已并入此前全部摘要内容（pi CompactionEntry 同构），
-    /// build_context 只取链头一条即可覆盖全程历史；旧数据无此键 = false = 独立批摘要
+    /// [已废弃 v2] 累积链标记：v2 起摘要独立追加、全量回填，此标记不再参与逻辑；
+    /// 保留字段仅为旧 memory.json 反序列化兼容
     #[serde(default)]
     pub cumulative: bool,
 }
@@ -127,7 +127,7 @@ pub trait Memory: Send + Sync {
     fn get_session_history(&self, session_id: &str) -> Vec<MemoryMessage>;
     fn get_all_summaries(&self, session_id: &str) -> Vec<SummaryRecord>;
     fn get_summarized_message_ids(&self, session_id: &str) -> HashSet<String>;
-    fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64, cumulative: bool);
+    fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64);
     fn clear_session(&self, session_id: &str);
 
     /// 摘要后的未压缩消息（ContextManager 用）：history - summarized
@@ -463,7 +463,7 @@ impl Memory for JsonMemory {
             .collect()
     }
 
-    fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64, cumulative: bool) {
+    fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64) {
         let mut cache = self.cache.lock().unwrap();
         let entry = cache.entry(session_id.to_string()).or_default();
         entry.summaries.push(SummaryRecord {
@@ -473,7 +473,7 @@ impl Memory for JsonMemory {
             original_tokens: before_tokens,
             summary_tokens: after_tokens,
             created_at: now_millis(),
-            cumulative,
+            cumulative: false,
         });
         let s = entry.summaries.clone();
         drop(cache);

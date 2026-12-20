@@ -190,10 +190,15 @@ pub struct Config {
     /// 压缩时保留最近原文 tokens（pi keepRecentTokens；近期细节零丢失）
     #[serde(default = "default_compact_keep_recent")]
     pub compact_keep_recent_tokens: u32,
-    /// 累积摘要开关（阶段 1）：true = 新摘要并入旧摘要成累积链（长任务早期上下文不丢）；
-    /// false = 旧独立批摘要（最近 maxSummaries 条可见）。AB 对照开关
+    /// 摘要压缩开关（路径①滞回摘要压缩；false = 关，超预算仅滑窗兜底硬截）
     #[serde(default = "default_true")]
-    pub summary_cumulative: bool,
+    pub summary_compression_enabled: bool,
+    /// 历史压缩触发线（预算百分比 50~95；默认 80）
+    #[serde(default = "default_compact_trigger_pct")]
+    pub compact_trigger_pct: u32,
+    /// 历史压缩预算钳制上限 tokens（自动派生 window/2 的天花板 16k~2M；默认 500k）
+    #[serde(default = "default_compact_budget_clamp")]
+    pub compact_budget_clamp: u64,
 }
 
 fn default_tool_max_lines() -> usize {
@@ -210,6 +215,14 @@ fn default_compact_reserve() -> u32 {
 
 fn default_compact_keep_recent() -> u32 {
     crate::compact::DEFAULT_COMPACT_KEEP_RECENT
+}
+
+fn default_compact_trigger_pct() -> u32 {
+    80
+}
+
+fn default_compact_budget_clamp() -> u64 {
+    500_000
 }
 
 impl Default for Config {
@@ -232,7 +245,9 @@ impl Default for Config {
             max_context_tokens: None,
             compact_keep_recent_tokens: crate::compact::DEFAULT_COMPACT_KEEP_RECENT,
             history_native_pairs: true,
-            summary_cumulative: true,
+            summary_compression_enabled: true,
+            compact_trigger_pct: 80,
+            compact_budget_clamp: 500_000,
         }
     }
 }
@@ -677,7 +692,9 @@ pub fn build_init_config(provider: &str, api_key: &str, model: &str, base_url: &
         max_context_tokens: None,
         compact_keep_recent_tokens: crate::compact::DEFAULT_COMPACT_KEEP_RECENT,
         history_native_pairs: true,
-        summary_cumulative: true,
+        summary_compression_enabled: true,
+        compact_trigger_pct: 80,
+        compact_budget_clamp: 500_000,
     }
 }
 
@@ -823,25 +840,6 @@ mod config_tests {
         let empty = HashMap::new();
         let merged3 = merge_masked_mcp_headers(incoming.clone(), &empty);
         assert_eq!(merged3["Authorization"], "Bear****n-42");
-    }
-}
-
-#[cfg(test)]
-mod summary_cumulative_switch_tests {
-    use super::*;
-
-    /// AB 开关缺省 = 开（累积链）；显式 false = 旧独立批摘要路径
-    #[test]
-    fn summary_cumulative_defaults_on_and_roundtrips() {
-        let c = Config::default();
-        assert!(c.summary_cumulative, "缺省必须开（长任务记忆修复为默认行为）");
-        let v = serde_json::to_value(&c).unwrap();
-        assert_eq!(v["summaryCumulative"], true);
-        let off: Config = serde_json::from_str(r#"{"summaryCumulative":false}"#).unwrap();
-        assert!(!off.summary_cumulative);
-        // 旧配置文件缺键兼容（serde default_true）
-        let legacy: Config = serde_json::from_str("{}").unwrap();
-        assert!(legacy.summary_cumulative);
     }
 }
 

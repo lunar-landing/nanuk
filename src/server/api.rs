@@ -276,17 +276,27 @@ pub struct ContextQuery {
 
 pub async fn chat_context(Query(q): Query<ContextQuery>) -> Response {
     let Some(sid) = q.session_id else { return bad("缺少 sessionId") };
-    // 压缩预算跟随模型窗口（P1-1）：ctx 条 contextWindow / 70% 刻度的数据源
-    let budget = chat::active()
-        .await
-        .map(|s| s.compression_budget())
-        .unwrap_or(64_000);
+    // 压缩预算跟随模型窗口（P1-1）：ctx 条 contextWindow 与触发线刻度共同的数据源。
+    // 无活跃会话服务（应用刚启动）时回落磁盘配置，避免刻度/窗口显示兜底值造成错位
+    let active = chat::active().await;
+    let (budget, trigger_pct) = match active.as_ref() {
+        Some(s) => (s.compression_budget(), s.compact_trigger_pct()),
+        None => {
+            let cfg = config::Config::load().unwrap_or_default();
+            let budget = match cfg.max_context_tokens {
+                Some(v) => v.clamp(4_000, 2_000_000),
+                None => (cfg.compact_budget_clamp as i64).max(16_000),
+            };
+            (budget, cfg.compact_trigger_pct)
+        }
+    };
     match chat::read_context_info(&sid, budget) {
         Ok(mut v) => {
             // 构成占比（压缩详情弹层）：系统提示词/工具/skills/消息 四类估算
             if let Ok(svc) = chat::require(&sid).await {
                 v["breakdown"] = serde_json::Value::Array(svc.context_breakdown(&sid).await);
             }
+            v["triggerPct"] = serde_json::json!(trigger_pct);
             ok_json(v)
         }
         Err(e) => internal(e),
@@ -425,6 +435,116 @@ pub struct TruncateBody {
 }
 
 /// 编辑重发前置截断：删第 user_index 条用户消息及其后全部（前端回填输入框后重新发送即干净追加）
+/// 手动压缩：无视触发线立即一次性压缩当前会话历史
+pub async fn compact_session(AxPath(id): AxPath<String>) -> Response {
+    if crate::service::is_session_streaming(&id) {
+        return busy("该会话已有对话进行中");
+    }
+    let service = match chat::require(&id).await {
+        Ok(s) => s,
+        Err(e) => return internal(e),
+    };
+    match service.compact_manual(&id).await {
+        Ok(Some((from, to))) => {
+            ok_json(json!({"success": true, "compressed": true, "from": from, "to": to}))
+        }
+        Ok(None) => ok_json(json!({"success": true, "compressed": false})),
+        Err(e) => internal(e),
+    }
+}
+
+/// 「需要我」聚合：全部会话的挂起/已完成交互事件（挂起表实时权威，台账做完成史 + 自愈）
+pub async fn needs_me_list() -> Response {
+    let live = crate::service::permission::list_pending();
+    let mut recs = crate::service::permission::ledger();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    // 自愈：台账 pending 但已不在存活挂起表（应用重启/轮次收尾漏记）→ 改判 completed
+    let mut changed = false;
+    for r in recs.iter_mut() {
+        if r.status == "pending"
+            && !live
+                .iter()
+                .any(|(s, rid, _, _, _)| *s == r.session_id && *rid == r.id)
+        {
+            r.status = "completed".into();
+            r.answer = "（自动结清：应用重启或轮次收尾）".into();
+            r.resolved_at = now;
+            changed = true;
+        }
+    }
+    // 存活挂起缺台账（防御）→ 补 pending 记录
+    for (sid, rid, kind, tool, detail) in &live {
+        if !recs.iter().any(|r| r.id == *rid && r.session_id == *sid) {
+            recs.push(crate::service::permission::InteractionRecord {
+                id: rid.clone(),
+                session_id: sid.clone(),
+                kind: kind.clone(),
+                tool: tool.clone(),
+                detail: detail.clone(),
+                answer: String::new(),
+                status: "pending".into(),
+                created_at: now,
+                resolved_at: 0,
+            });
+            changed = true;
+        }
+    }
+    if changed {
+        crate::service::permission::save_ledger_pub(&recs);
+    }
+    // 时间倒序 + 存活挂起强制 pending 态
+    let items: Vec<serde_json::Value> = recs
+        .iter()
+        .rev()
+        .map(|r| {
+            let live_now =
+                live.iter().any(|(s, rid, _, _, _)| *s == r.session_id && *rid == r.id);
+            json!({
+                "id": r.id,
+                "sessionId": r.session_id,
+                "kind": r.kind,
+                "tool": r.tool,
+                "detail": r.detail,
+                "answer": r.answer,
+                "status": if live_now { "pending" } else { r.status.as_str() },
+                "createdAt": r.created_at,
+                "resolvedAt": r.resolved_at,
+            })
+        })
+        .collect();
+    ok_json(json!({ "success": true, "items": items }))
+}
+
+/// 当前会话全部压缩摘要（时间倒序返回，压缩详情弹层数据源）
+pub async fn list_summaries(AxPath(id): AxPath<String>) -> Response {
+    let service = match chat::require(&id).await {
+        Ok(s) => s,
+        Err(e) => return internal(e),
+    };
+    match service.list_summaries(&id).await {
+        Ok(recs) => {
+            let list: Vec<serde_json::Value> = recs
+                .iter()
+                .rev()
+                .map(|s| {
+                    json!({
+                        "createdAt": s.created_at,
+                        "coverage": s.message_ids.len(),
+                        "originalTokens": s.original_tokens,
+                        "summaryTokens": s.summary_tokens,
+                        "summary": s.summary,
+                    })
+                })
+                .collect();
+            ok_json(json!({"success": true, "summaries": list}))
+        }
+        Err(e) => internal(e),
+    }
+}
+
 pub async fn truncate_messages(AxPath(id): AxPath<String>, Json(body): Json<TruncateBody>) -> Response {
     if service::is_session_streaming(&id) {
         return busy("该会话已有对话进行中");
@@ -614,6 +734,10 @@ pub async fn get_config() -> Response {
         "defaultDerivedDir": config::default_workspaces_dir().to_string_lossy(),
         "configFile": config::global_config_file().to_string_lossy(),
         "maxIterations": cfg.max_iterations.unwrap_or(100),
+        "summaryCompressionEnabled": cfg.summary_compression_enabled,
+        "maxContextTokens": cfg.max_context_tokens,
+        "compactTriggerPct": cfg.compact_trigger_pct,
+        "compactBudgetClamp": cfg.compact_budget_clamp,
         "pet": cfg.pet,
     }))
 }
@@ -636,6 +760,19 @@ pub struct PutConfigBody {
     pub derived_workspace_dir: Option<String>,
     #[serde(default, rename = "maxIterations")]
     pub max_iterations: Option<u32>,
+    /// 压缩预算覆盖（路径①）：Some(0) = 清空走自动派生(窗口/2)；Some(n) = 显式钳 4k~2M；None = 不动
+    /// （JSON 无 Some(None) 表达，null 与缺席等价于不动，故用 0 作清空哨兵）
+    #[serde(default, rename = "maxContextTokens")]
+    pub max_context_tokens: Option<i64>,
+    /// 摘要压缩开关（路径①滞回摘要压缩；false = 超预算仅滑窗兜底硬截）
+    #[serde(default, rename = "summaryCompressionEnabled")]
+    pub summary_compression_enabled: Option<bool>,
+    /// 历史压缩触发线（预算百分比 50~95）
+    #[serde(default, rename = "compactTriggerPct")]
+    pub compact_trigger_pct: Option<u32>,
+    /// 历史压缩预算钳制上限 tokens（16k~2M）
+    #[serde(default, rename = "compactBudgetClamp")]
+    pub compact_budget_clamp: Option<u64>,
     #[serde(default)]
     pub pet: Option<config::PetConfig>,
 }
@@ -727,6 +864,22 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
             }
         }
         cfg.pet = Some(pet);
+    }
+    // 压缩预算覆盖（路径①触发基数）：Some(0)=清空走自动派生(窗口/2)；Some(n)=钳 4k~2M；None=不动
+    if let Some(mt) = body.max_context_tokens {
+        cfg.max_context_tokens = if mt == 0 { None } else { Some(mt.clamp(4_000, 2_000_000)) };
+    }
+    // 摘要压缩开关（路径①）
+    if let Some(sc) = body.summary_compression_enabled {
+        cfg.summary_compression_enabled = sc;
+    }
+    // 历史压缩触发线（预算百分比 50~95）
+    if let Some(p) = body.compact_trigger_pct {
+        cfg.compact_trigger_pct = p.clamp(50, 95);
+    }
+    // 历史压缩预算钳制上限 tokens（16k~2M）
+    if let Some(c) = body.compact_budget_clamp {
+        cfg.compact_budget_clamp = c.clamp(16_000, 2_000_000);
     }
     if let Err(e) = cfg.save() {
         return internal(e);

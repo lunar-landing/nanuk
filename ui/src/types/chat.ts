@@ -55,6 +55,8 @@ export interface ContextInfo {
   sessionTotalTokens: number
   /** 当前模型上下文窗口上限（模型配置可选字段，未配置不返回 → 前端按默认值估算） */
   contextWindow?: number
+  /** 历史压缩触发线（预算百分比 50~95；后端缺省 80）。占用条刻度位置与琥珀阈值的数据源 */
+  triggerPct?: number
   /** 全会话累计压缩批次数（0/缺省 = 从未压缩） */
   compressedBatches?: number
   /** 历史压缩合计：被摘要历史的原始 token 量 */
@@ -63,6 +65,34 @@ export interface ContextInfo {
   compressedTo?: number
   /** 上下文构成占比（压缩详情弹层）：系统提示词/工具/skills/消息 四类估算 */
   breakdown?: { key: 'system' | 'tools' | 'skills' | 'messages' | string; tokens: number; pct: number }[]
+}
+
+/** 压缩摘要记录（GET /api/chat/sessions/{id}/summaries，时间倒序返回） */
+export interface SummaryInfo {
+  createdAt: number
+  /** 该摘要覆盖的消息条数 */
+  coverage: number
+  /** 被压缩历史的原始 token 量 */
+  originalTokens: number
+  /** 摘要产物 token 量 */
+  summaryTokens: number
+  summary: string
+}
+
+/** 需要我事件（GET /api/chat/needs-me，全会话聚合，时间倒序） */
+export interface NeedItem {
+  id: string
+  sessionId: string
+  /** ask = 反问；file/bash = 审批 */
+  kind: string
+  tool: string
+  /** 反问正文 / 操作摘要 */
+  detail: string
+  answer: string
+  /** pending = 待处理；completed = 已完成 */
+  status: string
+  createdAt: number
+  resolvedAt: number
 }
 
 /** 会话信息（后端 SessionInfo） */

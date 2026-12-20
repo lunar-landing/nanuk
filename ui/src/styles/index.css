@@ -132,6 +132,8 @@
        色相压住蓝头对齐 #0d0f15 族，避免浮层在侧栏上读成偏蓝亮板；
        日间由 .light-theme 覆盖为纯白实心（夜靠玻璃、日靠纸感，两模式质感来源刻意不同） */
     --bg-pop: rgba(18, 21, 28, 0.90);
+    /* 实心浮层表面（压缩弹层/弹窗专用）：不带透明度与毛玻璃 */
+    --bg-pop-solid: rgb(18, 21, 28);
     --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
     /* 轻弹窗遮罩：夜间压深、日间由 .light-theme 覆盖 */
     --bg-mask: rgba(5, 7, 12, 0.60);
@@ -256,6 +258,7 @@ body.light-theme {
 
     /* 浮层表面：日间纯白不透明（纸感实心）+ 石墨层叠投影（与夜间「半透玻璃 + blur」同一语言、不同质感来源） */
     --bg-pop: #ffffff;
+    --bg-pop-solid: #ffffff;
     --shadow-pop: 0 1px 2px rgba(31, 35, 40, 0.05), 0 8px 20px rgba(31, 35, 40, 0.08), 0 20px 48px rgba(31, 35, 40, 0.10);
     --bg-mask: rgba(20, 26, 34, 0.30);
     --ring-focus: 0 0 0 3.5px rgba(31, 35, 40, 0.1);
@@ -374,8 +377,7 @@ body.light-theme .app {
     background: #12151c;
     display: flex;
     flex-direction: column;
-    padding: 14px 11px 9px;
-    overflow: hidden;
+    padding: 14px 11px 9px;    overflow: hidden;
     flex-shrink: 0;
     position: relative;
     transition: background 0.3s;
@@ -511,7 +513,6 @@ body.light-theme .sidebar {
     gap: 4px;
     margin-top: auto;
     padding-top: 6px;
-    border-top: 1px solid var(--border-color);
 }
 
 /* 近 30 日 token 用量热力矩阵样式由 js/token-map.js 自包含注入 */
@@ -2586,7 +2587,7 @@ body.light-theme .input-wrapper:focus-within {
 /* 70% 刻度 = 压缩触发线（context.rs 高水位 0.7），2px 竖线超出条体更可辨 */
 .cg-tick {
     position: absolute;
-    left: 70%;
+    left: 80%;
     top: -2px;
     width: 2px;
     height: 9px;
@@ -2619,10 +2620,8 @@ body.light-theme .input-wrapper:focus-within {
     padding: 9px 12px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    background: var(--bg-pop);
+    background: var(--bg-pop-solid);
     box-shadow: var(--shadow-pop);
-    backdrop-filter: blur(16px) saturate(1.2);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
     font-size: 11px;
     line-height: 1.7;
     color: var(--text-secondary);
@@ -2631,6 +2630,17 @@ body.light-theme .input-wrapper:focus-within {
 
 .ctx-gauge:hover .cg-tip {
     display: block;
+}
+
+/* hover 桥：弹层悬在条上方 10px，鼠标从条移向弹层会穿过死区丢 hover——
+   ::before 补住缝隙（弹层是 .ctx-gauge 子元素，桥上 hover 仍维持父级 :hover） */
+.cg-tip::before {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 12px;
 }
 
 .cg-tip-row.cg-tip-strong {
@@ -2678,6 +2688,174 @@ body.light-theme .input-wrapper:focus-within {
 /* 压缩统计/刻度语义行：弱化于占用主信息 */
 .cg-tip-row.cg-comp {
     color: var(--text-muted);
+}
+
+/* 手动压缩：按钮 + 结果提示（ctx 弹窗底行）。
+   .cg-tip 前缀提特异性：按钮挂在 .input-tools 内，会被
+   `.input-tools button`（30px 死尺寸 + border:none + 无背景）踩扁，必须压过它 */
+.cg-tip .cg-compact-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-top: 6px;
+}
+.cg-tip .cg-compact-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    width: 100%;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 14px;
+    background: var(--success);
+    border: none;
+    border-radius: 8px;
+    color: #052e1a;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: filter 0.15s ease, opacity 0.15s ease;
+}
+.cg-tip .cg-compact-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+.cg-tip .cg-compact-btn:disabled {
+    opacity: 0.65;
+    cursor: default;
+}
+body.light-theme .cg-tip .cg-compact-btn {
+    color: #ffffff;
+}
+.cg-compact-msg {
+    font-size: 11px;
+    color: var(--text-muted);
+    word-break: break-all;
+}
+
+/* 弹层按钮行：手动压缩（绿实底）+ 压缩详情（次级描边） */
+.cg-compact-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.cg-tip .cg-compact-btns .cg-compact-btn {
+    flex: 1;
+    justify-content: center;
+}
+.cg-tip .cg-compact-btns .cg-compact-ghost {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-weight: 500;
+}
+.cg-tip .cg-compact-btns .cg-compact-ghost:hover:not(:disabled) {
+    border-color: var(--text-secondary);
+    filter: none;
+}
+
+/* 压缩详情大弹窗：完整统计 + 手动压缩 + 摘要列表（Teleport 到 body） */
+.ctx-dlg-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ctx-dlg {
+    width: 760px;
+    max-width: calc(100vw - 40px);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-pop-solid);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+}
+.ctx-dlg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px 10px;
+}
+.ctx-dlg-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.ctx-dlg-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ctx-dlg-compact {
+    padding: 5px 12px;
+    font-size: 11.5px;
+    flex: none;
+}
+.ctx-dlg-x {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 14px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+.ctx-dlg-x:hover {
+    color: var(--text-primary);
+}
+.ctx-dlg-stats {
+    padding: 0 16px 10px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-color);
+}
+.ctx-dlg-sec {
+    padding: 10px 16px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.ctx-dlg-list {
+    overflow-y: auto;
+    padding: 4px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ctx-dlg-empty {
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 12px 0;
+    text-align: center;
+}
+.ctx-sum {
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 9px 12px;
+}
+.ctx-sum-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+.ctx-sum-body {
+    font-size: 12.5px;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.65;
 }
 
 /* 压缩中：占用条呼吸脉冲（唯一的 ambient motion，提示占用正被压缩回落） */
@@ -4470,3 +4648,88 @@ body.light-theme .ix-dock .ix-opt:hover { background: #eef1f4; }
 body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
 .ix-dock .ix-free .ix-btn { padding: 5px 13px; border-radius: 8px; }
 .ix-dock .ix-free .ix-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ===== 左侧 60px 导航栏（v1：仅「工作台」，入口逐个上架）=====
+   深一档底色与 234px 侧栏形成层级；active = 主绿，主色随主题切换 */
+.nav-rail {
+    position: relative;
+    width: 60px;
+    min-width: 60px;
+    height: 100vh;
+    align-self: stretch;
+    /* 底色=会话列表同源（夜间 #12151c 平涂 / 日间同款纵向微渐变）；
+       与侧栏的分隔线：::after 从中线起向下约 50% 高度的短分割线（替代通高 border） */
+    background: #12151c;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 0 10px;
+    gap: 6px;
+}
+.nav-rail::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1px;
+    height: 80%;
+    background: var(--border-color);
+}
+.rail-item {
+    width: 48px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    border-radius: 9px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.rail-item .rail-ico {
+    width: 20px;
+    height: 20px;
+}
+.rail-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+}
+.rail-item.active {
+    background: rgba(230, 237, 243, 0.09);
+    color: #e6edf3;
+    font-weight: 600;
+}
+.rail-settings {
+    margin-top: auto;
+}
+.rail-ico-wrap {
+    position: relative;
+    display: inline-flex;
+}
+.rail-dot {
+    position: absolute;
+    top: -2px;
+    right: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success);
+    border: 1.5px solid #12151c;
+}
+body.light-theme .nav-rail {
+    background: linear-gradient(180deg, #f3f5f8, #eaeef2);
+}
+body.light-theme .rail-dot {
+    border-color: #f3f5f8;
+}
+body.light-theme .rail-item:hover {
+    background: rgba(31, 35, 40, 0.06);
+}
+body.light-theme .rail-item.active {
+    background: rgba(31, 35, 40, 0.07);
+    color: #1f2430;
+    font-weight: 600;
+}

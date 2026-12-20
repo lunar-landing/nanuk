@@ -85,17 +85,30 @@ const configStore = useConfigStore()
 // ===== 上下文视图数据：只读信号条（ContextMeter）消费（切会话即拉取；流收尾 processing 边沿刷新） =====
 const ctx = ref<ContextInfo | null>(null)
 async function refreshCtx() {
-  if (!sid.value) {
+  const cur = sid.value
+  if (!cur) {
     ctx.value = null
     return
   }
   try {
-    ctx.value = await getContextInfo(sid.value)
+    const info = await getContextInfo(cur)
+    // 竞态守卫：慢响应返回时会话已切走则丢弃，防上一会话读数覆盖当前会话
+    if (sid.value === cur) ctx.value = info
   } catch {
     /* 静默：状态条取数失败不提示 */
   }
 }
-watch(sid, refreshCtx, { immediate: true })
+// 切会话先清空读数：新会话在拉取完成前不残留上一会话的占用条
+watch(sid, () => {
+  ctx.value = null
+  refreshCtx()
+}, { immediate: true })
+// 压缩预算/触发线改动（设置页保存）→ 占用条窗口与刻度位置即时刷新
+watch(
+  () => [configStore.config?.compactTriggerPct, configStore.config?.maxContextTokens],
+  () => refreshCtx(),
+)
+
 watch(processing, (now, prev) => {
   if (prev && !now) refreshCtx()
 })
@@ -529,7 +542,7 @@ function onFileChange() {
         >
           <GIcon name="paperclip" />
         </button>
-        <ContextMeter :info="ctx" :busy="!!compressBatch" />
+        <ContextMeter :info="ctx" :busy="!!compressBatch" :session-id="sid" @refresh="refreshCtx" />
         <!-- 压缩进度：上下文超阈值触发分批摘要时就地亮出批次，占用随批次下降见信号条 -->
         <span v-if="compressBatch" class="compress-hint">
           <GIcon name="spinner" class="ch-spin" />

@@ -1,5 +1,8 @@
 import { defineStore } from 'pinia'
 import type { UpdateMeta } from '@/utils/desktopUpdate'
+import { useSettingsStore } from '@/stores/settings'
+import { useMaterialsStore } from '@/stores/materials'
+import { useSchedulesStore } from '@/stores/schedules'
 
 /** Toast 种类：info=中性 / success=完成 / error=失败（error 驻留更久） */
 export type ToastKind = 'info' | 'success' | 'error'
@@ -44,6 +47,8 @@ export const useUiStore = defineStore('ui', {
     toasts: [] as ToastItem[],
     confirmOpen: false,
     confirmOpts: { ...CONFIRM_DEFAULTS } as ConfirmState,
+    /** 需要我整栏视图开合（全会话 ask_user/审批事件聚合） */
+    needsmeOpen: false,
     confirmTitle: '',
     confirmMessage: '',
     confirmDanger: false,
@@ -64,6 +69,16 @@ export const useUiStore = defineStore('ui', {
     /** 待装新版本写入/清除（null=清除）：设置按钮角标与关于页卡片共用此单一状态源 */
     setUpdateAvailable(meta: UpdateMeta | null) {
       this.updateAvailable = meta
+    },
+    /** 打开需要我（互斥收起设置/资料/任务整栏） */
+    openNeedsMe() {
+      useSettingsStore().close()
+      useMaterialsStore().closeView()
+      useSchedulesStore().closeView()
+      this.needsmeOpen = true
+    },
+    closeNeedsMe() {
+      this.needsmeOpen = false
     },
     /** 入队 toast（同屏最多 4 条，超出挤掉最旧；默认 2.6s 自动消失，error 4s）；sub 为弱色次行 */
     toast(kind: ToastKind, text: string, ttl?: number, sub?: string) {

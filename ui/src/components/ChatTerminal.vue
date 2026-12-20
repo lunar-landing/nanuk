@@ -265,6 +265,7 @@ watch(
   sid,
   (s) => {
     stick.value = true
+    ctx.value = null // 切会话先清空占用读数，防上一会话残留
     if (s) void chat.ensureHistory(s)
     refreshCtx()
     void nextTick(() => {
@@ -273,6 +274,11 @@ watch(
     })
   },
   { immediate: true },
+)
+// 压缩预算/触发线改动（设置页保存）→ 占用指示窗口与刻度位置即时刷新
+watch(
+  () => [config.config?.compactTriggerPct, config.config?.maxContextTokens],
+  () => refreshCtx(),
 )
 
 // ===== braille spinner（connecting / 运行中命令行共用） =====
@@ -321,12 +327,15 @@ watch(input, (v) => {
 
 // ===== 上下文占用（对齐气泡版 InputArea.refreshCtx：切会话拉取，流收尾边沿刷新；终端风以文本指示呈现） =====
 async function refreshCtx() {
-  if (!sid.value) {
+  const cur = sid.value
+  if (!cur) {
     ctx.value = null
     return
   }
   try {
-    ctx.value = await getContextInfo(sid.value)
+    const info = await getContextInfo(cur)
+    // 竞态守卫：慢响应返回时会话已切走则丢弃，防上一会话读数覆盖当前会话
+    if (sid.value === cur) ctx.value = info
   } catch {
     /* 静默：指示取数失败不提示 */
   }
@@ -338,6 +347,8 @@ const ctxPct = computed(() => {
   if (!ctx.value) return 0
   return Math.min(100, Math.round((ctx.value.usedTokens / ctxWin.value) * 100))
 })
+/** 触发线（预算百分比，后端生效值）：刻度位置 + 琥珀阈值共用 */
+const ctxTriggerPct = computed(() => ctx.value?.triggerPct ?? 80)
 const ctxTitle = computed(() => {
   if (!ctx.value) return ''
   let title = `${t('input.ctxTurns', { n: ctx.value.turnCount })} · ${t('input.ctxTotal', { n: fmtTokens(ctx.value.sessionTotalTokens) })}`
@@ -351,8 +362,8 @@ const ctxTitle = computed(() => {
     const saved = Math.round((1 - to / from) * 100)
     if (saved > 0) title += `\n${t('input.ctxCompressed', { n: ctx.value.compressedBatches, from: fmtTokens(from), to: fmtTokens(to), pct: saved })}`
   }
-  // 条上 70% 刻度的语义说明（触发线，context.rs 高水位 0.7 同口径）
-  title += `\n${t('input.ctxTrigger')}`
+  // 条上刻度的语义说明（触发线 = 后端生效触发线，缺省 80）
+  title += `\n${t('input.ctxTrigger', { n: ctxTriggerPct.value })}`
   return title
 })
 
@@ -804,15 +815,15 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
           <span class="tc-hint"><span class="key">⏎</span>{{ t('terminal.send') }}</span>
           <span class="tc-spring"></span>
           <!-- 上下文占用（原型 ctx 形态）：百分比 + 占用条 + 已用/窗口 token 数。
-               条上 70% 刻度 = 压缩触发线（context.rs 高水位 0.7 同口径）；hover 详单见 ctxTitle -->
+               条上刻度 = 压缩触发线（后端下发生效值）；超线整体转琥珀提醒；hover 详单见 ctxTitle -->
           <span
             v-if="ctx && ctx.turnCount > 0"
             class="tc-ctx"
-            :class="{ hot: ctxPct >= 80 }"
+            :class="{ hot: ctxPct >= ctxTriggerPct }"
             :title="ctxTitle"
           >
             <span class="pct">{{ ctxPct }}%</span>
-            <span class="bar"><i :style="{ width: ctxPct + '%' }"></i><span class="tick"></span></span>
+            <span class="bar"><i :style="{ width: ctxPct + '%' }"></i><span class="tick" :style="{ left: ctxTriggerPct + '%' }"></span></span>
             <span class="tok">{{ fmtTokens(ctx.usedTokens) }} / {{ fmtTokens(ctxWin) }}</span>
           </span>
           <div ref="wsHoldEl" class="tc-model-wrap">
@@ -1538,7 +1549,7 @@ body.light-theme .term-chat .tc-model-item:hover { background: rgba(31, 35, 40, 
 }
 
 /* 底栏上下文占用（原型 ctx 形态）：百分比 + 占用条 + 已用/窗口 token 数；
-   条上 70% 刻度 = 压缩触发线（context.rs 高水位 0.7），≥80% 整体转琥珀提醒 */
+   条上 80% 刻度 = 压缩触发线（context.rs 高水位 0.8），≥80% 整体转琥珀提醒 */
 .term-chat .tc-ctx {
   display: inline-flex;
   align-items: center;
@@ -1564,7 +1575,7 @@ body.light-theme .term-chat .tc-model-item:hover { background: rgba(31, 35, 40, 
 }
 .term-chat .tc-ctx .tick {
   position: absolute;
-  left: 70%;
+  left: 80%;
   top: -2px;
   width: 2px;
   height: 9px;

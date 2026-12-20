@@ -1,5 +1,13 @@
 import { http } from './http'
-import type { ArchivedOverview, ChatSession, ContextInfo, HistoryMessage, TokenStat } from '@/types'
+import type {
+  ArchivedOverview,
+  ChatSession,
+  ContextInfo,
+  HistoryMessage,
+  NeedItem,
+  SummaryInfo,
+  TokenStat,
+} from '@/types'
 
 export function listSessions(): Promise<ChatSession[]> {
   return http.get('/api/chat/sessions')
@@ -67,6 +75,23 @@ export function getTokenStats(days = 30): Promise<TokenStat[]> {
 /** 会话上下文视图数据（输入框底部只读状态条） */
 export function getContextInfo(sessionId: string): Promise<ContextInfo> {
   return http.get(`/api/chat/context?sessionId=${encodeURIComponent(sessionId)}`)
+}
+
+/** 手动压缩：无视触发线立即一次性压缩会话历史 */
+export function compactSession(
+  sessionId: string,
+): Promise<{ success: boolean; compressed?: boolean; from?: number; to?: number }> {
+  return http.post(`/api/chat/sessions/${encodeURIComponent(sessionId)}/compact`)
+}
+
+/** 当前会话全部压缩摘要（时间倒序） */
+export function getSummaries(sessionId: string): Promise<{ success: boolean; summaries: SummaryInfo[] }> {
+  return http.get(`/api/chat/sessions/${encodeURIComponent(sessionId)}/summaries`)
+}
+
+/** 需要我聚合：全会话 ask_user/审批事件（待处理 + 已完成，时间倒序） */
+export function getNeedsMe(): Promise<{ success: boolean; items: NeedItem[] }> {
+  return http.get('/api/chat/needs-me')
 }
 
 /** 审批卡/反问卡应答：恢复挂起的 ReAct 循环 */

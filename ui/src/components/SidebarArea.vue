@@ -2,32 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '@/stores/session'
-import { useMaterialsStore } from '@/stores/materials'
-import { useSchedulesStore } from '@/stores/schedules'
 import { useSettingsStore, NAV_GROUPS, SETTINGS_TABS } from '@/stores/settings'
-import { useUiStore } from '@/stores/ui'
 import { useCommandPalette } from '@/composables/cmdk'
 import ConversationList from '@/components/ConversationList.vue'
 
 const sessionStore = useSessionStore()
-const materials = useMaterialsStore()
-const schedules = useSchedulesStore()
 const settings = useSettingsStore()
-const ui = useUiStore()
 const { t } = useI18n()
 const cmdk = useCommandPalette()
-
-/** 有待装新版本时点设置 = 直达关于页（角标的完成动作）；常规打开不劫持所在 tab */
-function onSettingsClick() {
-  if (!settings.open && ui.updateAvailable) settings.tab = 'about'
-  settings.toggle()
-}
-/** 设置按钮 title：待装新版本时提示版本号（角标语义的可达性兜底） */
-const settingsTitle = computed(() => {
-  if (settings.open) return t('sidebar.back')
-  if (ui.updateAvailable) return t('settings.updateDotTip', { v: ui.updateAvailable.version })
-  return t('sidebar.settings')
-})
 
 /** 分组项 id → Tab 元数据（icon/label），与设置页同源 */
 function tabMeta(id: string) {
@@ -140,39 +122,8 @@ onBeforeUnmount(() => {
     </template>
 
     <div class="sidebar-footer">
-      <!-- 底部入口行：首钮双态——会话模式显「设置」开设置模式，设置模式显「返回」回会话（12-10 拍板）；
-           右侧「定时任务 / 资料中心」小图标（覆盖视图互斥在 stores 内裁决） -->
-      <div class="settings-anchor">
-        <button
-          class="settings-btn" :class="{ open: settings.open }"
-          :title="settingsTitle"
-          @click="onSettingsClick"
-        >
-          <i class="fas" :class="settings.open ? 'fa-arrow-left' : 'fa-sliders-h'"></i>
-          <span>{{ settings.open ? t('sidebar.back') : t('sidebar.settings') }}</span>
-          <!-- 更新可用指示：下载图标钉在按钮内部右侧（margin-left:auto 推到行尾，绿=待装新版本）；
-               点设置直达关于页，安装启动/复查已最新时随 ui.updateAvailable 消失 -->
-          <GIcon v-if="ui.updateAvailable && !settings.open" name="download" class="update-ico" />
-        </button>
-        <button
-          class="icon-entry"
-          :class="{ open: schedules.open }"
-          :title="t('sched.title')"
-          @click="schedules.toggleView()"
-        >
-          <!-- 原型自绘 sprite 同款（#i-clock）：描边线性风格 -->
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>
-        </button>
-        <button
-          class="icon-entry"
-          :class="{ open: materials.open }"
-          :title="t('materials.title')"
-          @click="materials.toggleView()"
-        >
-          <!-- 原型自绘 sprite 同款（#i-book） -->
-          <svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h14" /><path d="M9 7h7" /></svg>
-        </button>
-      </div>
+      <!-- 底部入口行：定时任务（更名自动化）/资料库 已迁至 60px 导航栏；设置入口同迁 rail 底部 -->
+      <div class="settings-anchor"></div>
     </div>
   </aside>
 </template>
