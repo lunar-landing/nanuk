@@ -16,7 +16,8 @@ import MaterialOriginalViewer from './MaterialOriginalViewer.vue'
  * 删除/重命名 = 树行 hover（重命名同走轻弹窗，删除走 confirm）。阅读区头部只放阅读上下文操作（返回 / 面包屑 / 原件 / 编辑）。
  * 阅读区三态：目录首页 / 整篇阅读（md 渲染 + 文内 TOC + .md 相对链接跳转）/ 源码编辑。
  * 排版走资料库专属规格（--mat-* token）：正文列 672px + 目录列 180px 整体居中，
- * 阅读态 14.5px/1.9 长文行高，层级靠字号字重与段间距而非装饰；区域靠底色分层而非边框。
+ * 阅读态 14.5px/1.9 长文行高；线的减法——全区只保留树/阅读分栏一条发丝竖线，
+ * 结构分层靠底色与留白（头部/过滤行/Hero/组头/文章题下均无线），卡片走 hairline+底色浮层。
  */
 const { t } = useI18n()
 const materials = useMaterialsStore()
@@ -185,6 +186,15 @@ const homeGroups = computed<HomeGroup[]>(() => {
 
 // ===== 整篇阅读 =====
 const articleHtml = computed(() => (materials.article ? renderMarkdown(materials.article.content) : ''))
+
+/** 源码视图轻分层：# 主标题墨色加粗、##+ 节标题强调色、全行括注弱色（原型稿 design-material-detail-v2 同款） */
+const srcLines = computed(() => (materials.article ? materials.article.content.split('\n') : []))
+function srcLineClass(line: string): string {
+  if (/^#\s/.test(line)) return 'ln-h1'
+  if (/^#{2,}\s/.test(line)) return 'ln-h2'
+  if (/^[（(]/.test(line.trim())) return 'ln-dim'
+  return ''
+}
 const readerBodyEl = ref<HTMLElement | null>(null)
 
 // 阅读子视图：kind 决定可选视图与默认项（富文档看原件，文本类看预览）
@@ -419,8 +429,6 @@ function dateText(ts: number): string {
         <button class="head-btn" :title="t('materials.newArticle')" @click="onNewArticle">
           <i class="fas fa-file-circle-plus"></i>
         </button>
-        <!-- 创建类与导入类语义分组 -->
-        <span class="head-sep"></span>
         <!-- 上传唯一入口（拖拽为等价手势，悬停提示格式与上限） -->
         <button class="head-btn" :title="t('materials.upload') + ' · ' + t('materials.dropHintShort')" @click="pickFiles">
           <i class="fas fa-arrow-up-from-bracket"></i>
@@ -542,7 +550,7 @@ function dateText(ts: number): string {
             <template v-for="group in homeGroups" :key="group.name">
               <div v-if="group.name" class="gt">
                 <GIcon name="folder" /><span class="t">{{ group.name }}</span>
-                <span class="cnt">{{ group.items.length }}</span><span class="rule"></span>
+                <span class="cnt">{{ group.items.length }}</span>
               </div>
               <div class="card-grid">
                 <div v-for="item in group.items" :key="item.path" class="kb-card" @click="materials.openArticle(item.path)">
@@ -569,9 +577,9 @@ function dateText(ts: number): string {
 
         <!-- 整篇阅读（按 view × kind 分支：源码 / 原件 / HTML 预览 / Markdown 渲染） -->
         <template v-else-if="materials.readerMode === 'article' && materials.article">
-          <!-- 源码：md / html 原文只读 -->
+          <!-- 源码：md / html 原文只读（标题墨色 / 节标题强调色 / 括注弱色的轻分层） -->
           <div v-if="view === 'source'" class="reader-wrap">
-            <pre class="src-code">{{ materials.article.content }}</pre>
+            <pre class="src-code"><span v-for="(line, i) in srcLines" :key="i" :class="srcLineClass(line)">{{ line + '\n' }}</span></pre>
           </div>
 
           <!-- 原件：pdf/docx 统一走 MaterialOriginalViewer（占满阅读区：pdf 原生内嵌 · docx 前端分页渲染） -->
@@ -613,7 +621,6 @@ function dateText(ts: number): string {
                 <span class="dot"></span>
                 <span>{{ t('materials.readingTime', { n: readingMins }) }}</span>
               </div>
-              <div class="art-rule"></div>
               <div class="art-body">
                 <!-- eslint-disable-next-line vue/no-v-html —— md 渲染经 renderMarkdown 统一出口（对齐聊天区） -->
                 <div class="md mat-md" v-html="articleHtml" @click="onArticleClick"></div>
@@ -705,8 +712,8 @@ function dateText(ts: number): string {
 .kb-tree-col {
   width: 264px;
   flex-shrink: 0;
-  /* 同底洗平：与阅读区同底，分栏只靠这条竖线（底色相同故加深一档） */
-  border-right: 1px solid var(--border-color);
+  /* 同底洗平：与阅读区同底，分栏只靠一条发丝竖线 */
+  border-right: 1px solid var(--mat-hair);
   background: var(--mat-surface-2);
   display: flex;
   flex-direction: column;
@@ -716,10 +723,8 @@ function dateText(ts: number): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 49px; /* 定高垂直居中，与右侧 reader-head 底线对齐 */
+  height: 49px; /* 定高垂直居中，与右侧 reader-head 同一水平节奏 */
   padding: 0 14px;
-  background: var(--mat-card); /* 头部回到白卡，与 reader-head 同色，下接同底树栏 */
-  border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 }
 .tree-head > i {
@@ -830,9 +835,7 @@ function dateText(ts: number): string {
   align-items: center;
   gap: 10px;
   padding: 0 20px;
-  height: 49px; /* 定高与左侧 tree-head 同高，左右分隔线严格同线 */
-  background: var(--mat-card);
-  border-bottom: 1px solid var(--mat-line);
+  height: 49px; /* 定高与左侧 tree-head 同高，同水平节奏无线 */
   flex-shrink: 0;
 }
 /* 返回按钮：图标钮规格（无边框，悬停浅洗底） */
@@ -990,9 +993,7 @@ function dateText(ts: number): string {
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border-color);
-  margin-bottom: 20px;
+  margin-bottom: 26px;
 }
 .kb-hero .mark {
   width: 46px;
@@ -1053,12 +1054,6 @@ function dateText(ts: number): string {
   border-radius: 9px;
   padding: 1px 8px;
 }
-.gt .rule {
-  flex: 1;
-  height: 1px;
-  background: var(--border-color);
-  opacity: 0.6;
-}
 
 /* 文章卡片：图标块 + 标题 + 两行摘要 + mono 元信息（与列表页卡片语言同源） */
 .card-grid {
@@ -1071,13 +1066,14 @@ function dateText(ts: number): string {
   flex-direction: column;
   gap: 8px;
   padding: 13px 14px 11px;
-  border: 1px solid var(--border-color);
+  background: var(--mat-card);
+  border: 1px solid var(--mat-hair);
   border-radius: 12px;
   cursor: pointer;
 }
 .kb-card:hover {
-  border-color: var(--text-muted);
-  background: var(--bg-hover);
+  border-color: var(--mat-line-2);
+  background: var(--mat-wash);
 }
 .kb-card .c-head {
   display: flex;
@@ -1186,7 +1182,7 @@ function dateText(ts: number): string {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  margin-top: 14px;
+  margin: 14px 0 26px;
   font-size: 11.5px;
   line-height: 1.6;
   color: var(--mat-faint);
@@ -1214,11 +1210,6 @@ function dateText(ts: number): string {
   align-items: center;
   justify-content: center;
   margin-right: 7px;
-}
-.art-rule {
-  height: 1px;
-  background: var(--mat-line);
-  margin: 22px 0 26px;
 }
 .src-link {
   display: inline-flex;
@@ -1291,7 +1282,6 @@ function dateText(ts: number): string {
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--mat-line);
   border-radius: 9px;
   background: var(--mat-wash);
   flex-shrink: 0;
@@ -1325,13 +1315,12 @@ function dateText(ts: number): string {
   font-size: 9px;
 }
 
-/* 源码只读视图：白底描边等宽块，横向滚动由 pre 自理 */
+/* 源码只读视图：白底等宽块（无描边），轻分层——主标题墨色 / 节标题强调色 / 括注弱色 */
 .src-code {
   max-width: 672px;
   margin: 0 auto;
   padding: 18px 22px;
   background: var(--mat-card);
-  border: 1px solid var(--mat-line);
   border-radius: 12px;
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 12.5px;
@@ -1339,6 +1328,16 @@ function dateText(ts: number): string {
   color: var(--mat-ink-2);
   white-space: pre;
   overflow: auto;
+}
+.src-code .ln-h1 {
+  color: var(--mat-ink);
+  font-weight: 600;
+}
+.src-code .ln-h2 {
+  color: var(--mat-accent);
+}
+.src-code .ln-dim {
+  color: var(--mat-faint);
 }
 
 /* HTML 预览：沙箱 iframe 渲染原文，满幅占位（无卡片边框/圆角，与 pdf/docx 一致），白底贴合文档自身配色 */
@@ -1358,7 +1357,7 @@ function dateText(ts: number): string {
   margin: 40px auto;
   text-align: center;
   padding: 34px 28px;
-  border: 1px solid var(--border-color);
+  background: var(--mat-card);
   border-radius: 16px;
 }
 .doc-card .doc-ic {
@@ -1389,17 +1388,9 @@ function dateText(ts: number): string {
   line-height: 1.6;
 }
 
-.head-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--border-color);
-  margin: 0 3px;
-  flex-shrink: 0;
-}
 /* ===== 树过滤行（随树栏同底，胶囊输入保持控件感） ===== */
 .filter-row {
   padding: 8px 10px;
-  border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 }
 .filter {
@@ -1408,13 +1399,12 @@ function dateText(ts: number): string {
   gap: 7px;
   height: 32px;
   padding: 0 10px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-color);
+  background: var(--mat-wash);
   border-radius: 8px;
-  transition: border-color 0.15s ease;
+  transition: background 0.15s ease;
 }
 .filter:focus-within {
-  border-color: var(--text-muted);
+  background: var(--mat-wash-2);
 }
 .filter > i {
   color: var(--text-muted);

@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资料库详情页 v2 · 线的减法</title>
+<style>
+/* ===== 文档骨架 ===== */
+:root{
+  --doc-bg:#0b0e15; --doc-ink:#e4e9f2; --doc-sub:#8f97ae; --doc-mut:#4f566b;
+  --doc-line:rgba(255,255,255,.05); --doc-line-2:rgba(255,255,255,.1); --doc-active:rgba(230,237,243,.42);
+  --mono:'JetBrains Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;
+  --ok:#7ddfb0; --acc:#8fb3d9;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--doc-bg);color:var(--doc-ink);
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+  font-size:13.5px;line-height:1.65;padding:44px 20px 90px;
+}
+.wrap{max-width:1060px;margin:0 auto}
+h1{font-size:22px;font-weight:650;letter-spacing:-.02em}
+.lead{color:var(--doc-sub);margin:6px 0 12px;max-width:780px}
+.jump{display:flex;gap:8px;margin:16px 0 36px;flex-wrap:wrap}
+.jump a{color:var(--doc-sub);text-decoration:none;font-size:12px;border:1px solid var(--doc-line-2);border-radius:8px;padding:5px 12px}
+.jump a:hover{color:var(--doc-ink);border-color:var(--doc-active)}
+section{margin:48px 0}
+h2{font-size:18px;font-weight:650;letter-spacing:-.02em;margin-bottom:4px}
+.note{color:var(--doc-sub);margin-bottom:16px;max-width:840px}
+.badge{font-family:var(--mono);font-size:10.5px;color:var(--doc-sub);border:1px solid var(--doc-line-2);border-radius:8px;padding:2px 8px;vertical-align:3px;margin-left:8px}
+
+/* ===== 线条清单 ===== */
+table.inv{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:14px}
+table.inv th{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--doc-sub);text-align:left;padding:7px 12px;border-bottom:1px solid var(--doc-line-2)}
+table.inv td{padding:8px 12px;border-bottom:1px solid var(--doc-line);vertical-align:top}
+table.inv td.pos{color:var(--doc-ink);font-weight:600;white-space:nowrap}
+table.inv td.v1{color:var(--doc-mut);text-decoration:line-through;width:32%}
+table.inv td.v2{color:var(--doc-ink);width:46%}
+table.inv td.v2 b{color:var(--ok);font-weight:600}
+.tag{font-family:var(--mono);font-size:10px;color:var(--doc-sub);border:1px solid var(--doc-line-2);border-radius:5px;padding:1px 6px;white-space:nowrap}
+
+/* ===== 原型舞台 ===== */
+.stage{background:rgba(255,255,255,.02);border:1px solid var(--doc-line);border-radius:16px;padding:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.app{
+  --mat-card:#14161c; --mat-surface-2:#101218; --mat-wash:#1a1d24; --mat-wash-2:#21252c;
+  --mat-line:#1e2229; --mat-line-2:#2b3039;
+  --mat-ink:#e6ebf2; --mat-ink-2:#b7c1cd; --mat-mut:#8b94a3; --mat-faint:#5b6572;
+  --mat-accent:#8fb3d9; --mat-accent-wash:rgba(143,179,217,.12); --mat-hair:rgba(230,237,242,.06);
+  --t-md:#8595a8; --t-w:#9ab6d6;
+  display:flex;height:540px;border-radius:12px;overflow:hidden;
+  background:var(--mat-surface-2);color:var(--mat-ink);
+  font-size:12.5px;text-align:left;border:1px solid #262b35;
+  box-shadow:0 18px 44px rgba(0,0,0,.45);
+}
+.app svg{display:block}
+/* 导航栏 */
+.rail{width:46px;flex:none;background:#12151c;border-right:1px solid var(--mat-hair);display:flex;flex-direction:column;align-items:center;padding:10px 0 12px}
+.rail .ri{width:36px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:9px;color:#5f6878;position:relative}
+.rail .ri.on{color:var(--mat-accent);background:var(--mat-accent-wash)}
+.rail .ri.on::before{content:"";position:absolute;left:-5px;top:9px;width:2.5px;height:16px;border-radius:2px;background:var(--mat-accent)}
+.rail .gap{flex:1}
+/* 栏 1：文章树 */
+.tcol{width:228px;flex:none;border-right:1px solid var(--mat-hair);display:flex;flex-direction:column}
+.thead{display:flex;align-items:center;gap:7px;height:49px;padding:0 10px 0 12px;flex:none;color:var(--mat-ink-2)}
+.thead .t{font-size:12.5px;font-weight:600;color:var(--mat-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thead .sp{flex:1}
+.hb{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--mat-mut);flex:none}
+.hb:hover{background:var(--mat-wash);color:var(--mat-ink)}
+.frow{padding:2px 8px 8px;flex:none}
+.filter{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;background:var(--mat-wash);border-radius:8px;color:var(--mat-faint);font-size:11.5px}
+.tree{flex:1;overflow:hidden;padding:2px 7px}
+.tr{display:flex;align-items:center;gap:7px;height:35px;padding:0 8px;border-radius:8px;color:var(--mat-ink-2);font-size:12px}
+.tr .ca{width:0;height:0;flex:none;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--mat-faint);transition:transform .12s}
+.tr .ca.open{transform:rotate(-90deg)}
+.tr.dir{color:var(--mat-ink);font-weight:600}
+.tr.dir svg{color:var(--mat-mut)}
+.tr.d1{padding-left:24px}
+.tr.on{background:var(--mat-wash);color:var(--mat-ink);font-weight:600}
+.tp{width:17px;height:17px;border-radius:5px;flex:none;font-family:var(--mono);font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;letter-spacing:.02em}
+.tp.md{background:rgba(133,149,168,.18);color:var(--t-md)}
+.tp.w{background:rgba(154,182,214,.18);color:var(--t-w)}
+/* 栏 2：阅读区 */
+.rdr{flex:1;display:flex;flex-direction:column;min-width:0}
+.rhead{display:flex;align-items:center;gap:9px;height:49px;padding:0 18px;flex:none}
+.back{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--mat-faint);flex:none;margin-left:-5px}
+.crumbs{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mat-faint);min-width:0}
+.crumbs .cur{color:var(--mat-ink);font-weight:600;white-space:nowrap}
+.crumbs svg{color:#3a4150}
+.vsw{margin-left:auto;display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--mat-wash);flex:none}
+.vsw span{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:4px 10px;border-radius:7px;color:var(--mat-mut)}
+.vsw span.on{background:var(--mat-card);color:var(--mat-ink);font-weight:600;box-shadow:0 1px 2px rgba(28,33,40,.06)}
+.actb{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:500;padding:5px 11px;border-radius:9px;border:1px solid var(--mat-line-2);color:var(--mat-ink-2);flex:none}
+.actb svg{color:var(--mat-mut)}
+.rbody{flex:1;overflow:hidden;position:relative}
+/* 目录首页态 */
+.rwrap{padding:20px 30px;height:100%;overflow:hidden}
+.hero{display:flex;gap:14px;margin-bottom:20px}
+.hero .mk{width:44px;height:44px;border-radius:12px;background:var(--mat-accent-wash);display:flex;align-items:center;justify-content:center;color:var(--mat-accent);flex:none}
+.hero .t{font-size:19px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.hero .d{font-size:11.5px;color:var(--mat-mut);margin-top:3px}
+.hero .m{display:flex;gap:6px;margin-top:9px}
+.hero .m span{font-size:10px;color:var(--mat-mut);background:var(--mat-wash);border-radius:20px;padding:3px 10px}
+.hero .m b{font-family:var(--mono);font-weight:600;color:var(--mat-ink)}
+.gt{display:flex;align-items:center;gap:8px;margin:16px 0 9px;font-size:12px;font-weight:600;color:var(--mat-ink)}
+.gt svg{color:var(--mat-mut)}
+.gt .cnt{font-family:var(--mono);font-size:9.5px;color:var(--mat-mut);background:var(--mat-wash);border-radius:9px;padding:1px 8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+.card{background:var(--mat-card);border:1px solid var(--mat-hair);border-radius:11px;padding:12px 13px 10px}
+.card.hov{border-color:var(--mat-line-2);background:var(--mat-wash)}
+.card .h{display:flex;align-items:center;gap:8px;min-width:0}
+.card .h .nm{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .s{font-size:10.8px;color:var(--mat-mut);line-height:1.55;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .mt{font-family:var(--mono);font-size:9.5px;color:var(--mat-faint);margin-top:7px}
+/* 整篇阅读态 */
+.artcol{position:relative;height:100%}
+.art{max-width:490px;margin:0 auto;padding:24px 24px 0 40px}
+.art .tt{font-size:21px;font-weight:650;letter-spacing:-.02em;line-height:1.3}
+.art .meta{display:flex;align-items:center;flex-wrap:wrap;margin:10px 0 22px;font-size:10.5px;color:var(--mat-faint)}
+.art .meta .dot{width:3px;height:3px;border-radius:50%;background:var(--mat-line-2);margin:0 8px}
+.art .meta .src{color:var(--mat-accent);font-weight:550}
+.art .meta .av{width:16px;height:16px;border-radius:50%;background:var(--mat-wash-2);color:var(--mat-ink-2);font-size:8px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-right:6px}
+.art h3{font-size:13.5px;font-weight:650;margin:15px 0 6px;color:var(--mat-ink)}
+.art p{font-size:11.3px;line-height:1.85;color:var(--mat-ink-2);margin-bottom:7px;text-align:justify}
+.art .fade{position:absolute;left:40px;right:150px;bottom:0;height:34px;background:linear-gradient(transparent,var(--mat-surface-2))}
+.toc{position:absolute;top:22px;right:24px;width:132px;font-size:10.5px;color:var(--mat-mut)}
+.toc .t{padding-left:12px;font-size:9.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mat-faint);margin-bottom:9px}
+.toc a{position:relative;display:block;padding:4px 0 4px 12px;border-left:1px solid var(--mat-line);color:var(--mat-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toc a.sub{padding-left:22px;font-size:10px;color:var(--mat-faint)}
+.toc a.act{color:var(--mat-accent);font-weight:600;border-left-color:var(--mat-accent)}
+/* 源码态 */
+.srcc{max-width:470px;margin:4px auto 0;background:var(--mat-card);border-radius:11px;padding:14px 17px;font-family:var(--mono);font-size:10.5px;line-height:1.95;color:var(--mat-ink-2);white-space:pre-wrap}
+.srcc .h1{color:var(--mat-ink);font-weight:600}
+.srcc .h2{color:var(--mat-accent)}
+.srcc .dim{color:var(--mat-faint)}
+/* 标注条 */
+.callouts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.callouts span{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:var(--doc-sub);background:rgba(255,255,255,.03);border:1px solid var(--doc-line);border-radius:8px;padding:5px 11px}
+.callouts span i{width:6px;height:6px;border-radius:50%;flex:none}
+.callouts span.hot{color:var(--doc-ink)}
+.callouts span.hot i{background:var(--ok)}
+.callouts span i.n{background:#3a4150}
+.callouts span b{font-weight:600}
+/* 交互态规格 */
+.st-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.st-tile{background:rgba(255,255,255,.02);border:1px solid var(--doc-line);border-radius:12px;padding:14px}
+.st-tile b{font-size:12.5px;display:block;margin-bottom:9px}
+.st-tile p{font-size:11.5px;color:var(--doc-sub);line-height:1.6;margin-top:9px}
+.st-demo{border-radius:10px;background:var(--mat-surface-2);padding:12px;border:1px solid #222732}
+.st-demo .card{margin:0}
+.st-demo .tr.on{background:var(--mat-wash)}
+.st-demo .filter{background:var(--mat-wash-2);color:var(--mat-ink)}
+.st-demo .filter .caret{width:1px;height:14px;background:var(--mat-ink);animation:none}
+/* 保留线 */
+.keep-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.keep{background:rgba(255,255,255,.02);border:1px solid var(--doc-line);border-radius:12px;padding:14px 15px}
+.keep b{font-size:12.5px;display:block;margin-bottom:5px}
+.keep p{font-size:11.5px;color:var(--doc-sub);line-height:1.65}
+.keep .ln{display:inline-block;width:26px;height:0;border-top:1px solid var(--doc-active);margin-bottom:9px}
+/* 令牌表 */
+table.tk{width:100%;border-collapse:collapse;font-size:12px;margin-top:14px}
+table.tk th{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--doc-sub);text-align:left;padding:7px 12px;border-bottom:1px solid var(--doc-line-2)}
+table.tk td{padding:7px 12px;border-bottom:1px solid var(--doc-line)}
+table.tk code{font-family:var(--mono);font-size:11px;color:#c8d0e6}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-3px;margin-right:7px;border:1px solid rgba(255,255,255,.12)}
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--doc-line-2);font-size:11.5px;color:var(--doc-mut);line-height:1.9}
+</style>
+</head>
+<body>
+
+<!-- SVG 图标系统：统一 1.25 描边 / 圆角连接，16 网格 -->
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-panel" viewBox="0 0 16 16"><rect x="1.8" y="2.6" width="12.4" height="10.8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.25"/><line x1="5.8" y1="2.6" x2="5.8" y2="13.4" stroke="currentColor" stroke-width="1.25"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M8 2.2a3.8 3.8 0 0 0-3.8 3.8v3l-1.3 2.1h10.2L11.8 9V6A3.8 3.8 0 0 0 8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M6.7 13.2a1.4 1.4 0 0 0 2.6 0" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M8 4.8V8l2.3 1.4" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-book" viewBox="0 0 16 16"><path d="M8 3.4C6.7 2.4 4.4 2.1 2.2 2.9v9.3c2.2-.8 4.5-.5 5.8.5 1.3-1 3.6-1.3 5.8-.5V2.9C11.6 2.1 9.3 2.4 8 3.4Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 3.6v9" stroke="currentColor" stroke-width="1.2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M8 1.9v1.9M8 12.2v1.9M1.9 8h1.9M12.2 8h1.9M3.75 3.75l1.35 1.35M10.9 10.9l1.35 1.35M12.25 3.75 10.9 5.1M5.1 10.9l-1.35 1.35" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.3" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M10.3 10.3l3.2 3.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.9 4.2c0-.7.5-1.2 1.2-1.2h3.1l1.7 1.9h5c.7 0 1.2.5 1.2 1.2v6.7c0 .7-.5 1.2-1.2 1.2H3.1c-.7 0-1.2-.5-1.2-1.2Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 16 16"><path d="M1.9 4.2c0-.7.5-1.2 1.2-1.2h3.1l1.7 1.9h5c.7 0 1.2.5 1.2 1.2v6.7c0 .7-.5 1.2-1.2 1.2H3.1c-.7 0-1.2-.5-1.2-1.2Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 7.4v3.4M6.3 9.1h3.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-file-plus" viewBox="0 0 16 16"><path d="M4 1.9h4.6L12 5.3v8.8H4Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8.6 1.9v3.4H12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 7.6v3.2M6.4 9.2h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 9.8V2.9M5.4 5.3 8 2.7l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.6 10.6v2.1c0 .7.5 1.2 1.2 1.2h8.4c.7 0 1.2-.5 1.2-1.2v-2.1" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="M9.8 3.4 5.2 8l4.6 4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6.2 3.8 10.4 8l-4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.8 8C3.2 5.2 5.4 3.7 8 3.7S12.8 5.2 14.2 8C12.8 10.8 10.6 12.3 8 12.3S3.2 10.8 1.8 8Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.9" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+  <symbol id="i-code" viewBox="0 0 16 16"><path d="M5.4 4.6 2 8l3.4 3.4M10.6 4.6 14 8l-3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m3 13 .7-2.9 7-7a1.5 1.5 0 0 1 2.1 2.1l-7 7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="m9.8 4.9 1.9 1.9" stroke="currentColor" stroke-width="1.2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 1.8 13 3.6v4.2c0 3-2.1 5.3-5 6.4-2.9-1.1-5-3.4-5-6.4V3.6Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="wrap">
+
+<h1>资料库详情页 v2 · 线的减法 <span class="badge">MaterialDetailPage · 2026-12-20</span></h1>
+<p class="lead">旧版 8 条结构线（双头部线 / 过滤行线 / 分栏实线 / Hero 底线 / 组头延展线 / 题下横线 / 卡片实描边 / 切换器外框），相对「需要我」「自动化」的平铺语言过于突兀。v2 做线的减法：全区只保留一条发丝分栏线，结构分层交给底色与留白；线的存在必须有职责——分栏、导航轨道、控件边界。</p>
+<div class="jump">
+  <a href="#inv">线条清单</a>
+  <a href="#home">原型 · 目录首页</a>
+  <a href="#article">原型 · 整篇阅读</a>
+  <a href="#source">原型 · 源码视图</a>
+  <a href="#states">交互态规格</a>
+  <a href="#keep">保留的三处线</a>
+  <a href="#token">令牌与规格</a>
+</div>
+
+<!-- ===== 线条清单 ===== -->
+<section id="inv">
+  <h2>线条清单 <span class="badge">8 条 → 1 条</span></h2>
+  <p class="note">减法只动「结构装饰线」，控件语义线一律不动。</p>
+  <table class="inv">
+    <tr><th>位置</th><th>v1（旧）</th><th>v2（新）</th></tr>
+    <tr><td class="pos">分栏竖线</td><td class="v1">实色 <span class="tag">--border-color</span></td><td class="v2"><b>降档为发丝</b> <span class="tag">--mat-hair</span>（全区唯一结构线）</td></tr>
+    <tr><td class="pos">树头 / 阅读头</td><td class="v1">白卡底 + 两条下划线</td><td class="v2">透明融入同底面板，<b>无线</b>；49px 定高保水平节奏</td></tr>
+    <tr><td class="pos">树过滤行</td><td class="v1">底线 + 描边输入框</td><td class="v2"><b>无线</b>；输入框纯洗底、聚焦加深一档</td></tr>
+    <tr><td class="pos">Hero 封面区</td><td class="v1">底部分隔线</td><td class="v2"><b>无线</b>，留白（26px）承担分隔</td></tr>
+    <tr><td class="pos">文件夹组头</td><td class="v1">名称 + 计数 + 延展细线</td><td class="v2">名称 + 计数即止，<b>无线</b></td></tr>
+    <tr><td class="pos">文章题下</td><td class="v1">art-rule 横线</td><td class="v2"><b>无线</b>，元信息行留白直入正文</td></tr>
+    <tr><td class="pos">文章卡片</td><td class="v1">实色描边 + 透明底</td><td class="v2">底色浮层 + <b>hairline</b>（对齐「需要我」卡片语言）</td></tr>
+    <tr><td class="pos">视图切换器</td><td class="v1">外框描边凹槽</td><td class="v2">纯洗底分段，激活项白底浮起，<b>去外框</b></td></tr>
+    <tr><td class="pos">源码块 / docx 占位卡</td><td class="v1">描边</td><td class="v2">纯底色块，<b>去描边</b></td></tr>
+    <tr><td class="pos">树头组间小竖线</td><td class="v1">head-sep 14px 竖线</td><td class="v2">删除，按钮间距分组</td></tr>
+  </table>
+</section>
+
+<!-- ===== 原型：目录首页 ===== -->
+<section id="home">
+  <h2>原型 · 目录首页 <span class="badge">readerMode = home</span></h2>
+  <p class="note">进库第一眼：Hero 锚点直接落在底色上无封底压线；组头只有名称与计数；卡片是底色浮层不是描边框。树栏 264px（原型等比缩略），行 35px 圆角 8px。</p>
+  <div class="stage">
+    <div class="app">
+      <div class="rail">
+        <span class="ri"><svg width="15" height="15"><use href="#i-panel"/></svg></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-bell"/></svg></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-clock"/></svg></span>
+        <span class="ri on"><svg width="15" height="15"><use href="#i-book"/></svg></span>
+        <span class="gap"></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-gear"/></svg></span>
+      </div>
+      <div class="tcol">
+        <div class="thead">
+          <svg width="14" height="14"><use href="#i-book"/></svg>
+          <span class="t">河湖健康</span><span class="sp"></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-folder-plus"/></svg></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-file-plus"/></svg></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-upload"/></svg></span>
+        </div>
+        <div class="frow"><div class="filter"><svg width="12" height="12"><use href="#i-search"/></svg>筛选文章…</div></div>
+        <div class="tree">
+          <div class="tr dir"><span class="ca open"></span><svg width="13" height="13"><use href="#i-folder"/></svg>专项治理</div>
+          <div class="tr d1 on"><span class="tp md">MD</span>入河排污口排查整治.md</div>
+          <div class="tr d1"><span class="tp md">MD</span>美丽河湖示范创建.md</div>
+          <div class="tr d1"><span class="tp md">MD</span>面源污染防控.md</div>
+          <div class="tr dir"><span class="ca open"></span><svg width="13" height="13"><use href="#i-folder"/></svg>信息化</div>
+          <div class="tr d1"><span class="tp md">MD</span>健康评估信息系统功能设…</div>
+          <div class="tr d1"><span class="tp md">MD</span>常见问题FAQ.md</div>
+          <div class="tr d1"><span class="tp md">MD</span>数据接口与共享规范.md</div>
+          <div class="tr dir"><span class="ca open"></span><svg width="13" height="13"><use href="#i-folder"/></svg>参考资料</div>
+          <div class="tr d1"><span class="tp md">MD</span>术语表.md</div>
+        </div>
+      </div>
+      <div class="rdr">
+        <div class="rhead">
+          <span class="back"><svg width="13" height="13"><use href="#i-back"/></svg></span>
+          <div class="crumbs"><span>河湖健康</span><svg width="9" height="9"><use href="#i-chev"/></svg><span class="cur">目录</span></div>
+        </div>
+        <div class="rbody">
+          <div class="rwrap">
+            <div class="hero">
+              <div class="mk"><svg width="19" height="19"><use href="#i-book"/></svg></div>
+              <div>
+                <div class="t">河湖健康</div>
+                <div class="d">河湖健康评估、监测与治理技术文档库，用于演示</div>
+                <div class="m"><span><b>33</b> 篇文章</span><span><b>4.3 万</b> 字</span><span>4 天前更新</span></div>
+              </div>
+            </div>
+            <div class="gt"><svg width="13" height="13"><use href="#i-folder"/></svg>专项治理 <span class="cnt">4</span></div>
+            <div class="grid">
+              <div class="card hov"><div class="h"><span class="tp md">MD</span><span class="nm">入河排污口排查整治.md</span></div><div class="s">入河排污口是污染物进入河湖的最后一道"闸口"，是连接岸上污染源与水体水质的关键…</div><div class="mt">1404 字 · 4 天前</div></div>
+              <div class="card"><div class="h"><span class="tp md">MD</span><span class="nm">美丽河湖示范创建.md</span></div><div class="s">美丽河湖建设是美丽中国建设在水生态环境领域的具体载体…</div><div class="mt">1126 字 · 4 天前</div></div>
+              <div class="card"><div class="h"><span class="tp md">MD</span><span class="nm">面源污染防控.md</span></div><div class="s">面源污染具有来源分散、随机性强、监测难度与治理成本高的特点…</div><div class="mt">1560 字 · 4 天前</div></div>
+            </div>
+            <div class="gt"><svg width="13" height="13"><use href="#i-folder"/></svg>信息化 <span class="cnt">4</span></div>
+            <div class="grid">
+              <div class="card"><div class="h"><span class="tp md">MD</span><span class="nm">健康评估信息系统功能设计…</span></div><div class="s">河湖健康评估涉及水文、水质、生物、生境与社会调查等多源数据，数据体…</div><div class="mt">1391 字 · 4 天前</div></div>
+              <div class="card"><div class="h"><span class="tp md">MD</span><span class="nm">常见问题FAQ.md</span></div><div class="s">问：河湖健康评估和水质监测有什么区别？…</div><div class="mt">1731 字 · 4 天前</div></div>
+              <div class="card"><div class="h"><span class="tp md">MD</span><span class="nm">数据接口与共享规范.md</span></div><div class="s">河湖健康评估涉及水文部门、生态环境部门、评估承担单位与信息系统等多…</div><div class="mt">1691 字 · 4 天前</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="callouts">
+    <span class="hot"><i></i><b>树头/阅读头无线</b>：同底面板，49px 定高对齐</span>
+    <span class="hot"><i></i><b>过滤框无描边</b>：洗底胶囊，聚焦加深</span>
+    <span class="hot"><i></i><b>Hero 无底线</b>：chips + 留白</span>
+    <span class="hot"><i></i><b>组头无延展线</b></span>
+    <span class="hot"><i></i><b>首卡悬停态</b>：边升一档 + 洗底</span>
+    <span><i class="n"></i><b>分栏</b>：唯一发丝竖线 <span class="tag">--mat-hair</span></span>
+    <span><i class="n"></i><b>导航栏</b>：当前项左侧强调色短棒</span>
+  </div>
+</section>
+
+<!-- ===== 原型：整篇阅读 ===== -->
+<section id="article">
+  <h2>原型 · 整篇阅读 <span class="badge">readerMode = article · view = preview</span></h2>
+  <p class="note">题下无横线：标题 → 元信息行 → 22px 留白 → 直入正文；TOC 左轨保留（时间线轨道语言，当前节以强调色改线与字）。实现规格为正文列 672px + 目录列 180px 整体居中（原型按比例缩略）。</p>
+  <div class="stage">
+    <div class="app">
+      <div class="rail">
+        <span class="ri"><svg width="15" height="15"><use href="#i-panel"/></svg></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-bell"/></svg></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-clock"/></svg></span>
+        <span class="ri on"><svg width="15" height="15"><use href="#i-book"/></svg></span>
+        <span class="gap"></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-gear"/></svg></span>
+      </div>
+      <div class="tcol">
+        <div class="thead">
+          <svg width="14" height="14"><use href="#i-book"/></svg>
+          <span class="t">河湖健康</span><span class="sp"></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-folder-plus"/></svg></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-file-plus"/></svg></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-upload"/></svg></span>
+        </div>
+        <div class="frow"><div class="filter"><svg width="12" height="12"><use href="#i-search"/></svg>筛选文章…</div></div>
+        <div class="tree">
+          <div class="tr dir"><span class="ca open"></span><svg width="13" height="13"><use href="#i-folder"/></svg>专项治理</div>
+          <div class="tr d1 on"><span class="tp md">MD</span>入河排污口排查整治.md</div>
+          <div class="tr d1"><span class="tp md">MD</span>美丽河湖示范创建.md</div>
+          <div class="tr dir"><span class="ca open"></span><svg width="13" height="13"><use href="#i-folder"/></svg>信息化</div>
+          <div class="tr d1"><span class="tp md">MD</span>常见问题FAQ.md</div>
+        </div>
+      </div>
+      <div class="rdr">
+        <div class="rhead">
+          <span class="back"><svg width="13" height="13"><use href="#i-back"/></svg></span>
+          <div class="crumbs"><span>河湖健康</span><svg width="9" height="9"><use href="#i-chev"/></svg><span>专项治理</span><svg width="9" height="9"><use href="#i-chev"/></svg><span class="cur">入河排污口排查整治</span></div>
+          <div class="vsw"><span class="on"><svg width="11" height="11"><use href="#i-eye"/></svg>预览</span><span><svg width="11" height="11"><use href="#i-code"/></svg>源码</span></div>
+          <span class="actb"><svg width="11" height="11"><use href="#i-pen"/></svg>编辑</span>
+        </div>
+        <div class="rbody">
+          <div class="artcol">
+            <div class="art">
+              <div class="tt">入河排污口排查整治</div>
+              <div class="meta"><span class="src"><svg width="10" height="10" style="vertical-align:-1px"><use href="#i-shield"/></svg> 出自原件.docx</span><span><span class="av">AG</span>agent</span><span class="dot"></span><span>2026-12-16</span><span class="dot"></span><span>1404 字</span><span class="dot"></span><span>约 4 分钟</span></div>
+              <h3>1 引言</h3>
+              <p>入河排污口是污染物进入河湖的最后一道"闸口"，是连接岸上污染源与水体水质的关键。近年来国家将入河排污口监督管理作为水污染治理的"牛鼻子"，部署长江、黄河等流域排污口排查整治专项行动，提出"查、测、溯、治"的总体要求。</p>
+              <h3>2 排查与监测</h3>
+              <p>排查采取"三级排查"模式组织实施。第一级为无人机航测，沿评估河段两岸 1 km 范围开展红外与可见光联合航测，通过水色异常、温差异常与暗管影像特征识别疑似排口；第二级为人工徒步排查，对航测图斑与河段两岸逐一核查，确认排口位置、类型、排水状态与责任主体线索，做到"有口皆查、应查尽查"。</p>
+              <p>监测环节对确认的排口开展水质水量同步监测：有流动水的排口采集水样检测 pH、化学需氧量、氨氮、总磷、总氮等指标；间歇性排口结合排水时段加密采样；流量较大或成分复杂的排口开展短期连续流量观测。</p>
+              <div class="fade"></div>
+            </div>
+            <div class="toc">
+              <div class="t">本页目录</div>
+              <a class="act">1 引言</a>
+              <a>2 排查与监测</a>
+              <a class="sub">2.1 三级排查</a>
+              <a>3 溯源分析</a>
+              <a>4 分类整治</a>
+              <a>5 结语</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="callouts">
+    <span class="hot"><i></i><b>题下无线</b>：meta 行留白直入正文</span>
+    <span class="hot"><i></i><b>切换器无外框</b>：洗底分段 + 白底激活</span>
+    <span><i class="n"></i><b>TOC 左轨保留</b>：导航轨道职责，当前节强调色</span>
+    <span><i class="n"></i><b>编辑按钮保留描边</b>：控件语义不动</span>
+    <span><i class="n"></i><b>来源链接</b>：出自原件，强调色可点</span>
+  </div>
+</section>
+
+<!-- ===== 原型：源码视图 ===== -->
+<section id="source">
+  <h2>原型 · 源码视图 <span class="badge">view = source</span></h2>
+  <p class="note">源码块 = 纯底色浮层（--mat-card）无描边；等宽 12.5px / 1.9 行高，横向滚动由块自理；标题行墨色、节标题强调色、注释弱色。</p>
+  <div class="stage">
+    <div class="app">
+      <div class="rail">
+        <span class="ri"><svg width="15" height="15"><use href="#i-panel"/></svg></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-bell"/></svg></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-clock"/></svg></span>
+        <span class="ri on"><svg width="15" height="15"><use href="#i-book"/></svg></span>
+        <span class="gap"></span>
+        <span class="ri"><svg width="15" height="15"><use href="#i-gear"/></svg></span>
+      </div>
+      <div class="tcol">
+        <div class="thead">
+          <svg width="14" height="14"><use href="#i-book"/></svg>
+          <span class="t">河湖健康</span><span class="sp"></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-folder-plus"/></svg></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-file-plus"/></svg></span>
+          <span class="hb"><svg width="13" height="13"><use href="#i-upload"/></svg></span>
+        </div>
+        <div class="frow"><div class="filter"><svg width="12" height="12"><use href="#i-search"/></svg>筛选文章…</div></div>
+        <div class="tree">
+          <div class="tr dir"><span class="ca open"></span><svg width="13" height="13"><use href="#i-folder"/></svg>专项治理</div>
+          <div class="tr d1 on"><span class="tp md">MD</span>入河排污口排查整治.md</div>
+        </div>
+      </div>
+      <div class="rdr">
+        <div class="rhead">
+          <span class="back"><svg width="13" height="13"><use href="#i-back"/></svg></span>
+          <div class="crumbs"><span>河湖健康</span><svg width="9" height="9"><use href="#i-chev"/></svg><span>专项治理</span><svg width="9" height="9"><use href="#i-chev"/></svg><span class="cur">入河排污口排查整治</span></div>
+          <div class="vsw"><span><svg width="11" height="11"><use href="#i-eye"/></svg>预览</span><span class="on"><svg width="11" height="11"><use href="#i-code"/></svg>源码</span></div>
+          <span class="actb"><svg width="11" height="11"><use href="#i-pen"/></svg>编辑</span>
+        </div>
+        <div class="rbody">
+          <div class="rwrap">
+            <div class="srcc"><span class="h1"># 入河排污口排查整治技术规程（演示稿）</span>
+
+<span class="h2">## 1 引言</span>
+入河排污口是污染物进入河湖的最后一道"闸口"…
+
+<span class="h2">## 2 排查与监测</span>
+排查采取"三级排查"模式组织实施…
+
+<span class="h2">## 3 溯源分析</span>
+溯源的目的是查清"污水从哪里来、责任属于谁"…
+
+<span class="h2">## 4 分类整治</span>
+整治遵循"依据职责统一批、清理合并一批、规范整治一批"…
+
+<span class="h2">## 5 结语</span>
+<span class="dim">（注：本文为演示用示范文本。）</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="callouts">
+    <span class="hot"><i></i><b>源码块去描边</b>：底色浮层</span>
+    <span><i class="n"></i><b>树选中态</b>：洗底 + 加粗，无线不动</span>
+  </div>
+</section>
+
+<!-- ===== 交互态规格 ===== -->
+<section id="states">
+  <h2>交互态规格 <span class="badge">hover / selected / focus</span></h2>
+  <p class="note">三态全部走「底色深一档」路线，不引入线。</p>
+  <div class="st-grid">
+    <div class="st-tile">
+      <b>卡片 hover</b>
+      <div class="st-demo">
+        <div class="card hov"><div class="h"><span class="tp md">MD</span><span class="nm">入河排污口排查整治.md</span></div><div class="s">边 --mat-hair → --mat-line-2，底 --mat-card → --mat-wash。</div><div class="mt">1404 字 · 4 天前</div></div>
+      </div>
+      <p>底色浮层整体上浮一档；无阴影、无缩放、无描边加重。</p>
+    </div>
+    <div class="st-tile">
+      <b>树行选中</b>
+      <div class="st-demo">
+        <div class="tr d1 on"><span class="tp md">MD</span>入河排污口排查整治.md</div>
+        <div class="tr d1"><span class="tp md">MD</span>美丽河湖示范创建.md</div>
+      </div>
+      <p>选中 = --mat-wash 洗底 + 加粗；同底面板下不加线、不改左栏底色。</p>
+    </div>
+    <div class="st-tile">
+      <b>过滤框 focus</b>
+      <div class="st-demo">
+        <div class="filter"><svg width="12" height="12"><use href="#i-search"/></svg>筛选文章…<span class="caret" style="display:inline-block;width:1px;height:13px;background:var(--acc);margin-left:2px"></span></div>
+      </div>
+      <p>focus-within：--mat-wash → --mat-wash-2 加深一档；无描边、无外发光。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 保留的三处线 ===== -->
+<section id="keep">
+  <h2>保留的三处线 <span class="badge">线的存在必须有职责</span></h2>
+  <div class="keep-grid">
+    <div class="keep"><span class="ln"></span><b>分栏发丝竖线</b><p>树栏与阅读区的唯一结构线，降档为 --mat-hair（夜 6% / 日 7% 透明度）。两栏同底色，无此线失去分栏方位感。</p></div>
+    <div class="keep"><span class="ln"></span><b>文内 TOC 左轨</b><p>1px 左线串联条目 = 时间线轨道语言（与「需要我」工单队列同源）；当前节以强调色改线色与文字，不加底色块。</p></div>
+    <div class="keep"><span class="ln"></span><b>控件描边</b><p>次按钮（编辑/打开原件）、右键菜单、拖拽虚线框——控件语义边界不动，与全应用按钮语言一致。</p></div>
+  </div>
+</section>
+
+<!-- ===== 令牌与规格 ===== -->
+<section id="token">
+  <h2>令牌与规格 <span class="badge">--mat-* 命名空间</span></h2>
+  <p class="note">资料库模块专属 token（仅 materials 组件消费），双主题各自成档；v2 只用底色/发丝线令牌，不引入新色。</p>
+  <table class="tk">
+    <tr><th>令牌</th><th>夜间</th><th>日间</th><th>v2 用途</th></tr>
+    <tr><td><code>--mat-surface-2</code></td><td><span class="sw" style="background:#101218"></span><code>#101218</code></td><td><span class="sw" style="background:#f7f9fb"></span><code>#f7f9fb</code></td><td>全区同底基准面（树栏 = 阅读区）</td></tr>
+    <tr><td><code>--mat-card</code></td><td><span class="sw" style="background:#14161c"></span><code>#14161c</code></td><td><span class="sw" style="background:#ffffff"></span><code>#ffffff</code></td><td>卡片/源码块/占位卡浮层</td></tr>
+    <tr><td><code>--mat-wash</code></td><td><span class="sw" style="background:#1a1d24"></span><code>#1a1d24</code></td><td><span class="sw" style="background:#f2f5f8"></span><code>#f2f5f8</code></td><td>过滤框 / 切换器 / hover 洗底</td></tr>
+    <tr><td><code>--mat-hair</code></td><td><span class="sw" style="background:rgba(230,237,242,.16)"></span><code>rgba(230,237,242,.06)</code></td><td><span class="sw" style="background:rgba(28,33,40,.2)"></span><code>rgba(28,33,40,.07)</code></td><td>分栏竖线 + 卡片 hairline</td></tr>
+    <tr><td><code>--mat-accent</code></td><td><span class="sw" style="background:#8fb3d9"></span><code>#8fb3d9</code></td><td>随主题</td><td>TOC 当前节 / Hero 标识 / 来源链接</td></tr>
+  </table>
+  <table class="tk">
+    <tr><th>规格项</th><th>值</th><th>说明</th></tr>
+    <tr><td>树栏宽 / 头部高</td><td><code>264px / 49px</code></td><td>两侧头部定高同节奏，无线</td></tr>
+    <tr><td>正文列 + TOC 列</td><td><code>672px + 180px</code> 居中</td><td>无目录时正文列仍 672px，切文不横跳</td></tr>
+    <tr><td>卡片圆角 / 浮层</td><td><code>12px / --mat-card</code></td><td>hover：边 --mat-line-2 + 洗底</td></tr>
+    <tr><td>题下留白</td><td><code>26px</code></td><td>替代 art-rule 横线</td></tr>
+    <tr><td>阅读行高</td><td><code>14.5px / 1.9</code></td><td>长文规格不变（全局 .mat-md）</td></tr>
+  </table>
+</section>
+
+<footer>
+  实测记录（2026-12-20，headless Edge CDP · 夜主题）：三态原型渲染核验通过、控制台零报错；实现同步核验（真实应用 dev 环境）33 卡片组头无线 / 题下无线 / TOC 高亮正常 / npm run build 通过（1108 模块）。<br>
+  实施位置：ui/src/components/materials/MaterialDetailPage.vue（设计稿与实现一一对应；桌面端随下次发版内嵌生效）。
+</footer>
+
+</div>
+</body>
+</html>
