@@ -1,5 +1,3 @@
-# Nanuk 🐻‍❄️ — Your AI coding assistant, on your own devices
-
 <p align="center">
   <img src="ui/public/brand-512.png" height="96" alt="Nanuk, the polar bear"/>
 </p>
@@ -9,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/version-0.1.7-blue.svg?style=flat-square" alt="Version 0.1.7"/></a>
+  <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/version-0.2.1-blue.svg?style=flat-square" alt="Version 0.2.1"/></a>
   <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square" alt="Platform"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="License: Apache 2.0"/></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-orange.svg?style=flat-square" alt="Rust stable"/></a>
@@ -18,13 +16,17 @@
   <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Protocol-purple.svg?style=flat-square" alt="MCP Protocol"/></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/lunar-landing/nanuk/releases/latest">Downloads</a> · <a href="website/docs/index.html">Docs site</a> · <a href="docs/usage-guide.html">User guide</a> · <a href="website/docs/changelog.html">Changelog</a> · <a href="https://gitee.com/lunarlanding/nanuk">Gitee mirror</a>
+</p>
+
 Nanuk is an open-source AI coding assistant that runs on your own machine: one Rust backend powers every form — a resident serve process exposing a REST/SSE API and a Web UI, TUI and CLI connecting to that same service, and a desktop form carried by a Tauri 2 shell (`nanuk-desktop`). Configure your model once; all four forms share the same data and settings — the only difference is where you open it.
 
 **Your data is yours.** Sessions, memories, skills, and API keys live in `~/.nanuk/` on your hardware. No account, no hosted service, no telemetry. Models are swappable: 11 built-in presets — Zhipu, DeepSeek, OpenAI, Claude, Kimi, Gemini, and more — plus any custom OpenAI-compatible endpoint, and switching providers touches nothing else.
 
 **Updates and exposure are explicit.** On startup Nanuk fetches a version manifest from GitHub to check for updates (Gitee as the fallback endpoint); upgrade packages are verified with an ed25519 signature, one click away under Settings → About. There is no other background network activity. serve binds to the loopback interface only — pass `--lan` to explicitly open LAN access.
 
-[Docs site](website/docs/index.html) · [User guide](docs/usage-guide.html) · [Changelog](website/docs/changelog.html) · [Downloads](https://github.com/lunar-landing/nanuk/releases/latest) · [Gitee mirror](https://gitee.com/lunarlanding/nanuk)
+---
 
 ## Install
 
@@ -49,6 +51,8 @@ cd ui && npm install && npm run build && cd ..
 cargo build --release
 ./target/release/nanuk init
 ```
+
+---
 
 ## Quick start
 
@@ -81,6 +85,8 @@ Common flags:
 - `-p, --port <port>` — listen port, default 9090
 - `--lan` — open LAN access (loopback-only by default)
 
+---
+
 ## How it fits together
 
 - **The resident serve process** is the local control plane: a REST/SSE API carrying sessions, tool execution, and scheduled-task scheduling, while serving the Web UI.
@@ -88,6 +94,8 @@ Common flags:
 - **The desktop shell** (`nanuk-desktop`, Tauri 2) embeds serve in-process and adds native windows, system notifications, the desktop pet, and in-app updates.
 - **The model layer** ships 11 provider presets plus custom OpenAI-compatible endpoints; the context budget is derived from the active model and compacted automatically as it fills, with the whole compaction observable over SSE.
 - **The extension surface**: MCP tools, skills (one-click marketplace installs + AI-generated), the AGENT.md base prompt, long-term memory, and 6-field cron scheduled tasks.
+
+---
 
 ## Features
 
@@ -99,27 +107,36 @@ Common flags:
 - **Desktop notifications & in-app updates** — system notifications on replies and scheduled-task completion; ed25519-signature-verified one-click upgrades.
 - **Local-first** — all data lives under `~/.nanuk/`; frontend assets are npm-localized and the desktop build works offline.
 
+---
+
 ## Screenshots
 
-**Desktop, full view** — session task delivery side by side with the workspace panel: revision notes, multi-file sign-off, and PPT page previews on one screen
+<p align="center">
+  <strong>Desktop, full view</strong> — session task delivery side by side with the workspace panel: revision notes, multi-file sign-off, and PPT page previews on one screen<br/>
+  <img src="docs/images/desktop-dark.png" width="960" alt="Desktop full view: session flow with a completed task and file-change notes on the left, workspace panel previewing a Nanuk annual-report .pptx page by page on the right"/>
+</p>
 
-<img src="docs/images/desktop-dark.png" width="960" alt="Desktop full view: session flow with a completed task and file-change notes on the left, workspace panel previewing a Nanuk annual-report .pptx page by page on the right"/>
+<p align="center">
+  <strong>Welcome page &amp; session management</strong> — time-grouped session list, global search (Ctrl+K), usage heat bar<br/>
+  <img src="docs/images/welcome-dark.png" width="960" alt="Welcome page: Nanuk polar-bear identity, centered composer, 30-day usage heat bar, and a time-grouped session list"/>
+</p>
 
-**Welcome page & session management** — time-grouped session list, global search (Ctrl+K), usage heat bar
+<p align="center">
+  <strong>Workspace panel</strong> — files / review / browser tabs, bound to the session's workspace<br/>
+  <img src="docs/images/workspace-dark.png" width="960" alt="Workspace panel: file tree, review changes, and built-in browser tabs, showing the directory bound to the session"/>
+</p>
 
-<img src="docs/images/welcome-dark.png" width="960" alt="Welcome page: Nanuk polar-bear identity, centered composer, 30-day usage heat bar, and a time-grouped session list"/>
+<p align="center">
+  <strong>In-chat file preview</strong> — click a workspace file to open it in the chat area as a tab with line-numbered highlighting<br/>
+  <img src="docs/images/preview-dark.png" width="960" alt="In-chat file preview: Cargo.toml opened as a tab in the chat area with line numbers and highlighted source"/>
+</p>
 
-**Workspace panel** — files / review / browser tabs, bound to the session's workspace
+<p align="center">
+  <strong>Settings</strong> — an eleven-page full-width view: models / MCP / system / tools / skills / memory / notifications / archive / personalization / pet / about<br/>
+  <img src="docs/images/settings-dark.png" width="960" alt="Settings: grouped menu on the left (service / extensions / other), models page showing provider cards with masked tokens"/>
+</p>
 
-<img src="docs/images/workspace-dark.png" width="960" alt="Workspace panel: file tree, review changes, and built-in browser tabs, showing the directory bound to the session"/>
-
-**In-chat file preview** — click a workspace file to open it in the chat area as a tab with line-numbered highlighting
-
-<img src="docs/images/preview-dark.png" width="960" alt="In-chat file preview: Cargo.toml opened as a tab in the chat area with line numbers and highlighted source"/>
-
-**Settings** — an eleven-page full-width view: models / MCP / system / tools / skills / memory / notifications / archive / personalization / pet / about
-
-<img src="docs/images/settings-dark.png" width="960" alt="Settings: grouped menu on the left (service / extensions / other), models page showing provider cards with masked tokens"/>
+---
 
 ## Data and configuration
 
@@ -140,12 +157,16 @@ The global data root is `~/.nanuk/`:
 
 Legacy `~/.qualia/code` data is merged in one pass on first run (only items missing at the destination are copied).
 
+---
+
 ## Security
 
 - Tools (read / write / edit / bash, etc.) operate on your host filesystem with your user privileges. Treat model output as untrusted input, and review file changes diff by diff on the review tab of the workspace panel.
 - serve binds to `127.0.0.1` (loopback) only by default; evaluate your exposure before opening LAN access with `--lan`.
 - API keys are stored in the local `config.json` and shown masked in the UI and the config API.
 - More notes in the docs site's [security page](website/docs/usage-security.html).
+
+---
 
 ## Documentation
 
@@ -159,6 +180,8 @@ Legacy `~/.qualia/code` data is merged in one pass on first run (only items miss
 | Command-line reference | [CLI reference](website/docs/cli-reference.html) |
 | Architecture and design | [Architecture](docs/architecture.html) · [vs. the Java original](docs/pharos-advantages.html) |
 | Version history | [Changelog](website/docs/changelog.html) · [FAQ](website/docs/faq.html) |
+
+---
 
 ## Development
 
@@ -186,7 +209,7 @@ npm run dev
 npm run build
 ```
 
-**Desktop shell (desktop/nanuk-desktop)** — a Tauri 2 project; `src-tauri` references this repo's `nanuk` crate as a path dependency and embeds the serve service in-process. The window loads the embedded port and the page is served from `ui/dist` on disk — after a frontend change, `npm run build` and refresh the window; only Rust changes require rebuilding the shell.
+**Desktop shell (desktop/pharos-desktop)** — a Tauri 2 project; `src-tauri` references this repo's `nanuk` crate as a path dependency and embeds the serve service in-process. The window loads the embedded port and the page is served from `ui/dist` on disk — after a frontend change, `npm run build` and refresh the window; only Rust changes require rebuilding the shell.
 
 ```bash
 # Produces msi / nsis installers (Windows)
@@ -199,10 +222,14 @@ cargo tauri build
 cargo test
 ```
 
+---
+
 ## Community
 
 - Bug reports and feature requests: [GitHub Issues](https://github.com/lunar-landing/nanuk/issues) · [Gitee Issues](https://gitee.com/lunarlanding/nanuk/issues)
 - When filing, please include the form you use (desktop / Web / TUI / CLI) and the version number.
+
+---
 
 ## License
 

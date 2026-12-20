@@ -1,5 +1,3 @@
-# Nanuk 🐻‍❄️ — 跑在你自己设备上的 AI 编码助手
-
 <p align="center">
   <img src="ui/public/brand-512.png" height="96" alt="Nanuk 北极熊标识"/>
 </p>
@@ -9,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/version-0.1.7-blue.svg?style=flat-square" alt="Version 0.1.7"/></a>
+  <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/version-0.2.1-blue.svg?style=flat-square" alt="Version 0.2.1"/></a>
   <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square" alt="Platform"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="License: Apache 2.0"/></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-orange.svg?style=flat-square" alt="Rust stable"/></a>
@@ -18,13 +16,15 @@
   <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Protocol-purple.svg?style=flat-square" alt="MCP Protocol"/></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/lunar-landing/nanuk/releases/latest">下载安装包</a> · <a href="website/docs/index.html">文档站</a> · <a href="docs/usage-guide.html">使用手册</a> · <a href="website/docs/changelog.html">更新日志</a> · <a href="https://gitee.com/lunarlanding/nanuk">Gitee 镜像</a>
+</p>
+
 Nanuk 是一个开源的本地 AI 编码助手：一个 Rust 后端承载全部形态——serve 常驻服务提供 REST/SSE API 与 Web 界面，TUI 与 CLI 连接同一服务，桌面形态由 Tauri 2 壳（`nanuk-desktop`）内嵌承载。模型配好一次，四种形态共用同一份数据与配置，区别只是你从哪里打开它。
 
 **数据完全是你的。**会话、记忆、技能与 API 密钥都存放在你机器上的 `~/.nanuk/`，没有账号、没有托管服务、没有遥测。模型随时可换：内置智谱、DeepSeek、OpenAI、Claude、Kimi、Gemini 等 11 家预设，外加自定义 OpenAI 兼容端点，切换厂商不动其余任何配置。
 
 **更新与暴露面都是显式的。**启动时向 GitHub 拉取版本清单检查新版本（Gitee 为备用端点），升级包经 ed25519 签名校验，在 设置→关于 一键完成；除此之外没有任何后台网络行为。serve 默认只绑定本机回环地址，需要局域网访问时用 `--lan` 显式开放。
-
-[文档站](website/docs/index.html) · [使用手册](docs/usage-guide.html) · [更新日志](website/docs/changelog.html) · [下载安装包](https://github.com/lunar-landing/nanuk/releases/latest) · [Gitee 镜像](https://gitee.com/lunarlanding/nanuk)
 
 ## 安装
 
@@ -186,7 +186,7 @@ npm run dev
 npm run build
 ```
 
-**桌面壳（desktop/nanuk-desktop）** — Tauri 2 工程，`src-tauri` 以路径依赖引用本仓库 `nanuk` crate，在进程内嵌 serve 服务；窗口加载内嵌端口，页面由磁盘伺服 `ui/dist`——改前端只需 `npm run build` 后刷新窗口，改 Rust 才需要重建桌面壳。
+**桌面壳（desktop/pharos-desktop）** — Tauri 2 工程，`src-tauri` 以路径依赖引用本仓库 `nanuk` crate，在进程内嵌 serve 服务；窗口加载内嵌端口，页面由磁盘伺服 `ui/dist`——改前端只需 `npm run build` 后刷新窗口，改 Rust 才需要重建桌面壳。
 
 ```bash
 # 产出 msi / nsis 安装包（Windows）
