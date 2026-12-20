@@ -1,11 +1,11 @@
 {
-    "version":  "0.1.8",
-    "notes":  "## AGENT.md 分层叠加\n全局打底 + 项目追加，两份同时生效（对齐 Claude Code 记忆层级）。以前全局文件一存在就把项目级整体覆盖——项目约定形同虚设；现在全局 ~/.nanuk/AGENT.md 打底在前，项目 \u003c工作区\u003e/.nanuk/AGENT.md 追加在后，项目里只写增量即可。空白文件按不存在处理，老项目 .qualia/AGENT.md 回退保留；读写接口新增 scope=global/project 两档。实测：绑定项目的会话提示词双层 266 → 删项目级 212，差值与项目文本字数分毫不差；新增 2 个分层回归单测，全量 70 用例零失败。\n\n## 宠物窗动态点击穿透\n透明区域鼠标直接穿透，不再\"看得到点不到\"。以前宠物窗是一整块矩形，为装下任务卡开大窗口后透明区域照样吞点击；现在只有宠物形象和任务卡的实际区域拦截鼠标，其余区域点击穿透到底层窗口（50ms 光标轮询 + 命中矩形上报，拖拽中自动保持接管）。OS 级探针实测：透明区点击落到背景窗口、宠物与卡片区域正常接管、来回切换正确。\n\n## 文档官网\n导航统一组件化（公告条+顶栏+移动菜单全站单源，公告陈旧缺陷根治）；更新日志新增 v0.1.8 时间线节点；全局提示文档改写为分层叠加语义。\n",
-    "pub_date":  "2026-12-19T09:02:39Z",
+    "version":  "0.2.0",
+    "notes":  "## 上下文压缩 v2：一次压一段，记得更牢\n超触发线后不再分批摘要，而是一次性把较早历史压成一段 ≤300 字连贯概述（保留最近 4 条原文；文件路径、命令、数值、报错逐字保留，已放弃方案与未完成事项也写入）。触发线可在设置里调（预算的 50~95%，默认 80%）；过小碎渣段不再空转压缩；坏摘要拒收走滑窗兜底；模型报上下文超限时自动压缩重试一次。实测：全量 68 用例零失败。\n\n## 手动压缩 + 压缩详情\n占用条上随时点「手动压缩」立即整理历史（生成中除外）；「压缩详情」弹层可看每段摘要的时间、覆盖条数与 token 前后对比；占用条新增触发线刻度，压缩在哪一刻发生一眼可见。\n\n## 「需要我」：反问与审批一处看\n新增整栏视图聚合全部会话的 ask_user 反问与文件/命令审批事件（待处理/已完成两态，时间倒序）；事件落盘台账（interactions.json）防丢，应用重启后自动结清僵尸挂起、漏记自动补登记；审批卡正文（路径/命令）此前未落账——已修。\n\n## 压缩预算改实填值，设置页可配\n不再按模型窗口自动折半派生——显式 maxContextTokens 优先，缺省 500k（16k~2M 可调）；设置页「系统 → 历史压缩」新增开关/预算/触发线三项，即改即存热生效。\n\n## 文档\n官网「会话压缩」页改写为 v2 语义；配置页补全触发线/预算/开关键位说明。\n",
+    "pub_date":  "2026-12-20T02:29:46Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTB4eXFRSDdZTk52VVR3ZEQ5L0hLbWg4V0VONkhPRTNnMUJuVGl1L0FsRFZ6cVBIYlE0dENmcXJLUEpMSmhwc0FOMy96L2ZncjNmQkxSNTBrSGMvcmdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjcwOTM0CWZpbGU6TmFudWtfMC4xLjhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS44ClVMcTVwc3lZa1oyS1paaWpSSVRlSnlTU2NlV29vUU9xQmN2MHdTR1dxa2JHb0RKc1ZBSnhPMnowSHIyKzdtOTJKYTRneVo0V051NXBwQ1VZelB0eURnPT0K",
-                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.1.8/Nanuk_0.1.8_x64-setup.exe"
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZXdjS3dnQXFwUXd4VzhHcnVPcGxOM0VmVGt0aFgzQzJIY0N0MUlwOC9COWtoc0kxeWkxL0NiZjRHeWRFMEdFUkZubVB5SjBVS1dJdDVyaHdJemRyNkF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzMzNzY2CWZpbGU6TmFudWtfMC4yLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4wCjhHb0hBZlkzUnhYQWV2a2dkdHlUR1UvaTE2bnl1T05kVTVPNUVGdWVQV0N1UExWOTQzYVB5eGJPMVErRU1ZU1hFcVI0emJHMC9leXRJRlRiQnJ3ZUJBPT0K",
+                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.2.0/Nanuk_0.2.0_x64-setup.exe"
                                          }
                   }
 }
