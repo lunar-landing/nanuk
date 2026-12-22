@@ -78,17 +78,7 @@ html.dark .btn{color:#052b17}
 .how b{color:var(--vp-c-text-1)}
 .how a{color:var(--vp-c-brand);font-weight:600}
 .how .step{display:inline-block;background:var(--vp-c-brand);color:#fff;font-family:var(--mono);font-size:11px;border-radius:99px;width:18px;height:18px;line-height:18px;text-align:center;margin-right:7px}
-html.dark .how .btn,html.dark .how .step{color:#052b17}
-
-/* AI 上架块 */
-.ai-block{border:1px solid var(--vp-c-divider);border-radius:12px;background:var(--vp-c-bg-alt);padding:18px 22px;margin:0 0 30px;font-size:14px;color:var(--vp-c-text-2)}
-.ai-block b{color:var(--vp-c-text-1)}
-.copy-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px;border-radius:9px;border:1px solid var(--vp-c-brand);background:var(--vp-c-brand-soft);color:var(--vp-c-brand);font-size:13px;font-weight:700;margin-left:12px;transition:all .15s ease}
-.copy-btn:hover{filter:brightness(1.06)}
-.copy-btn.ok{background:var(--vp-c-brand);color:var(--sn-on-brand,#fff)}
-.ai-block details{margin-top:12px}
-.ai-block summary{cursor:pointer;font-size:13px;color:var(--vp-c-text-2);user-select:none}
-.ai-block pre{max-height:420px;overflow:auto;border:1px solid var(--vp-c-divider);border-radius:10px;background:var(--vp-c-bg);padding:16px;font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--vp-c-text-2);white-space:pre-wrap;word-break:break-word}
+html.dark .how .step{color:#052b17}
 
 footer{border-top:1px solid var(--vp-c-divider);padding:26px 0;font-size:12.5px;color:var(--vp-c-text-3);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 footer a{color:var(--vp-c-text-2)}
@@ -132,14 +122,7 @@ footer a:hover{color:var(--vp-c-text-1)}
   <div class="state" id="state">正在拉取插件清单……</div>
 
   <div class="how">
-    <b>安装方式</b>　<span class="step">1</span>点卡片「下载 zip」　<span class="step">2</span>打开 Nanuk <b>插件中心 → 安装插件 → zip 安装</b>　<span class="step">3</span>选中 zip，即装即用。想上架自己的插件？看<a href="docs/plugin-market.html">上架指引</a>，或按<a href="docs/plugin-dev.html">插件开发</a>文档准备目录后提交 PR。
-  </div>
-
-  <div class="ai-block" id="ai">
-    <b>AI 一句话上架</b>　把整段提示词复制给任意编码智能体（Nanuk / Claude Code / Cursor…），它会照规范创建插件、本地实测并向货架提交 PR——你只剩审核 merge 这一步。
-    <button class="copy-btn" id="copyPrompt">复制上架提示词</button>
-    <span id="copyState" style="font-size:12.5px;margin-left:8px"></span>
-    <details><summary>预览提示词全文（canonical 源：货架仓库 PROMPT.md，实时拉取）</summary><pre id="promptText">加载中…</pre></details>
+    <b>安装方式</b>　<span class="step">1</span>点卡片「下载 zip」　<span class="step">2</span>打开 Nanuk <b>插件中心 → 安装插件 → zip 安装</b>　<span class="step">3</span>选中 zip，即装即用。想上架自己的插件？看<a href="docs/plugin-market.html">上架指引</a>——照规范准备目录提 PR，或者直接用<a href="docs/plugin-market.html#ai">AI 一句话上架</a>。
   </div>
 
   <footer>
@@ -238,42 +221,6 @@ footer a:hover{color:var(--vp-c-text-1)}
   });
   document.getElementById("q").addEventListener("input", function(){ q = this.value.trim(); render(); });
   document.getElementById("year").textContent = new Date().getFullYear();
-
-  /* AI 上架提示词：canonical 源 = 货架仓库 PROMPT.md（raw 优先，jsDelivr 兜底） */
-  var PROMPT_SOURCES = [
-    "https://raw.githubusercontent.com/lunar-landing/nanuk-plugins/main/PROMPT.md",
-    "https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-plugins@main/PROMPT.md"
-  ];
-  var promptText = "";
-  function loadPrompt(i){
-    if (i >= PROMPT_SOURCES.length){ document.getElementById("promptText").textContent = "提示词加载失败——直接到货架仓库查看 PROMPT.md。"; return; }
-    fetch(PROMPT_SOURCES[i] + "?_=" + Date.now(), { cache: "no-store" })
-      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); })
-      .then(function(t){
-        promptText = t.trim();
-        document.getElementById("promptText").textContent = promptText;
-        document.getElementById("copyPrompt").disabled = false;
-      })
-      .catch(function(){ loadPrompt(i + 1); });
-  }
-  loadPrompt(0);
-  document.getElementById("copyPrompt").addEventListener("click", function(){
-    if (!promptText) return;
-    var btn = this, st = document.getElementById("copyState");
-    function done(ok){
-      btn.classList.toggle("ok", ok);
-      st.textContent = ok ? "已复制——粘给 agent 即可" : "复制失败，请展开全文手动复制";
-      setTimeout(function(){ st.textContent = ""; btn.classList.remove("ok"); }, 2600);
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(promptText).then(function(){ done(true); }, function(){ done(false); });
-    } else {
-      var ta = document.createElement("textarea");
-      ta.value = promptText; document.body.appendChild(ta); ta.select();
-      var ok = document.execCommand("copy"); document.body.removeChild(ta); done(ok);
-    }
-  });
-  document.getElementById("copyPrompt").disabled = true;
 })();
 </script>
 </body>
