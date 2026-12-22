@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插件市场 · Nanuk 文档</title>
+<meta name="description" content="Nanuk 插件市场：社区插件上架与下载。PR 审核 merge 即上架，zip 一键安装进插件中心。">
+<link rel="icon" type="image/png" href="../assets/nanuk-logo.png">
+<link rel="stylesheet" href="style.css">
+<style>
+/* 市场卡片：与文档站同族发丝线语言 */
+.mk-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+.mk-card{border:1px solid var(--vp-c-divider);border-radius:12px;padding:18px 20px;background:var(--vp-c-bg);display:flex;flex-direction:column;gap:8px}
+html.dark .mk-card{background:var(--vp-c-bg-soft)}
+.mk-head{display:flex;align-items:center;gap:10px}
+.mk-head b{font-size:15px;color:var(--vp-c-text-1)}
+.mk-ver{font-family:var(--mono,ui-monospace,monospace);font-size:11px;color:var(--vp-c-brand);background:var(--vp-c-brand-soft);border-radius:6px;padding:1px 8px}
+.mk-desc{color:var(--vp-c-text-2);font-size:13px;line-height:1.7;margin:0;min-height:2.6em}
+.mk-foot{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:8px}
+.mk-author{font-size:12px;color:var(--vp-c-text-3)}
+.mk-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:8px;background:var(--vp-c-brand);color:var(--sn-on-brand,#fff);font-size:12.5px;font-weight:600;text-decoration:none;transition:filter .15s ease}
+.mk-btn:hover{filter:brightness(1.08)}
+.mk-state{margin-top:14px;font-size:13px;color:var(--vp-c-text-2);border:1px dashed var(--vp-c-border);border-radius:10px;padding:12px 16px}
+@media (max-width:960px){.mk-cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<script src="../assets/site-nav.js"></script>
+
+<div class="wrap-wide doc-layout">
+  <aside class="dside">
+    <div class="grp">文档 · DOCS</div>
+    <a href="index.html">文档中心</a>
+    <div class="grp">入门 · START</div>
+    <a href="quickstart.html">快速开始</a>
+    <a href="forms.html">四种形态</a>
+    <a href="sessions.html">会话管理</a>
+    <div class="grp">接入 · CONNECT</div>
+    <a href="models.html">模型接入</a>
+    <a href="mcp-skills.html">扩展能力</a>
+    <a href="plugin-dev.html">插件开发</a>
+    <a href="plugin-market.html" class="active">插件市场</a>
+    <div class="grp">进阶 · ADVANCED</div>
+    <a href="memory-cron.html">记忆定时</a>
+    <a href="usage-security.html">用量安全</a>
+    <a href="compact.html">会话压缩</a>
+    <a href="agent-md.html">全局提示</a>
+    <div class="grp">参考 · REFERENCE</div>
+    <a href="cli-reference.html">命令参考</a>
+    <a href="config.html">配置文件</a>
+    <a href="faq.html">常见问题</a>
+    <div class="grp">更新 · CHANGELOG</div>
+    <a href="changelog.html">更新日志</a>
+  </aside>
+
+  <main class="dmain">
+    <h1 class="doc-title">插件市场</h1>
+    <p class="doc-lead">社区插件的官方货架：开发者向 <a href="https://github.com/lunar-landing/nanuk-plugins" target="_blank" rel="noopener">nanuk-plugins</a> 仓库提交 PR，<strong>审核 merge 即上架</strong>，CI 自动打包发版；这里的列表与 Nanuk 插件中心共用同一份数据源，下载 zip 后在插件中心一键安装。</p>
+
+    <h2 class="doc-h2">已上架插件</h2>
+    <div class="mk-cards" id="mkCards"></div>
+    <div class="mk-state" id="mkState">正在拉取插件清单……</div>
+
+    <h2 class="doc-h2">如何安装</h2>
+    <p class="doc-p">点插件卡片上的「下载 zip」，打开 Nanuk 的<strong>插件中心 → 安装插件 → zip 安装</strong>，选中下载的 zip 即完成。安装后插件按声明出现在工具列表或导航栏，启停卸载即时生效。详细规范见 <a href="plugin-dev.html">插件开发</a>。</p>
+
+    <h2 class="doc-h2">如何上架你的插件</h2>
+    <p class="doc-p">三步：<strong>①</strong> 按 <a href="plugin-dev.html">插件开发</a> 规范准备好插件目录（一个目录 + 一份 <code>plugin.json</code>）；<strong>②</strong> 把目录放进 <a href="https://github.com/lunar-landing/nanuk-plugins" target="_blank" rel="noopener">nanuk-plugins</a> 仓库的 <code>plugins/</code> 下并提交 PR（模板里有自查清单）；<strong>③</strong> 维护者审核 merge——CI 自动校验清单、打包 zip、发 Release 并更新本页列表。 merge 即上架，全程公开可追溯。</p>
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var SOURCES = [
+    "https://raw.githubusercontent.com/lunar-landing/nanuk-plugins/main/index.json",
+    "https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-plugins@main/index.json"
+  ];
+  var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); };
+  function render(data){
+    var cards = document.getElementById("mkCards");
+    var state = document.getElementById("mkState");
+    var list = (data && data.plugins) || [];
+    if (!list.length){ state.textContent = "货架暂时是空的——第一个插件正在路上，点上方仓库链接来当 pioneer。"; return; }
+    cards.innerHTML = list.map(function(p){
+      return '<div class="mk-card">'
+        + '<div class="mk-head"><b>' + esc(p.name) + '</b><span class="mk-ver">v' + esc(p.version) + '</span></div>'
+        + '<p class="mk-desc">' + esc(p.description) + '</p>'
+        + '<div class="mk-foot"><span class="mk-author">' + esc(p.author || "社区") + '</span>'
+        + '<a class="mk-btn" href="' + esc(p.downloadUrl) + '">下载 zip ↓</a></div>'
+        + '</div>';
+    }).join("");
+    state.style.display = "none";
+  }
+  function fail(){
+    document.getElementById("mkState").textContent = "清单拉取失败：GitHub 访问异常。稍后刷新重试，或直接到仓库 Releases 页下载。";
+  }
+  function tryFetch(i){
+    if (i >= SOURCES.length){ fail(); return; }
+    fetch(SOURCES[i] + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(render)
+      .catch(function(){ tryFetch(i + 1); });
+  }
+  tryFetch(0);
+})();
+</script>
+</body>
+</html>
