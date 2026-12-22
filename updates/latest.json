@@ -1,11 +1,11 @@
 {
-  "version": "0.3.0",
-  "notes": "外部插件系统 v1.2\n- 外部插件：zip 包 / git 仓库一键安装，plugin.json 清单校验，工具型（MCP stdio / streamable-http / http-sse）/ 界面型 / 混合三种形态，安装即落位 ~/.nanuk/plugins/\n- 插件中心：内置模块（需要我 / 自动化 / 资料库）与外部插件收敛二级菜单，图钉固定升格导航栏独立入口\n- 插件工具与内置工具同一执行管线与审批门禁；启停 / 卸载即时生效，状态桌面 / Web / TUI / CLI 四形态共用持久化\n- 插件页面日 / 夜主题自动适配：宿主注入官方主题变量表实时同步，附 qualia-theme 消息联动协议\n- 插件开发规范 v1.2 与官网「插件开发」文档页\n输入区窄窗分层收纳\n- 发送 / 附件方钮钉死不变形；≤600px 上下文占用条只留百分比、工作区 chip 图标化；≤320px 极限档百分比也让位\n知识库详情页 v2\n- 线的减法：全区仅留分栏发丝线，卡片底色浮层与源码视图轻分层表达层级",
-  "pub_date": "2026-12-22T01:40:00Z",
-  "platforms": {
-    "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTFKbklCSkd4NWVyTkxFUEF3Q1NGZmxHb204UDdscHcxQ2x5bE1KbXU2cEE0WTNPOGkydzhWcFRITmRlVFRuTjZBU0RtcEJZTG5EcGlGRWJjd1cveHcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTAxODkxCWZpbGU6TmFudWtfMC4zLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMy4wCnkrdlhQTGxXd3FIZFNnbGk3ZGRiR1ZscVNYeFNFbDduczJDWEdCcW51TVo3blp4MTdqZ0JKWm8yUytueUZYQitUWlJXZXkrbFB1NzJpaGFPS3hjQ0FBPT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.3.0/Nanuk_0.3.0_x64-setup.exe"
-    }
-  }
+    "version":  "0.3.1",
+    "notes":  "深度思考三态开关：模型行内 Auto/开/关 随请求下发（auto 不发禁用参数，强制思考模型不再报 400）· 输入区三浮层互斥 · 模型/模式/权限弹窗实心化。",
+    "pub_date":  "2026-12-22T09:30:43Z",
+    "platforms":  {
+                      "windows-x86_64":  {
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTY5ZWo5WkkzVGdnNThuY2tFNElqc1h0NmwvYkRxMDhoRlgvcEdhZDRORFl0eTVCd0dML041VXJpSGNNZW5FVDFIME50QVV6dDVKU2RDSHJkbVlRb0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTMxODE4CWZpbGU6TmFudWtfMC4zLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMy4xCktXWDFabVZFQjF3SnN5Qms5R1Nic3AydnV5T2dyK1VWUWJXNG5SUmZSZHBBc1h0cDRpd1JqaStTaDVLVXhrWldFVEZCWWVGSllJS2tha1k5SjJUTkN3PT0K",
+                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.3.1/Nanuk_0.3.1_x64-setup.exe"
+                                         }
+                  }
 }
