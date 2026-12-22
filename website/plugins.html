@@ -109,8 +109,8 @@ footer a:hover{color:var(--vp-c-text-1)}
   <div class="toolbar">
     <div class="pills" id="typePills">
       <button class="pill active" data-t="all">全部</button>
-      <button class="pill" data-t="tool">工具型</button>
-      <button class="pill" data-t="view">界面型</button>
+      <button class="pill" data-t="tool">含工具</button>
+      <button class="pill" data-t="view">含界面</button>
     </div>
     <span class="count" id="count"></span>
     <label class="search">
@@ -174,7 +174,7 @@ footer a:hover{color:var(--vp-c-text-1)}
     document.getElementById("count").textContent = rows.length + " / " + list.length;
     if (!list.length){ grid.innerHTML = ""; state.textContent = "货架暂时是空的——点上方仓库链接来当 pioneer。"; return; }
     grid.innerHTML = rows.map(function(p){
-      var faces = (p.types || []).map(function(t){ return '<span class="face">' + (t === "tool" ? "工具型" : "界面型") + '</span>'; }).join("");
+      var faces = (p.types || []).map(function(t){ return '<span class="face" title="' + (t === "tool" ? "声明了工具面（MCP）：AI 可调用" : "声明了界面面：导航入口 + 整栏视图") + '">' + (t === "tool" ? "含工具" : "含界面") + '</span>'; }).join("");
       return '<div class="card">'
         + '<div class="head"><b>' + esc(p.name) + '</b><span class="ver">v' + esc(p.version) + '</span>' + faces + '</div>'
         + '<p class="desc">' + esc(p.description) + '</p>'
