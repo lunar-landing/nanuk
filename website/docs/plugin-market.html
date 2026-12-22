@@ -46,7 +46,11 @@ html.dark .mk-card{background:var(--vp-c-bg-soft)}
 .ai-block details{margin-top:14px}
 .ai-block summary{cursor:pointer;font-size:13px;color:var(--vp-c-text-3);user-select:none}
 .ai-block summary:hover{color:var(--vp-c-text-2)}
-.ai-block pre{max-height:420px;overflow:auto;border:1px solid var(--vp-c-divider);border-radius:10px;background:var(--vp-c-bg-soft);padding:16px;font-family:var(--mono,ui-monospace,monospace);font-size:12px;line-height:1.75;color:var(--vp-c-text-2);white-space:pre-wrap;word-break:break-word}
+.ai-block pre{display:block;margin-top:14px;max-height:440px;overflow:auto;border:1px solid var(--vp-c-divider);border-radius:10px;background:var(--vp-c-bg-soft);padding:16px;font-family:var(--mono,ui-monospace,monospace);font-size:12px;line-height:1.75;color:var(--vp-c-text-2);white-space:pre-wrap;word-break:break-word;scrollbar-width:thin;scrollbar-color:var(--vp-c-border) transparent}
+.ai-block pre::-webkit-scrollbar{width:8px;height:8px}
+.ai-block pre::-webkit-scrollbar-track{background:transparent}
+.ai-block pre::-webkit-scrollbar-thumb{background:var(--vp-c-border);border-radius:99px}
+.ai-block pre::-webkit-scrollbar-thumb:hover{background:var(--vp-c-text-3)}
 @media (max-width:960px){.mk-cards{grid-template-columns:1fr}.mk-steps{flex-direction:column}}
 </style>
 </head>
@@ -107,7 +111,7 @@ html.dark .mk-card{background:var(--vp-c-bg-soft)}
     <div class="ai-block" id="ai">
       <div class="p-label">AI Prompt · 一句话上架</div>
       <p>把整段提示词复制给任意编码智能体（<b>Nanuk / Claude Code / Cursor</b>…），它会照规范创建插件、本地实测并向货架提交 PR——你只剩审核 merge 这一步。<button class="copy-btn" id="copyPrompt">复制上架提示词</button><span id="copyState"></span></p>
-      <details><summary>预览提示词全文（canonical 源：货架仓库 PROMPT.md，实时拉取）</summary><pre id="promptText">加载中…</pre></details>
+      <pre id="promptText">加载中…</pre>
     </div>
   </main>
 </div>

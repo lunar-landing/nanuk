@@ -98,10 +98,11 @@ h1{margin:26px 0 0;font-size:clamp(44px,6vw,68px);line-height:1.06;font-weight:6
 .copy-btn:hover{background:var(--btn-bg);color:var(--btn-fg);border-color:var(--btn-bg)}
 .copy-btn.ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 #copyState{font-size:12.5px;margin-left:10px;color:var(--t3);font-family:var(--mono)}
-.ai-block details{margin-top:14px}
-.ai-block summary{cursor:pointer;font-size:13px;color:var(--t3);user-select:none}
-.ai-block summary:hover{color:var(--t2)}
-.ai-block pre{max-height:420px;overflow:auto;border:1px solid var(--line-faint);border-radius:10px;background:var(--bg-soft);padding:16px;font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--t2);white-space:pre-wrap;word-break:break-word}
+.ai-block pre{display:block;margin-top:14px;max-height:440px;overflow:auto;border:1px solid var(--line-faint);border-radius:10px;background:var(--bg-soft);padding:16px;font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--t2);white-space:pre-wrap;word-break:break-word;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.ai-block pre::-webkit-scrollbar{width:8px;height:8px}
+.ai-block pre::-webkit-scrollbar-track{background:transparent}
+.ai-block pre::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px}
+.ai-block pre::-webkit-scrollbar-thumb:hover{background:var(--t4)}
 
 /* 安装三步行内布局 */
 .how-row{display:flex;gap:22px;flex-wrap:wrap;margin-top:6px}
@@ -158,7 +159,7 @@ footer a:hover{color:var(--t1)}
   <div class="panel ai-block" id="ai">
     <div class="p-label">AI Prompt · 一句话上架</div>
     <p>把整段提示词复制给任意编码智能体（<b>Nanuk / Claude Code / Cursor</b>…），它会照规范创建插件、本地实测并向货架提交 PR——你只剩审核 merge 这一步。<button class="copy-btn" id="copyPrompt">复制上架提示词</button><span id="copyState"></span></p>
-    <details><summary>预览提示词全文（canonical 源：货架仓库 PROMPT.md，实时拉取）</summary><pre id="promptText">加载中…</pre></details>
+    <pre id="promptText">加载中…</pre>
   </div>
 
   <footer>
