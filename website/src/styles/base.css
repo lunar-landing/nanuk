@@ -1,0 +1,53 @@
+/* 全站基础：token（三页合并）+ reset + 元素基础样式（自旧站三页 <style> 去重合并） */
+:root{
+  --bg:#fafafa; --bg-soft:#f0f0f0; --card:#ffffff; --card-hover:#fdfdfd;
+  --line:rgba(0,0,0,.11); --line-strong:rgba(0,0,0,.18); --line-faint:rgba(0,0,0,.06);
+  --t1:#171717; --t2:#545454; --t3:#8a8a8a; --t4:#b6b6b6;
+  --accent:#0f8a4d; --accent-dim:#0b6b3c; --accent-ink:#ffffff;
+  --dot:rgba(0,0,0,.14); --glow:rgba(0,0,0,.045);
+  --shot-bg:#f4f4f4; --bar-bg:#ececec; --ico-bg:#f4f4f4;
+  --h1g1:#111111; --h1g2:rgba(17,17,17,.5);
+  --btn-bg:#111111; --btn-fg:#ffffff; --btn-hover:#333333;
+  --header-bg:rgba(250,250,250,.82);
+  --sel:rgba(0,0,0,.09);
+  /* 文档站 token（与官网同源） */
+  --text-1:#171717; --text-2:rgba(0,0,0,.67); --text-3:rgba(0,0,0,.45);
+  --divider:rgba(0,0,0,.10); --border:rgba(0,0,0,.18);
+  --brand:#0f8a4d; --brand-strong:#0b6b3c; --brand-soft:rgba(15,138,77,.14);
+  --accentA:#4ade80; --accentB:#38bdf8; --code-bg:#f1f1f1;
+  --font:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,-apple-system,sans-serif;
+  --sans:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Geist Mono","Cascadia Code",Consolas,"JetBrains Mono",monospace;
+}
+html.dark{
+  --bg:#0a0a0a; --bg-soft:#141414; --card:#0a0a0a; --card-hover:#0e0e0e;
+  --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.15); --line-faint:rgba(255,255,255,.055);
+  --t1:#ededed; --t2:#a1a1a1; --t3:#707070; --t4:#4d4d4d;
+  --accent:#3ddc97; --accent-dim:#22b073; --accent-ink:#03150b;
+  --dot:rgba(255,255,255,.09); --glow:rgba(255,255,255,.07);
+  --shot-bg:#0d0d0d; --bar-bg:#111111; --ico-bg:#141414;
+  --h1g1:#ffffff; --h1g2:rgba(255,255,255,.55);
+  --btn-bg:#ffffff; --btn-fg:#0a0a0a; --btn-hover:#cccccc;
+  --header-bg:rgba(10,10,10,.78);
+  --sel:rgba(255,255,255,.12);
+  --text-1:#ededed; --text-2:rgba(255,255,255,.63); --text-3:rgba(255,255,255,.44);
+  --divider:rgba(255,255,255,.09); --border:rgba(255,255,255,.15);
+  --brand:#3ddc97; --brand-strong:#6ee7a0; --brand-soft:rgba(61,220,151,.12);
+  --code-bg:#141414;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--font);font-size:15px;line-height:1.8;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;transition:background .25s ease,color .25s ease}
+body.page-docs{line-height:1.85}
+::selection{background:var(--sel)}
+body.page-docs ::selection{background:var(--brand-soft)}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+:focus-visible{outline:1.5px solid var(--accent);outline-offset:3px;border-radius:4px}
+img{max-width:100%}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+.wrap-wide{max-width:1152px;margin:0 auto;padding-inline:24px}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}

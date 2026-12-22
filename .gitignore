@@ -20,3 +20,6 @@ ui/dist/
 docs/.sa-build/
 updates/*
 !updates/latest.json
+
+# 官网构建产物（CI 构建后部署）
+/website/dist/
