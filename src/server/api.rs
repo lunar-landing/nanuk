@@ -347,6 +347,9 @@ pub struct StreamQuery {
     pub message: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+    /// 深度思考三态：auto（不发参数走模型默认）/ on / off
+    #[serde(default)]
+    pub thinking: Option<String>,
     #[serde(default)]
     pub read_only: Option<String>,
     #[serde(default)]
@@ -354,7 +357,7 @@ pub struct StreamQuery {
 }
 
 pub async fn stream_get(Query(q): Query<StreamQuery>) -> Response {
-    start_stream(q.session_id, q.message, q.model, None, q.read_only.as_deref() == Some("true"), false, q.perm.clone()).await
+    start_stream(q.session_id, q.message, q.model, q.thinking, None, q.read_only.as_deref() == Some("true"), false, q.perm.clone()).await
 }
 
 #[derive(Deserialize)]
@@ -366,6 +369,9 @@ pub struct StreamBody {
     pub message: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
+    /// 深度思考三态：auto（不发参数走模型默认）/ on / off
+    #[serde(default)]
+    pub thinking: Option<String>,
     #[serde(default)]
     pub attachment_ids: Option<Vec<String>>,
     #[serde(default)]
@@ -379,7 +385,7 @@ pub struct StreamBody {
 }
 
 pub async fn stream_post(Json(body): Json<StreamBody>) -> Response {
-    start_stream(body.session_id, body.message, body.model, body.attachment_ids, body.read_only, body.regenerate, body.perm.clone()).await
+    start_stream(body.session_id, body.message, body.model, body.thinking, body.attachment_ids, body.read_only, body.regenerate, body.perm.clone()).await
 }
 
 #[derive(Deserialize)]
@@ -554,6 +560,7 @@ async fn start_stream(
     session_id: Option<String>,
     message: Option<String>,
     model: Option<String>,
+    thinking: Option<String>,
     attachment_ids: Option<Vec<String>>,
     read_only: bool,
     regenerate: bool,
@@ -609,7 +616,7 @@ async fn start_stream(
     let sid_live = sid.clone();
     tokio::spawn(async move {
         let result = service
-            .send_message(&sid, &msg, model.as_deref(), attachments, read_only, cancel_rx, regenerate, perm_mode.as_deref().unwrap_or("sandbox"))
+            .send_message(&sid, &msg, model.as_deref(), thinking.as_deref(), attachments, read_only, cancel_rx, regenerate, perm_mode.as_deref().unwrap_or("sandbox"))
             .await;
         match result {
             Ok(mut agent_rx) => {

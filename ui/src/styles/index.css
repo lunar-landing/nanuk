@@ -3283,13 +3283,12 @@ body:not(.light-theme) .bind-menu {
     bottom: calc(100% + 8px);
     right: 0;
     min-width: 236px;
-    background: var(--bg-pop);
+    /* 实心不透明（--bg-pop-solid）：与模型下拉同一去透明化口径 */
+    background: var(--bg-pop-solid);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     padding: 6px;
     box-shadow: var(--shadow-pop);
-    backdrop-filter: blur(16px) saturate(1.2);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -3721,15 +3720,14 @@ body.light-theme .lb-sep {
     bottom: calc(100% + 8px);
     left: 50%;
     transform: translateX(-50%);
-    min-width: 160px;
-    max-width: 280px;
-    background: var(--bg-pop);
+    min-width: 248px;
+    max-width: 360px;
+    /* 实心不透明（--bg-pop-solid）：弹窗去透明化，夜间也不透出底层面板 */
+    background: var(--bg-pop-solid);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     padding: 6px;
     box-shadow: var(--shadow-pop);
-    backdrop-filter: blur(16px) saturate(1.2);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -3746,6 +3744,37 @@ body.light-theme .lb-sep {
     transform: translateX(-50%) translateY(0);
 }
 
+/* 每行右侧深度思考三段开关：点击只改该模型档位，不切换选中模型（选中态由行高亮表达） */
+.model-dropdown-item .thinking-seg {
+    display: flex;
+    gap: 2px;
+    flex: none;
+    margin-left: 4px;
+}
+
+.thinking-seg .thinking-opt {
+    border: none;
+    background: transparent;
+    border-radius: var(--radius-6);
+    padding: 2px 7px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.thinking-seg .thinking-opt:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.thinking-seg .thinking-opt.active {
+    background: var(--bg-hover);
+    color: var(--success);
+    font-weight: 600;
+}
+
 .model-dropdown-item {
     display: flex;
     align-items: center;
@@ -3756,7 +3785,7 @@ body.light-theme .lb-sep {
     color: var(--text-secondary);
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
-    gap: 8px;
+    gap: 14px;
 }
 
 .model-dropdown-item > span:first-child {
@@ -3775,17 +3804,6 @@ body.light-theme .lb-sep {
 .model-dropdown-item.active {
     color: var(--text-primary);
     background: var(--bg-active);
-}
-
-.model-dropdown-item .check-icon {
-    font-size: 10px;
-    color: var(--success);
-    opacity: 0;
-    transition: opacity 0.15s ease;
-}
-
-.model-dropdown-item.active .check-icon {
-    opacity: 1;
 }
 
 .model-dropdown-item .default-badge {

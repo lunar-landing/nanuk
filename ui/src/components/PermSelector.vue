@@ -2,10 +2,18 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfigStore } from '@/stores/config'
+import { useExclusivePopup } from '@/composables/useExclusivePopup'
 
 const { t } = useI18n()
 const config = useConfigStore()
 const open = ref(false)
+
+/** 浮层互斥：本浮层打开时关闭 model/mode 悬浮窗 */
+const { broadcast } = useExclusivePopup('perm', () => (open.value = false))
+function toggle() {
+  open.value = !open.value
+  if (open.value) broadcast()
+}
 
 function onDocClick() {
   open.value = false
@@ -29,7 +37,7 @@ function pick(p: Perm) {
 
 <template>
   <!-- 读写权限切换（操作模式专属）：ghost chip + 上拉菜单，规格对齐 ModeSelector -->
-  <div class="mode-selector perm-selector" :class="{ open }" :title="t('input.permTitle2')" @click.stop="open = !open">
+  <div class="mode-selector perm-selector" :class="{ open }" :title="t('input.permTitle2')" @click.stop="toggle">
     <!-- trigger 图标走 GIcon 字形（triangle-alert/bolt 是 sprite 名，fas 类不存在会渲染空白） -->
     <GIcon :name="ICONS[config.perm as Perm] || 'triangle-alert'" class="mode-icon" />
     <span class="mode-name">{{ PERMS.find((p) => p.key === config.perm)?.name || t('input.permAskEvery') }}</span>

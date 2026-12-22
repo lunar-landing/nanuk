@@ -314,6 +314,10 @@ export default {
   model: {
     notConfigured: 'Not configured',
     defaultBadge: 'Default',
+    thinking: 'Thinking',
+    thinking_auto: 'Auto',
+    thinking_on: 'On',
+    thinking_off: 'Off',
   },
   tool: {
     read: 'Read',

@@ -311,6 +311,10 @@ export default {
   model: {
     notConfigured: '未配置',
     defaultBadge: '默认',
+    thinking: '深度思考',
+    thinking_auto: 'Auto',
+    thinking_on: '开',
+    thinking_off: '关',
   },
   tool: {
     read: '读取',

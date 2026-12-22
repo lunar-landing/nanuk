@@ -14,6 +14,8 @@ export interface OpenStreamOptions {
   sessionId: string
   message: string
   model?: string
+  /** 深度思考三态：auto（默认，不发参数走模型默认）/ on / off */
+  thinking?: string
   /** 非空走 POST fetch 通道，否则走 GET EventSource */
   attachmentIds?: string[]
   /** 只读问答：仅查询类工具可用 */
@@ -75,6 +77,7 @@ export function parseSsePayload(payload: string): StreamFrame {
 function openEventSource(opts: OpenStreamOptions, onFrame: (frame: StreamFrame) => void): StreamConnection {
   const params = new URLSearchParams({ sessionId: opts.sessionId, message: opts.message })
   if (opts.model) params.set('model', opts.model)
+  if (opts.thinking && opts.thinking !== 'auto') params.set('thinking', opts.thinking)
   if (opts.readOnly) params.set('readOnly', 'true')
   if (opts.perm) params.set('perm', opts.perm)
   const es = new EventSource(`/api/chat/stream?${params.toString()}`)
@@ -130,6 +133,7 @@ function openPostStream(opts: OpenStreamOptions, onFrame: (frame: StreamFrame) =
           sessionId: opts.sessionId,
           message: opts.message,
           model: opts.model,
+          thinking: opts.thinking,
           attachmentIds: opts.attachmentIds,
           readOnly: opts.readOnly ?? false,
           perm: opts.perm,

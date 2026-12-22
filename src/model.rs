@@ -190,6 +190,25 @@ pub enum ThinkingStyle {
     ThinkingType,
 }
 
+/// 思考三态：Auto=不发参数（走模型默认，强制思考模型安全）；On/Off=显式开/关
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThinkingMode {
+    Auto,
+    On,
+    Off,
+}
+
+impl ThinkingMode {
+    /// "auto"/"on"/"off" → 三态；未知值归 Auto（安全侧）
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "on" => Self::On,
+            "off" => Self::Off,
+            _ => Self::Auto,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CachedTokensField {
     PromptTokensDetails,
@@ -357,7 +376,7 @@ pub struct ChatCompletions {
     conf: &'static ProviderConf,
     pub temperature: f64,
     pub max_tokens: Option<u32>,
-    pub enable_thinking: bool,
+    pub thinking_mode: ThinkingMode,
     pub top_p: Option<f64>,
 }
 
@@ -382,7 +401,7 @@ impl ChatCompletions {
             conf,
             temperature: 0.1,
             max_tokens: None,
-            enable_thinking: false,
+            thinking_mode: ThinkingMode::Auto,
             top_p: None,
         }
     }
@@ -398,14 +417,24 @@ impl ChatCompletions {
         let mut body = Map::new();
         body.insert("model".into(), json!(self.model_name));
         body.insert("temperature".into(), json!(self.temperature));
-        match self.conf.thinking {
-            ThinkingStyle::EnableThinkingBool => {
-                body.insert("enable_thinking".into(), json!(self.enable_thinking));
-            }
-            ThinkingStyle::ThinkingType => {
-                let t = if self.enable_thinking { "enabled" } else { "disabled" };
-                body.insert("thinking".into(), json!({ "type": t }));
-            }
+        match self.thinking_mode {
+            ThinkingMode::Auto => {} // 不发思考参数：走模型默认值（强制思考模型收禁用参数会 400）
+            ThinkingMode::On => match self.conf.thinking {
+                ThinkingStyle::EnableThinkingBool => {
+                    body.insert("enable_thinking".into(), json!(true));
+                }
+                ThinkingStyle::ThinkingType => {
+                    body.insert("thinking".into(), json!({ "type": "enabled" }));
+                }
+            },
+            ThinkingMode::Off => match self.conf.thinking {
+                ThinkingStyle::EnableThinkingBool => {
+                    body.insert("enable_thinking".into(), json!(false));
+                }
+                ThinkingStyle::ThinkingType => {
+                    body.insert("thinking".into(), json!({ "type": "disabled" }));
+                }
+            },
         }
         let msgs: Vec<Value> = messages.iter().map(|m| m.build_request_message()).collect();
         body.insert("messages".into(), json!(msgs));

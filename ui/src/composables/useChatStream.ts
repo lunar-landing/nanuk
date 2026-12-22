@@ -81,6 +81,7 @@ export function useChatStream() {
         sessionId: sid,
         message: text,
         model: config.selectedModel || undefined,
+        thinking: config.thinking,
         attachmentIds: pending.length ? pending.map((a) => a.id) : undefined,
         readOnly: config.mode === 'readonly' || undefined,
         perm: config.mode === 'readonly' ? undefined : config.perm,
@@ -123,7 +124,7 @@ export function useChatStream() {
     if (text === null) return
     chat.beginRegenerate(sid)
     const conn = openStream(
-      { sessionId: sid, message: text, regenerate: true, model: config.selectedModel || undefined },
+      { sessionId: sid, message: text, regenerate: true, model: config.selectedModel || undefined, thinking: config.thinking },
       (frame) => handleFrame(sid, frame),
     )
     connections.set(sid, conn)

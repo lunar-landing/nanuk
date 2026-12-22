@@ -11,6 +11,8 @@ export const useConfigStore = defineStore('config', {
     currentModel: null as CurrentModel | null,
     /** 前端选中的模型名（发消息随请求携带，不落后端配置；空=后端默认） */
     selectedModel: '',
+    /** 深度思考三态（按模型名记忆，localStorage 持久化）：auto=不发参数走模型默认；on/off=显式开/关 */
+    thinkingMap: {} as Record<string, string>,
     /** 权限模式两档：operation=操作模式（读写权限另由 perm 管）| readonly=只读问答；localStorage 持久化 */
     mode: ((): string => {
       const v = localStorage.getItem('qualia.chatMode')
@@ -39,6 +41,8 @@ export const useConfigStore = defineStore('config', {
     defaultModel: (state) => state.config?.defaultModel ?? '',
     workspacePath: (state) => state.config?.workspace ?? null,
     modelReady: (state) => !!state.currentModel?.configured,
+    /** 当前选中模型的思考三态（无记录时归 auto） */
+    thinking: (state) => state.thinkingMap[state.selectedModel] ?? 'auto',
   },
 
   actions: {
@@ -57,6 +61,7 @@ export const useConfigStore = defineStore('config', {
         this.tools = tools
         this.currentModel = model
         if (!this.selectedModel && cfg.defaultModel) this.selectedModel = cfg.defaultModel
+        this.loadThinking()
       } finally {
         this.loading = false
       }
@@ -87,6 +92,18 @@ export const useConfigStore = defineStore('config', {
 
     selectModel(name: string) {
       this.selectedModel = name
+    },
+
+    /** 切换当前模型的思考三态并持久化（localStorage，重启后保留） */
+    setThinking(model: string, mode: 'auto' | 'on' | 'off') {
+      const map = { ...this.thinkingMap, [model]: mode }
+      this.thinkingMap = map
+      try { localStorage.setItem('qualia.thinking', JSON.stringify(map)) } catch { /* 存储不可用时仅本次会话生效 */ }
+    },
+
+    /** 启动时恢复思考三态记忆（loadAll 调用） */
+    loadThinking() {
+      try { this.thinkingMap = JSON.parse(localStorage.getItem('qualia.thinking') ?? '{}') } catch { this.thinkingMap = {} }
     },
 
     /** 切换模式并持久化（操作/只读两档；读写权限由 setPerm 单独管） */

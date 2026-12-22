@@ -2,10 +2,18 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfigStore } from '@/stores/config'
+import { useExclusivePopup } from '@/composables/useExclusivePopup'
 
 const { t } = useI18n()
 const config = useConfigStore()
 const open = ref(false)
+
+/** 浮层互斥：本浮层打开时关闭 mode/perm 悬浮窗 */
+const { broadcast } = useExclusivePopup('model', () => (open.value = false))
+function toggle() {
+  open.value = !open.value
+  if (open.value) broadcast()
+}
 
 function onDocClick() {
   open.value = false
@@ -34,7 +42,7 @@ function pick(name: string) {
 
 <template>
   <!-- 点击切换下拉，点击外部关闭（document 委托；自身 @click.stop 防误关） -->
-  <div class="model-selector" :class="{ open }" @click.stop="open = !open">
+  <div class="model-selector" :class="{ open }" @click.stop="toggle">
     <span class="model-icon"></span>
     <span class="model-name">{{ displayName }}</span>
     <GIcon name="chevron-down" class="model-arrow" />
@@ -49,7 +57,16 @@ function pick(name: string) {
         <span>
           {{ m.name }}<span v-if="m.name === config.defaultModel" class="default-badge">{{ t('model.defaultBadge') }}</span>
         </span>
-        <GIcon name="check" class="check-icon" />
+        <!-- 每行右侧深度思考三段开关：点击只改该模型档位（auto 不发参数走模型默认），不切换选中 -->
+        <span class="thinking-seg" :title="t('model.thinking')" @click.stop>
+          <button
+            v-for="opt in (['auto', 'on', 'off'] as const)"
+            :key="opt"
+            class="thinking-opt"
+            :class="{ active: (config.thinkingMap[m.name] ?? 'auto') === opt }"
+            @click.stop="config.setThinking(m.name, opt)"
+          >{{ t('model.thinking_' + opt) }}</button>
+        </span>
       </div>
     </div>
   </div>

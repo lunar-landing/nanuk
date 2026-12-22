@@ -452,6 +452,7 @@ impl ChatService {
         session_id: &str,
         message: &str,
         model: Option<&str>,
+        thinking: Option<&str>,
         attachments: Vec<crate::agent::Attachment>,
         read_only: bool,
         cancel_rx: tokio::sync::watch::Receiver<bool>,
@@ -463,6 +464,13 @@ impl ChatService {
             if !m.is_empty() {
                 self.switch_model(m)?;
             }
+        }
+        // 思考三态（auto=不发参数走模型默认）：每次发送显式套用到当前模型实例；clone 后修改不污染 model_cache
+        if let Some(t) = thinking {
+            let mode = crate::model::ThinkingMode::parse(t);
+            let mut m = agent.model.read().unwrap().clone();
+            m.thinking_mode = mode;
+            *agent.model.write().unwrap() = m;
         }
         self.recompose_system_prompt(&agent);
         // 技能热刷新（每轮）：skill_create/补写脚本/市场安装后，下一轮对话立即可用——
@@ -778,7 +786,7 @@ pub async fn run_schedule_turn(session_id: &str, prompt: &str) -> Result<(String
     // 定时轮无停止入口：发放哑令牌（保持跟随生命周期即可）；定时任务固定沙盒模式
     let (_cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
     let mut rx = service
-        .send_message(session_id, prompt, None, Vec::new(), true, cancel_rx, false, "sandbox")
+        .send_message(session_id, prompt, None, None, Vec::new(), true, cancel_rx, false, "sandbox")
         .await?;
     let mut answer = String::new();
     while let Some(frame) = rx.recv().await {
