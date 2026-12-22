@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插件市场 · Nanuk</title>
+<meta name="description" content="Nanuk 插件市场：社区插件官方货架，PR 审核 merge 即上架，zip 一键安装进插件中心。下载量实时可见。">
+<meta property="og:title" content="插件市场 · Nanuk">
+<meta property="og:description" content="社区插件官方货架，审核上架，zip 一键安装。">
+<meta name="theme-color" content="#0f8a4d">
+<style>
+:root{
+  --vp-c-bg:#ffffff; --vp-c-bg-soft:#f6f6f7; --vp-c-bg-alt:#f0f1f5;
+  --vp-c-text-1:#1f2a37; --vp-c-text-2:rgba(60,60,67,.78); --vp-c-text-3:rgba(60,60,67,.38);
+  --vp-c-divider:rgba(60,60,67,.12); --vp-c-border:rgba(60,60,67,.29);
+  --vp-c-brand:#0f8a4d; --vp-c-brand-strong:#0b6b3c; --vp-c-brand-soft:rgba(15,138,77,.14);
+  --font:"Inter","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,-apple-system,sans-serif;
+  --mono:ui-monospace,"SF Mono",Consolas,monospace;
+}
+html.dark{
+  --vp-c-bg:#0b0d12; --vp-c-bg-soft:#161a21; --vp-c-bg-alt:#11141a;
+  --vp-c-text-1:rgba(236,240,246,.94); --vp-c-text-2:rgba(226,232,240,.68); --vp-c-text-3:rgba(226,232,240,.42);
+  --vp-c-divider:rgba(255,255,255,.09); --vp-c-border:rgba(255,255,255,.18);
+  --vp-c-brand:#4ade80; --vp-c-brand-strong:#6ee7a0; --vp-c-brand-soft:rgba(74,222,128,.16);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{margin:0;background:var(--vp-c-bg);color:var(--vp-c-text-1);font-family:var(--font);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased;transition:background .25s ease,color .25s ease}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:1152px;margin:0 auto;padding-inline:24px}
+
+/* hero-lite */
+.hero{padding:64px 0 10px;position:relative}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(var(--vp-c-border) 1px,transparent 1px);background-size:24px 24px;opacity:.35;pointer-events:none;-webkit-mask-image:radial-gradient(60% 90% at 50% 0%,#000 20%,transparent 80%);mask-image:radial-gradient(60% 90% at 50% 0%,#000 20%,transparent 80%)}
+.hero .wrap{position:relative;text-align:center}
+.hero .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;color:var(--vp-c-brand);margin:0 0 16px;text-transform:uppercase}
+.hero h1{font-size:clamp(40px,5.6vw,60px);font-weight:800;letter-spacing:-.04em;margin:0 0 12px}
+.hero h1 .dot{color:var(--vp-c-brand)}
+.hero .lead{color:var(--vp-c-text-2);max-width:600px;margin:0 auto;font-size:15.5px}
+.hero .lead a{color:var(--vp-c-brand);font-weight:600}
+.hero .stats{display:flex;justify-content:center;gap:34px;margin-top:26px;font-size:13.5px;color:var(--vp-c-text-2)}
+.hero .stats b{font-family:var(--mono);color:var(--vp-c-text-1);font-size:17px;margin-right:5px}
+
+/* 工具行：类型 pills + 搜索 */
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:34px 0 6px}
+.pills{display:flex;gap:4px;background:var(--vp-c-bg-alt);border:1px solid var(--vp-c-divider);border-radius:10px;padding:3px}
+.pill{border:none;background:none;border-radius:8px;padding:6px 16px;font-size:13px;color:var(--vp-c-text-2);transition:all .15s ease}
+.pill:hover{color:var(--vp-c-text-1)}
+.pill.active{background:var(--vp-c-bg);color:var(--vp-c-brand);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+html.dark .pill.active{background:var(--vp-c-bg-soft)}
+.search{margin-left:auto;position:relative}
+.search input{width:230px;height:36px;border:1px solid var(--vp-c-border);border-radius:9px;background:var(--vp-c-bg);color:var(--vp-c-text-1);padding:0 12px 0 32px;font-size:13px;outline:none;transition:border-color .15s ease}
+.search input:focus{border-color:var(--vp-c-brand)}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;stroke:var(--vp-c-text-3);fill:none;stroke-width:1.8;stroke-linecap:round}
+.count{font-family:var(--mono);font-size:12px;color:var(--vp-c-text-3)}
+
+/* 卡片网格 */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px;padding-bottom:20px}
+.card{border:1px solid var(--vp-c-divider);border-radius:12px;padding:20px;background:var(--vp-c-bg);display:flex;flex-direction:column;gap:8px;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.card:hover{border-color:var(--vp-c-brand);transform:translateY(-2px);box-shadow:0 14px 34px -20px rgba(0,0,0,.4)}
+html.dark .card{background:var(--vp-c-bg-soft)}
+.card .head{display:flex;align-items:center;gap:9px}
+.card .head b{font-size:15.5px;color:var(--vp-c-text-1)}
+.ver{font-family:var(--mono);font-size:11px;color:var(--vp-c-brand);background:var(--vp-c-brand-soft);border-radius:6px;padding:1px 8px}
+.face{display:inline-block;font-size:10.5px;color:var(--vp-c-text-3);border:1px solid var(--vp-c-divider);border-radius:6px;padding:1px 7px}
+.card .desc{color:var(--vp-c-text-2);font-size:13px;line-height:1.7;margin:0;flex:1;min-height:2.6em}
+.card .foot{display:flex;align-items:center;justify-content:space-between;padding-top:6px}
+.dl{font-size:12px;color:var(--vp-c-text-3);font-family:var(--mono)}
+.dl b{color:var(--vp-c-text-2);font-weight:600}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px;border-radius:9px;background:var(--vp-c-brand);color:#fff;font-size:13px;font-weight:600;transition:filter .15s ease}
+html.dark .btn{color:#052b17}
+.btn:hover{filter:brightness(1.08)}
+.state{margin:26px 0;font-size:14px;color:var(--vp-c-text-2);border:1px dashed var(--vp-c-border);border-radius:12px;padding:16px 20px}
+
+/* 安装指引条 */
+.how{border:1px solid var(--vp-c-divider);border-radius:12px;background:var(--vp-c-bg-alt);padding:18px 22px;margin:10px 0 30px;font-size:14px;color:var(--vp-c-text-2)}
+.how b{color:var(--vp-c-text-1)}
+.how a{color:var(--vp-c-brand);font-weight:600}
+.how .step{display:inline-block;background:var(--vp-c-brand);color:#fff;font-family:var(--mono);font-size:11px;border-radius:99px;width:18px;height:18px;line-height:18px;text-align:center;margin-right:7px}
+html.dark .how .btn,html.dark .how .step{color:#052b17}
+
+footer{border-top:1px solid var(--vp-c-divider);padding:26px 0;font-size:12.5px;color:var(--vp-c-text-3);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+footer a{color:var(--vp-c-text-2)}
+footer a:hover{color:var(--vp-c-text-1)}
+
+@media (max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}.search{margin-left:0;width:100%}.search input{width:100%}}
+@media (max-width:600px){.grid{grid-template-columns:1fr}.hero .stats{gap:20px}}
+</style>
+</head>
+<body>
+
+<script src="assets/site-nav.js"></script>
+
+<section class="hero">
+  <div class="wrap">
+    <p class="kicker">MARKETPLACE · COMMUNITY</p>
+    <h1>插件市场<span class="dot">.</span></h1>
+    <p class="lead">社区插件的官方货架：开发者向 <a href="https://github.com/lunar-landing/nanuk-plugins" target="_blank" rel="noopener">nanuk-plugins</a> 仓库提交 PR，审核 merge 即自动打包上架。<a href="docs/plugin-market.html">上架指引 →</a></p>
+    <div class="stats">
+      <span><b id="stPlugins">–</b>个插件</span>
+      <span><b id="stDl">–</b>次下载</span>
+      <span><b>100%</b>审核上架</span>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="toolbar">
+    <div class="pills" id="typePills">
+      <button class="pill active" data-t="all">全部</button>
+      <button class="pill" data-t="tool">工具型</button>
+      <button class="pill" data-t="view">界面型</button>
+    </div>
+    <span class="count" id="count"></span>
+    <label class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="搜索名称 / 描述 / 作者" autocomplete="off">
+    </label>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="state" id="state">正在拉取插件清单……</div>
+
+  <div class="how">
+    <b>安装方式</b>　<span class="step">1</span>点卡片「下载 zip」　<span class="step">2</span>打开 Nanuk <b>插件中心 → 安装插件 → zip 安装</b>　<span class="step">3</span>选中 zip，即装即用。想上架自己的插件？看<a href="docs/plugin-market.html">上架指引</a>，或按<a href="docs/plugin-dev.html">插件开发</a>文档准备目录后提交 PR。
+  </div>
+
+  <footer>
+    <span>© <span id="year">2026</span> Nanuk Authors · Apache-2.0</span>
+    <span><a href="index.html">首页</a> · <a href="docs/index.html">文档中心</a> · <a href="https://github.com/lunar-landing/nanuk-plugins" target="_blank" rel="noopener">货架仓库</a></span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var SOURCES = [
+    "https://raw.githubusercontent.com/lunar-landing/nanuk-plugins/main/index.json",
+    "https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-plugins@main/index.json"
+  ];
+  var REPO_API = "https://api.github.com/repos/lunar-landing/nanuk-plugins/releases/tags/market";
+  var list = [], dlMap = {}, type = "all", q = "";
+  var grid = document.getElementById("grid"), state = document.getElementById("state");
+
+  var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); };
+  function filtered(){
+    return list.filter(function(p){
+      if (type !== "all" && !(p.types || []).includes(type)) return false;
+      if (q){
+        var hay = (p.name + " " + p.description + " " + p.author + " " + p.id).toLowerCase();
+        if (hay.indexOf(q.toLowerCase()) < 0) return false;
+      }
+      return true;
+    });
+  }
+  function render(){
+    var rows = filtered();
+    document.getElementById("count").textContent = rows.length + " / " + list.length;
+    if (!list.length){ grid.innerHTML = ""; state.textContent = "货架暂时是空的——点上方仓库链接来当 pioneer。"; return; }
+    grid.innerHTML = rows.map(function(p){
+      var faces = (p.types || []).map(function(t){ return '<span class="face">' + (t === "tool" ? "工具型" : "界面型") + '</span>'; }).join("");
+      return '<div class="card">'
+        + '<div class="head"><b>' + esc(p.name) + '</b><span class="ver">v' + esc(p.version) + '</span>' + faces + '</div>'
+        + '<p class="desc">' + esc(p.description) + '</p>'
+        + '<div class="foot"><span class="dl">↓ <b data-dl="' + esc(p.id) + '">' + (dlMap[p.id] != null ? dlMap[p.id] : (p.downloads || 0)) + '</b> 次下载 · ' + esc(p.author || "社区") + '</span>'
+        + '<a class="btn" href="' + esc(p.downloadUrl) + '">下载 zip ↓</a></div>'
+        + '</div>';
+    }).join("") || (state.style.display = "block", state.textContent = "没有匹配的插件——换个关键词试试。");
+    if (rows.length) state.style.display = "none"; else if (list.length) state.style.display = "block";
+  }
+  function refreshStats(){
+    fetch(REPO_API + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function(r){ if (!r.ok) throw 0; return r.json(); })
+      .then(function(rel){
+        (rel.assets || []).forEach(function(a){
+          var m = /^(.+)-(\d+\.\d+\.\d+)\.zip$/.exec(a.name);
+          if (m) dlMap[m[1]] = a.download_count;
+        });
+        var total = (rel.assets || []).reduce(function(s, a){ return s + (a.download_count || 0); }, 0);
+        document.getElementById("stDl").textContent = total;
+        render();
+      })
+      .catch(function(){ /* 拉不到就保持 index 快照值 */ });
+  }
+  function load(data){
+    list = (data && data.plugins) || [];
+    document.getElementById("stPlugins").textContent = list.length;
+    render();
+    refreshStats();
+  }
+  function tryFetch(i){
+    if (i >= SOURCES.length){ state.textContent = "清单拉取失败：GitHub 访问异常，稍后刷新重试。"; return; }
+    fetch(SOURCES[i] + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(load)
+      .catch(function(){ tryFetch(i + 1); });
+  }
+  tryFetch(0);
+
+  document.getElementById("typePills").addEventListener("click", function(e){
+    var b = e.target.closest(".pill"); if (!b) return;
+    type = b.getAttribute("data-t");
+    this.querySelectorAll(".pill").forEach(function(x){ x.classList.toggle("active", x === b); });
+    render();
+  });
+  document.getElementById("q").addEventListener("input", function(){ q = this.value.trim(); render(); });
+  document.getElementById("year").textContent = new Date().getFullYear();
+})();
+</script>
+</body>
+</html>

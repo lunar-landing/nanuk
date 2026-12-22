@@ -10,12 +10,15 @@
   var ANNOUNCE = '已发布：深度思考三态开关（Auto/开/关 随模型记忆）· 强制思考模型 400 修复 · 输入区浮层互斥 · 弹窗实心化'
 
   var docs = /\/docs\//.test(location.pathname)
+  var isPlugins = !docs && /plugins\.html?$/i.test(location.pathname)
   var homeHref = docs ? '../index.html' : 'index.html'
   var docsHref = docs ? 'index.html' : 'docs/quickstart.html'
+  var pluginsHref = docs ? '../plugins.html' : 'plugins.html'
   var imgSrc   = docs ? '../assets/nanuk-logo.png' : 'assets/nanuk-logo.png'
   var wrapCls  = docs ? 'wrap-wide' : 'wrap'
-  var homeActive = docs ? '' : ' class="active"'
+  var homeActive = (docs || isPlugins) ? '' : ' class="active"'
   var docsActive = docs ? ' class="active"' : ''
+  var pluginsActive = isPlugins ? ' class="active"' : ''
 
   var css = [
     ':root{--sn-bg:#ffffff;--sn-soft:#f6f6f7;--sn-alt:#f0f1f5;--sn-t1:#1f2a37;--sn-t2:rgba(60,60,67,.78);--sn-t3:rgba(60,60,67,.38);--sn-divider:rgba(60,60,67,.12);--sn-border:rgba(60,60,67,.29);--sn-brand:#0f8a4d;--sn-brand-strong:#0b6b3c;--sn-soft-brand:rgba(15,138,77,.14);--sn-on-brand:#ffffff}',
@@ -74,6 +77,7 @@
         '<a class="brand" href="' + (docs ? homeHref : '#top') + '"><img src="' + imgSrc + '" alt="Nanuk logo"><span class="gd">Nanuk</span></a>' +
         '<ul class="nav-links">' +
           '<li><a' + homeActive + ' href="' + homeHref + '">首页</a></li>' +
+          '<li><a' + pluginsActive + ' href="' + pluginsHref + '">插件</a></li>' +
           '<li><a' + docsActive + ' href="' + docsHref + '">文档</a></li>' +
         '</ul>' +
         '<div class="nav-right">' +
@@ -88,6 +92,7 @@
       (docs
         ? '<a href="index.html">文档中心</a><a href="../index.html">首页</a>'
         : '<a href="' + GITHUB + '" target="_blank" rel="noopener">GitHub ↗</a>' +
+          '<a href="plugins.html">插件市场</a>' +
           '<a href="docs/quickstart.html">快速开始</a>' +
           '<a href="' + RELEASE + '" target="_blank" rel="noopener">获取安装包 →</a>') +
     '</nav>'
