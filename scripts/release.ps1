@@ -12,7 +12,9 @@ param(
   [string]$Token = $env:GITHUB_TOKEN,
   [string]$KeyPath = "C:\Users\85408\.nanuk-keys\nanuk.key",
   [switch]$SkipUiBuild,
-  [switch]$SkipPublish
+  [switch]$SkipPublish,
+  # 单远端发布：跳过 Gitee push 与 Gitee raw 校验（GitHub 单远端发版用）
+  [switch]$SkipGitee
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -127,17 +129,26 @@ git -C $root add updates/latest.json
 $staged = git -C $root diff --cached --numstat -- updates/latest.json
 if ($staged) {
   git -C $root commit -m "发版清单：$tag" -- updates/latest.json
-  git -C $root push origin master
-  git -C $root push github master
-  Write-Host '  [ok] 已推送 master（origin=Gitee + github 双远端）'
+  if ($SkipGitee) {
+    git -C $root push github master
+    Write-Host '  [ok] 已推送 master（仅 github；-SkipGitee 跳过 Gitee）'
+  } else {
+    git -C $root push origin master
+    git -C $root push github master
+    Write-Host '  [ok] 已推送 master（origin=Gitee + github 双远端）'
+  }
 } else {
   Write-Host '  [skip] 清单无变化，无需提交'
 }
 
 Write-Host '== 校验：远端清单可读性 =='
 # Gitee raw = 已装 0.1.x 桌面壳（更新端点烧的是 Gitee 地址）的价签来源，必须优先验证
-$check = Invoke-RestMethod -Method Get -Uri "https://gitee.com/$giteeOrg/$repo/raw/master/updates/latest.json" -MaximumRedirection 5
-Write-Host "  [ok] Gitee raw 端点已伺服 v$($check.version)"
+if (-not $SkipGitee) {
+  $check = Invoke-RestMethod -Method Get -Uri "https://gitee.com/$giteeOrg/$repo/raw/master/updates/latest.json" -MaximumRedirection 5
+  Write-Host "  [ok] Gitee raw 端点已伺服 v$($check.version)"
+} else {
+  Write-Host '  [skip] Gitee raw 校验（-SkipGitee）'
+}
 $checkGh = Invoke-RestMethod -Method Get -Uri "https://raw.githubusercontent.com/$org/$repo/master/updates/latest.json"
 Write-Host "  [ok] GitHub raw 端点已伺服 v$($checkGh.version)"
 Write-Host "`n发版完成：$tag。已装旧版的用户将在启动时收到更新提示；新用户从 GitHub 发行版页下载安装包。"

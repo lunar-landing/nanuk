@@ -4,10 +4,10 @@
  * 主题按钮/菜单按钮的开关逻辑由各页既有脚本接线（组件只渲染 id 原样：themeBtn/menuBtn/mobileMenu）
  */
 ;(function(){
-  var VERSION = 'v0.3.0'
+  var VERSION = 'v0.3.1'
   var RELEASE = 'https://github.com/lunar-landing/nanuk/releases/latest'
   var GITHUB  = 'https://github.com/lunar-landing/nanuk'
-  var ANNOUNCE = '已发布：外部插件系统（zip/git 安装 · 图钉固定 · 主题适配） · 输入区窄窗收纳 · 知识库详情页 v2'
+  var ANNOUNCE = '已发布：深度思考三态开关（Auto/开/关 随模型记忆）· 强制思考模型 400 修复 · 输入区浮层互斥 · 弹窗实心化'
 
   var docs = /\/docs\//.test(location.pathname)
   var homeHref = docs ? '../index.html' : 'index.html'

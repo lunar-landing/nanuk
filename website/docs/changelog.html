@@ -62,6 +62,15 @@
   <div class="tl-wrap">
     <div class="tl">
       <div class="tl-node">
+        <div class="dt">2026-12-22 <span class="vt">v0.3.1</span></div>
+        <div class="tt">深度思考三态 · 输入区浮层互斥 · 弹窗实心化</div>
+        <ul>
+          <li><b>深度思考三态开关：模型选择器每行右侧 Auto / 开 / 关，随请求下发、按模型记忆。</b>auto 档不再向服务端发送任何思考参数——强制思考类模型（智谱 GLM-5.x、Kimi K3 系列等「始终思考不可关」）不会再因请求携带 enable_thinking:false 或 thinking.type:"disabled" 被拒（HTTP 400）；能关思考的模型选「关」即显式关闭。档位按模型名持久化，重启保留；cron 定时任务固定走 auto。</li>
+          <li><b>输入区浮层互斥：模型选择 / 会话模式 / 读写权限三个悬浮窗不再叠开。</b>打开任意一个自动关闭其余，窗口窄时不再互相遮挡。</li>
+          <li><b>弹窗实心化：三个浮层背景由夜间半透玻璃改为实心面板。</b>不再透出底层面板文字，日间/夜间同一口径（模型下拉同时加宽至 248px，模型名与思考开关间距拉开）。</li>
+        </ul>
+      </div>
+      <div class="tl-node">
         <div class="dt">2026-12-22 <span class="vt">v0.3.0</span></div>
         <div class="tt">外部插件系统 v1.2 · 输入区窄窗收纳 · 知识库详情页 v2</div>
         <ul>
