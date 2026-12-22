@@ -55,7 +55,7 @@ pub struct ChatService {
     model_cache: Mutex<HashMap<String, Arc<ChatCompletions>>>,
     pub memory: Arc<JsonMemory>,
     prompt_base: RwLock<String>,
-    mcp_clients: tokio::sync::Mutex<Vec<Arc<McpClient>>>,
+    mcp_clients: tokio::sync::Mutex<Vec<(String, Arc<McpClient>)>>,
     pub event_bus: Arc<AgentEventBus>,
 }
 
@@ -146,8 +146,8 @@ impl ChatService {
         registry.add_all(crate::tools::build_file_tools(&self.root));
         // 网络工具
         registry.add_all(crate::tools::build_net_tools());
-        // 产品工具（资料库 / 长期记忆）
-        registry.add_all(product_tools::build_material_tools());
+        // 产品工具（资料库 / 长期记忆）。资料库工具按归属登记（plugin-spec-v0 坑位 4）
+        registry.add_owned(product_tools::build_material_tools(), "materials".into());
         let ws = Some(self.root.clone());
         registry.add_all(vec![
             Arc::new(product_tools::MemorySaveTool { workspace: ws.clone() }),
@@ -155,6 +155,14 @@ impl ChatService {
             Arc::new(product_tools::MemoryForgetTool),
             Arc::new(product_tools::MemoryListTool { workspace: ws }),
         ]);
+        // 插件门禁（plugin-spec-v0/v1 坑位 4）：归属模块停用即其工具整体退出清单、签名与执行面（内置与外部插件统一口径）
+        registry.set_gate(Arc::new(|owner| {
+            if crate::server::modules::is_builtin(owner) {
+                crate::server::modules::is_enabled(owner)
+            } else {
+                crate::service::ext_plugins::is_enabled(owner)
+            }
+        }));
         // 技能（全局目录；项目级技能同名优先，disabledSkills 跳过）
         let skills = crate::service::skills::load_all();
         let cfg_ref = cfg.clone();
@@ -184,9 +192,27 @@ impl ChatService {
                 };
                 if let Ok(client) = McpClient::connect(transport).await {
                     registry.add_all(client.adapt());
-                    clients.push(client);
+                    clients.push((String::new(), client));
                 } else {
                     eprintln!("[ChatService] MCP 服务器连接失败: {}", server.name);
+                }
+            }
+        }
+        // 外部插件（plugin-spec-v1）：启用的 mcp 型插件并入通道；stdio 以插件目录为工作区
+        {
+            let mut clients = self.mcp_clients.lock().await;
+            for (id, mcp, dir) in crate::service::ext_plugins::enabled_mcp_entries() {
+                let headers = mcp.headers.clone();
+                let transport = match mcp.transport.as_str() {
+                    "http-sse" => McpTransport::HttpSse { url: mcp.url.clone(), headers },
+                    "stdio" => McpTransport::Stdio { command: mcp.command.clone(), args: mcp.args.clone(), cwd: Some(dir) },
+                    _ => McpTransport::StreamableHttp { url: mcp.url.clone(), headers },
+                };
+                if let Ok(client) = McpClient::connect(transport).await {
+                    registry.add_owned(client.adapt(), id.clone());
+                    clients.push((id, client));
+                } else {
+                    eprintln!("[ChatService] 外部插件 MCP 连接失败: {}", id);
                 }
             }
         }
@@ -649,6 +675,56 @@ impl ChatService {
             Ok(a) => a.registry.list().iter().map(|t| t.name().to_string()).collect(),
             Err(_) => Vec::new(),
         }
+    }
+
+    /// 外部插件停用/卸载：终止其 MCP 客户端（含 stdio 子进程）并移出连接表。
+    /// 工具本体保留在注册表中（受归属门禁过滤），重启用无需重新装配。
+    pub async fn close_plugin_clients(&self, plugin_id: &str) {
+        let mut clients = self.mcp_clients.lock().await;
+        let mut i = 0;
+        while i < clients.len() {
+            if clients[i].0 == plugin_id {
+                let (_, client) = clients.remove(i);
+                client.terminate().await;
+            } else {
+                i += 1;
+            }
+        }
+    }
+
+    /// 外部插件启用：幂等连接其 MCP 客户端（工具已随注册表装配，此处只补通道）
+    pub async fn ensure_plugin_client(&self, plugin_id: &str) -> Result<()> {
+        {
+            let clients = self.mcp_clients.lock().await;
+            if clients.iter().any(|(o, _)| o == plugin_id) {
+                return Ok(());
+            }
+        }
+        let Some((_, mcp, dir)) = crate::service::ext_plugins::enabled_mcp_entries()
+            .into_iter()
+            .find(|(pid, _, _)| pid == plugin_id)
+        else {
+            return Err(anyhow!("外部插件「{}」不存在或已停用", plugin_id));
+        };
+        let headers = mcp.headers.clone();
+        let transport = match mcp.transport.as_str() {
+            "http-sse" => McpTransport::HttpSse { url: mcp.url.clone(), headers },
+            "stdio" => McpTransport::Stdio { command: mcp.command.clone(), args: mcp.args.clone(), cwd: Some(dir) },
+            _ => McpTransport::StreamableHttp { url: mcp.url.clone(), headers },
+        };
+        let client = McpClient::connect(transport).await?;
+        let adapted = client.adapt();
+        // 工具补装配：安装晚于会话初始化时，注册表里还没有归属工具（has_owner 判定保证幂等）
+        let agent = self.ensure_agent().await?;
+        let mut clients = self.mcp_clients.lock().await;
+        if clients.iter().any(|(o, _)| o == plugin_id) {
+            return Ok(()); // 并发双检
+        }
+        if !agent.registry.has_owner(plugin_id) {
+            agent.registry.add_owned(adapted, plugin_id.to_string());
+        }
+        clients.push((plugin_id.to_string(), client));
+        Ok(())
     }
 
     pub fn is_initialized(&self) -> bool {

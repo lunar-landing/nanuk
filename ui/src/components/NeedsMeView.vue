@@ -90,7 +90,6 @@ function goSession(sid: string) {
         <span class="nm-count">{{ pendingItems.length }} 待处理 · {{ doneItems.length }} 已完成</span>
         <span class="spring"></span>
         <button type="button" class="nm-refresh" @click="load">刷新</button>
-        <button type="button" class="nm-close" @click="ui.closeNeedsMe()">✕</button>
       </div>
       <div class="nm-tabs">
         <button type="button" :class="{ active: tab === 'pending' }" @click="tab = 'pending'">
@@ -176,8 +175,7 @@ function goSession(sid: string) {
 .spring {
   flex: 1;
 }
-.nm-refresh,
-.nm-close {
+.nm-refresh {
   background: none;
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -187,11 +185,7 @@ function goSession(sid: string) {
   padding: 5px 12px;
   cursor: pointer;
 }
-.nm-close {
-  padding: 4px 10px;
-}
-.nm-refresh:hover,
-.nm-close:hover {
+.nm-refresh:hover {
   color: var(--text-primary);
   border-color: var(--text-secondary);
 }

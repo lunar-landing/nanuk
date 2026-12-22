@@ -3,13 +3,22 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '@/stores/session'
 import { useSettingsStore, NAV_GROUPS, SETTINGS_TABS } from '@/stores/settings'
+import { usePluginsStore } from '@/stores/plugins'
+import { uiModules } from '@/modules'
 import { useCommandPalette } from '@/composables/cmdk'
 import ConversationList from '@/components/ConversationList.vue'
 
 const sessionStore = useSessionStore()
 const settings = useSettingsStore()
+const plugins = usePluginsStore()
 const { t } = useI18n()
 const cmdk = useCommandPalette()
+
+/** 插件中心：打开设置页的插件管理 tab（中心页关闭交由设置 store show 联动） */
+function openPluginManager() {
+  plugins.closeHub()
+  settings.show('plugins')
+}
 
 /** 分组项 id → Tab 元数据（icon/label），与设置页同源 */
 function tabMeta(id: string) {
@@ -71,7 +80,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="sidebar" ref="sidebarEl" :class="{ resizing }" :style="sideStyle">
+  <aside class="sidebar" ref="sidebarEl" :class="{ resizing, 'sidebar-hub-mode': plugins.hubOpen }" :style="sideStyle">
     <!-- 右缘拖拽调宽手柄（198 ~ 视口余量，不持久化；≤820px 隐藏并复位） -->
     <div class="side-resizer" @mousedown="startResize"></div>
 
@@ -89,6 +98,50 @@ onBeforeUnmount(() => {
             <span class="nav-txt">{{ t(tabMeta(id).label) }}</span>
           </button>
         </template>
+      </nav>
+    </template>
+    <template v-else-if="plugins.hubOpen">
+      <!-- 插件中心模式：同一侧栏容器承载插件菜单（与设置页同构，背景必然一致） -->
+      <nav class="settings-menu" style="padding-bottom: 6px">
+        <div class="settings-menu-group">内置模块</div>
+        <div
+          v-for="m in uiModules" :key="m.id" class="settings-menu-item"
+          :class="{ active: plugins.hubSelectedId === m.id }"
+          role="button"
+          @click="plugins.selectHub(m.id)"
+        >
+          <GIcon :name="m.icon" />
+          <span class="nav-txt">{{ m.label }}</span>
+          <span
+            class="settings-pin-btn"
+            :class="{ on: plugins.pinned.includes(m.id) }"
+            :title="plugins.pinned.includes(m.id) ? '取消图钉（从导航栏移除独立入口）' : '图钉固定（在导航栏创建独立入口）'"
+            @click.stop="plugins.togglePinned(m.id)"
+          >
+            <i class="fas fa-thumbtack"></i>
+          </span>
+        </div>
+        <div class="settings-menu-group">扩展插件</div>
+        <div
+          v-for="p in plugins.externalUiPlugins" :key="p.id" class="settings-menu-item"
+          :class="{ active: plugins.hubSelectedId === p.id }"
+          role="button"
+          @click="plugins.selectHub(p.id)"
+        >
+          <GIcon :name="p.ui?.icon || 'puzzle'" />
+          <span class="nav-txt">{{ p.ui?.label || p.name }}</span>
+          <span
+            class="settings-pin-btn"
+            :class="{ on: plugins.pinned.includes(p.id) }"
+            :title="plugins.pinned.includes(p.id) ? '取消图钉（从导航栏移除独立入口）' : '图钉固定（在导航栏创建独立入口）'"
+            @click.stop="plugins.togglePinned(p.id)"
+          >
+            <i class="fas fa-thumbtack"></i>
+          </span>
+        </div>
+        <div class="hub-menu-sp"></div>
+        <div class="settings-menu-group">管理</div>
+        <button class="hub-manage-btn" @click="openPluginManager">管理插件</button>
       </nav>
     </template>
     <template v-else>

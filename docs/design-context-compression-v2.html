@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>历史压缩 v2 流程 — Nanuk</title>
+<style>
+  :root { --ink:#1a2332; --sub:#5a6b82; --line:#dde4ee; --bg:#f6f8fb; --card:#fff;
+          --green:#0f8a4d; --green-bg:#e8f6ee; --blue:#1d4ed8; --blue-bg:#dbeafe;
+          --amber:#b45309; --amber-bg:#fef3c7; --red:#b91c1c; --red-bg:#fee2e2;
+          --mono:ui-monospace,Consolas,monospace; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Microsoft YaHei UI','PingFang SC',sans-serif; color:var(--ink); background:var(--bg);
+         font-size:14px; line-height:1.7; padding:36px 20px 70px; }
+  .wrap { max-width:760px; margin:0 auto; }
+  h1 { font-size:21px; margin-bottom:4px; }
+  .meta { color:var(--sub); font-size:12.5px; margin-bottom:26px; }
+  h2 { font-size:15.5px; margin:30px 0 12px; padding-left:9px; border-left:4px solid var(--green); }
+  .flow { display:flex; flex-direction:column; }
+  .fbox { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 16px; }
+  .fbox b { font-size:13.5px; }
+  .fbox span { display:block; font-size:12.5px; color:var(--sub); }
+  .split { display:flex; gap:12px; }
+  .split .fbox { flex:1; }
+  .e-auto { border-left:4px solid var(--blue); } .e-manual { border-left:4px solid var(--amber); }
+  .e-core { border-left:4px solid var(--green); }
+  .arr { text-align:center; color:var(--sub); padding:3px 0; font-size:15px; }
+  .msgrow { display:flex; gap:4px; margin:10px 0 4px; }
+  .msg { flex:1; text-align:center; font-family:var(--mono); font-size:11px; padding:7px 0; border-radius:6px; border:1px solid var(--line); }
+  .msg.keep { background:var(--green-bg); border-color:#bfe3cf; color:var(--green); }
+  .msg.comp { background:var(--red-bg); border-color:#f1b8b8; color:var(--red); }
+  .cap { font-size:12px; color:var(--sub); margin-bottom:14px; }
+  ul { margin:4px 0 4px 20px; } li { margin:2px 0; }
+  p { margin:6px 0; }
+  pre { font-family:var(--mono); font-size:12.5px; background:#0f172a; color:#d8e2f0; border-radius:10px;
+        padding:15px 17px; white-space:pre-wrap; word-break:break-word; line-height:1.6; margin:8px 0; }
+  .v { color:#93c5fd; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>历史压缩 v2 流程</h1>
+<div class="meta">一次压缩 = 一条 300 字摘要；自动 / 手动只有入口不同，核心动作完全一致</div>
+
+<h2>流程图</h2>
+<div class="flow">
+  <div class="split">
+    <div class="fbox e-auto"><b>自动触发</b><span>发消息时：读数 &gt; 预算×触发线% ？</span></div>
+    <div class="fbox e-manual"><b>手动触发</b><span>点按钮，不检查触发线</span></div>
+  </div>
+  <div class="arr">▼</div>
+  <div class="fbox e-core"><b>定切点：保留最近 4 条原文</b><span>其余全部为压缩段；压缩段 est &lt; 500 tok → 本轮不压（碎渣保底，不空转摘要）</span></div>
+  <div class="arr">▼</div>
+  <div class="fbox e-core"><b>压缩段一次性摘要</b><span>调用当前模型，生成 ≤300 字要点式摘要；失败则本轮放弃，走滑窗兜底</span></div>
+  <div class="arr">▼</div>
+  <div class="fbox e-core"><b>追加为独立摘要</b><span>永不改写、永不再次压缩既有摘要；上下文 = 全部摘要按序回填 + 未压缩原文</span></div>
+</div>
+
+<h2>保 4 条为什么能压到大消息</h2>
+<div class="msgrow">
+  <div class="msg comp">1(短)</div><div class="msg comp">2(长文7.5k)</div><div class="msg keep">3</div><div class="msg keep">4</div>
+  <div class="msg keep">5</div><div class="msg keep">6</div>
+</div>
+<div class="cap">实锤会话复盘：旧 token 规则下长文独占保留区，六次压缩只吃掉它前面的 22 tok 碎渣。改「保 4 条」后，长文之后每积累 2 条新消息就进入压缩段——第 4 条新消息到达时（共 6 条）长文被正常摘掉，读数从 10.1k 回落。</div>
+
+<h2>摘要要求</h2>
+<ul>
+  <li>≤ <b>300 字</b>，要点列表（生成 &gt;1500 字拒用，走滑窗兜底）</li>
+  <li>逐字保留：文件路径、命令、数值、报错原文</li>
+  <li>必须覆盖：用户意图与目标 / 关键决策 / 已完成改动 / 关键数值 / 已放弃方案 / 下一步</li>
+  <li>摘要一旦生成就固定，<b>不会被第二次压缩碰</b>（独立追加，构建上下文按序全量回填）</li>
+</ul>
+
+<h2>压缩提示词（全文）</h2>
+<pre>你是会话历史压缩器。将以下较早的对话与工具执行记录，压缩为一份<span class="v">不超过 300 字</span>的要点式摘要，
+供另一个 LLM 在已丢失这些原文的前提下继续未完成的任务。
+
+按优先级提取以下关键信息：
+1. 用户的核心意图与最终目标
+2. 关键决策与结论（含简要理由）
+3. 已完成的改动：文件路径、函数名、命令（逐字保留）
+4. 关键数值：超时、阈值、配额、版本号、数量（逐字保留）
+5. 已尝试并放弃的方案（防止后续重复踩坑）
+6. 未完成事项与下一步计划
+
+硬性要求：
+- <span class="v">总长不超过 300 字</span>，信息密度优先，删除寒暄、重复与过程性描述
+- 每条信息以「- 」开头为要点列表，禁止写成成段散文
+- 文件路径、命令、数值、报错原文必须逐字保留，禁止转述概括
+- 摘要使用与对话相同的语言
+- 直接输出摘要正文，不要任何前缀、标题或解释
+
+&lt;conversation&gt;
+{待压缩历史，每条消息已截 1600 字符}
+&lt;/conversation&gt;</pre>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>qualia-rs 三套压缩逻辑流程图</title>
+<style>
+:root{
+  --seed-fg:#1f2328; --seed-muted:#59636e;
+  --border-standard:#d1d9e0; --border-subtle:#e7ecf0;
+  --card-bg:#ffffff; --fill-1:#f6f8fa; --fill-2:#eff2f5; --fill-3:#e7ebf0;
+  --seed-primary:#0969da;
+  --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --font-code:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --seed-fg:#e6edf3; --seed-muted:#8b949e;
+    --border-standard:#3d444d; --border-subtle:#262c36;
+    --card-bg:#151b23; --fill-1:#1c2128; --fill-2:#262c36; --fill-3:#2d333d;
+    --seed-primary:#4493f8;
+  }
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--fill-1);color:var(--seed-fg);font-family:var(--font-sans);font-size:13px;line-height:20px;padding:24px 16px 48px;}
+#qualia-compress-flows{--dia:polygon(50% 0,100% 50%,50% 100%,0 50%);max-width:640px;margin:0 auto;}
+#qualia-compress-flows h1{font-family:"Songti SC","Noto Serif CJK SC",SimSun,serif;font-size:20px;line-height:28px;font-weight:500;margin:0 0 4px;}
+#qualia-compress-flows .qcf-sub{color:var(--seed-muted);font-size:12px;margin:0 0 18px;}
+.qcf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+.qcf-tab{font-family:var(--font-sans);font-size:12px;padding:5px 14px;border-radius:999px;border:1px solid var(--border-standard);background:transparent;color:var(--seed-muted);cursor:pointer;}
+.qcf-tab[aria-selected="true"]{color:var(--seed-primary);border-color:var(--seed-primary);background:color-mix(in srgb,var(--seed-primary) 10%,transparent);}
+.qcf-panel h2{font-size:14px;font-weight:500;margin:0;}
+.qcf-ref{font-family:var(--font-code);font-size:11px;color:var(--seed-muted);margin:2px 0 0;}
+.qcf-note{color:var(--seed-muted);font-size:12px;line-height:18px;margin:16px 0 0;padding-top:10px;border-top:1px solid var(--border-subtle);}
+.qcf-flow{display:flex;flex-direction:column;align-items:center;margin-top:16px;}
+.qcf-flow>*{box-sizing:border-box;}
+.qcf-term{border:1px solid var(--border-standard);background:var(--fill-1);border-radius:999px;padding:5px 18px;font-size:12px;font-weight:500;text-align:center;max-width:100%;}
+.qcf-proc{border:1px solid var(--border-standard);background:var(--card-bg);border-radius:8px;padding:8px 14px;font-size:12px;line-height:18px;text-align:center;max-width:min(320px,100%);}
+.qcf-proc b,.qcf-term b{font-weight:500;color:var(--seed-primary);}
+.qcf-d{width:240px;max-width:100%;min-height:86px;display:flex;padding:1px;clip-path:var(--dia);background:var(--border-standard);}
+.qcf-d-in{flex:1;display:flex;align-items:center;justify-content:center;clip-path:var(--dia);background:var(--fill-2);padding:12px 44px;font-size:12px;line-height:17px;text-align:center;}
+.qcf-d-in span{max-width:118px;}
+.qcf-conn{width:0;height:16px;border-left:1.5px solid var(--border-standard);position:relative;flex:none;}
+.qcf-conn.arr::after{content:"";position:absolute;left:-4px;bottom:-1px;border:3.5px solid transparent;border-top:5px solid var(--border-standard);}
+.qcf-branch{display:flex;justify-content:center;align-items:flex-start;gap:36px;width:100%;margin:8px 0 2px;}
+.qcf-col{flex:0 1 250px;display:flex;flex-direction:column;align-items:center;min-width:0;}
+.qcf-flag{font-size:11px;line-height:18px;padding:0 10px;border-radius:999px;flex:none;}
+.qcf-flag.yes{color:var(--seed-primary);background:color-mix(in srgb,var(--seed-primary) 12%,transparent);}
+.qcf-flag.no{color:var(--seed-muted);background:var(--fill-2);}
+.qcf-skip{border:1px dashed var(--border-standard);color:var(--seed-muted);border-radius:8px;padding:6px 12px;font-size:11px;line-height:16px;text-align:center;max-width:min(210px,100%);}
+.qcf-loop{border:1px dashed color-mix(in srgb,var(--seed-primary) 55%,transparent);color:var(--seed-primary);border-radius:8px;padding:6px 12px;font-size:11px;line-height:16px;text-align:center;max-width:min(210px,100%);}
+.qcf-barwrap{width:100%;max-width:420px;margin:12px 0 18px;}
+.qcf-bar{position:relative;height:10px;border-radius:5px;background:var(--fill-2);}
+.qcf-bar-hot{position:absolute;top:0;bottom:0;left:70%;right:0;border-radius:0 5px 5px 0;background:color-mix(in srgb,var(--seed-primary) 25%,transparent);}
+.qcf-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--seed-fg);}
+.qcf-tick-l{position:absolute;top:13px;transform:translateX(-50%);font-size:11px;color:var(--seed-muted);white-space:nowrap;}
+.qcf-bar-cap{font-family:var(--font-code);font-size:11px;color:var(--seed-muted);margin-top:30px;}
+</style>
+</head>
+<body>
+<div id="qualia-compress-flows">
+
+<h1>三套压缩，各管一层</h1>
+<p class="qcf-sub">切点压缩防单轮撑爆窗口 · 滞回摘要压跨轮持久历史 · WAL compaction 只管磁盘合并落盘，三者互不替代</p>
+
+<div class="qcf-tabs" role="tablist" aria-label="选择压缩机制">
+  <button type="button" class="qcf-tab" role="tab" aria-selected="true" aria-controls="qcf-panel-1">① 切点压缩（轮内）</button>
+  <button type="button" class="qcf-tab" role="tab" aria-selected="false" aria-controls="qcf-panel-2">② 滞回摘要（跨轮）</button>
+  <button type="button" class="qcf-tab" role="tab" aria-selected="false" aria-controls="qcf-panel-3">③ WAL compaction（磁盘）</button>
+</div>
+
+<section id="qcf-panel-1" class="qcf-panel" role="tabpanel">
+  <h2>① 切点压缩 —— 单轮对话内防撑爆</h2>
+  <p class="qcf-ref">src/agent.rs :: condense_turn · src/compact.rs :: find_cut_index</p>
+  <div class="qcf-flow">
+    <div class="qcf-term">agent 循环 · 每轮调模型前</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>切点压缩已启用 且 窗口 &gt; 0？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn arr"></div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">跳过水位检查，直接调模型</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">水位读数 = 上轮真实 prompt_tokens + 新增尾部估算（字符 ÷ 4）</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>读数 &gt; 窗口 − 保留区 <b>16,384</b>？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn arr"></div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">未达水位，直接调模型</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">find_cut_index：从尾部累计 token，攒够 keep_recent <b>20,000</b> 定切点；切点落在 tool 消息上则后移到最近非 tool 消息（调用↔结果配对不破）</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">LLM 结构化摘要切点前内容：目标 / 已完成 / 进行中 / 关键决策 / 下一步 / 关键上下文（每条消息截 1,600 字符）</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>摘要合格？非空 · ≤2万字符 · 含 ## 结构</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn arr"></div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">拒绝采用，上下文不动，直接调模型</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">替换历史 = system + 「[历史压缩摘要]」+ 切点后原文</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-term">调用模型</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>报错疑似上下文超限？（关键词启发式）</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn"></div><div class="qcf-loop">整轮仅一次：强制切点压缩，重置重试预算 ↺ 重新调模型</div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">常规重试：指数退避 1s/3s/9s，最多 3 次尝试</div></div>
+    </div>
+  </div>
+  <p class="qcf-note">触发读数用真实 prompt_tokens（含 system+工具+历史），比纯字符估算准；compact_window 未配置（=0）时本机制不生效。摘要撞 length 错误/取消同样拒绝，上下文不动。</p>
+</section>
+
+<section id="qcf-panel-2" class="qcf-panel" role="tabpanel" hidden>
+  <h2>② 滞回摘要压缩 —— 跨轮持久历史</h2>
+  <p class="qcf-ref">src/context.rs :: ContextManager :: compress_if_needed / build_context</p>
+  <div class="qcf-barwrap">
+    <div class="qcf-bar">
+      <div class="qcf-bar-hot"></div>
+      <div class="qcf-tick" style="left:40%"></div><div class="qcf-tick-l" style="left:40%">40% 低水位 · 停</div>
+      <div class="qcf-tick" style="left:70%"></div><div class="qcf-tick-l" style="left:70%">70% 高水位 · 触发</div>
+    </div>
+    <div class="qcf-bar-cap">横轴 = 压缩预算 60,000 tokens（跟随模型窗口，可热更新）</div>
+  </div>
+  <div class="qcf-flow">
+    <div class="qcf-term">每轮消息初始化 · get_context_messages</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>摘要压缩开关开启？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn arr"></div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">跳过压缩，直接拼装</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">触发读数：上轮真实 prompt_tokens（无记录则字符 ×2 估算）</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>读数 &gt; 高水位 70% × 60,000？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn arr"></div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">未超高水位，直接拼装</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">取最旧一批：compress_batch_size × 2 = <b>4</b> 条</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>已无批可压？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn"></div><div class="qcf-skip">结束：发「压缩完成」进度帧</div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn arr"></div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">LLM 摘要：累积链模式，新批并入最新旧摘要（≤500 token，链头覆盖全程历史）</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>摘要生成失败？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn"></div><div class="qcf-skip">中止本轮压缩，滑窗兜底（发失败帧）</div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn arr"></div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">save_summary 落盘 · 重算未压缩 tokens</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>tokens ≤ 低水位 40%？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn arr"></div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-loop">↺ 回到「取最旧 4 条」继续下一批</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">拼装 = 摘要链头 1 条（ASSISTANT「[历史摘要]」前缀）+ 全量未压缩消息</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>未压缩仍超预算 60,000？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn"></div><div class="qcf-proc">兜底滑窗：截尾只留最近 20 轮 × 2 = <b>40</b> 条（牺牲前缀缓存）</div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">直接使用</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-term">送给模型（可选工具裁剪默认关：只留最近 3 个 OBSERVATION）</div>
+  </div>
+  <p class="qcf-note">滞回 = 高水位触发、低水位停止，避免每轮反复压缩；摘要失败即停不改历史；累积链让 build_context 只取链头 1 条即覆盖全程历史（旧数据回退取最近 3 条独立摘要）。</p>
+</section>
+
+<section id="qcf-panel-3" class="qcf-panel" role="tabpanel" hidden>
+  <h2>③ WAL compaction —— 磁盘合并落盘</h2>
+  <p class="qcf-ref">src/memory.rs :: append_message / compact_session（WAL_COMPACT_EVERY = 24）</p>
+  <div class="qcf-flow">
+    <div class="qcf-term">add_message · 追加一条消息</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">WAL 追加写 session.wal.jsonl（O(1) 追加，不重写历史）</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>WAL 追加成功？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn arr"></div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">磁盘异常：回退全量 compact 落盘（宁写放大，不丢消息）→ 结束</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">未合并 WAL 行数 +1</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>行数 ≥ 24？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn arr"></div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">结束：下次追加再检查</div></div>
+    </div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-proc">全量重写：缓存消息原子写 session.json + 清 WAL</div>
+    <div class="qcf-conn arr"></div>
+    <div class="qcf-d"><div class="qcf-d-in"><span>写入成功？</span></div></div>
+    <div class="qcf-branch">
+      <div class="qcf-col"><span class="qcf-flag yes">是</span><div class="qcf-conn"></div><div class="qcf-proc">清 WAL · 计数清零</div><div class="qcf-conn arr"></div><div class="qcf-term">结束</div></div>
+      <div class="qcf-col"><span class="qcf-flag no">否</span><div class="qcf-conn"></div><div class="qcf-skip">保留 WAL：序号单调去重，崩溃窗口零重复 → 结束</div></div>
+    </div>
+  </div>
+  <p class="qcf-note">读路径：session.json 为 compact 基准，只重放序号更大的 WAL 行 → 「compact 落盘后 WAL 未清」的崩溃窗口零重复；例行 compaction 与追加失败回退共用同一落盘函数。</p>
+</section>
+
+</div>
+<script>
+(function(){
+  var root = document.getElementById('qualia-compress-flows');
+  var tabs = Array.prototype.slice.call(root.querySelectorAll('.qcf-tab'));
+  var panels = Array.prototype.slice.call(root.querySelectorAll('.qcf-panel'));
+  tabs.forEach(function(t, i){
+    t.addEventListener('click', function(){
+      tabs.forEach(function(x, j){ x.setAttribute('aria-selected', j === i ? 'true' : 'false'); });
+      panels.forEach(function(p, j){ p.hidden = j !== i; });
+    });
+  });
+})();
+</script>
+</body>
+</html>

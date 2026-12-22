@@ -15,6 +15,7 @@ use std::convert::Infallible;
 use crate::service;
 
 pub mod api;
+pub mod modules;
 
 /// 前端资源内嵌（ui/dist 编进二进制）：release 构建自包含，别人机器上单 exe 即可出界面；
 /// debug 构建按 rust-embed 默认行为运行时读盘，前端迭代无需重编。
@@ -78,6 +79,10 @@ async fn serve_static(axum::extract::Path(path): axum::extract::Path<String>) ->
     // API 前缀不回退 index：未知接口路径保持 404 语义（前端拿 HTML 当 JSON 解析会吞掉真实错误）
     if rel == "api" || rel.starts_with("api/") {
         return error_response(StatusCode::NOT_FOUND, "接口不存在", "NOT_FOUND");
+    }
+    // 插件界面资源同理：未匹配/停用的插件路径不回退应用外壳（spa 兜底只会造成迷惑）
+    if rel == "plugin-ui" || rel.starts_with("plugin-ui/") {
+        return error_response(StatusCode::NOT_FOUND, "文件不存在", "NOT_FOUND");
     }
     if rel.split('/').any(|s| s == "..") {
         return (StatusCode::BAD_REQUEST, "bad path").into_response();
@@ -144,7 +149,6 @@ pub fn build_router() -> Router {
         .route("/api/chat/sessions/{id}/truncate", post(api::truncate_messages))
         .route("/api/chat/sessions/{id}/compact", post(api::compact_session))
         .route("/api/chat/sessions/{id}/summaries", get(api::list_summaries))
-        .route("/api/chat/needs-me", get(api::needs_me_list))
         .route("/api/config/files/exists", post(api::files_exist))
         .route("/api/chat/interact", post(api::chat_interact))
         // config
@@ -178,23 +182,17 @@ pub fn build_router() -> Router {
         .route("/api/attachments", post(api::upload_attachment))
         .route("/api/attachments/{sid}/file/{filename}", get(api::attachment_file))
         .route("/api/attachments/{id}", get(api::attachment_info))
-        // materials
-        .route("/api/materials", get(api::list_materials).post(api::create_material))
-        .route("/api/materials/{id}", patch(api::patch_material).delete(api::delete_material))
-        .route("/api/materials/{id}/tree", get(api::material_tree))
-        .route("/api/materials/{id}/folders", post(api::material_create_folder))
-        .route("/api/materials/{id}/files", post(api::material_upload))
-        .route("/api/materials/{id}/article", get(api::material_read).post(api::material_create_article).put(api::material_write))
-        .route("/api/materials/{id}/node", patch(api::material_rename).delete(api::material_delete_node))
-        .route("/api/materials/{id}/original", get(api::material_original))
         // memories
         .route("/api/memories", get(api::list_memories).post(api::create_memory))
         .route("/api/memories/{id}", put(api::update_memory).delete(api::delete_memory))
         .route("/api/memories/{id}/enabled", patch(api::memory_enabled))
-        // schedules
-        .route("/api/schedules", get(api::list_schedules).post(api::create_schedule))
-        .route("/api/schedules/{id}", put(api::update_schedule).delete(api::delete_schedule))
-        .route("/api/schedules/{id}/run", post(api::run_schedule))
+        // 模块装配（plugin-spec-v0）：需要我/自动化/资料库三模块自持路由在此合并挂载（带停用门禁）
+        .merge(modules::merge_into(Router::new()))
+        // 外部插件管理面（plugin-spec-v1）：安装（zip/git）/清单/启停/卸载
+        .merge(modules::external::routes())
+        .route("/api/modules", get(modules::list_modules))
+        .route("/api/modules/{id}/enable", post(modules::enable_module))
+        .route("/api/modules/{id}/disable", post(modules::disable_module))
         // 静态
         .route("/", get(serve_index))
         .route("/ping", get(ping))

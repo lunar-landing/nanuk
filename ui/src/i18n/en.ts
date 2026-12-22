@@ -550,6 +550,8 @@ export default {
     tabApp: 'System',
     tabNotify: 'Notifications',
     tabArchive: 'Archive',
+    tabPlugins: 'Plugins',
+    pluginsSecSub: 'Install and remove built-in modules at runtime — takes effect instantly',
     tabUsage: 'Usage',
     tabPersonalize: 'Personalize',
     tabPet: 'Pet',

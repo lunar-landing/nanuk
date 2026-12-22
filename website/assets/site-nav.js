@@ -4,10 +4,10 @@
  * 主题按钮/菜单按钮的开关逻辑由各页既有脚本接线（组件只渲染 id 原样：themeBtn/menuBtn/mobileMenu）
  */
 ;(function(){
-  var VERSION = 'v0.2.1'
+  var VERSION = 'v0.3.0'
   var RELEASE = 'https://github.com/lunar-landing/nanuk/releases/latest'
   var GITHUB  = 'https://github.com/lunar-landing/nanuk'
-  var ANNOUNCE = '已发布：整栏视图分隔线自适应 · 「需要我」页头排版 · 关于页更新条圆角卡'
+  var ANNOUNCE = '已发布：外部插件系统（zip/git 安装 · 图钉固定 · 主题适配） · 输入区窄窗收纳 · 知识库详情页 v2'
 
   var docs = /\/docs\//.test(location.pathname)
   var homeHref = docs ? '../index.html' : 'index.html'

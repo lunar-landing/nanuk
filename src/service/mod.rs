@@ -3,6 +3,7 @@
 pub mod attachment;
 pub mod chat;
 pub mod data_store;
+pub mod ext_plugins;
 pub mod fsdiff;
 pub mod longterm;
 pub mod material;

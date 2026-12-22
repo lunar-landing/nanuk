@@ -22,6 +22,11 @@ export default defineConfig({
         target: process.env.QUALIA_BACKEND || 'http://localhost:9090',
         changeOrigin: true,
       },
+      // 外部插件界面资源（plugin-spec-v1.1 ui 坑位）由后端伺服
+      '/plugin-ui': {
+        target: process.env.QUALIA_BACKEND || 'http://localhost:9090',
+        changeOrigin: true,
+      },
     },
   },
 })

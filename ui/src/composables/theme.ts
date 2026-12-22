@@ -5,6 +5,7 @@ import { ref } from 'vue'
 // 2026-09 墨线加重定稿：atom-one → GitHub 官方色板；函数/类名的紫色由 index.css 去紫化覆盖接管
 import hljsDarkUrl from 'highlight.js/styles/github-dark.css?url'
 import hljsLightUrl from 'highlight.js/styles/github.css?url'
+import { syncPluginFrames } from '@/utils/pluginTheme'
 
 const isLight = ref(false)
 let inited = false
@@ -17,6 +18,8 @@ function apply(light: boolean) {
   document.querySelectorAll<HTMLIFrameElement>('.ws-preview-frame').forEach((frame) => {
     frame.contentWindow?.postMessage({ type: 'qualia-theme', light }, '*')
   })
+  // 外部插件 iframe：注入/同步官方主题变量（pluginTheme.ts）
+  syncPluginFrames(light)
   // 桌面外壳（Tauri）同步：标题栏/窗口底色跟随主题；纯浏览器环境无注入全局，静默跳过
   const tauri = (window as any).__TAURI__ ?? (window as any).__TAURI_INTERNALS__
   const invoke = tauri?.core?.invoke ?? tauri?.invoke

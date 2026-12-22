@@ -5,6 +5,9 @@ import { emptyStreamState, useChatStore } from '@/stores/chat'
 import type { StreamState } from '@/stores/chat'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useSettingsStore } from '@/stores/settings'
+import { usePluginsStore } from '@/stores/plugins'
+import { uiModules } from '@/modules'
 import { useThrottledRef } from '@/composables/useThrottledRef'
 import MessageItem from '@/components/MessageItem.vue'
 import WelcomeHero from '@/components/WelcomeHero.vue'
@@ -16,6 +19,17 @@ const { t } = useI18n()
 const chat = useChatStore()
 const sessionStore = useSessionStore()
 const ws = useWorkspaceStore()
+// 整栏覆盖视图（设置/内置模块/外部界面型插件）打开时，聊天区悬浮舱（工作区展开按钮）随之隐藏——
+// 工作区操作不属于这些页面（plugin-spec 坑位互斥口径）
+const settingsStore = useSettingsStore()
+const pluginsStore = usePluginsStore()
+const fullBleedOpen = computed(
+  () =>
+    settingsStore.open ||
+    pluginsStore.externalOpenId !== '' ||
+    uiModules.some((m) => m.isOpen() && pluginsStore.isEnabled(m.id)),
+)
+const floatDockVisible = computed(() => ws.panelCollapsed && !fullBleedOpen.value)
 
 const sid = computed(() => sessionStore.currentSessionId)
 const messages = computed(() => (sid.value ? chat.messagesOf(sid.value) : []))
@@ -81,8 +95,8 @@ watch(
 
 <template>
   <section class="chat-area">
-    <!-- 聊天区右上角悬浮操作舱：工作区面板开关（仅面板收起时展示，收起入口由面板自身头部承担） -->
-    <div v-if="ws.panelCollapsed" class="chat-float-actions">
+    <!-- 聊天区右上角悬浮操作舱：工作区面板开关（仅面板收起且无整栏覆盖视图时展示，收起入口由面板自身头部承担） -->
+    <div v-if="floatDockVisible" class="chat-float-actions">
       <button class="chat-float-btn" :title="t('chat.workspacePanel')" @click="ws.togglePanel()">
         <i class="fas fa-layer-group"></i>
       </button>

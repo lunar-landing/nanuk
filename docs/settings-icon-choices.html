@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设置图标候选 · 选择页</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0d0f16; color: #e4e9f2; font-family: 'Inter','Noto Sans SC',sans-serif; padding: 36px 30px 60px; }
+  h1 { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+  .lead { color: #8f97ae; font-size: 12.5px; line-height: 1.7; margin-bottom: 26px; }
+  .lead b { color: #b7c1cd; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; max-width: 1240px; }
+  .card { border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: #14161c; padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .card.family { border-color: rgba(179,168,255,.35); }
+  .badge { font-size: 10px; letter-spacing: .12em; color: #b3a8ff; font-weight: 700; margin-bottom: -4px; }
+  .mock { display: flex; align-items: center; gap: 14px; }
+  /* 模拟导航栏按钮（rail-item 38px 方钮） */
+  .rail { width: 42px; height: 42px; border-radius: 12px; background: #1b2029; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .rail svg { width: 19px; height: 19px; color: #8f97ae; }
+  .rail.active { background: linear-gradient(135deg,#7c6cf0,#5eaade); }
+  .rail.active svg { color: #0a0e14; }
+  .big svg { width: 44px; height: 44px; color: #e4e9f2; }
+  .name { font-size: 13px; font-weight: 650; }
+  .desc { font-size: 11.5px; color: #8f97ae; line-height: 1.65; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tip { margin-top: 26px; color: #4f566b; font-size: 11.5px; }
+</style>
+</head>
+<body>
+  <h1>设置图标候选</h1>
+  <p class="lead">同一绘制规格（24 网格 / 1.8 线宽 / 圆角端点 / 纯描边），左侧小钮 = 导航栏实际尺寸与态（灰=常态，渐变=选中高亮），右侧大图 = 放大细节。<b>前五枚为六角螺丝系</b>，后三枚为现行/现成对照。</p>
+  <div class="grid">
+
+    <div class="card family">
+      <div class="badge">六角螺丝系 · A</div>
+      <div class="mock">
+        <div class="rail"><svg viewBox="0 0 24 24"><path d="M12 3.5 19.4 7.75v8.5L12 20.5 4.6 16.25v-8.5z"/><path d="M8.9 8.9l6.2 6.2"/></svg></div>
+        <div class="big"><svg viewBox="0 0 24 24"><path d="M12 3.5 19.4 7.75v8.5L12 20.5 4.6 16.25v-8.5z"/><path d="M8.9 8.9l6.2 6.2"/></svg></div>
+      </div>
+      <div class="name">六角 · 一字斜槽</div>
+      <div class="desc">六角头 + 45° 一字槽（平头螺丝顶视），「六角螺丝」的最直译。</div>
+    </div>
+
+    <div class="card family">
+      <div class="badge">六角螺丝系 · B</div>
+      <div class="mock">
+        <div class="rail"><svg viewBox="0 0 24 24"><path d="M12 3.5 19.4 7.75v8.5L12 20.5 4.6 16.25v-8.5z"/><path d="M12 8.3v7.4M8.3 12h7.4"/></svg></div>
+        <div class="big"><svg viewBox="0 0 24 24"><path d="M12 3.5 19.4 7.75v8.5L12 20.5 4.6 16.25v-8.5z"/><path d="M12 8.3v7.4M8.3 12h7.4"/></svg></div>
+      </div>
+      <div class="name">六角 · 十字槽</div>
+      <div class="desc">六角头 + 十字槽，槽线横平竖直，小尺寸下更工整。</div>
+    </div>
+
+    <div class="card family">
+      <div class="badge">六角螺丝系 · C</div>
+      <div class="mock">
+        <div class="rail"><svg viewBox="0 0 24 24"><path d="M12 3.5 19.4 7.75v8.5L12 20.5 4.6 16.25v-8.5z"/><path d="M12 8.1l3.4 1.95v3.9L12 15.9l-3.4-1.95v-3.9z"/></svg></div>
+        <div class="big"><svg viewBox="0 0 24 24"><path d="M12 3.5 19.4 7.75v8.5L12 20.5 4.6 16.25v-8.5z"/><path d="M12 8.1l3.4 1.95v3.9L12 15.9l-3.4-1.95v-3.9z"/></svg></div>
+      </div>
+      <div class="name">六角 · 内六角</div>
+      <div class="desc">外六角 + 内六角孔（螺母顶视），双层轮廓最有「金属件」感。</div>
+    </div>
+
+    <div class="card family">
+      <div class="badge">六角螺丝系 · D</div>
+      <div class="mock">
+        <div class="rail"><svg viewBox="0 0 24 24"><path d="M12 3.5 19.4 7.75v8.5L12 20.5 4.6 16.25v-8.5z"/><circle cx="12" cy="12" r="2.3"/></svg></div>
+        <div class="big"><svg viewBox="0 0 24 24"><path d="M12 3.5 19.4 7.75v8.5L12 20.5 4.6 16.25v-8.5z"/><circle cx="12" cy="12" r="2.3"/></svg></div>
+      </div>
+      <div class="name">六角 · 中心点</div>
+      <div class="desc">六角头 + 中心圆点，最简，远看近似六边形螺母。</div>
+    </div>
+
+    <div class="card family">
+      <div class="badge">六角螺丝系 · E</div>
+      <div class="mock">
+        <div class="rail"><svg viewBox="0 0 24 24"><rect x="7.8" y="3.8" width="8.4" height="4.2" rx="1.3"/><path d="M12 8v12.2M9.6 10.6h4.8M9.6 13.4h4.8M10.4 16.2h3.2"/></svg></div>
+        <div class="big"><svg viewBox="0 0 24 24"><rect x="7.8" y="3.8" width="8.4" height="4.2" rx="1.3"/><path d="M12 8v12.2M9.6 10.6h4.8M9.6 13.4h4.8M10.4 16.2h3.2"/></svg></div>
+      </div>
+      <div class="name">螺丝 · 侧视</div>
+      <div class="desc">螺帽 + 螺杆 + 螺纹（正视图），一眼是「螺丝」但小尺寸细节偏密。</div>
+    </div>
+
+    <div class="card">
+      <div class="badge" style="color:#8f97ae">对照 · F</div>
+      <div class="mock">
+        <div class="rail"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M16.38 7.62 18.5 5.5M5.5 5.5l2.12 2.12M18.5 18.5l-2.12-2.12M7.62 16.38 5.5 18.5"/></svg></div>
+        <div class="big"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M16.38 7.62 18.5 5.5M5.5 5.5l2.12 2.12M18.5 18.5l-2.12-2.12M7.62 16.38 5.5 18.5"/></svg></div>
+      </div>
+      <div class="name">齿轮（简化）</div>
+      <div class="desc">经典设置语义，辨识度最高，但与「螺丝」无关。</div>
+    </div>
+
+    <div class="card">
+      <div class="badge" style="color:#8f97ae">现行 · G</div>
+      <div class="mock">
+        <div class="rail"><svg viewBox="0 0 24 24"><circle cx="7.3" cy="7.3" r="2.9"/><path d="M10.5 7.3h9.2M4.5 16.7h6.5"/><circle cx="16.7" cy="16.7" r="2.9"/></svg></div>
+        <div class="big"><svg viewBox="0 0 24 24"><circle cx="7.3" cy="7.3" r="2.9"/><path d="M10.5 7.3h9.2M4.5 16.7h6.5"/><circle cx="16.7" cy="16.7" r="2.9"/></svg></div>
+      </div>
+      <div class="name">滑杆（现行图标）</div>
+      <div class="desc">当前导航栏在用的双滑杆，作为替换对照基准。</div>
+    </div>
+
+    <div class="card">
+      <div class="badge" style="color:#8f97ae">现成 · H</div>
+      <div class="mock">
+        <div class="rail"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1 1a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
+        <div class="big"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1 1a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
+      </div>
+      <div class="name">扳手（字典现成）</div>
+      <div class="desc">图标字典已有 wrench，工具语义偏「维修」而非「设置」。</div>
+    </div>
+
+  </div>
+  <p class="tip">选定后告知编号（A–E 六角螺丝系 / F 齿轮 / H 扳手）即可，全应用共用同一枚 settings 键，导航栏与设置页内引用会一并生效。</p>
+</body>
+</html>

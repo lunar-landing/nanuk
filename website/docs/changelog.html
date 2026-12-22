@@ -39,6 +39,7 @@
     <div class="grp">接入 · CONNECT</div>
     <a href="models.html">模型接入</a>
     <a href="mcp-skills.html">扩展能力</a>
+    <a href="plugin-dev.html">插件开发</a>
     <div class="grp">进阶 · ADVANCED</div>
     <a href="memory-cron.html">记忆定时</a>
     <a href="usage-security.html">用量安全</a>
@@ -60,6 +61,17 @@
 
   <div class="tl-wrap">
     <div class="tl">
+      <div class="tl-node">
+        <div class="dt">2026-12-22 <span class="vt">v0.3.0</span></div>
+        <div class="tt">外部插件系统 v1.2 · 输入区窄窗收纳 · 知识库详情页 v2</div>
+        <ul>
+          <li><b>外部插件系统：一个目录 + 一份 plugin.json 就是插件，zip 包或 git 仓库一键安装。</b>工具型（MCP 协议，stdio / streamable-http / http-sse 三种传输，工具进入 AI 工具列表）、界面型（导航入口 + 整栏视图页面，同源加载可直接调用本地 API）或混合型按需声明；安装即校验清单、落位 ~/.nanuk/plugins/，启停/启用/卸载即时生效（stdio 子进程随停用终止、目录占用即释放），启停状态持久化于 plugins.json，桌面/Web/TUI/CLI 四形态共用。插件工具与内置工具走同一执行管线与审批门禁。</li>
+          <li><b>插件中心：内置模块与外部插件收敛进二级菜单，图钉固定升格导航栏独立入口。</b>「需要我 / 自动化 / 资料库」三个内置模块转入插件中心二级菜单（可图钉固定回一级）；外部界面型插件同样收敛，图钉后直达整栏视图，取消图钉即收回中心，插件本体不受影响。插件页面日间/夜间主题自动适配——宿主向同源 iframe 注入官方主题变量表并实时同步，插件样式使用约定变量名即自动跟随两态，另有 qualia-theme 消息联动协议。</li>
+          <li><b>插件开发规范 v1.2 与官网文档页：</b>清单字段、ui/mcp 声明、十分钟上手 Hello 面板、生命周期语义、主题适配变量表与联动协议全部成文；官网新增「插件开发」文档页并接入全站文档导航。</li>
+          <li><b>输入区窄窗分层收纳：发送按钮挤压不再变形。</b>以前窗口拖窄后工具行所有元素无下限收缩——工作区 chip 被压到 3px 壳碎、附件钮压扁，视觉上整行变形。现在分四档收纳：所有宽度下方钮（附件/发送）钉死尺寸；≤600px 上下文占用条只留百分比、工作区 chip 收成图标；≤320px 极限档百分比也让位。实测 360/300/260px 三档零溢出，发送钮全程 32px 方正。</li>
+          <li><b>知识库详情页 v2：线的减法。</b>全区仅保留分栏发丝线，头部/过滤/Hero/组头/题下全部去线，改用卡片底色浮层与源码视图轻分层表达层级（详见随附原型设计稿）。</li>
+        </ul>
+      </div>
       <div class="tl-node minor">
         <div class="dt">2026-12-20 <span class="vt">v0.2.1</span></div>
         <div class="tt">界面打磨：整栏视图分隔线 · 「需要我」页头 · 更新条圆角卡</div>

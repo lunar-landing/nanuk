@@ -5,6 +5,9 @@ import { emptyStreamState, useChatStore } from '@/stores/chat'
 import type { StreamState } from '@/stores/chat'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useSettingsStore } from '@/stores/settings'
+import { usePluginsStore } from '@/stores/plugins'
+import { uiModules } from '@/modules'
 import { useConfigStore } from '@/stores/config'
 import { useChatStream, tryConsumeQueue } from '@/composables/useChatStream'
 import { truncateMessages } from '@/api/chat'
@@ -42,6 +45,16 @@ const { t } = useI18n()
 const chat = useChatStore()
 const sessionStore = useSessionStore()
 const ws = useWorkspaceStore()
+// 整栏覆盖视图打开时隐藏工作区展开悬浮舱（与 ChatArea 同口径，plugin-spec 坑位互斥）
+const settingsStore = useSettingsStore()
+const pluginsStore = usePluginsStore()
+const floatDockVisible = computed(
+  () =>
+    ws.panelCollapsed &&
+    !settingsStore.open &&
+    pluginsStore.externalOpenId === '' &&
+    !uiModules.some((m) => m.isOpen() && pluginsStore.isEnabled(m.id)),
+)
 const config = useConfigStore()
 const { send, stop } = useChatStream()
 const { open: openLightbox } = useLightbox()
@@ -644,8 +657,8 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
 
 <template>
   <section class="term-chat">
-    <!-- 右上角悬浮操作舱：工作区面板开关（仅面板收起时展示；视图切换已移至设置悬浮菜单） -->
-    <div v-if="ws.panelCollapsed" class="chat-float-actions">
+    <!-- 右上角悬浮操作舱：工作区面板开关（仅面板收起且无整栏覆盖视图时展示；视图切换已移至设置悬浮菜单） -->
+    <div v-if="floatDockVisible" class="chat-float-actions">
       <button class="chat-float-btn" :title="t('chat.workspacePanel')" @click="ws.togglePanel()">
         <i class="fas fa-layer-group"></i>
       </button>
@@ -1508,6 +1521,7 @@ body.light-theme .term-chat .tc-model-item:hover { background: rgba(31, 35, 40, 
   cursor: pointer;
   transition: background 0.15s;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .term-chat .tc-btn:hover { background: rgba(126, 231, 135, 0.24); }
 .term-chat .tc-btn.stop { background: rgba(255, 123, 114, 0.14); color: var(--t-red); }

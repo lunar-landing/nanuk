@@ -22,7 +22,7 @@ pub struct McpToolDef {
 pub enum McpTransport {
     StreamableHttp { url: String, headers: HashMap<String, String> },
     HttpSse { url: String, headers: HashMap<String, String> },
-    Stdio { command: String, args: Vec<String> },
+    Stdio { command: String, args: Vec<String>, cwd: Option<std::path::PathBuf> },
 }
 
 const PROTOCOL_VERSION: &str = "2024-11-05";
@@ -37,6 +37,8 @@ pub struct McpClient {
     // stdio 子进程通道
     stdio_tx: Mutex<Option<mpsc::Sender<Value>>>,
     stdio_rx_pending: Mutex<Option<mpsc::UnboundedReceiver<Value>>>,
+    /// stdio 子进程 pid（插件停用/卸载时终止子进程，释放目录占用）
+    child_pid: Mutex<Option<u32>>,
 }
 
 fn http_client() -> reqwest::Client {
@@ -55,9 +57,10 @@ impl McpClient {
             tools: Mutex::new(Vec::new()),
             stdio_tx: Mutex::new(None),
             stdio_rx_pending: Mutex::new(None),
+            child_pid: Mutex::new(None),
         });
         match &client.transport {
-            McpTransport::Stdio { command, args } => client.connect_stdio(command, args).await?,
+            McpTransport::Stdio { command, args, cwd } => client.connect_stdio(command, args, cwd.clone()).await?,
             _ => {
                 // streamable-http：initialize 请求（响应头带 session id 时记录）
                 let init = json!({
@@ -84,14 +87,20 @@ impl McpClient {
         Ok(client)
     }
 
-    async fn connect_stdio(&self, command: &str, args: &[String]) -> Result<()> {
+    async fn connect_stdio(&self, command: &str, args: &[String], cwd: Option<std::path::PathBuf>) -> Result<()> {
         let mut cmd = tokio::process::Command::new(command);
+        if let Some(dir) = cwd {
+            cmd.current_dir(dir);
+        }
         crate::util::hide_window_tokio(&mut cmd); // GUI 桌面进程 spawn MCP server（npx/node 等）会闪控制台窗
         cmd.args(args)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null());
         let mut child = cmd.spawn().map_err(|e| anyhow!("MCP stdio 进程启动失败: {}", e))?;
+        if let Some(pid) = child.id() {
+            *self.child_pid.lock().await = Some(pid);
+        }
         let stdin = child.stdin.take().ok_or_else(|| anyhow!("stdin 不可用"))?;
         let (tx, rx) = mpsc::channel::<Value>(64);
         tokio::spawn(async move {
@@ -259,6 +268,27 @@ impl McpClient {
 
     pub async fn tools(&self) -> Vec<McpToolDef> {
         self.tools.lock().await.clone()
+    }
+
+    /// 终止 stdio 子进程（插件停用/卸载时释放目录占用与资源）
+    pub async fn terminate(&self) {
+        let Some(pid) = *self.child_pid.lock().await else {
+            return;
+        };
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let _ = std::process::Command::new("taskkill")
+                .args(["/PID", &pid.to_string(), "/F", "/T"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = std::process::Command::new("kill").args(["-9", &pid.to_string()]).status();
+        }
+        *self.child_pid.lock().await = None;
     }
 
     pub async fn call_tool(&self, name: &str, arguments: Value) -> Result<String> {

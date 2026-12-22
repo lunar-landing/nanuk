@@ -689,6 +689,98 @@ body:not(.light-theme) .settings-menu-item.active {
     background: rgba(255, 255, 255, 0.06);
 }
 
+/* 插件中心菜单条目：图钉开关（hover 显现；固定态常显 + 高亮） */
+.settings-pin-btn {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    /* 未固定：悬停条目时显现；已固定：常显 */
+    opacity: 0;
+    transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.settings-menu-item:hover .settings-pin-btn {
+    opacity: 1;
+}
+.settings-pin-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover, rgba(255, 255, 255, 0.08));
+}
+.settings-pin-btn.on {
+    opacity: 1;
+    color: var(--accent-light, var(--accent));
+}
+.settings-pin-btn.on i {
+    transform: none;
+}
+.settings-pin-btn i {
+    font-size: 9px;
+}
+/* 插件中心侧栏菜单（SidebarArea 插件分支）：撑杆 + 管理插件按钮 + 图钉开关 */
+.hub-menu-sp {
+    flex: 1 1 auto;
+    min-height: 20px;
+}
+.hub-manage-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(100% - 16px);
+    margin: 6px auto 0;
+    padding: 8px 24px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm, 8px);
+    background: var(--bg-input, rgba(255, 255, 255, 0.04));
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    /* 插件中心模式：按钮贴侧栏底部（模式类由 SidebarArea 挂载） */
+}
+.sidebar.sidebar-hub-mode {
+    padding-bottom: 4px;
+}
+.hub-manage-btn:hover {
+    background: var(--bg-hover, rgba(255, 255, 255, 0.08));
+    border-color: var(--text-muted);
+}
+
+
+/* 插件中心菜单：管理插件按钮（收窄居中，不占满整列） */
+.settings-menu-item.manage {
+    width: fit-content;
+    margin-left: auto;
+    margin-right: auto;
+    margin-bottom: 10px;
+    padding: 8px 28px;
+    background: var(--bg-input, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    justify-content: center;
+}
+.settings-menu-item.manage:hover {
+    background: var(--bg-hover, rgba(255, 255, 255, 0.08));
+    border-color: var(--text-muted);
+}
+.settings-menu-item.manage .nav-txt {
+    flex: initial;
+    white-space: nowrap;
+}
+
+
+/* 插件中心菜单条目：图钉标记（已固定到导航栏的插件） */
+.settings-pin-flag {
+    color: var(--accent-light, var(--accent));
+    font-size: 9px;
+    margin-left: auto;
+}
+
 /* 会话列表包裹层：列表滚动区；底部外距留在此，顶部间距由列表自身 margin 提供 */
 .conv-wrap {
     flex: 1;
@@ -2902,6 +2994,8 @@ body.light-theme .cg-tip .cg-compact-btn {
     justify-content: center;
     font-size: 13.5px;
     cursor: pointer;
+    /* 方钮（附件/发送/图标档）钉死尺寸：挤压预算全部让给可收缩的模型名，按钮自身不变形 */
+    flex-shrink: 0;
     transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -3164,9 +3258,9 @@ body:not(.light-theme) .bind-menu {
     overflow: hidden;
     text-overflow: ellipsis;
 }
+/* 工作区 chip 外壳钉死不收缩（收缩曾把 chip 压到 3px 壳碎）；宽度由 bc-name 省略号/窄档隐藏控制 */
 .input-tools .bind-hold {
-    min-width: 0;
-    flex-shrink: 1;
+    flex-shrink: 0;
 }
 
 .mode-selector .mode-icon {
@@ -3784,15 +3878,12 @@ body.light-theme .lb-sep {
     .input-tools .bind-chip .bc-name {
         max-width: 96px;
     }
-    /* 更窄档：模式/权限只留图标（名称靠 title 悬停提示），发送钮钉死宽度不被挤压 */
+    /* 更窄档：模式/权限只留图标（名称靠 title 悬停提示）；方钮钉死已在基样式覆盖 */
     .input-tools .mode-selector .mode-name {
         display: none;
     }
     .input-tools .mode-selector {
         padding: 6px 8px;
-    }
-    .input-tools .send-btn {
-        flex-shrink: 0;
     }
     .msg .bubble {
         font-size: 12.5px;
@@ -3810,6 +3901,39 @@ body.light-theme .lb-sep {
 @media (max-width: 480px) {
     .hero-title {
         font-size: 28px;
+    }
+}
+
+/* ===== 超窄档（≤600px，桌面小窗/半屏）：次要信息让位 —— 上下文只留百分比、
+   工作区 chip 收成图标（语义走 title），宽度预算让给模型名与发送钮 ===== */
+@media (max-width: 600px) {
+    .input-tools .cg-track,
+    .input-tools .cg-tick {
+        display: none;
+    }
+    .input-tools .ctx-gauge {
+        gap: 0;
+        padding: 8px 3px;
+    }
+    .input-tools .bind-chip {
+        padding: 0 7px;
+    }
+    .input-tools .bind-chip .bc-name {
+        display: none;
+    }
+    .input-tools .model-selector {
+        padding: 6px 6px;
+        gap: 5px;
+    }
+    .input-tools .model-selector .model-name {
+        max-width: 76px;
+    }
+}
+
+/* 极限档（≤320px）：上下文百分比也让位（hover 语义已无从展示，纯信息项），保发送钮完整 */
+@media (max-width: 320px) {
+    .input-tools .ctx-gauge {
+        display: none;
     }
 }
 

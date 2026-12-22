@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>「需要我」卡片 v2 · 直达处理卡</title>
+<style>
+:root{
+  --bg-app:#0b0e15; --bg-input:rgba(255,255,255,.03); --bg-hover:rgba(255,255,255,.04);
+  --text-primary:#e4e9f2; --text-secondary:#8f97ae; --text-muted:#4f566b;
+  --border-color:rgba(255,255,255,.05); --border-line-2:rgba(255,255,255,.1); --border-active:rgba(230,237,243,.42);
+  --hair-top:inset 0 1px 0 rgba(255,255,255,.05);
+  --radius-lg:12px; --radius-sm:8px;
+  --ask:#7aa2ff; --bash:#fbbf24; --file:#7ddfb0; --ok:#4aad80; --err:#e5534b; --done:#4f566b;
+  --mono:'JetBrains Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--bg-app);color:var(--text-primary);
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+  font-size:13.5px;line-height:1.6;padding:40px 20px 80px;
+}
+.wrap{max-width:780px;margin:0 auto}
+h1{font-size:22px;font-weight:650;letter-spacing:-.02em}
+.lead{color:var(--text-secondary);margin:6px 0 10px}
+.pos{
+  display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap;
+}
+.pos span{font-size:11.5px;border:1px solid var(--border-line-2);border-radius:6px;padding:3px 9px;color:var(--text-muted)}
+.pos span.plus{color:#7ddfb0;border-color:rgba(125,223,176,.25)}
+.pos span.minus{color:#f5b87e;border-color:rgba(245,184,126,.22)}
+
+.stage{background:var(--bg-input);border:1px solid var(--border-color);border-radius:16px;padding:18px 16px;box-shadow:var(--hair-top)}
+
+/* ===== v2 直达处理卡 ===== */
+.v2-card{
+  position:relative;background:rgba(255,255,255,.025);border:1px solid var(--border-color);
+  border-radius:var(--radius-lg);padding:12px 15px 12px 18px;margin-bottom:14px;
+  box-shadow:var(--hair-top);overflow:hidden;
+}
+.v2-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ask)}
+.v2-card.k-b::before{background:var(--bash)}
+.v2-card.k-f{background:rgba(125,223,176,.02)} .v2-card.k-f::before{background:var(--file)}
+.v2-card.ok::before{background:var(--done)}
+.v2-head{display:flex;align-items:center;gap:9px}
+.k-chip{
+  display:inline-flex;align-items:center;font-size:11px;font-weight:600;
+  border-radius:6px;padding:2px 8px;letter-spacing:.02em;flex:none;
+}
+.k-ask{color:var(--ask);background:rgba(122,162,255,.12);border:1px solid rgba(122,162,255,.28)}
+.k-bash{color:var(--bash);background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.26)}
+.k-file{color:var(--file);background:rgba(125,223,176,.10);border:1px solid rgba(125,223,176,.26)}
+.st{font-size:10.5px;font-weight:700;letter-spacing:.06em;border-radius:5px;padding:2px 7px;flex:none}
+.st.pend{color:var(--bash);background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3)}
+.st.done{color:var(--done);background:rgba(79,86,107,.14);border:1px solid rgba(79,86,107,.3)}
+.tid{font-family:var(--mono);font-size:11px;color:var(--text-muted)}
+.tme{font-size:11.5px;color:var(--text-muted)}
+.sess{color:var(--text-secondary);font-size:12px}
+.spring{flex:1}
+.mono{font-family:var(--mono);font-size:12px;color:var(--text-code-hl,#c8d0e6)}
+.v2-body{margin:9px 0 0;font-size:13.5px}
+
+/* 直达操作区：待处理 */
+.v2-actions{display:flex;align-items:center;gap:9px;margin-top:11px}
+.btn{
+  font-size:12px;font-weight:600;border-radius:7px;padding:5px 14px;cursor:pointer;flex:none;
+  background:var(--text-primary);color:var(--bg-app);border:none;
+}
+.btn:hover{background:var(--text-white)}
+.btn.deny{background:none;color:var(--err);border:1px solid rgba(229,83,75,.4);font-weight:500}
+.btn.deny:hover{border-color:var(--err)}
+.btn.ghost{background:none;color:var(--text-secondary);border:1px solid var(--border-line-2);font-weight:500}
+.btn.ghost:hover{color:var(--text-primary);border-color:var(--border-active)}
+.a-hint{font-size:11px;color:var(--text-muted)}
+.kbd{
+  font-family:var(--mono);font-size:10px;color:var(--text-secondary);
+  border:1px solid var(--border-line-2);border-bottom-width:2px;border-radius:4px;padding:0 5px;
+}
+.inline-answer{
+  flex:1;display:flex;gap:8px;
+}
+.inline-answer input{
+  flex:1;min-width:0;background:rgba(255,255,255,.04);border:1px solid var(--border-line-2);
+  border-radius:7px;color:var(--text-primary);font-family:inherit;font-size:12.5px;padding:5px 11px;outline:none;
+}
+.inline-answer input::placeholder{color:var(--text-muted)}
+.inline-answer input:focus{border-color:var(--border-active)}
+
+/* 完成态 */
+.v2-quote{
+  margin:9px 0 0;padding:7px 11px;border-left:2px solid var(--ok);
+  background:rgba(74,173,128,.06);border-radius:5px;font-size:12.5px;color:var(--text-secondary);
+}
+.v2-quote b{color:var(--text-secondary);font-weight:600}
+.v2-foot{display:flex;align-items:center;gap:8px;margin-top:11px;padding-top:10px;border-top:1px solid var(--border-color)}
+.v2-foot .btn{margin-left:auto}
+
+.foot{margin-top:40px;color:var(--text-muted);font-size:11.5px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>「需要我」卡片 v2 · 直达处理卡</h1>
+  <p class="lead">核心升级：待处理事件不用跳回会话——审批卡直接给「允许 / 拒绝」，反问卡直接给行内输入框，在「需要我」页一站处理完。走既有 <span style="font-family:var(--mono);font-size:12px">/api/chat/interact</span>，纯前端卡面升级。</p>
+  <div class="pos">
+    <span class="plus">＋ 处理成本最低：卡片即操作台</span>
+    <span class="plus">＋ 保留 B 方案的色条 + 状态徽章（状态感不丢）</span>
+    <span class="minus">－ 反问的行内应答绕过会话上下文，适合简单答复；复杂问题仍点「去会话」</span>
+  </div>
+
+  <div class="stage">
+    <!-- 反问待处理：行内应答 -->
+    <div class="v2-card">
+      <div class="v2-head"><span class="k-chip k-ask">反问</span><span class="st pend">待处理</span><span class="tid">#7db8a8ee</span><span class="spring"></span><span class="sess">准备晚餐</span><span class="tme">5 分钟前</span></div>
+      <div class="v2-body">今晚想怎么安排？要我帮你规划一下吗？</div>
+      <div class="v2-actions">
+        <div class="inline-answer"><input placeholder="直接回复这个问题…" value="给个简单快手菜谱"><button class="btn">发送</button></div>
+        <span class="a-hint"><span class="kbd">Enter</span> 发送 · 复杂问题 <span class="kbd">去会话</span></span>
+      </div>
+    </div>
+
+    <!-- 命令审批待处理：允许/拒绝 -->
+    <div class="v2-card k-b">
+      <div class="v2-head"><span class="k-chip k-bash">命令审批</span><span class="st pend">待处理</span><span class="tid">#0f3c21d4</span><span class="spring"></span><span class="sess">nanuk 发版</span><span class="tme">12 分钟前</span></div>
+      <div class="v2-body"><span class="mono">cargo build --release</span></div>
+      <div class="v2-actions">
+        <button class="btn">允许一次</button>
+        <button class="btn deny">拒绝</button>
+        <span class="a-hint"><span class="kbd">Y</span> 允许 · <span class="kbd">Esc</span> 拒绝</span>
+        <span class="spring"></span>
+        <button class="btn ghost">去会话</button>
+      </div>
+    </div>
+
+    <!-- 文件写入已完成 -->
+    <div class="v2-card k-f ok">
+      <div class="v2-head"><span class="k-chip k-file">文件写入</span><span class="st done">已完成</span><span class="tid">#a1e40b92</span><span class="spring"></span><span class="sess">nanuk 发版</span><span class="tme">1 小时前</span></div>
+      <div class="v2-body">写入 <span class="mono">src/compact.rs</span>（+84 −31）</div>
+      <div class="v2-quote"><b>答复</b>　允许一次</div>
+      <div class="v2-foot"><span class="a-hint">1 小时前处理</span><button class="btn ghost">查看轮次</button></div>
+    </div>
+
+    <!-- 反问已完成 -->
+    <div class="v2-card ok">
+      <div class="v2-head"><span class="k-chip k-ask">反问</span><span class="st done">已完成</span><span class="tid">#7afe0676</span><span class="spring"></span><span class="sess">准备晚餐</span><span class="tme">昨天</span></div>
+      <div class="v2-body">「准备晚餐」具体想要什么帮助？</div>
+      <div class="v2-quote"><b>答复</b>　给个简单快手菜谱</div>
+      <div class="v2-foot"><span class="a-hint">昨天处理</span><button class="btn ghost">查看轮次</button></div>
+    </div>
+  </div>
+
+  <p class="foot">Nanuk · 「需要我」卡片 v2 · 待处理卡=操作台，已完成卡=回执单</p>
+</div>
+</body>
+</html>

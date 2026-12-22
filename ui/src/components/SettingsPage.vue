@@ -12,11 +12,13 @@ import { checkUpdate, installUpdate, isDesktopShell, type UpdateMeta } from '@/u
 import SkillsView from '@/components/skills/SkillsView.vue'
 import MemoryView from '@/components/memory/MemoryView.vue'
 import ArchiveView from '@/components/archive/ArchiveView.vue'
+import PluginManager from '@/components/plugins/PluginManager.vue'
 import UsageView from '@/components/UsageView.vue'
 import type { AppConfigPatch, ModelConfig, ModelType, McpTransport, ToolInfo } from '@/types'
 import { NAV_GROUPS, SETTINGS_TABS, useSettingsStore, type SettingsTabId } from '@/stores/settings'
 import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notifyPrefs'
 import { useUiStore } from '@/stores/ui'
+import { usePluginsStore } from '@/stores/plugins'
 
 /**
  * 全局设置页（~/.nanuk/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
@@ -166,6 +168,17 @@ const models = ref<ModelConfig[]>([])
 const mcpServers = ref<McpDraft[]>([])
 const disabledTools = ref<string[]>([])
 const tools = ref<ToolInfo[]>([])
+/** 插件启停联动：装卸模块后重拉工具目录，工具页即时反映（停用模块的工具条目由后端门禁过滤） */
+const pluginsStore = usePluginsStore()
+watch(
+  () => pluginsStore.modules.map((m) => `${m.id}:${m.enabled}`).join(','),
+  () => {
+    if (!pluginsStore.loaded) return
+    void listTools()
+      .then((t) => (tools.value = t))
+      .catch(() => {})
+  },
+)
 
 // ===== 应用 Tab：AGENT.md 系统提示词在线编辑（保存即热生效） =====
 const agentMd = ref('')
@@ -684,8 +697,8 @@ function setNotifyStay(stay: NotifyStay) {
 
 /** 内容区节标题行（标题 + 动态副标题） */
 const secMeta = computed(() => {
-  // 关于页/个性页/通知页为纯本地内容，技能/记忆页自拉数据，均不受配置加载状态影响，始终可看
-  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'archive' && activeTab.value !== 'notify' && activeTab.value !== 'pet' && (loading.value || loadError.value)) return null
+  // 关于页/个性页/通知页为纯本地内容，技能/记忆页自拉数据，插件页自拉清单，均不受配置加载状态影响，始终可看
+  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'archive' && activeTab.value !== 'notify' && activeTab.value !== 'pet' && activeTab.value !== 'plugins' && (loading.value || loadError.value)) return null
   switch (activeTab.value) {
     case 'models': {
       const d = models.value[defaultIndex.value]?.name || models.value[defaultIndex.value]?.model || '—'
@@ -717,6 +730,8 @@ const secMeta = computed(() => {
       return { title: t('settings.tabPet'), sub: t('settings.petSecSub') }
     case 'about':
       return { title: t('settings.tabAbout'), sub: t('settings.secAboutSub') }
+    case 'plugins':
+      return { title: t('settings.tabPlugins'), sub: t('settings.pluginsSecSub') }
     default:
       return { title: t('settings.tabTools'), sub: tools.value.length ? t('settings.secToolsSub', { n: tools.value.length }) : '' }
   }
@@ -1328,6 +1343,11 @@ onUnmounted(() => {
             <!-- 归档 Tab：已归档项目/会话的恢复入口（自带页头，挂载即拉数据） -->
             <template v-else-if="activeTab === 'archive'">
               <ArchiveView />
+            </template>
+
+            <!-- 插件管理 Tab：内置模块运行时装卸（不重启，plugin-spec-v0） -->
+            <template v-else-if="activeTab === 'plugins'">
+              <PluginManager />
             </template>
 
             <!-- 用量 Tab：token 消耗总览/趋势/明细（阶段监控数据源） -->

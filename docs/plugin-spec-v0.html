@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nanuk 模块与插件规范 v0 · 契约先行</title>
+<style>
+:root{
+  --doc-bg:#0b0e15; --doc-ink:#e4e9f2; --doc-sub:#8f97ae; --doc-mut:#4f566b;
+  --doc-line:rgba(255,255,255,.05); --doc-line-2:rgba(255,255,255,.1); --doc-active:rgba(230,237,243,.42);
+  --mono:'JetBrains Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;
+  --ok:#7ddfb0; --warn:#f5b87e; --acc:#8fb3d9;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--doc-bg);color:var(--doc-ink);
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+  font-size:13.5px;line-height:1.7;padding:44px 20px 90px;
+}
+.wrap{max-width:980px;margin:0 auto}
+h1{font-size:22px;font-weight:650;letter-spacing:-.02em}
+.lead{color:var(--doc-sub);margin:6px 0 12px;max-width:800px}
+.jump{display:flex;gap:8px;margin:16px 0 36px;flex-wrap:wrap}
+.jump a{color:var(--doc-sub);text-decoration:none;font-size:12px;border:1px solid var(--doc-line-2);border-radius:8px;padding:5px 12px}
+.jump a:hover{color:var(--doc-ink);border-color:var(--doc-active)}
+section{margin:46px 0}
+h2{font-size:18px;font-weight:650;letter-spacing:-.02em;margin-bottom:4px}
+h3{font-size:14.5px;font-weight:650;margin:22px 0 8px}
+.note{color:var(--doc-sub);margin-bottom:16px;max-width:840px}
+.badge{font-family:var(--mono);font-size:10.5px;color:var(--doc-sub);border:1px solid var(--doc-line-2);border-radius:8px;padding:2px 8px;vertical-align:3px;margin-left:8px}
+.principle{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.principle .p{background:rgba(255,255,255,.02);border:1px solid var(--doc-line);border-radius:12px;padding:14px 15px}
+.principle .p b{font-size:13.5px;display:block;margin-bottom:6px}
+.principle .p .q{font-family:var(--mono);font-size:10px;color:var(--acc);margin-bottom:7px}
+.principle .p p{font-size:11.5px;color:var(--doc-sub);line-height:1.65}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:14px}
+th{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--doc-sub);text-align:left;padding:7px 12px;border-bottom:1px solid var(--doc-line-2)}
+td{padding:8px 12px;border-bottom:1px solid var(--doc-line);vertical-align:top}
+td code,li code{font-family:var(--mono);font-size:11px;color:#c8d0e6}
+td .fld{font-family:var(--mono);font-size:11px;color:var(--doc-ink);font-weight:600}
+td.req{white-space:nowrap;font-weight:600;color:var(--doc-ink)}
+.stage{background:rgba(255,255,255,.02);border:1px solid var(--doc-line);border-radius:16px;padding:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);margin-top:14px}
+.flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+.flow .node{background:var(--doc-line);border:1px solid var(--doc-line-2);border-radius:10px;padding:10px 14px;font-size:12px;min-width:120px}
+.flow .node b{display:block;font-size:12.5px;margin-bottom:3px}
+.flow .node span{color:var(--doc-sub);font-size:11px;line-height:1.5;display:block}
+.flow .arrow{align-self:center;color:var(--doc-mut);font-size:14px}
+.slotline{display:flex;flex-direction:column;gap:9px;margin-top:6px}
+.slot{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.02);border:1px solid var(--doc-line);border-radius:10px;padding:10px 14px}
+.slot .no{width:22px;height:22px;border-radius:7px;background:rgba(143,179,217,.14);color:var(--acc);font-family:var(--mono);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.slot b{font-size:12.5px;flex:none;width:150px}
+.slot p{font-size:11.5px;color:var(--doc-sub);line-height:1.55}
+.callouts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.callouts span{display:inline-flex;align-items:center;gap:7px;font-size:11px;color:var(--doc-sub);background:rgba(255,255,255,.03);border:1px solid var(--doc-line);border-radius:8px;padding:5px 11px}
+.callouts span i{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:none}
+.callouts span b{color:var(--doc-ink);font-weight:600}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.mcard{background:rgba(255,255,255,.02);border:1px solid var(--doc-line);border-radius:12px;padding:14px 15px}
+.mcard b{font-size:13px;display:block;margin-bottom:2px}
+.mcard .id{font-family:var(--mono);font-size:10px;color:var(--acc);margin-bottom:8px}
+.mcard dl{font-size:11.5px;color:var(--doc-sub);line-height:1.8;margin:0}
+.mcard dt{color:var(--doc-mut);font-size:10px;letter-spacing:.06em;margin-top:7px}
+.mcard dd{margin:0}
+.mcard dd code{font-family:var(--mono);font-size:10.5px;color:#c8d0e6}
+.sep-note{margin-top:16px;font-size:12px;color:var(--doc-sub);background:rgba(245,184,126,.06);border:1px solid rgba(245,184,126,.2);border-radius:10px;padding:10px 14px;line-height:1.7}
+.sep-note b{color:var(--warn);font-weight:600}
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--doc-line-2);font-size:11.5px;color:var(--doc-mut);line-height:1.9}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Nanuk 模块与插件规范 v0 <span class="badge">契约先行 · 2026-12-20 拍板</span></h1>
+<p class="lead">核心只留坑位，功能皆插件。「需要我 / 自动化 / 资料库」三类产品面功能按本规范整形为内置模块；本版（v0）只约束内置模块的整形契约，动态加载与第三方插件协议另行拍板，不在本文范围。</p>
+<div class="jump">
+  <a href="#contract">插件契约三句话</a>
+  <a href="#slots">四个坑位</a>
+  <a href="#tool">给 AI 的工具接缝</a>
+  <a href="#pipeline">执行管线顺序</a>
+  <a href="#modules">三个内置模块登记表</a>
+  <a href="#introspect">已装模块自省</a>
+</div>
+
+<!-- ===== 契约 ===== -->
+<section id="contract">
+  <h2>插件契约三句话 <span class="badge">每个模块必须答全</span></h2>
+  <p class="note">每个模块（内置或未来插件）用三句话向核心登记自己。三句话答不全 = 不合规，不许挂载。这三句话同时是卸载安全的保证：登记了什么，走的时候就收回什么。</p>
+  <div class="principle">
+    <div class="p">
+      <div class="q">Q1 · 我需要什么</div>
+      <b>缺条件就不启动</b>
+      <p>声明依赖的核心服务（如会话事件台账、调度器心跳）。条件不满足就整体不加载——宁可没有，不要半死不活的状态。声明写在清单里，核心负责检查。</p>
+    </div>
+    <div class="p">
+      <div class="q">Q2 · 我提供什么</div>
+      <b>往指定的坑位放东西</b>
+      <p>模块只能在四个坑位（导航项 / 整栏视图 / 后台接口 / 模型工具）里声明自己提供的内容，逐项登记。坑外不放东西，不越界改核心。</p>
+    </div>
+    <div class="p">
+      <div class="q">Q3 · 我怎么收拾</div>
+      <b>装上就得能卸干净</b>
+      <p>每一项登记（路由、工具、导航项、事件订阅）都带回收动作。模块关闭时全部收回：接口 404、工具从 AI 的工具列表消失、导航坑位清空。禁止任何残留。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 坑位 ===== -->
+<section id="slots">
+  <h2>四个坑位 <span class="badge">插槽契约</span></h2>
+  <p class="note">核心只暴露四个明确的坑位，模块按声明挂载。坑位是唯一合法的扩展点——不在坑位清单里的挂载方式一律不存在。</p>
+  <div class="stage">
+    <div class="slotline">
+      <div class="slot"><span class="no">1</span><b>导航项</b><p>左侧导航栏一个图标入口。核心持有导航注册表，模块声明 id、图标、顺序，导航栏从注册表渲染。</p></div>
+      <div class="slot"><span class="no">2</span><b>整栏视图</b><p>点导航后的全屏视图挂载点。模块声明自己的视图组件，App 只按注册表挂载与卸载。</p></div>
+      <div class="slot"><span class="no">3</span><b>后台接口</b><p>全部路由收在 <code>/api/&lt;模块id&gt;</code> 前缀下，数据全部落在 <code>~/.nanuk/&lt;模块id&gt;/</code> 存储命名空间。模块自带路由注册，核心统一装配。</p></div>
+      <div class="slot"><span class="no">4</span><b>模型工具</b><p>注册进 AI 的工具列表，强制 <code>&lt;模块id&gt;_</code> 前缀命名（如 <code>materials_search</code>），走统一审批门。可选项——纯视图模块可以不提供。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 工具接缝 ===== -->
+<section id="tool">
+  <h2>给 AI 的工具接缝 <span class="badge">接口 · 实现 · 模型工具，三层分开</span></h2>
+  <p class="note">以「资料库检索」为例：AI 看到的只是「给它关键词、还它相关文章」的一个工具；至于底层怎么搜，AI 不知道也不关心——哪天换掉检索实现，AI 无感。模块内部实现可以随时替换，模型视角稳定。</p>
+  <div class="stage">
+    <div class="flow">
+      <div class="node"><b>模型可见工具</b><span>materials_search<br>（名字 / 参数 / 返回格式）<br>AI 只认这一层</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>能力接口</b><span>「按关键词查资料库」<br>（稳定的抽象约定）</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>具体实现</b><span>关键词全文检索<br>（将来可换向量检索等）<br>替换不惊动 AI</span></div>
+    </div>
+  </div>
+  <div class="callouts">
+    <span><i></i><b>纪律：</b>模型工具的 schema 里不出现实现细节；实现替换不改变工具名、参数与返回口径</span>
+    <span><i></i><b>审批：</b>模块工具统一走现有审批门，权限不足照常弹卡询问</span>
+  </div>
+</section>
+
+<!-- ===== 执行管线 ===== -->
+<section id="pipeline">
+  <h2>执行管线顺序 <span class="badge">工具怎么跑</span></h2>
+  <p class="note">凡是进工具列表的调用（内置七件套、模块工具、将来的外部插件工具）走同一条固定顺序的链。模块没有位置在链外执行东西。</p>
+  <div class="stage">
+    <div class="flow">
+      <div class="node"><b>1 前置检查</b><span>参数校验<br>工具是否可用</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>2 权限门</b><span>审批策略检查<br>需要则弹卡问用户</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>3 执行</b><span>模块自己的实现<br>在此运行</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>4 后置处理</b><span>结果整理<br>事件落账（如「需要我」）</span></div>
+    </div>
+  </div>
+  <div class="callouts">
+    <span><i></i><b>要点：</b>权限门在执行之前、所有工具一视同仁；「需要我」等台账写在后置处理位，由事件产生方触发，模块不越位写别人的账</span>
+  </div>
+</section>
+
+<!-- ===== 登记表 ===== -->
+<section id="modules">
+  <h2>三个内置模块登记表 <span class="badge">按契约三句话登记</span></h2>
+  <p class="note">现状盘点：后台接口已按功能分文件、路由集中在单一注册表，本规范落地即以资料库为试点把「路由自注册 + 登记表」跑通，另两个跟进。</p>
+  <div class="mgrid">
+    <div class="mcard">
+      <b>需要我</b>
+      <div class="id">id: needsme</div>
+      <dl>
+        <dt>Q1 需要</dt><dd>会话事件台账（核心产生，模块只读）</dd>
+        <dt>Q2 提供</dt><dd>导航项 / 整栏视图 / <code>/api/chat/needs-me</code></dd>
+        <dt>Q3 收拾</dt><dd>视图与接口随登记回收；台账本身留在核心，不随模块走</dd>
+      </dl>
+    </div>
+    <div class="mcard">
+      <b>自动化</b>
+      <div class="id">id: schedules</div>
+      <dl>
+        <dt>Q1 需要</dt><dd>调度器心跳（心跳留在核心 serve 进程）</dd>
+        <dt>Q2 提供</dt><dd>导航项 / 整栏视图 / <code>/api/schedules</code> / 任务执行器注册</dd>
+        <dt>Q3 收拾</dt><dd>管理界面与已注册任务类型回收；调度器本体是核心件，边界划在「任务类型」不划在「调度器」</dd>
+      </dl>
+    </div>
+    <div class="mcard">
+      <b>资料库</b>
+      <div class="id">id: materials · 试点</div>
+      <dl>
+        <dt>Q1 需要</dt><dd>无外部依赖（自持存储与转换管线）</dd>
+        <dt>Q2 提供</dt><dd>导航项 / 整栏视图 / <code>/api/materials</code> / 模型工具（预留坑位）</dd>
+        <dt>Q3 收拾</dt><dd>全套自持，随登记整体回收；存储目录 <code>~/.nanuk/materials/</code></dd>
+      </dl>
+    </div>
+  </div>
+  <div class="sep-note"><b>试点口径：</b>资料库先行——路由自注册、登记表、四坑位挂载全部跑通，另两个模块照抄同款。模型工具（<code>materials_search</code> 等）的坑位在本规范预留；是否在试点期实现真实工具，另行拍板。</div>
+</section>
+
+<!-- ===== 自省 ===== -->
+<section id="introspect">
+  <h2>已装模块自省 <span class="badge">装了没生效 ≠ 生效</span></h2>
+  <p class="note">插件化的第一故障源是「装了没生效」。核心提供一个只读清单接口 <code>/api/modules</code>，一次看全：每个模块的 id、三句话契约状态、四个坑位各自的挂载情况。排障从这里开始，不翻源码。</p>
+  <table>
+    <tr><th>字段</th><th>含义</th></tr>
+    <tr><td class="req"><code>id</code></td><td>模块标识（同时是路由前缀与存储命名空间）</td></tr>
+    <tr><td class="req"><code>requires / requiresOk</code></td><td>Q1 依赖声明与满足状态；不满足 = 整体未加载</td></tr>
+    <tr><td class="req"><code>nav</code></td><td>导航坑位是否占用</td></tr>
+    <tr><td class="req"><code>routes</code></td><td>后台接口清单（逐条路径）</td></tr>
+    <tr><td class="req"><code>tools</code></td><td>注册进模型工具列表的工具名清单</td></tr>
+  </table>
+</section>
+
+<footer>
+  参考：DeepSeek Harness（dsh）2026-08 开源版本的插件设计——装卸干净（登记即带回收）、缺条件不启动（依赖声明）、坑位插槽制、模型工具与实现分离，四条均为本规范吸收；其全盘插件化与热替换机制经评估不采用（当前三个内置模块、无第三方插件，复杂度不匹配）。<br>
+  落地位置：后端 src/server/modules/（路由自注册）+ ui/src/modules.ts（前端注册表）；试点顺序：资料库 → 自动化 → 需要我。行为零变化、不发版。<br>
+  动态加载、第三方插件协议（进程外 + manifest）：另行讨论拍板，本文不含。
+</footer>
+
+</div>
+</body>
+</html>

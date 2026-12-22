@@ -83,6 +83,10 @@ pub const SKILL_LOADER_TOOLS: &[&str] = &["skill_loader", "skill_script_runner",
 /// 工具注册表（对齐 ReActAgent.tools 字段的行为面；并发安全）
 pub struct ToolRegistry {
     tools: RwLock<Vec<Arc<dyn FunctionTool>>>,
+    /// 工具归属表（plugin-spec-v0 坑位 4）：工具名 → 登记时声明的模块 id。无归属 = 核心自带工具，不受插件门禁。
+    owners: RwLock<std::collections::HashMap<String, String>>,
+    /// 归属门禁：模块 id → 是否启用。由装配方安装（查插件启停状态），None = 全放行。
+    gate: RwLock<Option<Arc<dyn Fn(&str) -> bool + Send + Sync>>>,
     /// 是否加载了技能（决定 skill-loader 族是否进入签名）
     has_skills: RwLock<bool>,
 }
@@ -95,7 +99,28 @@ impl Default for ToolRegistry {
 
 impl ToolRegistry {
     pub fn new() -> Self {
-        ToolRegistry { tools: RwLock::new(Vec::new()), has_skills: RwLock::new(false) }
+        ToolRegistry {
+            tools: RwLock::new(Vec::new()),
+            owners: RwLock::new(std::collections::HashMap::new()),
+            gate: RwLock::new(None),
+            has_skills: RwLock::new(false),
+        }
+    }
+
+    /// 安装归属门禁（参数 = 登记时声明的模块 id，返回是否启用）
+    pub fn set_gate(&self, gate: Arc<dyn Fn(&str) -> bool + Send + Sync>) {
+        *self.gate.write().unwrap() = Some(gate);
+    }
+
+    fn gate_allows(&self, name: &str) -> bool {
+        let owner = self.owners.read().unwrap().get(name).cloned();
+        match owner {
+            Some(o) => match self.gate.read().unwrap().as_ref() {
+                Some(g) => g(&o),
+                None => true,
+            },
+            None => true,
+        }
     }
 
     pub fn set_has_skills(&self, v: bool) {
@@ -111,7 +136,24 @@ impl ToolRegistry {
         t.extend(tools);
     }
 
+    /// 按归属登记插件工具（Q2 坑位 4：归属在注册时声明，不靠命名约定）
+    pub fn add_owned(&self, tools: Vec<Arc<dyn FunctionTool>>, owner: String) {
+        {
+            let mut o = self.owners.write().unwrap();
+            for t in &tools {
+                o.insert(t.name().to_string(), owner.clone());
+            }
+        }
+        self.add_all(tools);
+    }
+
+    /// 某归属模块是否已有工具在注册表中（启用补装配判断用）
+    pub fn has_owner(&self, owner: &str) -> bool {
+        self.owners.read().unwrap().values().any(|o| o == owner)
+    }
+
     pub fn remove(&self, name: &str) -> bool {
+        self.owners.write().unwrap().remove(name);
         let mut t = self.tools.write().unwrap();
         let before = t.len();
         t.retain(|x| x.name() != name);
@@ -119,11 +161,20 @@ impl ToolRegistry {
     }
 
     pub fn find(&self, name: &str) -> Option<Arc<dyn FunctionTool>> {
+        if !self.gate_allows(name) {
+            return None;
+        }
         self.tools.read().unwrap().iter().find(|x| x.name() == name).cloned()
     }
 
     pub fn list(&self) -> Vec<Arc<dyn FunctionTool>> {
-        self.tools.read().unwrap().clone()
+        self.tools
+            .read()
+            .unwrap()
+            .iter()
+            .filter(|t| self.gate_allows(t.name()))
+            .cloned()
+            .collect()
     }
 
     pub fn available_tool_names(&self, read_only: bool) -> String {
@@ -133,6 +184,7 @@ impl ToolRegistry {
             .unwrap()
             .iter()
             .filter(|t| !read_only || t.is_read_only())
+            .filter(|t| self.gate_allows(t.name()))
             .map(|t| t.name().to_string())
             .collect();
         format!("[{}]", names.join(", "))
@@ -147,6 +199,7 @@ impl ToolRegistry {
             .iter()
             .filter(|t| !read_only || t.is_read_only())
             .filter(|t| has_skills || !SKILL_LOADER_TOOLS.contains(&t.name()))
+            .filter(|t| self.gate_allows(t.name()))
             .map(|t| ToolSpec {
                 name: t.name().to_string(),
                 description: t.description().to_string(),

@@ -12,29 +12,30 @@ use crate::config;
 use crate::service::{self, chat, data_store};
 
 // ───────────────────────── 通用 ─────────────────────────
+// 以下助手 pub(crate)：server::modules::* 各插件模块复用同一响应形态（plugin-spec-v0）
 
-fn ok_json(v: Value) -> Response {
+pub(crate) fn ok_json(v: Value) -> Response {
     (StatusCode::OK, Json(v)).into_response()
 }
 
-fn err(status: StatusCode, message: &str, code: &str) -> Response {
+pub(crate) fn err(status: StatusCode, message: &str, code: &str) -> Response {
     (status, Json(json!({"success": false, "message": message, "code": code}))).into_response()
 }
 
-fn bad(message: &str) -> Response {
+pub(crate) fn bad(message: &str) -> Response {
     err(StatusCode::BAD_REQUEST, message, "BAD_REQUEST")
 }
 
-fn not_found(message: &str) -> Response {
+pub(crate) fn not_found(message: &str) -> Response {
     err(StatusCode::NOT_FOUND, message, "NOT_FOUND")
 }
 
-fn busy(message: &str) -> Response {
+pub(crate) fn busy(message: &str) -> Response {
     err(StatusCode::CONFLICT, message, "BUSY")
 }
 
 /// 服务器内部错误统一形态
-fn internal(e: anyhow::Error) -> Response {
+pub(crate) fn internal(e: anyhow::Error) -> Response {
     let msg = format!("{}", e);
     if msg == "BUSY" {
         return busy("已有任务在运行");
@@ -451,71 +452,6 @@ pub async fn compact_session(AxPath(id): AxPath<String>) -> Response {
         Ok(None) => ok_json(json!({"success": true, "compressed": false})),
         Err(e) => internal(e),
     }
-}
-
-/// 「需要我」聚合：全部会话的挂起/已完成交互事件（挂起表实时权威，台账做完成史 + 自愈）
-pub async fn needs_me_list() -> Response {
-    let live = crate::service::permission::list_pending();
-    let mut recs = crate::service::permission::ledger();
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0);
-    // 自愈：台账 pending 但已不在存活挂起表（应用重启/轮次收尾漏记）→ 改判 completed
-    let mut changed = false;
-    for r in recs.iter_mut() {
-        if r.status == "pending"
-            && !live
-                .iter()
-                .any(|(s, rid, _, _, _)| *s == r.session_id && *rid == r.id)
-        {
-            r.status = "completed".into();
-            r.answer = "（自动结清：应用重启或轮次收尾）".into();
-            r.resolved_at = now;
-            changed = true;
-        }
-    }
-    // 存活挂起缺台账（防御）→ 补 pending 记录
-    for (sid, rid, kind, tool, detail) in &live {
-        if !recs.iter().any(|r| r.id == *rid && r.session_id == *sid) {
-            recs.push(crate::service::permission::InteractionRecord {
-                id: rid.clone(),
-                session_id: sid.clone(),
-                kind: kind.clone(),
-                tool: tool.clone(),
-                detail: detail.clone(),
-                answer: String::new(),
-                status: "pending".into(),
-                created_at: now,
-                resolved_at: 0,
-            });
-            changed = true;
-        }
-    }
-    if changed {
-        crate::service::permission::save_ledger_pub(&recs);
-    }
-    // 时间倒序 + 存活挂起强制 pending 态
-    let items: Vec<serde_json::Value> = recs
-        .iter()
-        .rev()
-        .map(|r| {
-            let live_now =
-                live.iter().any(|(s, rid, _, _, _)| *s == r.session_id && *rid == r.id);
-            json!({
-                "id": r.id,
-                "sessionId": r.session_id,
-                "kind": r.kind,
-                "tool": r.tool,
-                "detail": r.detail,
-                "answer": r.answer,
-                "status": if live_now { "pending" } else { r.status.as_str() },
-                "createdAt": r.created_at,
-                "resolvedAt": r.resolved_at,
-            })
-        })
-        .collect();
-    ok_json(json!({ "success": true, "items": items }))
 }
 
 /// 当前会话全部压缩摘要（时间倒序返回，压缩详情弹层数据源）
@@ -1069,43 +1005,46 @@ pub async fn get_mcp() -> Response {
 
 /// 内置工具清单（对齐 ToolRegistry 实际装配面；禁用开关按 name 精确生效）
 pub async fn config_tools() -> Response {
+    // 工具目录（设置→工具展示口径）。第四位 = 归属插件模块（plugin-spec-v0 坑位 4）：
+    // 模块停用即其条目从目录消失，与运行时注册表门禁同口径。
     let tools = vec![
         // file 七件套
-        ("read", "读取文件内容，支持指定行范围", "file"),
-        ("grep", "搜索文件内容，支持正则表达式匹配", "file"),
-        ("glob", "搜索文件路径，支持glob模式匹配", "file"),
-        ("edit", "基于文本匹配替换文件内容", "file"),
-        ("write", "写入文件内容，支持覆盖、追加和插入", "file"),
-        ("delete", "删除工作区内的文件", "file"),
-        ("bash", "执行系统命令，包括git、npm等", "file"),
+        ("read", "读取文件内容，支持指定行范围", "file", None),
+        ("grep", "搜索文件内容，支持正则表达式匹配", "file", None),
+        ("glob", "搜索文件路径，支持glob模式匹配", "file", None),
+        ("edit", "基于文本匹配替换文件内容", "file", None),
+        ("write", "写入文件内容，支持覆盖、追加和插入", "file", None),
+        ("delete", "删除工作区内的文件", "file", None),
+        ("bash", "执行系统命令，包括git、npm等", "file", None),
         // network 三件
-        ("web_fetch", "抓取网页内容并转为纯文本", "network"),
-        ("web_search", "网络搜索（多引擎，auto 链式回退）", "network"),
-        ("http_request", "发送HTTP请求", "network"),
-        // 资料库
-        ("material_list", "列出资料库文章清单", "material"),
-        ("material_read", "读取资料库文章内容", "material"),
-        ("material_tree", "读取资料库目录树", "material"),
-        ("material_search", "全文检索资料库", "material"),
-        ("material_create_kb", "创建资料库知识库", "material"),
-        ("material_edit", "编辑资料库文章", "material"),
-        ("material_write", "写入资料库文章", "material"),
+        ("web_fetch", "抓取网页内容并转为纯文本", "network", None),
+        ("web_search", "网络搜索（多引擎，auto 链式回退）", "network", None),
+        ("http_request", "发送HTTP请求", "network", None),
+        // 资料库（materials 模块）
+        ("material_list", "列出资料库文章清单", "material", Some("materials")),
+        ("material_read", "读取资料库文章内容", "material", Some("materials")),
+        ("material_tree", "读取资料库目录树", "material", Some("materials")),
+        ("material_search", "全文检索资料库", "material", Some("materials")),
+        ("material_create_kb", "创建资料库知识库", "material", Some("materials")),
+        ("material_edit", "编辑资料库文章", "material", Some("materials")),
+        ("material_write", "写入资料库文章", "material", Some("materials")),
         // 长期记忆
-        ("memory_save", "保存长期记忆", "memory"),
-        ("memory_update", "更新长期记忆", "memory"),
-        ("memory_forget", "删除长期记忆", "memory"),
-        ("memory_list", "列出长期记忆", "memory"),
+        ("memory_save", "保存长期记忆", "memory", None),
+        ("memory_update", "更新长期记忆", "memory", None),
+        ("memory_forget", "删除长期记忆", "memory", None),
+        ("memory_list", "列出长期记忆", "memory", None),
         // 反问
-        ("ask_user", "向用户发起反问", "ask"),
+        ("ask_user", "向用户发起反问", "ask", None),
         // 技能
-        ("skill_selector", "选择合适的技能", "skill"),
-        ("skill_loader", "加载技能详情", "skill"),
-        ("skill_script_runner", "运行技能脚本", "skill"),
-        ("skill_reference_reader", "读取技能参考文件", "skill"),
+        ("skill_selector", "选择合适的技能", "skill", None),
+        ("skill_loader", "加载技能详情", "skill", None),
+        ("skill_script_runner", "运行技能脚本", "skill", None),
+        ("skill_reference_reader", "读取技能参考文件", "skill", None),
     ];
     let items: Vec<Value> = tools
         .into_iter()
-        .map(|(name, description, category)| json!({"name": name, "description": description, "category": category}))
+        .filter(|(_, _, _, owner)| owner.map(|o| crate::server::modules::is_enabled(o)).unwrap_or(true))
+        .map(|(name, description, category, _)| json!({"name": name, "description": description, "category": category}))
         .collect();
     ok_json(Value::Array(items))
 }
@@ -1702,188 +1641,6 @@ pub async fn attachment_info(AxPath(id): AxPath<String>, Query(q): Query<AttachQ
     }
 }
 
-// ───────────────────────── materials ─────────────────────────
-
-use crate::service::material;
-
-pub async fn list_materials() -> Response {
-    ok_json(serde_json::to_value(material::list_materials()).unwrap_or(json!([])))
-}
-
-#[derive(Deserialize)]
-pub struct CreateMaterialBody {
-    #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default)]
-    pub description: Option<String>,
-}
-
-pub async fn create_material(Json(body): Json<CreateMaterialBody>) -> Response {
-    match material::create_material(body.name.as_deref().unwrap_or(""), body.description.as_deref().unwrap_or("")) {
-        Ok(info) => ok_json(serde_json::to_value(info).unwrap_or(json!({}))),
-        Err(e) => bad(&format!("{}", e)),
-    }
-}
-
-pub async fn patch_material(AxPath(id): AxPath<String>, Json(body): Json<CreateMaterialBody>) -> Response {
-    match material::patch_material(&id, body.name.clone(), body.description.clone()) {
-        Ok(info) => ok_json(serde_json::to_value(info).unwrap_or(json!({}))),
-        Err(e) => internal(e),
-    }
-}
-
-pub async fn delete_material(AxPath(id): AxPath<String>) -> Response {
-    match material::delete_material(&id) {
-        Ok(_) => ok_json(json!({"success": true})),
-        Err(e) => internal(e),
-    }
-}
-
-pub async fn material_tree(AxPath(id): AxPath<String>) -> Response {
-    match material::tree(&id) {
-        Ok(t) => ok_json(serde_json::to_value(t).unwrap_or(json!({}))),
-        Err(e) => internal(e),
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FolderBody {
-    #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default, rename = "parentPath")]
-    pub parent_path: Option<String>,
-}
-
-pub async fn material_create_folder(AxPath(id): AxPath<String>, Json(body): Json<FolderBody>) -> Response {
-    match material::create_folder(&id, body.name.as_deref().unwrap_or(""), body.parent_path.as_deref()) {
-        Ok(path) => ok_json(json!({"path": path})),
-        Err(e) => bad(&format!("{}", e)),
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UploadQuery {
-    #[serde(default, rename = "parentPath")]
-    pub parent_path: Option<String>,
-}
-
-pub async fn material_upload(AxPath(id): AxPath<String>, Query(q): Query<UploadQuery>, mut multipart: Multipart) -> Response {
-    let mut results = Vec::new();
-    // 上传落点：query 优先，FormData 的 parentPath 字段兜底（前端走表单字段，此前被当文件处理且目录丢失）
-    let mut parent = q.parent_path.clone();
-    while let Ok(Some(field)) = multipart.next_field().await {
-        match field.file_name() {
-            Some(fname) => {
-                let name = fname.to_string();
-                let Ok(bytes) = field.bytes().await else { continue };
-                match material::upload_file(&id, &name, &bytes, parent.as_deref()) {
-                    Ok(info) => results.push(serde_json::to_value(info).unwrap_or(json!({"name": name, "ok": false}))),
-                    Err(e) => results.push(json!({"name": name, "ok": false, "error": format!("{}", e)})),
-                }
-            }
-            None => {
-                if field.name() == Some("parentPath") {
-                    if let Ok(text) = field.text().await {
-                        if !text.trim().is_empty() {
-                            parent = Some(text);
-                        }
-                    }
-                }
-            }
-        }
-    }
-    ok_json(json!({"results": results}))
-}
-
-#[derive(Deserialize)]
-pub struct MaterialPathQuery {
-    #[serde(default)]
-    pub path: Option<String>,
-}
-
-pub async fn material_read(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>) -> Response {
-    let Some(path) = q.path else { return bad("缺少 path") };
-    match material::read_article(&id, &path) {
-        Ok(a) => ok_json(serde_json::to_value(a).unwrap_or(json!({}))),
-        Err(e) => internal(e),
-    }
-}
-
-pub async fn material_create_article(AxPath(id): AxPath<String>, Json(body): Json<FolderBody>) -> Response {
-    match material::create_article(&id, body.name.as_deref().unwrap_or(""), body.parent_path.as_deref()) {
-        Ok(path) => ok_json(json!({"path": path})),
-        Err(e) => bad(&format!("{}", e)),
-    }
-}
-
-#[derive(Deserialize)]
-pub struct WriteArticleBody {
-    #[serde(default)]
-    pub content: Option<String>,
-}
-
-pub async fn material_write(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>, Json(body): Json<WriteArticleBody>) -> Response {
-    let Some(path) = q.path else { return bad("缺少 path") };
-    let Some(content) = body.content else { return bad("缺少 content") };
-    match material::write_article(&id, &path, &content, "unknown") {
-        Ok(_) => ok_json(json!({"success": true})),
-        Err(e) => bad(&format!("{}", e)),
-    }
-}
-
-#[derive(Deserialize)]
-pub struct RenameNodeBody {
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-pub async fn material_rename(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>, Json(body): Json<RenameNodeBody>) -> Response {
-    let Some(path) = q.path else { return bad("缺少 path") };
-    let Some(name) = body.name else { return bad("缺少 name") };
-    match material::rename_node(&id, &path, &name) {
-        Ok(new_path) => ok_json(json!({"success": true, "path": new_path})),
-        Err(e) => bad(&format!("{}", e)),
-    }
-}
-
-pub async fn material_delete_node(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>) -> Response {
-    let Some(path) = q.path else { return bad("缺少 path") };
-    match material::delete_node(&id, &path) {
-        Ok(_) => ok_json(json!({"success": true})),
-        Err(e) => bad(&format!("{}", e)),
-    }
-}
-
-pub async fn material_original(AxPath(id): AxPath<String>, Query(q): Query<MaterialPathQuery>) -> Response {
-    let Some(path) = q.path else { return bad("缺少 path") };
-    match material::original_path(&id, &path) {
-        Ok(p) => {
-            let bytes = match std::fs::read(&p) {
-                Ok(b) => b,
-                Err(e) => return bad(&format!("读取失败: {}", e)),
-            };
-            let mime = mime_guess::from_path(&p).first_or_octet_stream().to_string();
-            let inline = p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("pdf")).unwrap_or(false);
-            let disposition = if inline { "inline" } else { "attachment" };
-            let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
-            (
-                [
-                    (header::CONTENT_TYPE, mime),
-                    (
-                        header::CONTENT_DISPOSITION,
-                        format!("{}; filename=\"{}\"", disposition, name.replace('"', "")),
-                    ),
-                ],
-                bytes,
-            )
-                .into_response()
-        }
-        Err(e) => internal(e),
-    }
-}
-
 // ───────────────────────── memories ─────────────────────────
 
 pub async fn list_memories() -> Response {
@@ -1965,71 +1722,5 @@ pub async fn delete_memory(AxPath(id): AxPath<String>) -> Response {
     match crate::service::longterm::delete(&id) {
         Ok(_) => ok_json(json!({"success": true})),
         Err(e) => internal(e),
-    }
-}
-
-// ───────────────────────── schedules ─────────────────────────
-
-pub async fn list_schedules() -> Response {
-    ok_json(serde_json::to_value(crate::service::schedule::list()).unwrap_or(json!([])))
-}
-
-#[derive(Deserialize)]
-pub struct CreateScheduleBody {
-    #[serde(default)]
-    pub title: Option<String>,
-    #[serde(default)]
-    pub prompt: Option<String>,
-    #[serde(default)]
-    pub cron: Option<String>,
-    #[serde(default, rename = "cronText")]
-    pub cron_text: Option<String>,
-    #[serde(default)]
-    pub enabled: Option<bool>,
-}
-
-pub async fn create_schedule(Json(body): Json<CreateScheduleBody>) -> Response {
-    match crate::service::schedule::create(
-        body.title,
-        body.prompt.unwrap_or_default(),
-        body.cron.unwrap_or_default(),
-        body.cron_text,
-    ) {
-        Ok(def) => ok_json(serde_json::to_value(def).unwrap_or(json!({}))),
-        Err(e) => bad(&format!("{}", e)),
-    }
-}
-
-pub async fn update_schedule(AxPath(id): AxPath<String>, Json(body): Json<CreateScheduleBody>) -> Response {
-    match crate::service::schedule::update(
-        &id,
-        body.enabled,
-        body.cron.clone(),
-        body.cron_text.clone(),
-        body.title.clone(),
-    ) {
-        Ok(def) => ok_json(serde_json::to_value(def).unwrap_or(json!({}))),
-        Err(e) => internal(e),
-    }
-}
-
-pub async fn delete_schedule(AxPath(id): AxPath<String>) -> Response {
-    match crate::service::schedule::delete(&id) {
-        Ok(_) => ok_json(json!({"success": true})),
-        Err(e) => internal(e),
-    }
-}
-
-pub async fn run_schedule(AxPath(id): AxPath<String>) -> Response {
-    match crate::service::schedule::trigger_now(&id) {
-        Ok(_) => (StatusCode::ACCEPTED, Json(json!({"success": true}))).into_response(),
-        Err(e) => {
-            let msg = format!("{}", e);
-            if msg == "BUSY" {
-                busy("对话进行中，稍后再试")
-            } else {
-                bad(&msg)
-            }
-        }
     }
 }

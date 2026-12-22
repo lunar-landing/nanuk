@@ -546,6 +546,8 @@ export default {
     tabApp: '系统',
     tabNotify: '通知',
     tabArchive: '归档',
+    tabPlugins: '插件',
+    pluginsSecSub: '内置模块运行时装卸，停用与启用即时生效',
     tabUsage: '用量',
     tabPersonalize: '个性',
     tabPet: '宠物',

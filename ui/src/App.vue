@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import NavRail from '@/components/NavRail.vue'
 import SidebarArea from '@/components/SidebarArea.vue'
@@ -7,9 +7,6 @@ import ChatArea from '@/components/ChatArea.vue'
 import ChatTerminal from '@/components/ChatTerminal.vue'
 import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import FileTabsView from '@/components/FileTabsView.vue'
-import MaterialsView from '@/components/materials/MaterialsView.vue'
-import SchedulesView from '@/components/schedules/SchedulesView.vue'
-import NeedsMeView from '@/components/NeedsMeView.vue'
 import ScheduleDialog from '@/components/schedules/ScheduleDialog.vue'
 import SkillsView from '@/components/skills/SkillsView.vue'
 import MemoryView from '@/components/memory/MemoryView.vue'
@@ -25,11 +22,15 @@ import { initSessionGroupMode } from '@/composables/sessionGroupMode'
 import { startNotifyOpenListener } from '@/utils/desktopNotify'
 import { startUpdateListener } from '@/utils/desktopUpdate'
 import OnboardingWizard from '@/components/OnboardingWizard.vue'
+import ExternalPluginView from '@/components/plugins/ExternalPluginView.vue'
+import PluginsHubView from '@/components/plugins/PluginsHubView.vue'
+import { uiModules } from '@/modules'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useConfigStore } from '@/stores/config'
 import { useSessionStore } from '@/stores/session'
 import { useSchedulesStore } from '@/stores/schedules'
 import { useMaterialsStore } from '@/stores/materials'
+import { usePluginsStore } from '@/stores/plugins'
 import { useSettingsStore } from '@/stores/settings'
 import { usePreviewStore } from '@/stores/preview'
 import { useUiStore } from '@/stores/ui'
@@ -44,10 +45,32 @@ const { view: chatView } = useChatView()
 
 const wsStore = useWorkspaceStore()
 const schedStore = useSchedulesStore()
-const matStore = useMaterialsStore()
-const uiStore = useUiStore()
-/** 自动化/资料库/需要我整栏视图打开时隐藏会话侧栏，让视图从导航栏右缘铺开（设置模式侧栏保留二级菜单） */
-const sidebarVisible = computed(() => !schedStore.open && !matStore.open && !uiStore.needsmeOpen)
+const plugins = usePluginsStore()
+/** 模块整栏视图（需要我/自动化/资料库）与外部界面型插件打开时隐藏会话侧栏；
+     插件中心打开时侧栏保留（承载插件菜单） */
+const sidebarVisible = computed(() => {
+  // 插件中心：侧栏保留（承载扩展插件/内置模块菜单）——最优先
+  if (plugins.hubOpen) return true
+  // 设置模式：侧栏显示设置二级菜单（从需要我/插件中心等页面进入设置也如此）
+  if (settings.open) return true
+  // 外部插件视图：侧栏隐藏（插件整栏铺满）
+  if (plugins.externalOpenId) return false
+  // 其余：内置模块整栏打开时隐藏（需要我/自动化/资料库）
+  return !uiModules.some((m) => m.isOpen() && plugins.isEnabled(m.id))
+})
+/** 坑位互斥：设置页 / 外部插件视图打开时关闭插件中心；
+ * 内置模块打开时，若其并非中心当前选中项才关闭（中心选中项的开启不算冲突） */
+watch(
+  () => [settings.open, schedStore.open, useMaterialsStore().open, useUiStore().needsmeOpen] as const,
+  () => {
+    if (settings.open || plugins.externalOpenId) {
+      plugins.closeHub()
+      return
+    }
+    const openBuiltin = uiModules.find((m) => m.isOpen() && plugins.isEnabled(m.id))
+    if (openBuiltin && openBuiltin.id !== plugins.hubSelectedId) plugins.closeHub()
+  },
+)
 /** 聊天位文件预览：有签即占住聊天区位置（FileTabsView），签全关回到聊天 */
 const preview = usePreviewStore()
 
@@ -73,8 +96,8 @@ onMounted(async () => {
   const config = useConfigStore()
   const sessionStore = useSessionStore()
 
-  // 并行加载配置与会话列表与任务列表（失败不阻塞主界面；任务列表驱动会话列表时钟标识与 30s 轮询）
-  await Promise.allSettled([config.loadAll(), sessionStore.loadSessions(), schedStore.load()])
+  // 并行加载配置与会话列表与任务列表与插件清单（失败不阻塞主界面；任务列表驱动会话列表时钟标识与 30s 轮询）
+  await Promise.allSettled([config.loadAll(), sessionStore.loadSessions(), schedStore.load(), plugins.load()])
 
   // 旧版 loadSessions：自动选中第一个会话；列表为空落到欢迎态
   if (!sessionStore.currentSessionId) {
@@ -120,12 +143,15 @@ function onOnboardSkip() {
         <!-- 聊天位文件预览：多签查看工作区文件/内联页/网页，签全关回到聊天 -->
         <FileTabsView />
         <WorkspacePanel />
-        <!-- 资料整栏视图：覆盖聊天区 + 工作区面板（内部随 materials store 开合） -->
-        <MaterialsView />
-        <!-- 定时任务中心：同款整栏覆盖视图（内部随 schedules store 开合） -->
-        <SchedulesView />
-        <!-- 需要我整栏视图：全会话 ask_user/审批事件聚合（待处理/已完成两态） -->
-        <NeedsMeView />
+        <!-- 模块整栏视图（plugin-spec 坑位 2）：注册表驱动挂载、插件管理启停过滤（停用即卸载）；
+             插件中心打开时视图收敛到中心内容区（此处不渲染）；顺序：需要我 → 自动化 → 资料库 -->
+        <template v-for="m in uiModules" :key="m.id">
+          <component v-if="plugins.isEnabled(m.id) && !plugins.hubOpen" :is="m.view" />
+        </template>
+        <!-- 外部界面型插件整栏视图（plugin-spec-v1.1 ui 坑位）：iframe 承载插件入口页 -->
+        <ExternalPluginView />
+        <!-- 插件中心（plugin-spec 坑位 1）：外部界面型插件收敛入口的二级页 -->
+        <PluginsHubView />
         <!-- 设置整栏视图：侧栏切菜单，本层渲染当前设置页（内部随 settings store 开合，与资料/任务互斥） -->
         <SettingsPage />
       </div>
