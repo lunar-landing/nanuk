@@ -151,6 +151,22 @@ footer a:hover{color:var(--vp-c-text-1)}
 <script>
 (function(){
   "use strict";
+  /* 主题接线（全站统一口径）：默认暗色，?theme= 覆盖，localStorage 持久化，site-nav 的 themeBtn 切换 */
+  function applyTheme(t){
+    document.documentElement.classList.toggle("dark", t === "dark");
+    var b = document.getElementById("themeBtn");
+    if (b) b.innerHTML = t === "dark" ? window.SN_ICONS.sun : window.SN_ICONS.moon;
+    try{ localStorage.setItem("nanuk-site-theme", t); }catch(e){}
+  }
+  var themeQ = new URLSearchParams(location.search).get("theme");
+  var themeSaved = null;
+  try{ themeSaved = localStorage.getItem("nanuk-site-theme"); }catch(e){}
+  applyTheme(themeQ || themeSaved || "dark");
+  var themeBtn = document.getElementById("themeBtn");
+  if (themeBtn) themeBtn.addEventListener("click", function(){
+    applyTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
+  });
+
   var SOURCES = [
     "https://raw.githubusercontent.com/lunar-landing/nanuk-plugins/main/index.json",
     "https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-plugins@main/index.json"
