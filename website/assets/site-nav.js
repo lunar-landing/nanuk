@@ -21,8 +21,8 @@
   var pluginsActive = isPlugins ? ' class="active"' : ''
 
   var css = [
-    ':root{--sn-bg:#ffffff;--sn-soft:#f6f6f7;--sn-alt:#f0f1f5;--sn-t1:#1f2a37;--sn-t2:rgba(60,60,67,.78);--sn-t3:rgba(60,60,67,.38);--sn-divider:rgba(60,60,67,.12);--sn-border:rgba(60,60,67,.29);--sn-brand:#0f8a4d;--sn-brand-strong:#0b6b3c;--sn-soft-brand:rgba(15,138,77,.14);--sn-on-brand:#ffffff}',
-    'html.dark{--sn-bg:#0b0d12;--sn-soft:#161a21;--sn-alt:#11141a;--sn-t1:rgba(236,240,246,.94);--sn-t2:rgba(226,232,240,.68);--sn-t3:rgba(226,232,240,.42);--sn-divider:rgba(255,255,255,.09);--sn-border:rgba(255,255,255,.18);--sn-brand:#4ade80;--sn-brand-strong:#6ee7a0;--sn-soft-brand:rgba(74,222,128,.16);--sn-on-brand:#052b17}',
+    ':root{--sn-bg:#fafafa;--sn-soft:#f0f0f0;--sn-alt:#f0f0f0;--sn-t1:#171717;--sn-t2:rgba(0,0,0,.67);--sn-t3:rgba(0,0,0,.44);--sn-divider:rgba(0,0,0,.10);--sn-border:rgba(0,0,0,.18);--sn-brand:#0f8a4d;--sn-brand-strong:#0b6b3c;--sn-soft-brand:rgba(15,138,77,.14);--sn-on-brand:#ffffff}',
+    'html.dark{--sn-bg:#0a0a0a;--sn-soft:#141414;--sn-alt:#111111;--sn-t1:#ededed;--sn-t2:rgba(255,255,255,.63);--sn-t3:rgba(255,255,255,.44);--sn-divider:rgba(255,255,255,.09);--sn-border:rgba(255,255,255,.15);--sn-brand:#3ddc97;--sn-brand-strong:#6ee7a0;--sn-soft-brand:rgba(61,220,151,.12);--sn-on-brand:#03150b}',
     /* 公告条 */
     '.announce{font-size:13px;padding:8px 44px 8px 24px;text-align:center;color:var(--sn-t2);background:var(--sn-alt);border-bottom:1px solid var(--sn-divider);position:relative}',
     '.announce a{color:var(--sn-brand);font-weight:600}',
