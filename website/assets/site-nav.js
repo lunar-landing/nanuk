@@ -77,8 +77,8 @@
         '<a class="brand" href="' + (docs ? homeHref : '#top') + '"><img src="' + imgSrc + '" alt="Nanuk logo"><span class="gd">Nanuk</span></a>' +
         '<ul class="nav-links">' +
           '<li><a' + homeActive + ' href="' + homeHref + '">首页</a></li>' +
-          '<li><a' + pluginsActive + ' href="' + pluginsHref + '">插件</a></li>' +
           '<li><a' + docsActive + ' href="' + docsHref + '">文档</a></li>' +
+          '<li><a' + pluginsActive + ' href="' + pluginsHref + '">插件</a></li>' +
         '</ul>' +
         '<div class="nav-right">' +
           '<a class="gh-btn" href="' + GITHUB + '" target="_blank" rel="noopener">★ GitHub</a>' +
