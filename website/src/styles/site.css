@@ -16,7 +16,7 @@
 .page-home .hero .badge .arr{color:var(--t4);display:inline-block;transition:transform .15s}
 .page-home .hero .badge:hover .arr{transform:translateX(2px);color:var(--accent)}
 
-.page-home h1{margin:26px 0 0;font-size:clamp(42px,4.8vw,62px);line-height:1.08;font-weight:700;letter-spacing:-.045em;color:var(--t1)}
+.page-home h1{margin:26px 0 0;font-size:clamp(56px,6vw,96px);line-height:1.04;font-weight:700;letter-spacing:-.045em;color:var(--t1)}
 .page-home h1 .gd{background:linear-gradient(120deg,var(--accent-bright),var(--accent) 55%,var(--accent-dim));-webkit-background-clip:text;background-clip:text;color:transparent}
 .page-home .hero .sub{margin:20px 0 0;max-width:500px;color:var(--t2);font-size:15.5px}
 .page-home .hero .sub b{color:var(--t1);font-weight:600}

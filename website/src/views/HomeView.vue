@@ -22,7 +22,7 @@ onUnmounted(() => stopReveal())
     <div class="cols">
       <div class="col-copy">
         <span class="badge reveal"><i></i>v0.3.1 · 深度思考三态开关已发布<span class="arr">→</span></span>
-        <h1 class="reveal">本地优先的<br><span class="gd">编码智能体</span></h1>
+        <h1 class="reveal"><span class="gd">Nanuk</span></h1>
         <p class="sub reveal">21MB 单二进制，serve / TUI / CLI / 桌面四种形态共用一个内核。读写代码、执行命令、接入 MCP 与技能——<b>全程在你的机器上，数据一步不出门。</b></p>
         <div class="acts reveal">
           <a class="v-btn v-btn-dark" :href="RELEASE" target="_blank" rel="noopener">下载 Nanuk</a>
