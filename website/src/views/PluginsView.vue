@@ -54,16 +54,10 @@ const stateText = computed(() => {
   return ''
 })
 
-async function fetchJson(sources) {
-  let lastErr
-  for (const src of sources) {
-    try {
-      const r = await fetch(src, { cache: 'no-cache', signal: AbortSignal.timeout(10000) })
-      if (!r.ok) throw new Error(String(r.status))
-      return await r.json()
-    } catch (e) { lastErr = e }
-  }
-  throw lastErr
+async function fetchJson(src) {
+  const r = await fetch(src, { cache: 'no-cache', signal: AbortSignal.timeout(12000) })
+  if (!r.ok) throw new Error(String(r.status))
+  return r.json()
 }
 
 function display(data) {
@@ -76,18 +70,25 @@ function display(data) {
 }
 
 async function loadResources() {
-  try {
-    display(await fetchJson(SOURCES))
+  let latest = -1
+  const requests = SOURCES.map(async src => {
+    const data = await fetchJson(src + '?v=' + Math.floor(Date.now() / 60000))
+    const time = Date.parse(data.updatedAt)
+    if (!Number.isFinite(time) || !Array.isArray(data.plugins)) throw new Error('Invalid catalog')
+    if (time <= latest) return
+    latest = time
+    display(data)
     if (!list.value.length) state.value = '暂无已上架的资源。'
+  })
+  try {
+    await Promise.any(requests)
   } catch {
-    if (!list.value.length) {
-      listFailed.value = true
-      state.value = '清单拉取失败，请稍后刷新重试。'
-      return
-    }
+    listFailed.value = true
+    state.value = '清单拉取失败，请稍后刷新重试。'
+    return
   }
   try {
-    const rel = await fetchJson([REPO_API])
+    const rel = await fetchJson(REPO_API)
     dlMap.value = Object.fromEntries((rel.assets || []).map(a => [a.name, a.download_count]))
   } catch { /* 限流时保持 index 快照值 */ }
 }
