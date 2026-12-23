@@ -14,6 +14,7 @@ use std::convert::Infallible;
 
 use crate::service;
 
+mod market;
 mod pets;
 pub mod api;
 pub mod modules;

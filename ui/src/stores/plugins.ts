@@ -34,6 +34,7 @@ export const usePluginsStore = defineStore('plugins', {
     hubOpen: false,
     /** 插件中心当前选中的条目 id（内置模块或外部插件，右内容区展示其页面） */
     hubSelectedId: '',
+    openMarketOnEntry: false,
     /** 图钉固定的外部界面型插件 id（升格为导航栏独立入口；localStorage 持久化） */
     pinned: [] as string[],
   }),

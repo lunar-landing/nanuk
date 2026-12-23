@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import PluginMarket from './PluginMarket.vue'
 import GIcon from '@/components/icons/GIcon.vue'
 import { uiModules } from '@/modules'
 import { usePluginsStore } from '@/stores/plugins'
 import { useUiStore } from '@/stores/ui'
-import { installGit, installZip, listExternal, type ExternalPluginInfo } from '@/api/plugins'
+import { installGit, installZip, type ExternalPluginInfo } from '@/api/plugins'
 
 /**
  * 插件管理（设置 → 插件）：内置模块运行时装卸 + 外部插件安装/启停/卸载，均不重启。
@@ -14,6 +15,8 @@ import { installGit, installZip, listExternal, type ExternalPluginInfo } from '@
  */
 const plugins = usePluginsStore()
 const ui = useUiStore()
+const market = ref(plugins.openMarketOnEntry)
+plugins.openMarketOnEntry = false
 const busyId = ref('')
 
 // ── 外部插件（状态源 = plugins store.external，导航栏同源渲染，装卸即时联动） ──
@@ -136,6 +139,12 @@ onMounted(() => {
 
 <template>
   <div class="pg-wrap">
+    <nav class="pg-tabs" aria-label="插件管理">
+      <button class="pg-btn" :class="{ primary: !market }" :aria-pressed="!market" @click="market = false">已安装</button>
+      <button class="pg-btn" :class="{ primary: market }" :aria-pressed="market" @click="market = true">插件市场</button>
+    </nav>
+    <PluginMarket v-if="market" @manage="market = false" />
+    <template v-else>
     <div class="pg-note">
       <GIcon name="circle-info" />
       <span>装卸即时生效，无需重启。停用 = 导航入口、整栏视图与后台接口全部卸下；状态已持久化，重启后保持。</span>
@@ -234,10 +243,12 @@ onMounted(() => {
       <GIcon name="circle-info" />
       <span>安装或卸载插件后无需重启应用。新安装的插件提供的工具可在新会话中使用。</span>
     </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
+.pg-tabs { display: flex; gap: 6px; }
 .pg-wrap {
   display: flex;
   flex-direction: column;

@@ -12,6 +12,15 @@ import DocLayout from '../../components/DocLayout.vue'
   <div class="tl-wrap">
     <div class="tl">
       <div class="tl-node">
+        <div class="dt">2026-12-23 <span class="vt">v0.4.1</span></div>
+        <div class="tt">在插件中心浏览和安装插件</div>
+        <ul>
+          <li>打开「插件中心 → 插件市场」，按名称、功能或作者搜索，查看插件截图和使用说明。</li>
+          <li>在线安装插件或检查更新。更新会替换插件目录内的文件，请提前备份本地修改。</li>
+          <li>安装前校验 SHA-256、插件 ID 和版本。下载遇到网络错误时自动重试。</li>
+        </ul>
+      </div>
+      <div class="tl-node">
         <div class="dt">2026-12-23 <span class="vt">v0.4.0</span></div>
         <div class="tt">资源市场、桌面宠物与会话修复</div>
         <ul>

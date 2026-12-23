@@ -15,7 +15,8 @@ const { t } = useI18n()
 const cmdk = useCommandPalette()
 
 /** 插件中心：打开设置页的插件管理 tab（中心页关闭交由设置 store show 联动） */
-function openPluginManager() {
+function openPluginManager(market = false) {
+  plugins.openMarketOnEntry = market
   plugins.closeHub()
   settings.show('plugins')
 }
@@ -141,7 +142,8 @@ onBeforeUnmount(() => {
         </div>
         <div class="hub-menu-sp"></div>
         <div class="settings-menu-group">管理</div>
-        <button class="hub-manage-btn" @click="openPluginManager">管理插件</button>
+        <button class="hub-manage-btn" @click="openPluginManager(true)">插件市场</button>
+        <button class="hub-manage-btn" @click="openPluginManager()">管理插件</button>
       </nav>
     </template>
     <template v-else>

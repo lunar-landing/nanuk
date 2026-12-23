@@ -11,10 +11,13 @@ use serde_json::json;
 
 use crate::server::api::{bad, internal, not_found, ok_json};
 use crate::service::ext_plugins;
+use crate::server::market;
 
 /// Q2 · 后台接口：自持路由
 pub fn routes() -> Router {
     Router::new()
+        .route("/api/plugins/market", get(plugin_market))
+        .route("/api/plugins/market/install", post(install_market))
         .route("/api/plugins/install/zip", post(install_zip))
         .route("/api/plugins/install/git", post(install_git))
         .route("/api/plugins/external", get(list_external))
@@ -106,6 +109,27 @@ pub async fn install_zip(mut multipart: Multipart) -> Response {
     match ext_plugins::install_zip(&bytes) {
         Ok(m) => ok_json(json!({"success": true, "plugin": manifest_json(&m, &ext_plugins::plugins_root().join(&m.id))})),
         Err(e) => bad(&format!("{}", e)),
+    }
+}
+
+async fn plugin_market() -> Response {
+    match market::catalog("plugin").await {
+        Ok(items) => ok_json(json!(items)),
+        Err(e) => bad(&e.to_string()),
+    }
+}
+
+async fn install_market(Json(sel): Json<market::Selection>) -> Response {
+    let bytes = match market::package("plugin", 64 * 1024 * 1024, &sel).await {
+        Ok(data) => data,
+        Err(e) => return bad(&format!("下载插件失败：{e}")),
+    };
+    match tokio::task::spawn_blocking(move || {
+        ext_plugins::install_market_zip(&bytes, &sel.id, &sel.version)
+    }).await {
+        Ok(Ok(m)) => ok_json(json!({"success":true,"id":m.id,"version":m.version})),
+        Ok(Err(e)) => bad(&e.to_string()),
+        Err(e) => internal(e.into()),
     }
 }
 

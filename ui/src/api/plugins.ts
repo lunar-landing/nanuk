@@ -68,3 +68,25 @@ export function setExternalEnabled(id: string, on: boolean): Promise<{ success: 
 export function uninstallExternal(id: string): Promise<{ success: boolean; id: string }> {
   return http.delete(`/api/plugins/external/${id}`)
 }
+
+export interface MarketPlugin {
+  id: string
+  name: string
+  version: string
+  author: string
+  description: string
+  previewUrl?: string
+  nightPreviewUrl?: string
+  caption?: string
+  title?: string
+  paragraphs?: string[]
+  usage?: string
+}
+
+export function getPluginMarket(): Promise<MarketPlugin[]> {
+  return http.get('/api/plugins/market')
+}
+
+export function installMarketPlugin({ id, version }: MarketPlugin): Promise<{ success: boolean }> {
+  return http.post('/api/plugins/market/install', { id, version })
+}

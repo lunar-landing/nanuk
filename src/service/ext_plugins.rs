@@ -162,7 +162,7 @@ pub fn list() -> Vec<ExternalPlugin> {
     };
     for e in entries.flatten() {
         let dir = e.path();
-        if !dir.is_dir() {
+        if !dir.is_dir() || e.file_name().to_string_lossy().starts_with(".staging-") {
             continue;
         }
         if let Ok(manifest) = parse_manifest(&dir) {
@@ -186,13 +186,27 @@ pub fn enabled_mcp_entries() -> Vec<(String, McpEntry, PathBuf)> {
 
 /// 从 zip 字节安装：解压 → 定位 plugin.json（根或单层包装目录）→ 校验 → 落位 plugins/<id>
 pub fn install_zip(bytes: &[u8]) -> Result<PluginManifest> {
+    extract_zip(bytes, None)
+}
+
+pub fn install_market_zip(bytes: &[u8], id: &str, version: &str) -> Result<PluginManifest> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = LOCK.lock().map_err(|_| anyhow!("插件安装繁忙"))?;
+    extract_zip(bytes, Some((id, version)))
+}
+
+fn extract_zip(bytes: &[u8], expected: Option<(&str, &str)>) -> Result<PluginManifest> {
     let staging = staging_dir();
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir_all(&staging)?;
     let result = (|| {
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
+        let mut remaining = 128_u64 * 1024 * 1024;
         for i in 0..archive.len() {
             let mut file = archive.by_index(i)?;
+            if expected.is_some() {
+                remaining = remaining.checked_sub(file.size()).ok_or_else(|| anyhow!("插件解压超过 128 MiB"))?;
+            }
             let Some(rel) = file.enclosed_name().map(|p| p.to_path_buf()) else {
                 continue; // 防穿越：跳过非法路径条目
             };
@@ -207,7 +221,7 @@ pub fn install_zip(bytes: &[u8]) -> Result<PluginManifest> {
                 std::io::copy(&mut file, &mut out)?;
             }
         }
-        install_from_staging(&staging)
+        install_from_staging(&staging, expected)
     })();
     let _ = std::fs::remove_dir_all(&staging);
     result
@@ -235,7 +249,7 @@ pub fn install_git(url: &str) -> Result<PluginManifest> {
         if !out.status.success() {
             return Err(anyhow!("git clone 失败: {}", String::from_utf8_lossy(&out.stderr).trim()));
         }
-        install_from_staging(&staging)
+        install_from_staging(&staging, None)
     })();
     if result.is_err() {
         let _ = std::fs::remove_dir_all(&staging);
@@ -244,16 +258,38 @@ pub fn install_git(url: &str) -> Result<PluginManifest> {
 }
 
 /// 暂存目录 → 校验 → 落位（plugin.json 在暂存根或单层子目录均可）
-fn install_from_staging(staging: &Path) -> Result<PluginManifest> {
+fn version_parts(version: &str) -> Result<[u32; 3]> {
+    version.split('.').map(str::parse).collect::<Result<Vec<u32>, _>>()?
+        .try_into().map_err(|_| anyhow!("无法比较插件版本"))
+}
+
+fn install_from_staging(staging: &Path, expected: Option<(&str, &str)>) -> Result<PluginManifest> {
     let (manifest, src_dir) = locate_manifest(staging)?;
-    let target = plugins_root().join(&manifest.id);
-    if target.exists() {
+    let target = staging.parent().ok_or_else(|| anyhow!("缺少插件目录"))?.join(&manifest.id);
+    if let Some((id, version)) = expected {
+        anyhow::ensure!(manifest.id == id && manifest.version == version, "插件 ID 或版本与市场不符");
+        if let Some(ui) = &manifest.ui {
+            anyhow::ensure!(src_dir.join(&ui.entry).is_file(), "插件缺少入口文件");
+        }
+    }
+    let backup = staging.with_extension("backup");
+    let updating = target.exists() && expected.is_some();
+    if updating {
+        let old = parse_manifest(&target)?;
+        anyhow::ensure!(old.id == manifest.id && version_parts(&manifest.version)? > version_parts(&old.version)?, "已安装相同或更高版本");
+        std::fs::rename(&target, &backup)?;
+    } else if target.exists() {
         return Err(anyhow!("插件「{}」已安装（如需重装请先卸载）", manifest.id));
     }
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent)?;
+    if let Err(e) = std::fs::rename(src_dir, &target) {
+        if updating && std::fs::rename(&backup, &target).is_err() {
+            return Err(anyhow!("恢复旧版失败，备份保存在 {}", backup.display()));
+        }
+        return Err(e.into());
     }
-    std::fs::rename(src_dir, &target).map_err(|_| anyhow!("落位失败（目标可能被占用）"))?;
+    if updating {
+        let _ = std::fs::remove_dir_all(backup);
+    }
     // 清掉可能残留的空包装层与 .git（git 安装携带，属于开发产物非运行资产）
     let _ = std::fs::remove_dir_all(target.join(".git"));
     Ok(manifest)
@@ -281,7 +317,7 @@ fn locate_manifest(staging: &Path) -> Result<(PluginManifest, PathBuf)> {
 }
 
 fn staging_dir() -> PathBuf {
-    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     plugins_root().join(format!(".staging-{}", n))
 }
 
@@ -298,4 +334,36 @@ pub fn uninstall(id: &str) -> Result<()> {
         crate::server::modules::save_disabled_shared(&set);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod market_tests {
+    use super::*;
+
+    #[test]
+    fn market_upgrade_checks_identity_and_version_before_replacing() {
+        let root = std::env::temp_dir().join(format!("nanuk-market-{}-{}", std::process::id(), crate::util::now_millis()));
+        let stage = root.join(".staging-test");
+        let target = root.join("sample");
+        let prepare = |version: &str| {
+            std::fs::create_dir_all(&stage).unwrap();
+            let manifest = serde_json::json!({"id":"sample","name":"Sample","version":version,"ui":{"entry":"index.html"}});
+            std::fs::write(stage.join("plugin.json"), manifest.to_string()).unwrap();
+            std::fs::write(stage.join("index.html"), version).unwrap();
+        };
+        prepare("0.9.0");
+        install_from_staging(&stage, Some(("sample", "0.9.0"))).unwrap();
+        prepare("0.10.0");
+        assert!(install_from_staging(&stage, None).is_err());
+        assert!(install_from_staging(&stage, Some(("other", "0.10.0"))).is_err());
+        assert!(install_from_staging(&stage, Some(("sample", "1.0.0"))).is_err());
+        assert_eq!(parse_manifest(&target).unwrap().version, "0.9.0");
+        install_from_staging(&stage, Some(("sample", "0.10.0"))).unwrap();
+        for v in ["0.10.0", "0.9.0"] {
+            prepare(v);
+            assert!(install_from_staging(&stage, Some(("sample", v))).is_err());
+        }
+        assert_eq!(std::fs::read_to_string(target.join("index.html")).unwrap(), "0.10.0");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

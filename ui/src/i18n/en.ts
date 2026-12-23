@@ -578,7 +578,7 @@ export default {
     tabNotify: 'Notifications',
     tabArchive: 'Archive',
     tabPlugins: 'Plugins',
-    pluginsSecSub: 'Install and remove built-in modules at runtime — takes effect instantly',
+    pluginsSecSub: 'Browse the marketplace, install and manage plugins',
     tabUsage: 'Usage',
     tabPersonalize: 'Personalize',
     tabPet: 'Pet',

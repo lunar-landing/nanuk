@@ -3,7 +3,7 @@ use super::*;
 use anyhow::{ensure, Context};
 use axum::extract::{Multipart, Path};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use super::market::{catalog, package, valid, Selection};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -14,7 +14,6 @@ use std::{
 
 const LIMIT: usize = 24 * 1024 * 1024;
 const DEFAULTS: [&str; 1] = ["niumou"];
-const REPO: &str = "lunar-landing/nanuk-resources";
 static STORAGE: Mutex<()> = Mutex::new(());
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -40,16 +39,6 @@ struct Pack {
     extras: Vec<String>,
 }
 
-fn valid(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 64
-        && s.bytes()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-        && !matches!(s, "con" | "prn" | "aux" | "nul")
-        && !(s.len() == 4
-            && (s.starts_with("com") || s.starts_with("lpt"))
-            && s.as_bytes()[3].is_ascii_digit())
-}
 impl Pack {
     fn files(&self) -> BTreeSet<&str> {
         self.animations
@@ -314,71 +303,11 @@ async fn remove(Path(id): Path<String>) -> Response {
     })())
 }
 
-async fn fetch(url: &str, max: usize) -> Result<Vec<u8>> {
-    let mut res = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_secs(12))
-        .https_only(true)
-        .timeout(std::time::Duration::from_secs(90))
-        .build()?
-        .get(url)
-        .send()
-        .await?
-        .error_for_status()?;
-    let mut data = vec![];
-    while let Some(chunk) = res.chunk().await? {
-        ensure!(data.len() + chunk.len() <= max, "Download too large");
-        data.extend_from_slice(&chunk)
-    }
-    Ok(data)
-}
-async fn catalog() -> Result<Vec<Value>> {
-    for url in [
-        format!("https://raw.githubusercontent.com/{REPO}/main/index.json"),
-        format!("https://cdn.jsdelivr.net/gh/{REPO}@main/index.json"),
-    ] {
-        if let Ok(bytes) = fetch(&url, 2 * 1024 * 1024).await {
-            if let Ok(index) = serde_json::from_slice::<Value>(&bytes) {
-                if let Some(pets) = index["pets"].as_array() {
-                    return Ok(pets.clone());
-                }
-            }
-        }
-    }
-    anyhow::bail!("Cannot load Nanuk pet catalog")
-}
 async fn market() -> Response {
-    reply(catalog().await.map(Value::Array))
+    reply(catalog("pet").await.map(Value::Array))
 }
-#[derive(Deserialize)]
-struct Selection {
-    id: String,
-    version: String,
-}
-async fn package(sel: &Selection) -> Result<Vec<u8>> {
-    let row = catalog()
-        .await?
-        .into_iter()
-        .find(|p| p["id"] == sel.id && p["version"] == sel.version)
-        .context("Refresh catalog")?;
-    let url = row["downloadUrl"].as_str().context("Missing URL")?;
-    let file = format!("pet-{}-{}.zip", sel.id, sel.version);
-    ensure!(
-        valid(&sel.id)
-            && sel.version.bytes().all(|c| c.is_ascii_digit() || c == b'.')
-            && url == format!("https://github.com/{REPO}/releases/download/market/{file}"),
-        "Invalid market URL"
-    );
-    let data = fetch(url, LIMIT).await?;
-    let digest: String = Sha256::digest(&data)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    ensure!(row["sha256"] == digest, "SHA-256 mismatch");
-    Ok(data)
-}
-
 async fn download(Json(sel): Json<Selection>) -> Response {
-    match package(&sel).await {
+    match package("pet", LIMIT, &sel).await {
         Ok(data) => save(data, Some((sel.id, sel.version))).await,
         Err(e) => reply(Err(e)),
     }
