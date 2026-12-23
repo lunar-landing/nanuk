@@ -189,15 +189,7 @@ onMounted(() => {
             <span class="mid">{{ p.id }} · v{{ p.version || '?' }}</span>
           </div>
           <div class="desc">{{ p.description || '（无描述）' }}</div>
-          <div class="meta">
-            <span>{{ p.mcp?.transport || 'mcp' }}</span>
-            <span class="d">·</span>
-            <span class="mono">tools 由 MCP 协议发现</span>
-            <template v-if="p.author">
-              <span class="d">·</span>
-              <span>{{ p.author }}</span>
-            </template>
-          </div>
+          <div v-if="p.author" class="meta">{{ p.author }}</div>
         </div>
         <div class="pg-acts">
           <button class="pg-btn" :disabled="busyId === p.id" @click="toggleExternal(p)">
@@ -240,7 +232,7 @@ onMounted(() => {
 
     <div class="pg-note">
       <GIcon name="circle-info" />
-      <span>外部插件支持两种能力形态：工具型（MCP 协议，装载后其工具进入 AI 工具列表，新会话装配）与界面型（导航入口 + 整栏视图）。装卸即时生效，无需重启。</span>
+      <span>安装或卸载插件后无需重启应用。新安装的插件提供的工具可在新会话中使用。</span>
     </div>
   </div>
 </template>
