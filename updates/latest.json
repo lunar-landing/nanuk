@@ -1,11 +1,11 @@
 {
-  "version": "0.4.0",
-  "notes": "插件与桌面宠物市场支持详情预览和 ZIP 下载。默认宠物改为牛哞，支持在线安装或本地导入。新增 MCP 连接测试和工具列表预览。修复重启后会话恢复、排队消息归属和并行对话模型设置问题，优化深浅色主题。",
-  "pub_date": "2026-12-23T14:27:41Z",
+  "version": "0.4.1",
+  "notes": "新增客户端插件市场。在「插件中心 → 插件市场」搜索插件、查看截图和使用说明、在线安装或检查更新。安装前校验 SHA-256、插件 ID 和版本，下载遇到网络错误时自动重试。更新会替换插件目录内的文件，请提前备份本地修改。",
+  "pub_date": "2026-12-23T16:02:40Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZXpiOVo2dTlVb25VbzBjeHdQRjFENnkxSU83K0VIRE5tRWROeE0zUlZJSWFMRlBzY1ZlYUpYRTI0UitvYUhmMk9CbDJrazhXcmF2WTY1N3BnbWRDT2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDM2MDE3CWZpbGU6TmFudWtfMC40LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNC4wCmdSZWQxbEVBUXl4aTFEL1F6WFFhOUh2ZWhIdS9NSitKR3lVbWVxWXFwU0lhYTB1MmRaYlBXQk50T1p6NDk1TllHbnV4RDE4VWFJMVYxbmN3VlIvV0JBPT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.4.0/Nanuk_0.4.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTZVb1ZWRXMySEVqNW9rTEcyWXAwTGZIcnRYcUZJbzViMFJscUc1S0JpWURaZ09FeFlsQ2ZSc0x2NU1wd001czdVbkdzRDFpVzFTMmc1cFBvUEVua3cwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDQxNjk0CWZpbGU6TmFudWtfMC40LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNC4xCkgzd1FnM3EvRlpGd1N2dEE5Ymh0N0dMSW54d0lEYWp4blBUeWNlMWJtUHZPWDliSXBqU0xZcUQyOGJSbnY0dGtzUEtOemF1c2ZTOWt4VHhnNW9kSERBPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.4.1/Nanuk_0.4.1_x64-setup.exe"
     }
   }
 }
