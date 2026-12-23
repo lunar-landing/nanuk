@@ -9,6 +9,7 @@ import { useChatView } from '@/composables/chatView'
 import { useSessionGroupMode } from '@/composables/sessionGroupMode'
 import { setLocale } from '@/i18n'
 import { checkUpdate, installUpdate, isDesktopShell, type UpdateMeta } from '@/utils/desktopUpdate'
+import PetLibrary from './PetLibrary.vue'
 import SkillsView from '@/components/skills/SkillsView.vue'
 import MemoryView from '@/components/memory/MemoryView.vue'
 import ArchiveView from '@/components/archive/ArchiveView.vue'
@@ -358,7 +359,7 @@ async function loadConfig() {
     compactBudgetSaved.value = Math.floor(Number(compactBudget.value))
     compactTrigger.value = String(typeof cfg.compactTriggerPct === 'number' ? Math.floor(cfg.compactTriggerPct) : 80)
     compactTriggerSaved.value = Math.floor(Number(compactTrigger.value))
-    petCfg.value = { ...PET_DEFAULT, ...(cfg.pet ?? {}) } as PetCfg
+    petCfg.value = { ...PET_DEFAULT, ...(cfg.pet ?? {}), character: cfg.pet?.character || 'bear' } as PetCfg
   } catch {
     loadError.value = true
   } finally {
@@ -648,7 +649,7 @@ const notifyPrefs = ref(loadNotifyPrefs())
 
 // ===== 桌面宠物（config.pet 持久化 + 壳层 pet_cmd 即时应用；纯浏览器保存仍生效、窗口动作静默跳过）=====
 interface PetCfg { enabled: boolean; size: 'small' | 'medium' | 'large'; opacity: number; bubble: boolean; character: string }
-const PET_DEFAULT: PetCfg = { enabled: true, size: 'medium', opacity: 1, bubble: true, character: 'niumou' }
+const PET_DEFAULT: PetCfg = { enabled: true, size: 'medium', opacity: 1, bubble: true, character: 'bear' }
 const petCfg = ref<PetCfg>({ ...PET_DEFAULT })
 
 function tauriInvoke(): ((cmd: string, args?: Record<string, unknown>) => Promise<unknown>) | null {
@@ -670,12 +671,10 @@ function setPet(patch: Partial<PetCfg>) {
   petCfg.value = { ...petCfg.value, ...patch }
   void applyPet()
 }
-// 宠物形象下拉（牛哞/经典白熊）：选择即保存，pet.html 轮询 config 即时换装
-const petCharOpen = ref(false)
-function setPetCharacter(ch: 'niumou' | 'bear') {
-  petCharOpen.value = false
-  if (petCfg.value.character === ch) return
-  setPet({ character: ch })
+async function setPetCharacter(character: string) {
+  const pet = { ...petCfg.value, character }
+  await config.save({ pet })
+  petCfg.value = pet
 }
 
 /** 驻留档位（短=默认 WinRT 时长 / 长=加长 / 常驻=scenario reminder 到手动关闭） */
@@ -901,7 +900,6 @@ function onDocClick(e: MouseEvent) {
     providerOpen.value = false
     mcpTpOpen.value = false
     stayOpen.value = false
-    petCharOpen.value = false
   }
 }
 onMounted(() => {
@@ -1024,29 +1022,7 @@ onUnmounted(() => {
 
             <!-- 宠物 Tab：桌面悬浮宠物（config.pet 持久化，壳层 pet_cmd 即时应用窗口属性） -->
             <template v-else-if="activeTab === 'pet'">
-              <!-- 宠物形象：牛哞（默认）/ 经典白熊，下拉选择，pet.html 轮询 config 即时换装 -->
-              <div class="pref-card" :class="{ off: !petCfg.enabled }">
-                <div class="pref-info">
-                  <span class="pref-title"><GIcon name="paw-print" />{{ t('settings.petCharacter') }}</span>
-                  <span class="pref-desc">{{ t('settings.petCharacterDesc') }}</span>
-                </div>
-                <div class="custom-select pet-char-select" :class="{ open: petCharOpen }">
-                  <div class="custom-select-trigger" @click="petCharOpen = !petCharOpen">
-                    <span class="trigger-text">{{ t(petCfg.character === 'bear' ? 'settings.petCharBear' : 'settings.petCharNiumou') }}</span>
-                    <GIcon name="chevron-down" class="trigger-arrow" />
-                  </div>
-                  <div class="custom-select-dropdown">
-                    <div class="custom-option" :class="{ active: petCfg.character !== 'bear' }" @click="setPetCharacter('niumou')">
-                      <span class="option-text">{{ t('settings.petCharNiumou') }}</span>
-                      <GIcon name="check" class="check-icon" />
-                    </div>
-                    <div class="custom-option" :class="{ active: petCfg.character === 'bear' }" @click="setPetCharacter('bear')">
-                      <span class="option-text">{{ t('settings.petCharBear') }}</span>
-                      <GIcon name="check" class="check-icon" />
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <PetLibrary :active="petCfg.character" :activate="setPetCharacter" />
               <div class="pref-card">
                 <div class="pref-info">
                   <span class="pref-title"><GIcon name="paw-print" />{{ t('settings.petEnable') }}</span>
@@ -2843,11 +2819,6 @@ body:not(.light-theme) .custom-select-dropdown {
 }
 /* 通知页：驻留下拉固定宽度靠右；关闭通知时驻留卡整卡弱化 */
 .custom-select.notify-stay-select {
-    flex: 0 0 200px;
-    min-width: 200px;
-}
-/* 宠物页：形象下拉同宽靠右 */
-.custom-select.pet-char-select {
     flex: 0 0 200px;
     min-width: 200px;
 }

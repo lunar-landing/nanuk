@@ -66,7 +66,7 @@ const docPath = (slug) => (slug === 'index' ? '/docs' : `/docs/${slug}`)
     <aside v-if="headings.length" class="topics">
       <b>本页目录</b>
       <a v-for="item in headings" :key="item.id" :href="'#' + item.id">{{ item.title }}</a>
-      <router-link class="market-link" v-if="active.startsWith('plugin')" to="/plugins">插件市场　↗</router-link>
+      <router-link class="market-link" v-if="active.startsWith('plugin')" to="/plugins">资源市场　↗</router-link>
     </aside>
   </div>
   <footer v-if="$slots.foot" class="doc-foot wrap-wide"><slot name="foot" /></footer>

@@ -1,0 +1,22 @@
+{
+  "specVersion": 1,
+  "id": "bear",
+  "name": "北极熊",
+  "version": "1.0.0",
+  "author": "Nanuk",
+  "preview": "idle.webp",
+  "animations": {
+    "idle": "idle.webp",
+    "think": "waiting.webp",
+    "ans": "review.webp",
+    "done": "jumping.webp",
+    "fail": "failed.webp",
+    "greet": "waving.webp"
+  },
+  "extras": [
+    "look-left.webp",
+    "look-right.webp",
+    "running-left.webp",
+    "running-right.webp"
+  ]
+}

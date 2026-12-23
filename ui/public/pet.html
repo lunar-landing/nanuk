@@ -5,7 +5,7 @@
 <title>Nanuk Pet</title>
 <style>
   /* 透明宠物窗：底部宠物形象 + 上方多气泡堆叠（每并行任务一卡，零闪烁=卡片常驻只改文本）。
-     形象：牛哞（默认，官方逐帧动图 webp，按任务状态换 src）/ 经典白熊（legacy，CSS 呼吸）。
+     形象由宠物包定义，按任务状态切换 WebP 动画。
      左区三行实时区：输入 / 思考 / 回答（busy 端点逐帧尾部）。
      整页可拖（mousedown→pet_cmd grab/move/release），双击气泡临时收起。 */
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
@@ -79,22 +79,13 @@
     width: 9px; height: 9px; background: rgba(18, 21, 28, 0.92);
     border-right: 1px solid rgba(255, 255, 255, 0.10); border-bottom: 1px solid rgba(255, 255, 255, 0.10);
   }
-  /* ===== 宠物形象 =====
-     牛哞（默认）：官方逐帧动图 webp，height 118px 自适应宽，无 CSS 动画（帧动画自带）；
-     经典白熊（character=bear）：88px 圆角方 + CSS 呼吸浮动。 */
+  /* 内置和外部宠物共用透明 WebP 动画 */
   #bear {
     height: 118px; width: auto; display: block;
     cursor: grab; -webkit-user-drag: none;
     filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.45));
   }
-  #bear.char-bear {
-    width: 88px; height: 88px; border-radius: 21px;
-    animation: bob 3.4s ease-in-out infinite;
-  }
-  #bear.char-bear.working { animation: bob 1.5s ease-in-out infinite; }
   #bear:active { cursor: grabbing; }
-  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-  @media (prefers-reduced-motion: reduce) { #bear.char-bear { animation: none; } }
   /* 庆祝礼花粒子 */
   .sp { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; z-index: 5; animation: pop 0.85s ease-out forwards; }
   @keyframes pop {
@@ -105,7 +96,7 @@
 </head>
 <body>
   <div id="bubbles"></div>
-  <img id="bear" src="/pet/niumou/idle.webp" alt="pet" draggable="false" />
+  <img id="bear" src="/pet/bear/idle.webp" alt="pet" draggable="false" />
   <script>
   // 启动自愈：桌面启动时 webview 可能早于 server 绑定端口，首次加载失败后页面永不恢复
   // （表现为宠物窗空白/无卡）。/ping 连续探测失败 3 次 → 整页 reload。
@@ -119,12 +110,12 @@
       })
       .finally(() => { if (pingFail < 3 && attempt < 10) setTimeout(() => pingSelfHeal(attempt + 1), 1000) })
   })(0)
-  /** 桌面宠物页 v4（牛哞默认形象 · 任务状态机 · 多气泡并行实时打印 · 零闪烁）：
+  /** 桌面宠物页 v4（北极熊默认形象 · 任务状态机 · 多气泡并行实时打印 · 零闪烁）：
    *  数据源 = 同源 /api/chat/busy → {busy, tasks:[{sessionId,title,userInput,reasoningTail,answerTail}]}，
    *  每个流式会话一张独立气泡（新任务置顶），卡片 DOM 常驻、每帧只改三行文本节点；
    *  多任务竖着平铺：每卡完整展开、新任务置顶，无折叠；
-   *  形象引擎：/api/config 的 pet.character 决定形象（niumou=默认牛哞 / bear=经典白熊），
-   *  牛哞按能量态换 src：idle 待机 / waiting 仰眼思考 / review 抱臂输出，
+   *  形象引擎：/api/config 的 pet.character 决定形象，资源由 pet.json 声明，
+   *  按能量态换 src：idle 待机 / waiting 仰眼思考 / review 抱臂输出，
    *  一次性动画：done 严肃地蹦+礼花 / fail 停止蔫一下 / greet 启动·单击打招呼（播完回判定态）；
    *  空闲彩蛋：无任务静默 90s 后随机播 running 溜达 / look 东张西望一轮（3.5s），之后 4~7 分钟一次；
    *  ✕ 圆角方钮 = POST /api/chat/stop 停止该会话 → 本卡绿勾常驻，顶位完成卡点击才隐去；
@@ -141,55 +132,68 @@
   let userHidden = false // 用户临时收起（双击/右键菜单），新任务到达自动恢复
   let lastSig = ''
 
-  // ===== 形象引擎：牛哞（默认）/ 经典白熊（legacy） =====
-  const NIU = {
-    idle: '/pet/niumou/idle.webp',
-    think: '/pet/niumou/waiting.webp',
-    ans: '/pet/niumou/review.webp',
-    done: '/pet/niumou/jumping.webp',
-    fail: '/pet/niumou/failed.webp',
-    greet: '/pet/niumou/waving.webp',
+  let states = { idle:'idle.webp' }
+  let current = null
+  let eggsAvail = []
+  const asset = name => current && name ? current.base + name + '?v=' + current.version : '/pet/bear/idle.webp'
+  function preload() {
+    const available = eggsAvail = []
+    for (const name of Object.values(states)) new Image().src = asset(name)
+    for (const name of current.extras) {
+      const im = new Image()
+      im.onload = () => available.push(im.src)
+      im.src = asset(name)
+    }
   }
-  for (const k in NIU) { const im = new Image(); im.src = NIU[k] } // 预载防首切白闪
-  // ===== 空闲彩蛋：桌面溜达（running×3）/ 东张西望（look×2）=====
-  // 上游资产 codexpet.top niumou--jarvis-2；加载失败的自动缺席，全部缺席时彩蛋退化为纯待机。
-  const EGGS = ['running', 'running-right', 'running-left', 'look-000-157', 'look-180-337']
-    .map((n) => '/pet/niumou/' + n + '.webp')
-  const eggsAvail = []
-  for (const src of EGGS) {
-    const im = new Image()
-    im.onload = () => eggsAvail.push(src)
-    im.src = src
+  bearEl.onerror = () => {
+    if (bearEl.getAttribute('src') !== '/pet/bear/idle.webp') bearEl.src = '/pet/bear/idle.webp'
+  }
+  function showAsset(src) {
+    if (bearEl.getAttribute('src') !== src) bearEl.src = src
   }
   let idleSince = 0 // 进入空闲的时刻（0=非空闲）
   let lastEgg = 0
   let eggGap = 0    // 下次彩蛋最小间隔，触发后随机 4~7 分钟
   const IDLE_FIRST = 90000 // 静默 90 秒后出第一个彩蛋
-  let character = 'niumou'      // 默认牛哞；config.pet.character === 'bear' 时切经典白熊
   let oneShot = null            // { src, until } 一次性动画进行中（完成/打招呼/失败）
 
-  function loadCharacter() {
-    fetch('/api/config').then((r) => r.json()).then((cfg) => {
-      const prev = character
-      character = cfg?.pet?.character === 'bear' ? 'bear' : 'niumou'
+  let loading = false
+  let reloadPending = false
+  async function loadCharacter() {
+    if (loading) { reloadPending = true; return }
+    loading = true
+    try {
+      const [cfg, packs] = await Promise.all(['/api/config','/api/pets'].map(url => fetch(url).then(r => r.json())))
       cfgBubble = cfg?.pet?.bubble !== false
       syncBubbleVisible()
-      if (character !== prev) applyFit()
+      const next = packs.find(p => p.id === cfg?.pet?.character) || packs.find(p => p.id === 'bear')
+      if (next && (current?.id !== next.id || current?.version !== next.version)) {
+        current = next
+        states = next.animations
+        oneShot = null
+        idleSince = 0
+        preload()
+        applyFit()
+      }
       applyLook()
-    }).catch(() => {})
+    } catch { /* keep the last working skin while offline */ }
+    finally {
+      loading = false
+      if (reloadPending) { reloadPending = false; loadCharacter() }
+    }
   }
   setInterval(loadCharacter, 10000)
+  if ('BroadcastChannel' in window) new BroadcastChannel('nanuk-pets').onmessage = loadCharacter
 
   function playOneShot(kind) {
-    if (character !== 'niumou') return
-    oneShot = { src: NIU[kind], until: performance.now() + 2500 }
+    oneShot = { src: asset(states[kind]), until: performance.now() + 2500 }
     if (kind === 'done') burst()
     applyLook()
   }
 
-  /** 空闲彩蛋判定：无在场任务静默一段时间后随机播一轮溜达/张望；忙碌、拖拽、窗口隐藏、非牛哞时挂起 */
+  /** 空闲彩蛋判定：无在场任务静默一段时间后随机播一轮溜达/张望；忙碌、拖拽、窗口隐藏时挂起 */
   function maybeEgg(now) {
-    if (character !== 'niumou' || dragging || document.hidden || tasks.some((t) => !t.hidden && !t.done)) { idleSince = 0; return }
+    if (dragging || document.hidden || tasks.some((t) => !t.hidden && !t.done)) { idleSince = 0; return }
     if (!idleSince) idleSince = now
     if (now - idleSince < IDLE_FIRST || now - lastEgg < eggGap || oneShot || !eggsAvail.length) return
     oneShot = { src: eggsAvail[Math.floor(Math.random() * eggsAvail.length)], until: now + 3500 }
@@ -198,22 +202,13 @@
     applyLook()
   }
 
-  /** 每帧应用形象外观：一次性动画 > 能量态（回答>思考>空闲）；bear 形象走 working 类 */
   function applyLook() {
-    if (character === 'bear') {
-      bearEl.classList.add('char-bear')
-      if (!bearEl.src.endsWith('/brand-512.png')) bearEl.src = '/brand-512.png'
-      const n = tasks.filter((t) => !t.hidden && !t.done).length
-      bearEl.classList.toggle('working', n > 0)
-      return
-    }
-    bearEl.classList.remove('char-bear', 'working')
     if (oneShot) {
-      if (performance.now() < oneShot.until) { bearEl.src = oneShot.src; return }
+      if (performance.now() < oneShot.until) { showAsset(oneShot.src); return }
       oneShot = null
     }
     const run = tasks.filter((t) => !t.hidden && !t.done)
-    bearEl.src = run.some((t) => t.ans) ? NIU.ans : run.length ? NIU.think : NIU.idle
+    showAsset(asset(run.some((t) => t.ans) ? states.ans : run.length ? states.think : states.idle))
   }
 
   /** 庆祝礼花：8 粒金/绿/蓝粒子从形象中心迸发 */
@@ -343,7 +338,7 @@
         if (tag && tag.textContent.includes('正在生成')) tag.textContent = '已完成'
         t.sideEl.innerHTML = '<span class="b-check" title="任务完成">' + CHECK_SVG + '</span>'
         const c = t.el.querySelector('.caret'); if (c) c.remove()
-        playOneShot('done') // 牛哞：严肃地蹦一下 + 礼花（一次性，播完回判定态）
+        playOneShot('done') // 宠物：蹦一下 + 礼花（一次性，播完回判定态）
       }
     }
     // 文本刷新（仅在场卡）
@@ -402,7 +397,7 @@
     }
   })
 
-  // 停止点击（事件委托 → POST chat/stop 指定会话 + 牛哞蔫一下）
+  // 停止点击（事件委托 → POST chat/stop 指定会话 + 宠物蔫一下）
   bubblesEl.addEventListener('click', (e) => {
     const btn = e.target.closest('.b-stop')
     if (!btn) return

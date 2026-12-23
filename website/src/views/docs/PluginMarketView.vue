@@ -4,8 +4,8 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import DocLayout from '../../components/DocLayout.vue'
 
 const PROMPT_SOURCES = [
-  'https://raw.githubusercontent.com/lunar-landing/nanuk-plugins/main/PROMPT.md',
-  'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-plugins@main/PROMPT.md',
+  'https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/PROMPT.md',
+  'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-resources@main/PROMPT.md',
 ]
 
 const promptText = ref('')
@@ -62,21 +62,21 @@ onUnmounted(() => clearTimeout(copyTimer))
     <div class="doc">
       <h2 id="install" class="doc-h2">安装插件</h2>
       <ol>
-        <li>在<router-link to="/plugins">插件市场</router-link>展开插件详情，点击「下载 zip」。</li>
+        <li>在<router-link to="/plugins">资源市场</router-link>展开插件详情，点击「下载 zip」。</li>
         <li>打开 Nanuk，依次选择「插件中心 → 安装插件 → zip 安装」。</li>
         <li>选择下载的 ZIP 文件，确认安装。</li>
       </ol>
       <h2 id="publish" class="doc-h2">上架插件</h2>
       <ol>
         <li>按<router-link to="/docs/plugin-dev">开发插件</router-link>准备插件目录和 <code>plugin.json</code>，在本地测试。</li>
-        <li>将插件目录放入 <a href="https://github.com/lunar-landing/nanuk-plugins">nanuk-plugins 仓库</a>的 <code>plugins/</code> 下，按模板填写自查清单并提交合并请求。</li>
+        <li>将插件目录放入 <a href="https://github.com/lunar-landing/nanuk-resources">nanuk-resources 仓库</a>的 <code>plugins/</code> 下，按模板填写自查清单并提交合并请求。</li>
         <li>维护者审核并合并后，自动化流程会校验插件、打包发布并更新市场列表。</li>
       </ol>
     </div>
     <div class="ai-block">
       <div class="p-label">AI Prompt · 一句话上架</div>
       <p>复制提示词，让编码助手协助准备插件。提交前请检查生成的文件和测试结果。<button class="copy-btn" :class="{ ok: copyOk }" :disabled="!promptText" @click="copyPrompt">复制上架提示词</button><span class="copy-state">{{ copyState }}</span></p>
-      <pre>{{ promptFailed ? '提示词加载失败——直接到插件仓库查看 PROMPT.md。' : (promptText || '加载中…') }}</pre>
+      <pre>{{ promptFailed ? '提示词加载失败——直接到资源仓库查看 PROMPT.md。' : (promptText || '加载中…') }}</pre>
     </div>
 
     <template #foot>

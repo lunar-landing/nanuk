@@ -22,7 +22,7 @@ import DocLayout from '../../components/DocLayout.vue'
 <p>在终端运行以下命令，然后在浏览器打开终端显示的本机地址。</p>
 <CommandLine command="nanuk" /><h2 id="install"><i>＋</i>安装插件</h2>
 <p>从可信来源下载插件压缩包，在 Nanuk 中依次打开「插件中心」「安装插件」「zip 安装」，选择下载的文件。</p>
-<router-link class="cta" to="/plugins">浏览插件市场　→</router-link>
+<router-link class="cta" to="/plugins">浏览资源市场　→</router-link>
 <details>
   <summary>源码构建与本地数据</summary>
   <p>安装 Rust 稳定工具链和 Node.js 后，在终端依次运行以下命令。</p>

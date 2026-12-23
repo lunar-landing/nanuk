@@ -10,7 +10,7 @@ const logo = import.meta.env.BASE_URL + 'assets/nanuk-logo.png'
     <nav>
       <router-link to="/">产品首页</router-link>
       <router-link to="/docs" :class="{active: $route.meta.section === 'docs'}">使用文档</router-link>
-      <router-link to="/plugins">插件市场</router-link>
+      <router-link to="/plugins">资源市场</router-link>
     </nav>
     <div>
       <a href="https://github.com/lunar-landing/nanuk" target="_blank" rel="noopener">GitHub ↗</a>

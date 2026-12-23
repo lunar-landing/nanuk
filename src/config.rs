@@ -133,7 +133,7 @@ pub struct PetConfig {
     pub opacity: f32,
     /// 顶部任务气泡
     pub bubble: bool,
-    /// 宠物形象：niumou 牛哞（默认）| bear 经典白熊
+    /// 宠物资源包 ID，默认 bear
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub character: Option<String>,
 }

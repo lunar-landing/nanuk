@@ -30,6 +30,7 @@ export interface PetConfig {
   opacity: number
   /** 顶部任务气泡 */
   bubble: boolean
+  character?: string | null
 }
 
 export interface AppConfig {

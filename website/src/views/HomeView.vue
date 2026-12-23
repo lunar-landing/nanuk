@@ -22,10 +22,10 @@ const current = ref('desktop')
 <figure><img :src="base + 'assets/' + current + '-dark.png'" :alt="'Nanuk ' + views[current]"></figure>
 </div>
 <div class="more">
-<router-link to="/plugins"><small>02　/　PLUGINS</small><h2>给小熊添点新本领。</h2><p>添加工作区面板，或接入 AI 可以调用的 MCP 工具。</p><b>逛逛插件市场　→</b></router-link>
+<router-link to="/plugins"><small>02　/　RESOURCES</small><h2>挑选宠物和插件。</h2><p>更换桌面宠物，添加工作区面板，或接入 AI 可以调用的 MCP 工具。</p><b>逛逛资源市场　→</b></router-link>
 <router-link to="/docs/quickstart"><small>03　/　GUIDES</small><h2>第一次用 Nanuk？</h2><p>从安装到连接模型，跟着指南跑通第一个任务。</p><b>阅读快速开始　→</b></router-link>
 </div>
 <div class="end"><h2>打开项目，和小熊一起写代码。</h2><a class="cta" href="https://github.com/lunar-landing/nanuk/releases/latest">下载 Nanuk　↓</a></div>
 </main>
-<footer><strong>Nanuk</strong><span>Apache 2.0 开源</span><router-link to="/docs/quickstart">文档</router-link><router-link to="/plugins">插件市场</router-link><a href="https://github.com/lunar-landing/nanuk">GitHub ↗</a><a href="#">回到顶部 ↑</a></footer>
+<footer><strong>Nanuk</strong><span>Apache 2.0 开源</span><router-link to="/docs/quickstart">文档</router-link><router-link to="/plugins">资源市场</router-link><a href="https://github.com/lunar-landing/nanuk">GitHub ↗</a><a href="#">回到顶部 ↑</a></footer>
 </template>

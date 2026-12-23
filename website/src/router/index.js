@@ -34,7 +34,7 @@ const router = createRouter({
       path: '/plugins',
       name: 'plugins',
       component: () => import('../views/PluginsView.vue'),
-      meta: { section: 'plugins', title: '插件市场 · Nanuk', description: 'Nanuk 插件市场：社区插件官方货架，PR 审核 merge 即上架，zip 一键安装进插件中心。下载量实时可见。' },
+      meta: { section: 'plugins', title: '资源市场 · Nanuk', description: 'Nanuk 资源市场：浏览并下载桌面宠物和社区插件。' },
     },
     {
       path: '/docs',

@@ -14,6 +14,7 @@ use std::convert::Infallible;
 
 use crate::service;
 
+mod pets;
 pub mod api;
 pub mod modules;
 
@@ -191,6 +192,7 @@ pub fn build_router() -> Router {
         // 外部插件管理面（plugin-spec-v1）：安装（zip/git）/清单/启停/卸载
         .merge(modules::external::routes())
         .route("/api/modules", get(modules::list_modules))
+        .merge(pets::routes())
         .route("/api/modules/{id}/enable", post(modules::enable_module))
         .route("/api/modules/{id}/disable", post(modules::disable_module))
         // 静态

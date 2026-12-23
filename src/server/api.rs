@@ -795,15 +795,15 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
     if let Some(mi) = body.max_iterations {
         cfg.max_iterations = Some(mi.clamp(1, 1000));
     }
-    // 桌面宠物：opacity 兜底钳制 0.4~1.0，size 非法值回退 medium，character 白名单外回退 niumou；None = 不动已有设置
+    // 桌面宠物：opacity 兜底钳制 0.4~1.0，size 非法值回退 medium，character 白名单外回退 bear；None = 不动已有设置
     if let Some(mut pet) = body.pet {
         pet.opacity = pet.opacity.clamp(0.4, 1.0);
         if !matches!(pet.size.as_str(), "small" | "medium" | "large") {
             pet.size = "medium".into();
         }
         if let Some(ch) = &pet.character {
-            if ch != "bear" {
-                pet.character = Some("niumou".into());
+            if !super::pets::installed(ch) {
+                pet.character = Some("bear".into());
             }
         }
         cfg.pet = Some(pet);
