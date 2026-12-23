@@ -1,13 +1,14 @@
 <p align="center">
-  <img src="ui/public/brand-512.png" height="96" alt="Nanuk, the polar bear"/>
+  <a href="https://lunar-landing.github.io/nanuk/"><img src="ui/public/brand-512.png" height="96" alt="Nanuk, the polar bear"/></a>
 </p>
 
 <p align="center">
+  <strong><a href="https://lunar-landing.github.io/nanuk/">lunar-landing.github.io/nanuk</a></strong><br/>
   English · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/version-0.2.1-blue.svg?style=flat-square" alt="Version 0.2.1"/></a>
+  <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/github/v/release/lunar-landing/nanuk?style=flat-square" alt="Latest release"/></a>
   <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square" alt="Platform"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="License: Apache 2.0"/></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-orange.svg?style=flat-square" alt="Rust stable"/></a>
@@ -17,16 +18,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lunar-landing/nanuk/releases/latest">Downloads</a> · <a href="website/docs/index.html">Docs site</a> · <a href="docs/usage-guide.html">User guide</a> · <a href="website/docs/changelog.html">Changelog</a> · <a href="https://gitee.com/lunarlanding/nanuk">Gitee mirror</a>
+  <a href="https://lunar-landing.github.io/nanuk/">Website</a> · <a href="https://github.com/lunar-landing/nanuk/releases/latest">Download</a> · <a href="https://lunar-landing.github.io/nanuk/docs/quickstart/">Quick start</a> · <a href="https://lunar-landing.github.io/nanuk/plugins/">Resource market</a> · <a href="https://lunar-landing.github.io/nanuk/docs/">Documentation</a> · <a href="https://lunar-landing.github.io/nanuk/docs/changelog/">Changelog</a> · <a href="https://gitee.com/lunarlanding/nanuk">Gitee mirror</a>
 </p>
 
 Nanuk is an open-source AI coding assistant that runs on your own machine: one Rust backend powers every form — a resident serve process exposing a REST/SSE API and a Web UI, TUI and CLI connecting to that same service, and a desktop form carried by a Tauri 2 shell (`nanuk-desktop`). Configure your model once; all four forms share the same data and settings — the only difference is where you open it.
 
 **Your data is yours.** Sessions, memories, skills, and API keys live in `~/.nanuk/` on your hardware. No account, no hosted service, no telemetry. Models are swappable: 11 built-in presets — Zhipu, DeepSeek, OpenAI, Claude, Kimi, Gemini, and more — plus any custom OpenAI-compatible endpoint, and switching providers touches nothing else.
 
-**Updates and exposure are explicit.** On startup Nanuk fetches a version manifest from GitHub to check for updates (Gitee as the fallback endpoint); upgrade packages are verified with an ed25519 signature, one click away under Settings → About. There is no other background network activity. serve binds to the loopback interface only — pass `--lan` to explicitly open LAN access.
+**Updates and exposure are explicit.** On startup Nanuk fetches a version manifest from GitHub to check for updates (Gitee as the fallback endpoint); upgrade packages are verified with an ed25519 signature, one click away under Settings → About. serve binds to the loopback interface only — pass `--lan` to explicitly open LAN access.
 
 ---
+
+Browse [plugins and desktop pets](https://lunar-landing.github.io/nanuk/plugins/). Install plugin ZIPs in the Plugin Center and import pet ZIPs under Settings → Desktop Pet. To contribute, submit a pull request to [nanuk-resources](https://github.com/lunar-landing/nanuk-resources).
 
 ## Install
 
@@ -68,7 +71,7 @@ nanuk --tui                 # terminal UI
 nanuk --cli                 # interactive REPL
 ```
 
-The wizard actually requests the provider's `/models` endpoint to verify connectivity — pick a provider, paste your key, choose a model, done. Send a first message to confirm the whole chain; see the [quick start](website/docs/quickstart.html) page for details.
+The wizard actually requests the provider's `/models` endpoint to verify connectivity — pick a provider, paste your key, choose a model, done. Send a first message to confirm the whole chain; see the [quick start](https://lunar-landing.github.io/nanuk/docs/quickstart/) page for details.
 
 All four forms share one backend:
 
@@ -164,7 +167,7 @@ Legacy `~/.qualia/code` data is merged in one pass on first run (only items miss
 - Tools (read / write / edit / bash, etc.) operate on your host filesystem with your user privileges. Treat model output as untrusted input, and review file changes diff by diff on the review tab of the workspace panel.
 - serve binds to `127.0.0.1` (loopback) only by default; evaluate your exposure before opening LAN access with `--lan`.
 - API keys are stored in the local `config.json` and shown masked in the UI and the config API.
-- More notes in the docs site's [security page](website/docs/usage-security.html).
+- More notes in the docs site's [security page](https://lunar-landing.github.io/nanuk/docs/usage-security/).
 
 ---
 
@@ -172,14 +175,14 @@ Legacy `~/.qualia/code` data is merged in one pass on first run (only items miss
 
 | Goal | Start here |
 | :--- | :--- |
-| Get running in five minutes | [Quick start](website/docs/quickstart.html) · [User guide](docs/usage-guide.html) |
-| Configure models and providers | [Models](website/docs/models.html) · [Config](website/docs/config.html) |
-| Get more out of sessions & context | [Sessions](website/docs/sessions.html) · [Context compaction](website/docs/compact.html) |
-| Extend the assistant | [MCP & skills](website/docs/mcp-skills.html) · [AGENT.md](website/docs/agent-md.html) |
-| Memory and scheduled tasks | [Memory & cron](website/docs/memory-cron.html) |
-| Command-line reference | [CLI reference](website/docs/cli-reference.html) |
+| Get running in five minutes | [Quick start](https://lunar-landing.github.io/nanuk/docs/quickstart/) · [User guide](docs/usage-guide.html) |
+| Configure models and providers | [Models](https://lunar-landing.github.io/nanuk/docs/models/) · [Config](https://lunar-landing.github.io/nanuk/docs/config/) |
+| Get more out of sessions & context | [Sessions](https://lunar-landing.github.io/nanuk/docs/sessions/) · [Context compaction](https://lunar-landing.github.io/nanuk/docs/compact/) |
+| Extend the assistant | [MCP & skills](https://lunar-landing.github.io/nanuk/docs/mcp-skills/) · [AGENT.md](https://lunar-landing.github.io/nanuk/docs/agent-md/) |
+| Memory and scheduled tasks | [Memory & cron](https://lunar-landing.github.io/nanuk/docs/memory-cron/) |
+| Command-line reference | [CLI reference](https://lunar-landing.github.io/nanuk/docs/cli-reference/) |
 | Architecture and design | [Architecture](docs/architecture.html) · [vs. the Java original](docs/pharos-advantages.html) |
-| Version history | [Changelog](website/docs/changelog.html) · [FAQ](website/docs/faq.html) |
+| Version history | [Changelog](https://lunar-landing.github.io/nanuk/docs/changelog/) · [FAQ](https://lunar-landing.github.io/nanuk/docs/faq/) |
 
 ---
 
@@ -191,7 +194,7 @@ nanuk/
 │             #   product layers service / server, terminal forms tui / cli, entry point main.rs
 ├── ui/        # Vue 3 frontend (Web UI)
 ├── desktop/   # Tauri 2 desktop shell
-├── website/   # Docs site (website/docs/*.html)
+├── website/   # Docs site (website/src/views/docs/)
 ├── docs/      # User guide, architecture docs, and design drafts
 └── tests/     # Golden parsing regressions, bash / network smoke tests, MCP & skill probes
 ```

@@ -1,13 +1,14 @@
 <p align="center">
-  <img src="ui/public/brand-512.png" height="96" alt="Nanuk 北极熊标识"/>
+  <a href="https://lunar-landing.github.io/nanuk/"><img src="ui/public/brand-512.png" height="96" alt="Nanuk 北极熊标识"/></a>
 </p>
 
 <p align="center">
+  <strong><a href="https://lunar-landing.github.io/nanuk/">lunar-landing.github.io/nanuk</a></strong><br/>
   <a href="README.md">English</a> · 简体中文
 </p>
 
 <p align="center">
-  <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/version-0.2.1-blue.svg?style=flat-square" alt="Version 0.2.1"/></a>
+  <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/github/v/release/lunar-landing/nanuk?style=flat-square" alt="Latest release"/></a>
   <a href="https://github.com/lunar-landing/nanuk/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat-square" alt="Platform"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square" alt="License: Apache 2.0"/></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-orange.svg?style=flat-square" alt="Rust stable"/></a>
@@ -17,14 +18,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lunar-landing/nanuk/releases/latest">下载安装包</a> · <a href="website/docs/index.html">文档站</a> · <a href="docs/usage-guide.html">使用手册</a> · <a href="website/docs/changelog.html">更新日志</a> · <a href="https://gitee.com/lunarlanding/nanuk">Gitee 镜像</a>
+  <a href="https://lunar-landing.github.io/nanuk/">官网</a> · <a href="https://github.com/lunar-landing/nanuk/releases/latest">下载</a> · <a href="https://lunar-landing.github.io/nanuk/docs/quickstart/">快速开始</a> · <a href="https://lunar-landing.github.io/nanuk/plugins/">资源市场</a> · <a href="https://lunar-landing.github.io/nanuk/docs/">使用文档</a> · <a href="https://lunar-landing.github.io/nanuk/docs/changelog/">更新日志</a> · <a href="https://gitee.com/lunarlanding/nanuk">Gitee 镜像</a>
 </p>
 
 Nanuk 是一个开源的本地 AI 编码助手：一个 Rust 后端承载全部形态——serve 常驻服务提供 REST/SSE API 与 Web 界面，TUI 与 CLI 连接同一服务，桌面形态由 Tauri 2 壳（`nanuk-desktop`）内嵌承载。模型配好一次，四种形态共用同一份数据与配置，区别只是你从哪里打开它。
 
 **数据完全是你的。**会话、记忆、技能与 API 密钥都存放在你机器上的 `~/.nanuk/`，没有账号、没有托管服务、没有遥测。模型随时可换：内置智谱、DeepSeek、OpenAI、Claude、Kimi、Gemini 等 11 家预设，外加自定义 OpenAI 兼容端点，切换厂商不动其余任何配置。
 
-**更新与暴露面都是显式的。**启动时向 GitHub 拉取版本清单检查新版本（Gitee 为备用端点），升级包经 ed25519 签名校验，在 设置→关于 一键完成；除此之外没有任何后台网络行为。serve 默认只绑定本机回环地址，需要局域网访问时用 `--lan` 显式开放。
+**更新与暴露面都是显式的。**启动时向 GitHub 拉取版本清单检查新版本（Gitee 为备用端点），升级包经 ed25519 签名校验，在 设置→关于 一键完成。serve 默认只绑定本机回环地址，需要局域网访问时用 `--lan` 显式开放。
+
+从[资源市场](https://lunar-landing.github.io/nanuk/plugins/)下载插件和桌面宠物。插件 ZIP 可在「插件中心」安装，宠物 ZIP 可在「设置 → 桌面宠物」导入。作者可向 [nanuk-resources](https://github.com/lunar-landing/nanuk-resources) 提交作品。
 
 ## 安装
 
@@ -64,7 +67,7 @@ nanuk --tui                 # 终端交互界面
 nanuk --cli                 # 交互式 REPL
 ```
 
-向导会真实请求厂商 `/models` 接口验证连通性，选厂商、填 Key、定模型一步完成。进入界面发送第一条消息，即可确认整条链路；更多接入细节见文档站[快速开始](website/docs/quickstart.html)。
+向导会真实请求厂商 `/models` 接口验证连通性，选厂商、填 Key、定模型一步完成。进入界面发送第一条消息，即可确认整条链路；更多接入细节见文档站[快速开始](https://lunar-landing.github.io/nanuk/docs/quickstart/)。
 
 四种形态共用一个后端：
 
@@ -145,20 +148,20 @@ nanuk --cli                 # 交互式 REPL
 - 工具（read / write / edit / bash 等）以你的用户权限直接操作主机文件系统。模型输出按不可信输入对待，文件改动可在工作区面板的审查页逐条核对 diff。
 - serve 默认仅绑定 `127.0.0.1` 本机回环；用 `--lan` 开放局域网前，请自行评估暴露面。
 - API 密钥保存在本地 `config.json`，界面与配置接口中脱敏显示。
-- 更多注意事项见文档站[安全须知](website/docs/usage-security.html)。
+- 更多注意事项见文档站[安全须知](https://lunar-landing.github.io/nanuk/docs/usage-security/)。
 
 ## 文档
 
 | 目标 | 从这里开始 |
 | :--- | :--- |
-| 五分钟上手 | [快速开始](website/docs/quickstart.html) · [使用手册](docs/usage-guide.html) |
-| 配置模型与厂商 | [模型](website/docs/models.html) · [配置](website/docs/config.html) |
-| 用好会话与上下文 | [会话](website/docs/sessions.html) · [上下文压缩](website/docs/compact.html) |
-| 扩展能力 | [MCP 与技能](website/docs/mcp-skills.html) · [AGENT.md](website/docs/agent-md.html) |
-| 记忆与定时任务 | [记忆与定时](website/docs/memory-cron.html) |
-| 命令行参考 | [CLI 参考](website/docs/cli-reference.html) |
+| 五分钟上手 | [快速开始](https://lunar-landing.github.io/nanuk/docs/quickstart/) · [使用手册](docs/usage-guide.html) |
+| 配置模型与厂商 | [模型](https://lunar-landing.github.io/nanuk/docs/models/) · [配置](https://lunar-landing.github.io/nanuk/docs/config/) |
+| 用好会话与上下文 | [会话](https://lunar-landing.github.io/nanuk/docs/sessions/) · [上下文压缩](https://lunar-landing.github.io/nanuk/docs/compact/) |
+| 扩展能力 | [MCP 与技能](https://lunar-landing.github.io/nanuk/docs/mcp-skills/) · [AGENT.md](https://lunar-landing.github.io/nanuk/docs/agent-md/) |
+| 记忆与定时任务 | [记忆与定时](https://lunar-landing.github.io/nanuk/docs/memory-cron/) |
+| 命令行参考 | [CLI 参考](https://lunar-landing.github.io/nanuk/docs/cli-reference/) |
 | 架构与设计 | [核心架构](docs/architecture.html) · [对照 Java 版](docs/pharos-advantages.html) |
-| 版本变化 | [更新日志](website/docs/changelog.html) · [常见问题](website/docs/faq.html) |
+| 版本变化 | [更新日志](https://lunar-landing.github.io/nanuk/docs/changelog/) · [常见问题](https://lunar-landing.github.io/nanuk/docs/faq/) |
 
 ## 开发
 
@@ -168,7 +171,7 @@ nanuk/
 │             #   产品层 service / server，终端形态 tui / cli，入口 main.rs
 ├── ui/        # Vue 3 前端工程（Web 界面）
 ├── desktop/   # Tauri 2 桌面壳
-├── website/   # 文档站（website/docs/*.html）
+├── website/   # 文档站（website/src/views/docs/）
 ├── docs/      # 使用手册、架构文档与设计稿
 └── tests/     # golden 解析回归、bash / 网络冒烟、MCP 与技能探针
 ```

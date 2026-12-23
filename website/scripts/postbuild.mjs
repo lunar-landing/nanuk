@@ -1,8 +1,16 @@
 // 构建后处理：GitHub Pages 深度链接兜底（未知路径由 404.html 承接，交回 vue-router）
+import { DOC_GROUPS } from '../src/content/docsPages.js'
 import { copyFile, mkdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+// README 和外部链接可直接访问文档，避免依赖 Pages 的 404 回退。
+for (const { slug } of DOC_GROUPS.flatMap(group => group.items)) {
+  const dir = root + 'dist/docs/' + (slug === 'index' ? '' : slug + '/')
+  await mkdir(dir, { recursive: true })
+  await copyFile(root + 'dist/index.html', dir + 'index.html')
+}
+
 // 资源市场有独立的分享链接，直接访问也应返回 HTTP 200。
 await mkdir(`${root}dist/plugins`, { recursive: true })
 await copyFile(`${root}dist/index.html`, `${root}dist/plugins/index.html`)
