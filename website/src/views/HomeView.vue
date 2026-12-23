@@ -62,11 +62,21 @@ onUnmounted(() => stopReveal())
 
 <section class="shot-section">
   <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Showcase</p>
+      <h2>桌面端，真实在跑</h2>
+      <p class="lead">会话任务交付、工作区面板、预览器——全部来自 Nanuk 桌面壳的实机运行，没有一帧概念图。</p>
+    </div>
     <div class="shot-wrap reveal">
       <div class="shot">
         <div class="bar"><i></i><i></i><i></i><span>nanuk — desktop · session delivery &amp; workspace</span></div>
         <img :src="desktopShot" alt="Nanuk 桌面全景实拍：会话任务交付与工作区面板">
       </div>
+    </div>
+    <div class="shot-caption reveal">
+      <span class="mark"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Tauri 2 外壳 · 托盘常驻</span>
+      <span class="mark"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg>全局唤起 · 即达会话</span>
+      <span class="mark"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>与 serve / TUI / CLI 共用同一会话</span>
     </div>
   </div>
 </section>

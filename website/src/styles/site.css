@@ -65,7 +65,8 @@
 .page-home .st-dock .send{width:34px;height:34px;border-radius:50%;background:var(--accent);display:grid;place-items:center;color:var(--accent-ink);font-weight:700;box-shadow:0 4px 16px var(--accent-glow);flex:none}
 
 /* 产品截图:hero 之下的桌面窗口座 */
-.page-home .shot-section{padding:64px 0 0}
+.page-home .shot-section{padding:110px 0 0}
+.page-home .shot-section .sec-head{margin-bottom:44px}
 .page-home .shot-wrap{position:relative;max-width:920px;margin:0 auto}
 .page-home .shot-wrap::before{content:"";position:absolute;left:50%;top:-40px;width:760px;height:280px;transform:translateX(-50%);background:radial-gradient(46% 58% at 50% 46%,var(--glow),transparent 72%);pointer-events:none}
 .page-home .shot{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--shot-bg);box-shadow:var(--shadow-pop),var(--hair-top);transition:border-color .25s}
@@ -74,6 +75,9 @@
 .page-home .shot .bar i{width:9px;height:9px;border-radius:50%;background:var(--line-strong)}
 .page-home .shot .bar i:first-child{background:var(--accent)}
 .page-home .shot .bar span{margin-left:9px;font-family:var(--mono);font-size:11px;color:var(--t3);letter-spacing:.04em}
+.page-home .shot-caption{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px}
+.page-home .shot-caption .mark{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border:1px solid var(--line-faint);border-radius:8px;font-family:var(--mono);font-size:12px;color:var(--t2);background:var(--ico-bg)}
+.page-home .shot-caption .mark svg{width:13px;height:13px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 .page-home .gline{height:1px;border:none;margin:0;background:linear-gradient(90deg,transparent,var(--line) 30%,var(--line) 70%,transparent)}
 .page-home section{padding:130px 0 0}
