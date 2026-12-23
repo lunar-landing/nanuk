@@ -16,28 +16,30 @@ const list = ref([])
 const dlMap = ref({})
 const q = ref('')
 const categories = { plugin: '插件', pet: '桌面宠物' }
-const activeType = ref('')
+const activeType = ref('plugin')
 const state = ref('正在拉取资源清单……')
 const listFailed = ref(false)
-const stResources = ref('–')
-const stDl = ref('–')
-
-
+const selected = computed(() => list.value.filter(p => p.category === activeType.value))
 const filtered = computed(() => {
-  const kw = q.value.toLowerCase()
-  return list.value.filter((p) => {
-    if (kw && !(p.name + ' ' + p.description + ' ' + p.author + ' ' + p.id).toLowerCase().includes(kw)) return false
-    if (activeType.value && p.category !== activeType.value) return false
-    return true
-  })
+  const kw = q.value.trim().toLowerCase()
+  return selected.value.filter(p => [p.name, p.description, p.author, p.id].join(' ').toLowerCase().includes(kw))
 })
 
+function selectCategory(key) {
+  if (activeType.value === key) return
+  activeType.value = key
+  q.value = ''
+}
+
 const dlCount = (p) => (dlMap.value[p.downloadUrl.split('/').pop()] != null ? dlMap.value[p.downloadUrl.split('/').pop()] : p.downloads || 0)
+
+const downloads = computed(() => selected.value.reduce((sum, p) => sum + dlCount(p), 0))
 
 const stateText = computed(() => {
   if (listFailed.value) return state.value
   if (!list.value.length) return state.value
-  if (!filtered.value.length) return '没有匹配的资源——换个关键词试试。'
+  if (!selected.value.length) return '暂无已上架的' + categories[activeType.value] + '。'
+  if (!filtered.value.length) return '没有匹配的' + categories[activeType.value] + '，换个关键词试试。'
   return ''
 })
 
@@ -60,8 +62,6 @@ async function loadResources() {
       ...(data.plugins || []).map(p => ({ ...p, category: 'plugin' })),
       ...(data.pets || []).map(p => ({ ...p, category: 'pet' })),
     ]
-    stDl.value = list.value.reduce((n,p) => n + (p.downloads || 0), 0)
-    stResources.value = list.value.length
     if (!list.value.length) state.value = '暂无已上架的资源。'
     listFailed.value = false
   } catch {
@@ -71,14 +71,7 @@ async function loadResources() {
   }
   try {
     const rel = await fetchJson([REPO_API])
-    let total = 0
-    const map = {}
-    ;(rel.assets || []).forEach((a) => {
-      const m = /^(.+)-(\d+\.\d+\.\d+)\.zip$/.exec(a.name)
-      if (m) { map[a.name] = a.download_count; total += a.download_count || 0 }
-    })
-    dlMap.value = map
-    stDl.value = total
+    dlMap.value = Object.fromEntries((rel.assets || []).map(a => [a.name, a.download_count]))
   } catch { /* 限流时保持 index 快照值 */ }
 }
 
@@ -96,22 +89,35 @@ onMounted(loadResources)
       <a :href="RELEASE_NOTE + '/blob/main/PETS.md'">宠物制作指南　→</a>
       <BearArt />
     </div>
+    <div class="categories" role="group" aria-label="资源分类">
+      <button v-for="(label, key) in categories" :key="key" type="button"
+              class="category" :class="key" :aria-pressed="activeType === key"
+              :aria-label="label" @click="selectCategory(key)">
+        <svg class="category-art" viewBox="0 0 64 64" aria-hidden="true" fill="#fffaf0" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round">
+          <path v-if="key === 'plugin'" d="M9 17Q9 13 13 13H25C21 1 41 1 37 13H49Q53 13 53 17V28C65 24 65 44 53 40V51Q53 55 49 55H37C41 43 21 43 25 55H13Q9 55 9 51V40C21 44 21 24 9 28Z"/>
+          <g v-else>
+            <ellipse cx="10" cy="27" rx="6" ry="8" transform="rotate(-24 10 27)"/>
+            <ellipse cx="24" cy="15" rx="6" ry="9" transform="rotate(-10 24 15)"/>
+            <ellipse cx="41" cy="15" rx="6" ry="9" transform="rotate(10 41 15)"/>
+            <ellipse cx="55" cy="27" rx="6" ry="8" transform="rotate(24 55 27)"/>
+            <path d="M32 29C23 29 20 37 14 43C6 53 16 61 25 57Q32 54 39 57C48 61 58 53 50 43C44 37 41 29 32 29Z"/>
+          </g>
+        </svg>
+        <span><strong>{{ label }}</strong><small>{{ key === 'plugin' ? '为工作区添加新功能' : '挑一只陪你工作的伙伴' }}</small></span>
+        <span class="choice" aria-hidden="true">{{ activeType === key ? '✓' : '' }}</span>
+      </button>
+    </div>
     <div class="deck">
+      <span class="count" aria-live="polite">
+        {{ categories[activeType] }}<template v-if="list.length"> · {{ filtered.length }}{{ q.trim() ? ' / ' + selected.length : '' }} {{ activeType === 'pet' ? '只' : '个' }} · {{ downloads }} 次下载</template>
+      </span>
       <label class="search">
-
-        <input v-model="q" type="search" aria-label="搜索资源" placeholder="搜索资源名称或功能…" autocomplete="off">
+        <input v-model="q" type="search" :aria-label="'搜索' + categories[activeType]" :placeholder="'搜索' + categories[activeType] + '…'" autocomplete="off">
       </label>
-      <div class="chips">
-        <button class="chip" :class="{ on: activeType === '' }" @click="activeType = ''">全部</button>
-        <button v-for="(label, key) in categories" :key="key" class="chip" :class="{ on: activeType === key }" @click="activeType = key">{{ label }}</button>
-      </div>
     </div>
 </section>
 
 <div class="wrap">
-  <div class="count-row">
-    <span class="count">{{ filtered.length }} / {{ stResources }} 个资源　·　{{ stDl }} 次下载</span>
-  </div>
   <div class="grid">
     <details v-for="p in filtered" :key="p.downloadUrl" class="card">
       <summary>
