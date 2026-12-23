@@ -19,6 +19,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: lunar-landing/nanuk-resources
+          path: market-source
+          persist-credentials: false
+          sparse-checkout: |
+            pets
+            index.json
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,6 +38,8 @@ jobs:
           npm ci
           npm run build
         working-directory: website
+        env:
+          NANUK_MARKET_SOURCE: ${{ github.workspace }}/market-source
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

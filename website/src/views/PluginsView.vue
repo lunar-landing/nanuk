@@ -1,6 +1,17 @@
 <script setup>
 import BearArt from '../components/BearArt.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import ResourceDetail from '../components/ResourceDetail.vue'
+
+const route = useRoute()
+const router = useRouter()
+const marketBase = import.meta.env.BASE_URL + 'market/'
+const introductions = {
+  'plugin/hello-view': '在一个面板里查看本地模块清单，了解哪些模块正在运行，哪些已停用。',
+  'pet/desk-otter': '戴着眼镜、穿着蓝衬衫的像素小水獭，陪你一起在桌前工作。',
+  'pet/diandian': '点点是一只睡眼惺忪的狸花白猫，喜欢蜷起身子，安静地陪在你身边。',
+}
 
 const RELEASE_NOTE = 'https://github.com/lunar-landing/nanuk-resources'
 const year = new Date().getFullYear()
@@ -16,10 +27,14 @@ const list = ref([])
 const dlMap = ref({})
 const q = ref('')
 const categories = { plugin: '插件', pet: '桌面宠物' }
-const activeType = ref('plugin')
+const activeType = computed(() => route.params.category || (route.query.kind === 'pet' ? 'pet' : 'plugin'))
+const selected = computed(() => list.value.filter(p => p.category === activeType.value))
+const detail = computed(() => selected.value.find(p => p.id === route.params.id))
+watch(detail, item => {
+  if (item) document.title = item.name + ' · ' + categories[item.category] + ' · Nanuk'
+})
 const state = ref('正在拉取资源清单……')
 const listFailed = ref(false)
-const selected = computed(() => list.value.filter(p => p.category === activeType.value))
 const filtered = computed(() => {
   const kw = q.value.trim().toLowerCase()
   return selected.value.filter(p => [p.name, p.description, p.author, p.id].join(' ').toLowerCase().includes(kw))
@@ -27,7 +42,7 @@ const filtered = computed(() => {
 
 function selectCategory(key) {
   if (activeType.value === key) return
-  activeType.value = key
+  router.replace({ name: 'plugins', query: key === 'pet' ? { kind: 'pet' } : {} })
   q.value = ''
 }
 
@@ -55,19 +70,34 @@ async function fetchJson(sources) {
   throw lastErr
 }
 
+const snapshots = new Map()
+function display(data) {
+  list.value = ['plugin', 'pet'].flatMap(category => (data[category + 's'] || []).map(p => {
+    const local = snapshots.get(p.sha256)
+    return {
+      ...p, category,
+      description: introductions[category + '/' + p.id] || p.description,
+      previewUrl: local ? marketBase + p.sha256 + '/' + local : p.previewUrl,
+      assetBase: local ? marketBase + p.sha256 + '/' : p.previewUrl?.replace(/[^/]+$/, ''),
+    }
+  }))
+}
+
 async function loadResources() {
   try {
-    const data = await fetchJson(SOURCES)
-    list.value = [
-      ...(data.plugins || []).map(p => ({ ...p, category: 'plugin' })),
-      ...(data.pets || []).map(p => ({ ...p, category: 'pet' })),
-    ]
+    const snapshot = await fetchJson([import.meta.env.BASE_URL + 'market.json'])
+    for (const p of snapshot.pets || []) if (p.localPreview) snapshots.set(p.sha256, p.localPreview)
+    display(snapshot)
+  } catch { /* Local development can use the live index alone. */ }
+  try {
+    display(await fetchJson(SOURCES))
     if (!list.value.length) state.value = '暂无已上架的资源。'
-    listFailed.value = false
   } catch {
-    listFailed.value = true
-    state.value = '清单拉取失败：GitHub 访问异常，稍后刷新重试。'
-    return
+    if (!list.value.length) {
+      listFailed.value = true
+      state.value = '清单拉取失败，请稍后刷新重试。'
+      return
+    }
   }
   try {
     const rel = await fetchJson([REPO_API])
@@ -80,6 +110,13 @@ onMounted(loadResources)
 
 <template>
 <div class="page-plugins">
+<template v-if="route.name === 'resource'">
+  <ResourceDetail v-if="detail" :key="detail.category + detail.id + detail.version" :item="detail" :downloads="dlCount(detail)" :repo="RELEASE_NOTE" />
+  <div v-else class="wrap state"><router-link to="/plugins">← 资源市场</router-link>
+    <p>{{ list.length ? '找不到这项资源，请返回市场查看其他资源。' : state }}</p>
+  </div>
+</template>
+<template v-else>
 <section class="wrap">
     <div class="warm-banner">
       <small>NANUK　/　RESOURCES</small>
@@ -119,8 +156,8 @@ onMounted(loadResources)
 
 <div class="wrap">
   <div class="grid">
-    <details v-for="p in filtered" :key="p.downloadUrl" class="card">
-      <summary>
+    <article v-for="p in filtered" :key="p.downloadUrl" class="card">
+      <router-link class="listing" :to="'/plugins/' + p.category + '/' + p.id + '/'">
         <div class="head">
           <img v-if="p.previewUrl" :src="p.previewUrl" :alt="p.name" width="110" height="110" loading="lazy" style="object-fit:contain">
           <span v-else class="plugin-icon" aria-hidden="true">{{ p.category === 'pet' ? '🐾' : '▦' }}</span>
@@ -129,14 +166,13 @@ onMounted(loadResources)
         <h3>{{ p.name }}</h3>
         <p>{{ p.description }}</p>
         <small v-if="p.license">{{ p.author }} · {{ p.license }}</small>
-        <b>查看详情　＋</b>
-      </summary>
-      <p v-if="p.source"><a :href="p.source">原作与许可</a> · 动画已转换为 Nanuk 格式</p>
+        <b>查看详情　→</b>
+      </router-link>
       <div class="foot">
         <span>{{ p.author }} · v{{ p.version }} · ↓ {{ dlCount(p) }}</span>
         <a class="btn" :href="p.downloadUrl">下载 zip ↓</a>
       </div>
-    </details>
+    </article>
   </div>
   <div v-if="stateText" class="state">{{ stateText }}</div>
 
@@ -145,5 +181,6 @@ onMounted(loadResources)
     <span><router-link to="/">首页</router-link> · <router-link to="/docs">文档中心</router-link> · <a :href="RELEASE_NOTE" target="_blank" rel="noopener">资源仓库</a></span>
   </footer>
 </div>
+</template>
 </div>
 </template>

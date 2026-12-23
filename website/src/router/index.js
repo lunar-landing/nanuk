@@ -37,6 +37,12 @@ const router = createRouter({
       meta: { section: 'plugins', title: '资源市场 · Nanuk', description: 'Nanuk 资源市场：浏览并下载桌面宠物和社区插件。' },
     },
     {
+      path: '/plugins/:category(plugin|pet)/:id',
+      name: 'resource',
+      component: () => import('../views/PluginsView.vue'),
+      meta: { section: 'plugins', title: '资源详情 · Nanuk' },
+    },
+    {
       path: '/docs',
       name: 'docs-index',
       component: () => import('../views/docs/DocsIndexView.vue'),
