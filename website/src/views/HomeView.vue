@@ -226,17 +226,6 @@ onUnmounted(() => stopReveal())
   </div>
 </section>
 
-<section class="final">
-  <div class="wrap">
-    <h2 class="reveal">把智能体装回你的机器</h2>
-    <p class="sub reveal">下载一个 21MB 的可执行文件，剩下的——厂商、模型、数据、会话，都由你说了算。</p>
-    <div class="acts reveal">
-      <a class="v-btn v-btn-dark" :href="RELEASE" target="_blank" rel="noopener">获取安装包</a>
-      <router-link class="v-btn v-btn-ghost" to="/docs">阅读文档</router-link>
-    </div>
-  </div>
-</section>
-
 <footer>
   <div class="wrap">
     <div class="foot-grid">

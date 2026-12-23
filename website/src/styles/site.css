@@ -166,11 +166,6 @@
 .page-home .stat .n.g{background:linear-gradient(180deg,var(--accent-bright),var(--accent-dim));-webkit-background-clip:text;background-clip:text}
 .page-home .stat .l{margin-top:10px;font-size:13px;color:var(--t3)}
 
-.page-home .final{padding:140px 0 0;text-align:center}
-.page-home .final h2{font-size:clamp(32px,4vw,48px)}
-.page-home .final .sub{margin:18px auto 0;max-width:480px;color:var(--t2);font-size:15px}
-.page-home .final .acts{display:flex;gap:12px;justify-content:center;margin-top:32px}
-
 /* 页脚 */
 .page-home footer{margin-top:130px;border-top:1px solid var(--line-faint);padding:56px 0 60px}
 .page-home .foot-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:36px}
