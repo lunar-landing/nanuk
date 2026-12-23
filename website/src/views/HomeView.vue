@@ -19,14 +19,49 @@ onUnmounted(() => stopReveal())
 <section class="hero">
   <div class="hero-bg"></div>
   <div class="wrap">
-    <span class="badge reveal"><i></i>v0.3.1 · 深度思考三态开关已发布<span class="arr">→</span></span>
-    <h1 class="reveal">本地优先的<span style="white-space:nowrap">编码智能体</span></h1>
-    <p class="sub reveal">21MB 单二进制，serve / TUI / CLI / 桌面四种形态共用一个内核。读写代码、执行命令、接入 MCP 与技能——<b>全程在你的机器上，数据一步不出门。</b></p>
-    <div class="acts reveal">
-      <a class="v-btn v-btn-dark" :href="RELEASE" target="_blank" rel="noopener">下载 Nanuk</a>
-      <a class="v-btn v-btn-ghost" href="#features">了解能力 ↓</a>
+    <div class="cols">
+      <div class="col-copy">
+        <span class="badge reveal"><i></i>v0.3.1 · 深度思考三态开关已发布<span class="arr">→</span></span>
+        <h1 class="reveal">本地优先的<br><span class="gd">编码智能体</span></h1>
+        <p class="sub reveal">21MB 单二进制，serve / TUI / CLI / 桌面四种形态共用一个内核。读写代码、执行命令、接入 MCP 与技能——<b>全程在你的机器上，数据一步不出门。</b></p>
+        <div class="acts reveal">
+          <a class="v-btn v-btn-dark" :href="RELEASE" target="_blank" rel="noopener">下载 Nanuk</a>
+          <a class="v-btn v-btn-ghost" href="#features">了解能力 ↓</a>
+        </div>
+        <p class="hint reveal"><code>nanuk init</code> 选厂商 · 填 Key · 定模型，三步就绪</p>
+      </div>
+      <div class="stack reveal">
+        <div class="scard st-term">
+          <div class="hd"><span class="dot"></span>nanuk — serve · cargo test<span class="no"><i></i><i></i><i></i></span></div>
+          <div class="tbody">
+            <p><span class="p">$</span> <span class="cmd">cargo test</span></p>
+            <p><span class="ok">✓ 47 passed</span> · 0 failed · 2.1s</p>
+            <p><span class="p">$</span> <span class="caret"></span></p>
+          </div>
+        </div>
+        <div class="scard st-chat">
+          <div class="hd"><span class="dot"></span>nanuk — ReAct<span class="no"><i></i><i></i><i></i></span></div>
+          <div class="tbody">
+            <div class="bub user">修复登录超时的 bug</div>
+            <div class="bub ai">读 src/auth/session.rs，改 2 files +14 −6，跑 cargo test…
+              <span class="tags"><span class="tag">⏸ read</span><span class="tag">⏸ write</span><span class="tag ok">✓ 47 passed</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="scard st-dock">
+          <div class="tbody dock-body">
+            <span class="chip">◆ qualia-rs</span>
+            <span class="ph">向 Nanuk 提问，或描述你想写的代码…</span>
+            <span class="send">↑</span>
+          </div>
+        </div>
+      </div>
     </div>
-    <p class="hint reveal"><code>nanuk init</code> 选厂商 · 填 Key · 定模型，三步就绪</p>
+  </div>
+</section>
+
+<section class="shot-section">
+  <div class="wrap">
     <div class="shot-wrap reveal">
       <div class="shot">
         <div class="bar"><i></i><i></i><i></i><span>nanuk — desktop · session delivery &amp; workspace</span></div>

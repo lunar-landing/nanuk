@@ -17,6 +17,7 @@ const PROMPT_SOURCES = [
 const list = ref([])
 const dlMap = ref({})
 const q = ref('')
+const activeType = ref('')
 const state = ref('正在拉取插件清单……')
 const listFailed = ref(false)
 const stPlugins = ref('–')
@@ -27,11 +28,12 @@ const copyOk = ref(false)
 const copyState = ref('')
 
 const filtered = computed(() => {
-  if (!q.value) return list.value
   const kw = q.value.toLowerCase()
-  return list.value.filter((p) =>
-    (p.name + ' ' + p.description + ' ' + p.author + ' ' + p.id).toLowerCase().includes(kw),
-  )
+  return list.value.filter((p) => {
+    if (kw && !(p.name + ' ' + p.description + ' ' + p.author + ' ' + p.id).toLowerCase().includes(kw)) return false
+    if (activeType.value && !(p.types || []).includes(activeType.value)) return false
+    return true
+  })
 })
 
 const faceTitle = (t) => (t === 'tool' ? '声明了工具面（MCP）：AI 可调用' : '声明了界面面：导航入口 + 整栏视图')
@@ -130,24 +132,35 @@ onUnmounted(() => clearTimeout(copyTimer))
 <section class="hero">
   <div class="hero-bg"></div>
   <div class="wrap">
-    <span class="badge"><i></i>MARKETPLACE · COMMUNITY</span>
-    <h1>插件市场</h1>
-    <p class="lead">社区插件的官方货架：向 <a :href="RELEASE_NOTE" target="_blank" rel="noopener">nanuk-plugins</a> 仓库提交 PR，审核 merge 即自动打包上架。<router-link to="/docs/plugin-market">上架指引 →</router-link></p>
-    <div class="stat-row">
-      <div class="stat"><div class="n">{{ stPlugins }}</div><div class="l">个插件</div></div>
-      <div class="stat"><div class="n">{{ stDl }}</div><div class="l">次下载</div></div>
-      <div class="stat"><div class="n">100%</div><div class="l">审核上架</div></div>
+    <div class="top">
+      <div class="copy">
+        <span class="badge"><i></i>MARKETPLACE · COMMUNITY</span>
+        <h1>插件<span class="gd">市场</span></h1>
+        <p class="lead">社区插件的官方货架：向 <a :href="RELEASE_NOTE" target="_blank" rel="noopener">nanuk-plugins</a> 仓库提交 PR，审核 merge 即自动打包上架。<router-link to="/docs/plugin-market">上架指引 →</router-link></p>
+      </div>
+      <div class="stats">
+        <div class="st"><div class="n">{{ stPlugins }}</div><div class="l">个插件</div></div>
+        <div class="st"><div class="n g">{{ stDl }}</div><div class="l">次下载</div></div>
+        <div class="st"><div class="n">100%</div><div class="l">审核上架</div></div>
+      </div>
+    </div>
+    <div class="deck">
+      <label class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input v-model="q" type="search" placeholder="搜索名称 / 描述 / 作者" autocomplete="off">
+      </label>
+      <div class="chips">
+        <button class="chip" :class="{ on: activeType === '' }" @click="activeType = ''">全部</button>
+        <button class="chip" :class="{ on: activeType === 'view' }" @click="activeType = 'view'">界面</button>
+        <button class="chip" :class="{ on: activeType === 'tool' }" @click="activeType = 'tool'">工具</button>
+      </div>
     </div>
   </div>
 </section>
 
 <div class="wrap">
-  <div class="toolbar">
+  <div class="count-row">
     <span class="count">{{ filtered.length }} / {{ list.length }}</span>
-    <label class="search">
-      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input v-model="q" type="search" placeholder="搜索名称 / 描述 / 作者" autocomplete="off">
-    </label>
   </div>
   <div class="grid">
     <div v-for="p in filtered" :key="p.id" class="card">
