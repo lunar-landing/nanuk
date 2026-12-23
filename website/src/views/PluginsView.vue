@@ -15,10 +15,11 @@ const REPO_API = 'https://api.github.com/repos/lunar-landing/nanuk-resources/rel
 const list = ref([])
 const dlMap = ref({})
 const q = ref('')
+const categories = { plugin: '插件', pet: '桌面宠物' }
 const activeType = ref('')
 const state = ref('正在拉取资源清单……')
 const listFailed = ref(false)
-const stPlugins = ref('–')
+const stResources = ref('–')
 const stDl = ref('–')
 
 
@@ -26,12 +27,11 @@ const filtered = computed(() => {
   const kw = q.value.toLowerCase()
   return list.value.filter((p) => {
     if (kw && !(p.name + ' ' + p.description + ' ' + p.author + ' ' + p.id).toLowerCase().includes(kw)) return false
-    if (activeType.value && !(p.types || []).includes(activeType.value)) return false
+    if (activeType.value && p.category !== activeType.value) return false
     return true
   })
 })
 
-const faceTitle = (t) => t === 'pet' ? '桌面宠物资源包' : (t === 'tool' ? '声明了工具面（MCP）：AI 可调用' : '声明了界面面：导航入口 + 整栏视图')
 const dlCount = (p) => (dlMap.value[p.downloadUrl.split('/').pop()] != null ? dlMap.value[p.downloadUrl.split('/').pop()] : p.downloads || 0)
 
 const stateText = computed(() => {
@@ -53,12 +53,15 @@ async function fetchJson(sources) {
   throw lastErr
 }
 
-async function loadPlugins() {
+async function loadResources() {
   try {
     const data = await fetchJson(SOURCES)
-    list.value = [...(data.plugins || []), ...(data.pets || []).map(p => ({ ...p, types: ['pet'] }))]
+    list.value = [
+      ...(data.plugins || []).map(p => ({ ...p, category: 'plugin' })),
+      ...(data.pets || []).map(p => ({ ...p, category: 'pet' })),
+    ]
     stDl.value = list.value.reduce((n,p) => n + (p.downloads || 0), 0)
-    stPlugins.value = list.value.length
+    stResources.value = list.value.length
     if (!list.value.length) state.value = '暂无已上架的资源。'
     listFailed.value = false
   } catch {
@@ -79,7 +82,7 @@ async function loadPlugins() {
   } catch { /* 限流时保持 index 快照值 */ }
 }
 
-onMounted(loadPlugins)
+onMounted(loadResources)
 </script>
 
 <template>
@@ -88,7 +91,7 @@ onMounted(loadPlugins)
     <div class="warm-banner">
       <small>NANUK　/　RESOURCES</small>
       <h1>资源市场</h1>
-      <p>在设置 → 桌面宠物中导入宠物 ZIP，或在插件中心安装功能插件。</p>
+      <p>在插件中心安装插件，或在「设置 → 桌面宠物」中导入宠物 ZIP。</p>
       <router-link to="/docs/plugin-market">插件指南　→</router-link>
       <a :href="RELEASE_NOTE + '/blob/main/PETS.md'">宠物制作指南　→</a>
       <BearArt />
@@ -100,24 +103,22 @@ onMounted(loadPlugins)
       </label>
       <div class="chips">
         <button class="chip" :class="{ on: activeType === '' }" @click="activeType = ''">全部</button>
-        <button class="chip" :class="{ on: activeType === 'pet' }" @click="activeType = 'pet'">桌面宠物</button>
-        <button class="chip" :class="{ on: activeType === 'view' }" @click="activeType = 'view'">界面插件</button>
-        <button class="chip" :class="{ on: activeType === 'tool' }" @click="activeType = 'tool'">MCP 工具</button>
+        <button v-for="(label, key) in categories" :key="key" class="chip" :class="{ on: activeType === key }" @click="activeType = key">{{ label }}</button>
       </div>
     </div>
 </section>
 
 <div class="wrap">
   <div class="count-row">
-    <span class="count">{{ filtered.length }} / {{ stPlugins }} 个资源　·　{{ stDl }} 次下载</span>
+    <span class="count">{{ filtered.length }} / {{ stResources }} 个资源　·　{{ stDl }} 次下载</span>
   </div>
   <div class="grid">
     <details v-for="p in filtered" :key="p.downloadUrl" class="card">
       <summary>
         <div class="head">
           <img v-if="p.previewUrl" :src="p.previewUrl" :alt="p.name" width="110" height="110" loading="lazy" style="object-fit:contain">
-          <span v-else class="plugin-icon" aria-hidden="true">{{ p.types?.includes('view') ? '▦' : '{ }' }}</span>
-          <span v-for="t in p.types || []" :key="t" class="face" :title="faceTitle(t)">{{ t === 'pet' ? '桌面宠物' : t === 'tool' ? 'MCP 工具' : '界面插件' }}</span>
+          <span v-else class="plugin-icon" aria-hidden="true">{{ p.category === 'pet' ? '🐾' : '▦' }}</span>
+          <span class="face">{{ categories[p.category] }}</span>
         </div>
         <h3>{{ p.name }}</h3>
         <p>{{ p.description }}</p>
