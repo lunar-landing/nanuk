@@ -158,6 +158,7 @@ pub fn build_router() -> Router {
         .route("/api/config/agent-md", get(api::get_agent_md).put(api::put_agent_md))
         .route("/api/config/model", get(api::get_model))
         .route("/api/config/mcp", get(api::get_mcp))
+        .route("/api/config/mcp/test", post(api::test_mcp))
         .route("/api/config/tools", get(api::config_tools))
         .route("/api/config/workspace", get(api::config_workspace))
         .route("/api/config/files", get(api::config_files))

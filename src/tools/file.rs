@@ -727,7 +727,12 @@ mod bash_timeout_tests {
     fn timeout_returns_bounded_and_reports_timed_out() {
         let dir = std::env::temp_dir();
         let t0 = std::time::Instant::now();
-        let out = run_shell("sleep 15 && echo late".into(), dir, 2);
+        let command = if cfg!(windows) && find_bash_exe().is_none() {
+            "Start-Sleep -Seconds 15; Write-Output late"
+        } else {
+            "sleep 15 && echo late"
+        };
+        let out = run_shell(command.into(), dir, 2);
         let elapsed = t0.elapsed();
         assert!(out.timed_out, "必须判定 timed_out");
         assert!(
@@ -752,7 +757,12 @@ mod bash_timeout_tests {
     #[test]
     fn large_output_not_truncated_by_bounded_read() {
         let dir = std::env::temp_dir();
-        let out = run_shell("seq 1 2000".into(), dir, 10);
+        let command = if cfg!(windows) && find_bash_exe().is_none() {
+            "1..2000"
+        } else {
+            "seq 1 2000"
+        };
+        let out = run_shell(command.into(), dir, 10);
         assert_eq!(out.code, Some(0));
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(text.contains("2000"), "尾部输出不得丢失（有界读只应在残留句柄时截断）");

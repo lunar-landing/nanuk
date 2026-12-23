@@ -767,7 +767,8 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
                     .unwrap_or_default();
                 // headers 合并：含 **** 的打码回显保留原值（config::merge_masked_mcp_headers 统一实现，
                 // 防「GET 打码 → UI 原样回传 → 明文令牌被掩码串覆盖」）
-                let headers = match old_servers.iter().find(|old| old.name == name) {
+                let previous = s["originalName"].as_str().unwrap_or(&name);
+                let headers = match old_servers.iter().find(|old| old.name == previous && Some(old.url.as_str()) == s["url"].as_str()) {
                     Some(old) => config::merge_masked_mcp_headers(incoming, &old.headers),
                     None => incoming,
                 };
@@ -795,7 +796,7 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
     if let Some(mi) = body.max_iterations {
         cfg.max_iterations = Some(mi.clamp(1, 1000));
     }
-    // 桌面宠物：opacity 兜底钳制 0.4~1.0，size 非法值回退 medium，character 白名单外回退 bear；None = 不动已有设置
+    // 桌面宠物：opacity 兜底钳制 0.4~1.0，size 非法值回退 medium，character 白名单外回退 niumou；None = 不动已有设置
     if let Some(mut pet) = body.pet {
         pet.opacity = pet.opacity.clamp(0.4, 1.0);
         if !matches!(pet.size.as_str(), "small" | "medium" | "large") {
@@ -803,7 +804,7 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
         }
         if let Some(ch) = &pet.character {
             if !super::pets::installed(ch) {
-                pet.character = Some("bear".into());
+                pet.character = Some("niumou".into());
             }
         }
         cfg.pet = Some(pet);
@@ -993,6 +994,63 @@ pub async fn get_model() -> Response {
             "apiKey": config::mask_key(&m.api_key),
         })),
         _ => ok_json(json!({"configured": false, "message": "未配置模型"})),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpProbe {
+    original_name: Option<String>,
+    #[serde(flatten)]
+    server: config::McpServerConfig,
+}
+
+/// A probe never installs tools or writes a configuration. Only reuse a masked
+/// header for the same saved endpoint and header name.
+pub async fn test_mcp(Json(probe): Json<McpProbe>) -> Response {
+    let mut server = probe.server;
+    let fail = |code: &str| ok_json(json!({"ok":false, "code":code}));
+    if server.transport != "streamable-http" {
+        return fail("unsupported");
+    }
+    if !matches!(reqwest::Url::parse(&server.url), Ok(u) if matches!(u.scheme(), "http" | "https") && u.username().is_empty() && u.password().is_none()) {
+        return fail("address");
+    }
+    if let Some(name) = probe.original_name {
+        let cfg = config::Config::load().unwrap_or_default();
+        if let Some(old) = cfg.mcp_servers.iter().find(|s| s.name == name && s.url == server.url && s.transport == server.transport) {
+            for (key, value) in &mut server.headers {
+                if let Some(saved) = old.headers.get(key) {
+                    if *value == config::mask_key(saved) {
+                        *value = saved.clone();
+                    }
+                }
+            }
+        }
+    }
+    if server.headers.values().any(|v| v.contains("****")) {
+        return fail("headers");
+    }
+    let start = std::time::Instant::now();
+    let transport = crate::mcp::McpTransport::StreamableHttp { url: server.url, headers: server.headers };
+    let connect = crate::mcp::McpClient::connect(transport);
+    match tokio::time::timeout(std::time::Duration::from_secs(12), connect).await {
+        Err(_) => fail("timeout"),
+        Ok(Err(err)) => {
+            // Never return upstream response bodies, request URLs or credentials.
+            if let Some(e) = err.downcast_ref::<reqwest::Error>() {
+                if let Some(status) = e.status() {
+                    return ok_json(json!({"ok":false,"code":"http","status":status.as_u16()}));
+                }
+                return fail(if e.is_timeout() { "timeout" } else if e.is_builder() { "headers" } else { "network" });
+            }
+            fail("protocol")
+        }
+        Ok(Ok(client)) => {
+            let tools = client.tools().await;
+            ok_json(json!({"ok":true, "latencyMs":start.elapsed().as_millis(),
+                "count":tools.len(), "tools":tools.iter().take(30).map(|t| &t.name).collect::<Vec<_>>() }))
+        }
     }
 }
 

@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
 
     <template v-if="settings.open">
       <!-- 设置模式：顶部不设标题/返回行（12-10 拍板），菜单直起；返回走底部入口行按钮切换 -->
-      <nav class="settings-menu">
+      <nav class="settings-menu settings-preferences">
         <template v-for="grp in NAV_GROUPS" :key="grp.key">
           <div class="settings-menu-group">{{ t(grp.label) }}</div>
           <button

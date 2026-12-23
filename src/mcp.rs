@@ -43,6 +43,7 @@ pub struct McpClient {
 
 fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(REQUEST_TIMEOUT)
         .build()
         .unwrap_or_default()
@@ -53,7 +54,7 @@ impl McpClient {
         let client = Arc::new(McpClient {
             transport,
             session_id: Mutex::new(None),
-            next_id: AtomicU64::new(1),
+            next_id: AtomicU64::new(2),
             tools: Mutex::new(Vec::new()),
             stdio_tx: Mutex::new(None),
             stdio_rx_pending: Mutex::new(None),
@@ -72,7 +73,7 @@ impl McpClient {
                     }
                 });
                 let (resp, session) = client.http_rpc_raw(&init).await?;
-                if !resp.is_null() && resp["error"].is_object() {
+                if !resp["result"]["protocolVersion"].is_string() || resp["error"].is_object() {
                     return Err(anyhow!("MCP initialize 失败: {}", resp["error"]));
                 }
                 if let Some(s) = session {
@@ -80,7 +81,7 @@ impl McpClient {
                 }
                 // initialized 通知
                 let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
-                let _ = client.http_rpc_raw(&note).await;
+                client.http_rpc_raw(&note).await?;
             }
         }
         client.refresh_tools().await?;
@@ -172,43 +173,43 @@ impl McpClient {
         if let Some(s) = self.session_id.lock().await.clone() {
             req = req.header("Mcp-Session-Id", s);
         }
-        let resp = req.send().await.map_err(|e| anyhow!("MCP 请求失败: {}", e))?;
+        let mut resp = req.send().await?.error_for_status()?;
         let session = resp
             .headers()
             .get("mcp-session-id")
             .or_else(|| resp.headers().get("Mcp-Session-Id"))
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_string());
-        let status = resp.status();
-        let ct = resp
-            .headers()
-            .get("content-type")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("")
-            .to_string();
-        let text = resp.text().await.unwrap_or_default();
-        if !status.is_success() && !text.is_empty() {
-            // JSON-RPC error body 也可能是 200；非 200 且有 JSON error 仍尝试解析
+        if !resp.status().is_success() {
+            return Err(anyhow!("Unexpected MCP redirect"));
         }
-        if ct.contains("text/event-stream") {
-            // 从 SSE 帧提取 data JSON 中的 message 响应
-            for line in text.lines() {
-                if let Some(data) = line.strip_prefix("data:") {
-                    let data = data.trim();
-                    if data.is_empty() || data == "[DONE]" {
-                        continue;
-                    }
-                    if let Ok(v) = serde_json::from_str::<Value>(data) {
-                        if v["id"].is_i64() || v["result"].is_object() || v["error"].is_object() {
-                            return Ok((v, session));
+        let Some(id) = body.get("id") else {
+            return Ok((Value::Null, session));
+        };
+        let is_stream = resp.headers().get("content-type")
+            .and_then(|v| v.to_str().ok()).is_some_and(|s| s.contains("text/event-stream"));
+        let valid = |v: &Value| v["jsonrpc"] == "2.0" && v.get("id") == Some(id);
+        if is_stream {
+            // The stream can stay open after the RPC reply. Match its id before returning.
+            let mut pending = Vec::new();
+            while let Some(chunk) = resp.chunk().await? {
+                pending.extend_from_slice(&chunk);
+                let mut offset = 0;
+                while let Some(n) = pending[offset..].iter().position(|b| *b == b'\n') {
+                    let line = &pending[offset..offset+n];
+                    offset += n+1;
+                    if let Some(data) = line.strip_prefix(b"data:") {
+                        if let Ok(v) = serde_json::from_slice::<Value>(data) {
+                            if valid(&v) { return Ok((v, session)); }
                         }
                     }
                 }
+                pending.drain(..offset);
             }
-            return Ok((Value::Null, session));
+        } else if let Ok(v) = resp.json::<Value>().await {
+            if valid(&v) { return Ok((v, session)); }
         }
-        let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-        Ok((v, session))
+        Err(anyhow!("Invalid MCP response"))
     }
 
     async fn stdio_rpc(&self, body: &Value) -> Result<Value> {
@@ -242,6 +243,9 @@ impl McpClient {
     pub async fn refresh_tools(&self) -> Result<()> {
         let req = json!({"jsonrpc": "2.0", "id": self.next_id.fetch_add(1, Ordering::SeqCst), "method": "tools/list", "params": {}});
         let resp = self.rpc(&req).await?;
+        if !resp["result"]["tools"].is_array() || resp["error"].is_object() {
+            return Err(anyhow!("Invalid MCP tools/list response"));
+        }
         let mut tools = Vec::new();
         if let Some(arr) = resp["result"]["tools"].as_array() {
             for t in arr {

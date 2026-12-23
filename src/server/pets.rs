@@ -13,7 +13,7 @@ use std::{
 };
 
 const LIMIT: usize = 24 * 1024 * 1024;
-const DEFAULTS: [&str; 2] = ["bear", "niumou"];
+const DEFAULTS: [&str; 1] = ["niumou"];
 const REPO: &str = "lunar-landing/nanuk-resources";
 static STORAGE: Mutex<()> = Mutex::new(());
 
@@ -106,7 +106,7 @@ fn root() -> PathBuf {
 fn load(id: &str) -> Result<Pack> {
     ensure!(valid(id), "Invalid pet ID");
     let p = match id {
-        "bear" => Pack::parse(include_bytes!("../../ui/public/pet/bear/pet.json"))?,
+        "bear" => anyhow::bail!("Retired pet ID"),
         "niumou" => Pack::parse(include_bytes!("../../ui/public/pet/niumou/pet.json"))?,
         _ => {
             let dir = root().join(id);
@@ -226,7 +226,7 @@ fn unpack(data: &[u8]) -> Result<(Pack, BTreeMap<String, Vec<u8>>)> {
         ensure!(files.insert(key, bytes).is_none(), "Duplicate file");
     }
     let p = Pack::parse(files.get("pet.json").context("Missing pet.json")?)?;
-    ensure!(!DEFAULTS.contains(&p.id.as_str()), "Built-in pet");
+    ensure!(p.id != "bear" && !DEFAULTS.contains(&p.id.as_str()), "Built-in pet");
     let expected = p.files();
     ensure!(
         files.len() == expected.len() + 1 && expected.iter().all(|f| files.contains_key(*f)),
@@ -398,14 +398,14 @@ mod tests {
     use std::io::Write;
     fn sample(extra: Option<&str>) -> Vec<u8> {
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        let mut p = load("bear").unwrap();
+        let mut p = load("niumou").unwrap();
         p.id = "demo".into();
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file("demo/pet.json", options).unwrap();
         zip.write_all(&serde_json::to_vec(&p).unwrap()).unwrap();
         for name in p.files().into_iter().chain(extra) {
             zip.start_file(format!("demo/{name}"), options).unwrap();
-            zip.write_all(include_bytes!("../../ui/public/pet/bear/idle.webp"))
+            zip.write_all(include_bytes!("../../ui/public/pet/niumou/idle.webp"))
                 .unwrap();
         }
         zip.finish().unwrap().into_inner()
@@ -419,7 +419,8 @@ mod tests {
         for name in ["x.js", "../idle.webp", "extra.webp", "con.webp"] {
             assert!(unpack(&sample(Some(name))).is_err());
         }
-        assert!(!installed("../bear"));
+        assert!(!installed("bear"));
+        assert!(!installed("../niumou"));
         let mut p = load("niumou").unwrap();
         p.animations.remove("think");
         assert!(Pack::parse(&serde_json::to_vec(&p).unwrap()).is_err());
@@ -445,7 +446,7 @@ mod tests {
             StatusCode::NOT_FOUND
         );
         assert_eq!(
-            remove(Path("bear".into())).await.status(),
+            remove(Path("niumou".into())).await.status(),
             StatusCode::BAD_REQUEST
         );
         fs::remove_dir_all(root()).unwrap();

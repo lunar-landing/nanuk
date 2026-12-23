@@ -318,7 +318,7 @@ const tipStyle = computed(() => {
   align-items: center;
   gap: 13px;
   padding: 9px 14px;
-  border: 1px solid var(--border-color);
+  border: 1px solid transparent;
   border-radius: 11px;
   cursor: pointer;
   transition: border-color 0.15s;
@@ -441,7 +441,7 @@ const tipStyle = computed(() => {
 }
 /* 统计弹窗实心>玻璃（对齐 cmdk 拍板）：--bg-surface 夜间是 5% 白半透，数据密集弹窗不可透 */
 body:not(.light-theme) .thd-dialog {
-  background: #12151c;
+  background: var(--bg-input);
 }
 .thd-head {
   display: flex;

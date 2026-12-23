@@ -113,7 +113,7 @@ pub struct SummaryRecord {
 
 /// 记忆接口（对齐 core Memory 接口的产品消费面）
 pub trait Memory: Send + Sync {
-    fn add_user_message(&self, session_id: &str, content: &str, attachments: Vec<AttachmentRef>);
+    fn add_user_message(&self, session_id: &str, content: &str, attachments: Vec<AttachmentRef>) -> String;
     fn add_assistant_message(
         &self,
         session_id: &str,
@@ -151,7 +151,7 @@ pub struct JsonMemory {
 /// WAL 累计多少条消息后合并回 session.json（约 12 轮对话）
 const WAL_COMPACT_EVERY: usize = 24;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct SessionCache {
     messages: Vec<MemoryMessage>,
     summaries: Vec<SummaryRecord>,
@@ -184,9 +184,15 @@ impl JsonMemory {
     /// 加载会话（带缓存）；含三代旧布局迁移（对齐 JsonMemory 迁移逻辑，在新位置天然 no-op）
     fn load(&self, session_id: &str) -> SessionCache {
         let mut cache = self.cache.lock().unwrap();
-        if let Some(c) = cache.get(session_id) {
-            return SessionCache { messages: c.messages.clone(), summaries: c.summaries.clone(), wal_lines: c.wal_lines };
-        }
+        self.entry(&mut cache, session_id).clone()
+    }
+
+    // 任何首次访问（包括直接追加）都必须先恢复检查点和 WAL。
+    fn entry<'a>(&self, cache: &'a mut HashMap<String, SessionCache>, session_id: &str) -> &'a mut SessionCache {
+        cache.entry(session_id.to_owned()).or_insert_with(|| self.read_disk(session_id))
+    }
+
+    fn read_disk(&self, session_id: &str) -> SessionCache {
         let mut out = SessionCache::default();
         // 旧代 1：{dir}/memory/{sid}.json
         let legacy1 = self.memory_dir.parent().map(|p| p.join("memory").join(format!("{}.json", session_id)));
@@ -243,11 +249,6 @@ impl JsonMemory {
                 }
             }
         }
-        cache.insert(session_id.to_string(), SessionCache {
-            messages: out.messages.clone(),
-            summaries: out.summaries.clone(),
-            wal_lines: out.wal_lines,
-        });
         out
     }
 
@@ -390,9 +391,9 @@ impl JsonMemory {
 }
 
 impl Memory for JsonMemory {
-    fn add_user_message(&self, session_id: &str, content: &str, attachments: Vec<AttachmentRef>) {
+    fn add_user_message(&self, session_id: &str, content: &str, attachments: Vec<AttachmentRef>) -> String {
         let mut cache = self.cache.lock().unwrap();
-        let entry = cache.entry(session_id.to_string()).or_default();
+        let entry = self.entry(&mut cache, session_id);
         let seq = entry.messages.iter().map(|m| m.sequence).max().unwrap_or(0) + 1;
         let msg = MemoryMessage {
             id: uuid::Uuid::new_v4().to_string(),
@@ -408,6 +409,7 @@ impl Memory for JsonMemory {
         drop(cache);
         self.append_wal(session_id, &msg);
         self.ensure_auto_title(session_id, content);
+        msg.id
     }
 
     fn add_assistant_message(
@@ -421,7 +423,7 @@ impl Memory for JsonMemory {
         fs_changes: Vec<FsChange>,
     ) {
         let mut cache = self.cache.lock().unwrap();
-        let entry = cache.entry(session_id.to_string()).or_default();
+        let entry = self.entry(&mut cache, session_id);
         let seq = entry.messages.iter().map(|m| m.sequence).max().unwrap_or(0) + 1;
         let (pt, ct, tt) = usage
             .map(|u| (Some(u.prompt_tokens), Some(u.completion_tokens), Some(u.total_tokens)))
@@ -465,7 +467,7 @@ impl Memory for JsonMemory {
 
     fn save_summary(&self, session_id: &str, summary: &str, message_ids: Vec<String>, before_tokens: i64, after_tokens: i64) {
         let mut cache = self.cache.lock().unwrap();
-        let entry = cache.entry(session_id.to_string()).or_default();
+        let entry = self.entry(&mut cache, session_id);
         entry.summaries.push(SummaryRecord {
             session_id: session_id.to_string(),
             summary: summary.to_string(),
@@ -495,6 +497,24 @@ mod title_invariant_tests {
         let d = std::env::temp_dir().join(format!("nanuk-title-test-{}-{}-{}", tag, std::process::id(), now_millis()));
         let _ = std::fs::remove_dir_all(&d);
         d
+    }
+
+    #[test]
+    fn cold_append_replays_checkpoint_and_wal() {
+        let dir = temp_dir("cold");
+        for n in [2, 23, 24, 25] {
+            let sid = n.to_string();
+            let mem = JsonMemory::new(&dir);
+            for _ in 0..n {
+                mem.add_user_message(&sid, "old", vec![]);
+            }
+            let id = JsonMemory::new(&dir).add_user_message(&sid, "new", vec![]);
+            let history = JsonMemory::new(&dir).get_session_history(&sid);
+            assert_eq!(history.len(), n + 1);
+            assert_eq!(history.last().unwrap().id, id);
+            assert!(history.iter().enumerate().all(|(i, m)| m.sequence == i as i64 + 1));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// 不变量「有消息必有 title.txt」：首条用户消息自动落盘，后续消息不覆盖

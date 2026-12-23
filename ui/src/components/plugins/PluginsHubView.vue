@@ -82,13 +82,9 @@ onMounted(() => {
   position: absolute;
   inset: 0;
   z-index: 5;
-  /* 整页同一面板色（与菜单列/侧栏同源）：夜 #12151c 平涂，日侧栏同款渐变 */
-  background: #12151c;
+  background: var(--bg-app);
   display: flex;
   overflow: hidden;
-}
-body.light-theme .hub-pane {
-  background: linear-gradient(180deg, #f3f5f8, #eaeef2);
 }
 /* 右内容区 */
 .hub-stage {
@@ -111,11 +107,7 @@ body.light-theme .hub-pane {
   flex: 1;
   width: 100%;
   border: none;
-  /* 插件页未铺底色时透出宿主面：夜 #12151c，日白 */
-  background: #12151c;
-}
-body.light-theme .stage-frame {
-  background: #ffffff;
+  background: var(--bg-app);
 }
 .hub-empty {
   flex: 1;

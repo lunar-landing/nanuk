@@ -30,7 +30,7 @@ const error = ref('')
 const input = ref<HTMLInputElement>()
 const visible = computed(() => market.value ? catalog.value : mine.value)
 const local = (p: Pet) => mine.value.find(x => x.id === p.id)
-const name = (p: Pet) => p.id === 'bear' ? t('settings.petCharBear') : p.id === 'niumou' ? t('settings.petCharNiumou') : p.name
+const name = (p: Pet) => p.id === 'niumou' ? t('settings.petCharNiumou') : p.name
 function newer(p: Pet) {
   const old = local(p)
   if (!old || old.builtin) return false

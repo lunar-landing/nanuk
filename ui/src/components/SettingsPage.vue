@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getAgentMd, getConfig, listTools, saveAgentMd } from '@/api/config'
+import { testMcp, getAgentMd, getConfig, listTools, saveAgentMd } from '@/api/config'
 import { renderMarkdown } from '@/utils/markdown'
 import { useConfigStore } from '@/stores/config'
 import { useTheme } from '@/composables/theme'
@@ -84,7 +84,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 /** 产品版本（与根 pom.xml <revision> 保持同步；纯静态展示，后端暂无版本接口） */
-const APP_VERSION = '0.3.1'
+const APP_VERSION = '0.4.0'
 
 // ===== 在线更新（仅桌面壳）：检查 → 展示新版本 → 下载安装（NSIS 静默升级 + 自动重启） =====
 const updSupported = isDesktopShell()
@@ -149,6 +149,7 @@ type TabId = SettingsTabId
 
 /** MCP 草稿：headers 平铺为 {k,v}[] 便于行内编辑 */
 interface McpDraft {
+  originalName?: string
   name: string
   transport: McpTransport
   url: string
@@ -337,9 +338,11 @@ async function loadConfig() {
     let di = models.value.findIndex((m) => m.name === cfg.defaultModel)
     if (di < 0) di = models.value.length > 0 ? 0 : -1
     defaultIndex.value = di
+    checks.value = {}
     mcpServers.value = (cfg.mcpServers ?? []).map((s) => ({
+      originalName: s.name,
       name: s.name ?? '',
-      transport: s.transport ?? 'streamable-http',
+      transport: s.transport || 'streamable-http',
       url: s.url ?? '',
       enabled: s.enabled !== false,
       headers: Object.entries(s.headers ?? {}).map(([k, v]) => ({ k, v })),
@@ -359,7 +362,7 @@ async function loadConfig() {
     compactBudgetSaved.value = Math.floor(Number(compactBudget.value))
     compactTrigger.value = String(typeof cfg.compactTriggerPct === 'number' ? Math.floor(cfg.compactTriggerPct) : 80)
     compactTriggerSaved.value = Math.floor(Number(compactTrigger.value))
-    petCfg.value = { ...PET_DEFAULT, ...(cfg.pet ?? {}), character: cfg.pet?.character || 'bear' } as PetCfg
+    petCfg.value = { ...PET_DEFAULT, ...(cfg.pet ?? {}), character: cfg.pet?.character && cfg.pet.character !== 'bear' ? cfg.pet.character : 'niumou' } as PetCfg
   } catch {
     loadError.value = true
   } finally {
@@ -548,16 +551,21 @@ async function delInDialog() {
   closeEditDialog()
 }
 
-// ===== MCP：列表维持行内编辑防抖保存；新增改走子弹窗（参考模型 Tab 交互） =====
-const mcpEditIndex = ref(-1) // -1 表示新增（弹窗当前仅用于新增）
+// MCP edits stay local until the server acknowledges the save.
+const mcpEditIndex = ref(-1)
 const mcpDraft = ref<McpDraft | null>(null)
-const mcpErr = ref(false)
+const mcpErr = ref('')
 const mcpTpOpen = ref(false)
-let mcpErrTimer: number | undefined
-const mcpSaveText = computed(() => (mcpErr.value ? t('settings.nameRequired') : t('common.save')))
-/** stdio 传输的地址即启动命令，placeholder 随传输方式切换 */
+type Check = { state: 'busy' | 'ok' | 'error'; text: string; tools?: string[] }
+const checks = ref<Record<number, Check>>({})
+const draftKey = -1
+watch(mcpDraft, () => {
+  mcpErr.value = ''
+  delete checks.value[draftKey]
+}, { deep: true, flush: 'sync' })
+
 const mcpUrlPlaceholder = computed(() =>
-  mcpDraft.value?.transport === 'stdio' ? 'npx -y @modelcontextprotocol/server-xxx' : 'http(s)://...',
+  mcpDraft.value?.transport === 'stdio' ? 'npx -y @modelcontextprotocol/server-xxx' : 'https://example.com/mcp',
 )
 
 function openMcpDialog(i: number) {
@@ -569,24 +577,107 @@ function openMcpDialog(i: number) {
   mcpTpOpen.value = false
 }
 function closeMcpDialog() {
+  if (saving.value) return
   mcpDraft.value = null
   mcpTpOpen.value = false
 }
 /** 校验对齐模型弹窗：名称为空时保存钮变红字提示，1.6s 后恢复 */
-function saveMcpDialog() {
-  const d = mcpDraft.value
-  if (!d) return
-  if (!String(d.name ?? '').trim()) {
-    mcpErr.value = true
-    window.clearTimeout(mcpErrTimer)
-    mcpErrTimer = window.setTimeout(() => { mcpErr.value = false }, 1600)
-    return
+function validateMcp(d: McpDraft, index: number, savingDraft = false) {
+  if (savingDraft && !d.name.trim()) return t('settings.nameRequired')
+  if (savingDraft && mcpServers.value.some((s, i) => i !== index && s.name.trim() === d.name.trim()))
+    return t('settings.mcpDuplicate')
+  if (!d.url.trim()) return t('settings.mcpAddress')
+  if (d.transport !== 'stdio') {
+    try {
+      const u = new URL(d.url.trim())
+      if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw Error()
+    } catch { return t('settings.mcpAddress') }
   }
-  d.name = String(d.name).trim()
-  if (mcpEditIndex.value >= 0) mcpServers.value[mcpEditIndex.value] = d
-  else mcpServers.value.push(d)
-  persist(mcpPayload())
+  const original = mcpServers.value[index]
+  const keys = new Set<string>()
+  for (const h of d.headers) {
+    if (!h.k.trim() && !h.v) continue
+    const key = h.k.trim().toLowerCase()
+    if (!/^[a-z0-9!#$%&'*+.^_|~-]+$/.test(key) || keys.has(key) || !h.v.trim() || /[\r\n]/.test(h.v))
+      return t('settings.mcpHeaders')
+    keys.add(key)
+    if (original?.headers.some(old => old.v === h.v && old.v.includes('*')) &&
+        (original.url !== d.url.trim() || original.transport !== d.transport ||
+         !original.headers.some(old => old.k === h.k.trim() && old.v === h.v)))
+      return t('settings.mcpReenter')
+  }
+  return ''
+}
+
+function packServer(d: McpDraft) {
+  return {
+    name: d.name.trim(), originalName: d.originalName, transport: d.transport,
+    url: d.url.trim(), enabled: d.enabled,
+    headers: Object.fromEntries(d.headers.filter(h => h.k.trim()).map(h => [h.k.trim(), h.v])),
+  }
+}
+
+function endpoint(d: McpDraft) {
+  if (d.transport === 'stdio') return d.url.split(' ')[0]
+  try { return new URL(d.url).host } catch { return '—' }
+}
+
+async function checkMcp(d: McpDraft, key: number) {
+  if (key === draftKey) mcpErr.value = ''
+  const error = validateMcp(d, key < 0 ? mcpEditIndex.value : key)
+  if (error) { checks.value[key] = {state:'error', text:error}; return }
+  checks.value[key] = {state:'busy', text:t('settings.mcpTesting')}
+  const pending = checks.value[key]
+  try {
+    const result = await testMcp(packServer(d))
+    if (checks.value[key] !== pending) return
+    if (result.ok) {
+      checks.value[key] = {state:'ok', text:t('settings.mcpSuccess', {ms:result.latencyMs, n:result.count}), tools:result.tools}
+    } else {
+      const code = result.status === 401 || result.status === 403 ? 'auth' :
+        result.status === 404 || result.status === 405 ? 'address' : result.code
+      const prefix = result.status ? 'HTTP ' + result.status + ' · ' : ''
+      checks.value[key] = {state:'error', text:prefix + t('settings.mcpFailure.' + code)}
+    }
+  } catch {
+    if (checks.value[key] === pending) checks.value[key] = {state:'error',text:t('settings.mcpFailure.local')}
+  }
+}
+
+async function commitServers(next: McpDraft[]) {
+  if (!await persist({mcpServers:next.map(packServer)})) return false
+  mcpServers.value = next.map((d,i) => ({
+    ...d, name:d.name.trim(), originalName:d.name.trim(), url:d.url.trim(),
+    headers:Object.entries(config.config?.mcpServers?.[i]?.headers ?? {}).map(([k,v]) => ({k,v})),
+  }))
+  return true
+}
+
+async function saveMcpDialog() {
+  const d = mcpDraft.value
+  if (!d || saving.value) return
+  const i = mcpEditIndex.value
+  mcpErr.value = validateMcp(d, i, true)
+  if (mcpErr.value) return
+  const next = [...mcpServers.value]
+  const index = i < 0 ? next.length : i
+  next[index] = d
+  if (!await commitServers(next)) { mcpErr.value = t('settings.saveFailed'); return }
+  const verified = checks.value[draftKey]
+  if (verified?.state === 'ok') checks.value[index] = verified
+  else delete checks.value[index]
   closeMcpDialog()
+}
+
+async function toggleMcp(i: number) {
+  await commitServers(mcpServers.value.map((d,j) => i === j ? {...d, enabled:!d.enabled} : d))
+}
+async function delMcp(i: number) {
+  const server = mcpServers.value[i]
+  if (!server || !await useUiStore().confirm({
+    title:t('settings.mcpRemove',{name:server.name}), danger:true, confirmText:t('common.delete'),
+  })) return
+  if (await commitServers(mcpServers.value.filter((_,j) => j !== i))) checks.value = {}
 }
 
 // ===== 工具开关 =====
@@ -649,7 +740,7 @@ const notifyPrefs = ref(loadNotifyPrefs())
 
 // ===== 桌面宠物（config.pet 持久化 + 壳层 pet_cmd 即时应用；纯浏览器保存仍生效、窗口动作静默跳过）=====
 interface PetCfg { enabled: boolean; size: 'small' | 'medium' | 'large'; opacity: number; bubble: boolean; character: string }
-const PET_DEFAULT: PetCfg = { enabled: true, size: 'medium', opacity: 1, bubble: true, character: 'bear' }
+const PET_DEFAULT: PetCfg = { enabled: true, size: 'medium', opacity: 1, bubble: true, character: 'niumou' }
 const petCfg = ref<PetCfg>({ ...PET_DEFAULT })
 
 function tauriInvoke(): ((cmd: string, args?: Record<string, unknown>) => Promise<unknown>) | null {
@@ -761,6 +852,7 @@ async function persist(patch: AppConfigPatch, okText = t('settings.saved')) {
     const res = await config.save(patch)
     if (res.success) flash(okText, true)
     else flash(res.message || t('settings.saveFailed'), false)
+    return res.success
   } catch {
     flash(t('settings.saveFailed'), false)
   } finally {
@@ -787,33 +879,6 @@ function modelsPayload(): AppConfigPatch {
 function persistModels() {
   if (models.value.some((m) => !String(m.name ?? '').trim())) return
   persist(modelsPayload())
-}
-
-function mcpPayload(): AppConfigPatch {
-  return {
-    mcpServers: mcpServers.value.map((s) => ({
-      name: String(s.name || '').trim(),
-      transport: s.transport,
-      url: String(s.url || '').trim(),
-      enabled: s.enabled !== false,
-      headers: s.headers.reduce<Record<string, string>>((o, h) => {
-        const k = String(h.k || '').trim()
-        if (k) o[k] = String(h.v || '')
-        return o
-      }, {}),
-    })),
-  }
-}
-
-/** MCP 行内编辑防抖持久化（输入过程中不逐键请求） */
-let mcpTimer: number | undefined
-function schedulePersistMcp() {
-  window.clearTimeout(mcpTimer)
-  mcpTimer = window.setTimeout(() => persist(mcpPayload()), 600)
-}
-function delMcp(i: number) {
-  mcpServers.value.splice(i, 1)
-  persist(mcpPayload())
 }
 
 /** 保存最大迭代数（独立动作）：后端钳制 1~1000，热重载后随重建 Agent 生效 */
@@ -911,8 +976,6 @@ onUnmounted(() => {
   document.removeEventListener('click', onDocClick)
   window.clearTimeout(flashTimer)
   window.clearTimeout(errTimer)
-  window.clearTimeout(mcpTimer)
-  window.clearTimeout(mcpErrTimer)
 })
 </script>
 
@@ -1146,54 +1209,33 @@ onUnmounted(() => {
               <div v-if="!models.length" class="set-env-item">{{ t('settings.noModels') }}</div>
             </template>
 
-            <!-- MCP Tab：列表沿用行内编辑样式；新增走弹窗（参考模型 Tab 交互） -->
             <template v-else-if="activeTab === 'mcp'">
-              <div>
-                <div v-if="!mcpServers.length" class="set-env-item">{{ t('settings.noMcp') }}</div>
-                <div v-for="(s, i) in mcpServers" :key="i" class="set-card" :class="{ disabled: !s.enabled }">
-                  <div class="set-card-head">
-                    <div class="set-card-info"><span class="mcp-name">{{ s.name || t('settings.mcpFallbackName') }}</span></div>
+              <div class="mcp-bar">
+                <span>{{ t('settings.mcpIntro') }}</span>
+                <button class="mc-btn primary" :disabled="saving" @click="openMcpDialog(-1)"><GIcon name="plus" /> {{ t('settings.addMcp') }}</button>
+              </div>
+              <div v-if="!mcpServers.length" class="mcp-empty">{{ t('settings.noMcp') }}</div>
+              <div v-for="(s, i) in mcpServers" :key="i" class="mcp-entry">
+                <div class="mcp-line">
+                  <div class="mcp-info">
+                    <b>{{ s.name || t('settings.mcpFallbackName') }}</b>
+                    <div>{{ s.transport }} · {{ endpoint(s) }}</div>
                   </div>
-                  <div class="set-hrow">
-                    <label>{{ t('settings.nameLabel') }}</label>
-                    <input v-model="s.name" :placeholder="t('settings.namePlaceholder')" @input="schedulePersistMcp" />
-                  </div>
-                  <div class="set-hrow">
-                    <label>{{ t('settings.transport') }}</label>
-                    <select v-model="s.transport" @change="schedulePersistMcp">
-                      <option v-for="tr in TRANSPORTS" :key="tr" :value="tr">{{ tr }}</option>
-                    </select>
-                  </div>
-                  <div class="set-hrow">
-                    <label>{{ t('settings.urlLabel') }}</label>
-                    <input v-model="s.url" placeholder="http(s)://..." @input="schedulePersistMcp" />
-                  </div>
-                  <div class="set-hrow top">
-                    <label>Headers</label>
-                    <div class="set-hrow-fields">
-                      <div v-for="(h, j) in s.headers" :key="j" class="set-kv">
-                        <input v-model="h.k" :placeholder="t('settings.headerName')" @input="schedulePersistMcp" />
-                        <input v-model="h.v" :placeholder="t('settings.headerValue')" @input="schedulePersistMcp" />
-                        <button class="set-kv-del" :title="t('common.delete')" @click="s.headers.splice(j, 1); schedulePersistMcp()">
-                          <GIcon name="x" />
-                        </button>
-                      </div>
-                      <button class="set-add-btn mini" @click="s.headers.push({ k: '', v: '' }); schedulePersistMcp()">
-                        <GIcon name="plus" /> {{ t('settings.addHeader') }}
-                      </button>
-                    </div>
-                  </div>
-                  <div class="set-card-footer">
-                    <button class="set-card-del" :title="t('common.delete')" @click="delMcp(i)">
-                      <GIcon name="trash" /> {{ t('common.delete') }}
-                    </button>
+                  <div class="mcp-actions">
+                    <button class="mc-btn" :disabled="saving || s.transport !== 'streamable-http' || checks[i]?.state === 'busy'" @click="checkMcp(s,i)">{{ t('settings.mcpTest') }}</button>
+                    <button class="mc-btn ghost" :disabled="saving" @click="openMcpDialog(i)">{{ t('settings.edit') }}</button>
+                    <button class="mc-btn ghost danger" :disabled="saving" :aria-label="t('common.delete')" :title="t('common.delete')" @click="delMcp(i)"><GIcon name="x" /></button>
                     <label class="toggle-switch" :title="s.enabled ? t('settings.disableTip') : t('settings.enableTip')">
-                      <input v-model="s.enabled" type="checkbox" @change="schedulePersistMcp" />
+                      <input type="checkbox" :aria-label="s.name" :checked="s.enabled" :disabled="saving" @click.prevent="toggleMcp(i)" />
                       <span class="toggle-slider"></span>
                     </label>
                   </div>
                 </div>
-                <button class="set-add-btn" @click="openMcpDialog(-1)"><GIcon name="plus" /> {{ t('settings.addMcp') }}</button>
+                <div v-if="checks[i]" class="mcp-status" :class="checks[i]?.state" role="status">
+                  {{ checks[i]?.text }}
+                  <details v-if="checks[i]?.tools?.length"><summary>{{ t('settings.mcpTools') }}</summary>{{ checks[i]?.tools?.join(' · ') }}</details>
+                </div>
+                <div v-else-if="s.transport !== 'streamable-http'" class="mcp-status">{{ t('settings.mcpFailure.unsupported') }}</div>
               </div>
             </template>
 
@@ -1500,19 +1542,18 @@ onUnmounted(() => {
 
     <!-- MCP 编辑子弹窗（叠于设置弹窗之上，与模型编辑同规格三段式） -->
     <div v-if="mcpDraft" class="model-edit-overlay open" @click.self="closeMcpDialog">
-      <div class="model-edit-dialog">
+      <div class="model-edit-dialog mcp-dialog" role="dialog" aria-modal="true" aria-labelledby="mcp-title">
         <div class="med-head">
-          <h4>
-            <i class="fas fa-server"></i>
-            {{ t('settings.addMcp') }}
+          <h4 id="mcp-title">
+            {{ t(mcpEditIndex < 0 ? 'settings.addMcp' : 'settings.mcpEdit') }}
           </h4>
           <button class="med-close" :title="t('common.close')" @click="closeMcpDialog"><GIcon name="x" /></button>
         </div>
-        <div class="med-body">
+        <div class="med-body" :inert="saving">
           <div class="med-row">
             <div class="med-field">
-              <label>{{ t('settings.nameLabel') }}</label>
-              <input v-model="mcpDraft.name" :placeholder="t('settings.namePlaceholder')" />
+              <label for="mcp-name">{{ t('settings.nameLabel') }}</label>
+              <input id="mcp-name" v-model="mcpDraft.name" :placeholder="t('settings.namePlaceholder')" />
             </div>
             <div class="med-field">
               <label>{{ t('settings.transport') }}</label>
@@ -1534,15 +1575,15 @@ onUnmounted(() => {
             </div>
           </div>
           <div class="med-field">
-            <label>{{ t('settings.urlLabel') }}<span v-if="mcpDraft.transport === 'stdio'" class="hint">{{ t('settings.stdioHint') }}</span></label>
-            <input v-model="mcpDraft.url" class="mono" :placeholder="mcpUrlPlaceholder" spellcheck="false" />
+            <label for="mcp-url">{{ t(mcpDraft.transport === 'stdio' ? 'settings.stdioHint' : 'settings.urlLabel') }}</label>
+            <input id="mcp-url" v-model="mcpDraft.url" class="mono" :placeholder="mcpUrlPlaceholder" spellcheck="false" />
           </div>
-          <div class="med-field">
+          <div v-if="mcpDraft.transport === 'streamable-http'" class="med-field">
             <label>Headers</label>
             <div class="mcp-kv-list">
               <div v-for="(h, j) in mcpDraft.headers" :key="j" class="set-kv">
                 <input v-model="h.k" :placeholder="t('settings.headerName')" spellcheck="false" />
-                <input v-model="h.v" :placeholder="t('settings.headerValue')" spellcheck="false" />
+                <input type="password" autocomplete="new-password" v-model="h.v" :placeholder="t('settings.headerValue')" spellcheck="false" />
                 <button class="set-kv-del" :title="t('common.delete')" @click="mcpDraft.headers.splice(j, 1)">
                   <GIcon name="x" />
                 </button>
@@ -1552,12 +1593,17 @@ onUnmounted(() => {
               </button>
             </div>
           </div>
+          <div v-if="mcpErr" role="alert" class="mcp-status error">{{ mcpErr }}</div>
+          <div v-else-if="mcpDraft.transport !== 'streamable-http'" class="mcp-status">{{ t('settings.mcpFailure.unsupported') }}</div>
+          <div v-else class="mcp-status" :class="checks[draftKey]?.state" role="status">
+            {{ checks[draftKey]?.text || t('settings.mcpHint') }}
+            <details v-if="checks[draftKey]?.tools?.length"><summary>{{ t('settings.mcpTools') }}</summary>{{ checks[draftKey]?.tools?.join(' · ') }}</details>
+          </div>
         </div>
         <div class="med-foot">
-          <button type="button" class="mc-btn ghost" @click="closeMcpDialog">{{ t('common.cancel') }}</button>
-          <button type="button" class="mc-btn primary med-save" :class="{ err: mcpErr }" @click="saveMcpDialog">
-            {{ mcpSaveText }}
-          </button>
+          <button class="mc-btn med-del" :disabled="saving || mcpDraft.transport !== 'streamable-http' || checks[draftKey]?.state === 'busy'" @click="checkMcp(mcpDraft,draftKey)">{{ t('settings.mcpTest') }}</button>
+          <button class="mc-btn ghost" :disabled="saving" @click="closeMcpDialog">{{ t('common.cancel') }}</button>
+          <button class="mc-btn primary med-save" :disabled="saving || checks[draftKey]?.state === 'busy'" @click="saveMcpDialog">{{ t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -1565,7 +1611,19 @@ onUnmounted(() => {
 </template>
 
 <style>
-/* ===== 设置弹窗（全局配置，与工作区无关）===== */
+/* 夜间设置页与专属菜单共用配色，不影响插件中心和聊天区。 */
+body:not(.light-theme) :is(.settings-view, .settings-preferences) {
+    --bg-app: #1b1b1c;
+    --bg-card: #222223;
+    --bg-input: #19191a;
+    --border-color: #303031;
+    --text-primary: #e8e8e8;
+    --text-secondary: #a6a6a6;
+    --bg-active: #303030;
+}
+body:not(.light-theme) .settings-view .mc-btn:not(.primary):not(.ghost) {
+    background: var(--bg-input);
+}
 .settings-view {
     /* 整栏设置页（旧弹窗壳退役）：设置菜单在侧栏，本层承载页头 + 内容（同资料/任务整栏视图口径） */
     position: absolute;
@@ -1575,13 +1633,6 @@ onUnmounted(() => {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-}
-/* 日间模式：浅灰底与白色卡片形成层次（纯白过于扁平，沿用旧弹窗底色） */
-body.light-theme .settings-view {
-    background: #f6f8fa;
-}
-body.light-theme .model-edit-dialog {
-    background: #f6f8fa;
 }
 .settings-view-head {
     flex-shrink: 0;
@@ -1687,7 +1738,7 @@ body.light-theme .model-edit-dialog {
 .set-card {
     border: 1px solid var(--border-color);
     border-radius: 9px;
-    background: var(--bg-input);
+    background: var(--bg-card);
     padding: 11px;
     display: flex;
     flex-direction: column;
@@ -1873,7 +1924,7 @@ body.light-theme .model-edit-dialog {
 .sys-derived {
     border: 1px solid var(--border-color);
     border-radius: 10px;
-    background: var(--bg-input);
+    background: var(--bg-card);
     padding: 12px 14px;
     margin-bottom: 14px;
 }
@@ -2008,7 +2059,7 @@ body.light-theme .model-edit-dialog {
     position: relative;
     display: flex;
     flex-direction: column;
-    background: var(--bg-input);
+    background: var(--bg-card);
     border: 1px solid var(--border-color);
     border-radius: 10px;
     padding: 12px 13px 11px;
@@ -2327,7 +2378,7 @@ body.light-theme .model-edit-dialog {
 }
 /* 下拉浮层实心>玻璃（对齐 cmdk 拍板）：--bg-surface 夜间是 5% 白半透，内容透出不可读 */
 body:not(.light-theme) .custom-select-dropdown {
-    background: #12151c;
+    background: var(--bg-input);
 }
 .custom-select.open .custom-select-dropdown {
     opacity: 1;
@@ -2728,14 +2779,26 @@ body:not(.light-theme) .custom-select-dropdown {
     background: var(--error);
     border-color: var(--error);
 }
-.mcp-name {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
+.mcp-bar,.mcp-line,.mcp-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mcp-bar,.mcp-line {justify-content:space-between}
+.mcp-bar,.mcp-info,.mcp-status,.mcp-empty {font-size:12px;color:var(--text-secondary);line-height:1.7}
+.mcp-entry,.mcp-empty {background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:15px 16px;margin-top:12px}
+.mcp-empty {padding:40px;text-align:center}
+.mcp-info {min-width:0;overflow-wrap:anywhere;flex:1 1 170px}
+.mcp-info b {color:var(--text-primary);font-size:14px}
+.mcp-actions {gap:5px}
+.mcp-actions .toggle-switch {margin-left:8px}
+.mcp-status {overflow-wrap:anywhere}
+.mcp-entry .mcp-status {border-top:1px solid var(--border-color);padding-top:10px;margin-top:10px}
+.mcp-status summary {cursor:pointer;color:var(--text-secondary)}
+.mcp-status.error {color:var(--error)}
+.mcp-status.ok {color:var(--success)}
+.mcp-actions button:disabled,.med-foot button:disabled {opacity:.55;cursor:wait}
+.mcp-dialog {width:min(530px,calc(100vw - 40px));min-height:0}
+.mcp-dialog .med-foot {flex-wrap:wrap}
+.mcp-dialog .mcp-status {padding:10px 12px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border-color)}
+.mcp-dialog .med-field > label {font-size:12px;color:var(--text-secondary)}
+.mcp-dialog .mc-btn,.mcp-entry .mc-btn,.mcp-bar .mc-btn {font-size:12px;padding:7px 11px}
 /* 启用/禁用开关 */
 .toggle-switch {
     position: relative;
@@ -2782,7 +2845,7 @@ body:not(.light-theme) .custom-select-dropdown {
 .pref-card {
     border: 1px solid var(--border-color);
     border-radius: 9px;
-    background: var(--bg-input);
+    background: var(--bg-card);
     padding: 12px 14px;
     display: flex;
     align-items: center;
@@ -2822,7 +2885,7 @@ body:not(.light-theme) .custom-select-dropdown {
     flex: 0 0 200px;
     min-width: 200px;
 }
-.pref-card.off {
+.pref-card.off > * {
     opacity: 0.55;
 }
 /* 视图选项：双缩略图等宽并排，所见即所选（微缩预览取用真实视图的主题变量） */
@@ -2972,7 +3035,7 @@ body:not(.light-theme) .custom-select-dropdown {
         visibility: hidden;
     }
 }
-.set-card.disabled {
+.set-card.disabled > * {
     opacity: 0.5;
 }
 /* ===== 工具管理 Tab ===== */
@@ -3003,7 +3066,7 @@ body:not(.light-theme) .custom-select-dropdown {
     display: flex;
     align-items: center;
     gap: 10px;
-    background: var(--bg-input);
+    background: var(--bg-card);
     border: 1px solid var(--border-color);
     border-radius: 10px;
     padding: 10px 12px;
@@ -3013,7 +3076,7 @@ body:not(.light-theme) .custom-select-dropdown {
 .tool-card:hover {
     border-color: var(--text-muted);
 }
-.tool-card.off {
+.tool-card.off > * {
     opacity: 0.62;
 }
 .tool-ic {
@@ -3071,7 +3134,7 @@ body:not(.light-theme) .custom-select-dropdown {
     margin-top: 14px;
     padding: 10px 13px;
     border-radius: 9px;
-    background: var(--bg-input);
+    background: var(--bg-card);
     border: 1px solid var(--border-color);
     font-size: 11px;
     color: var(--text-muted);
@@ -3164,7 +3227,7 @@ body.light-theme .about-logo {
     gap: 10px;
     border: 1px solid var(--border-color);
     border-radius: 9px;
-    background: var(--bg-input);
+    background: var(--bg-card);
     padding: 6px 8px 6px 7px;
     overflow: hidden;
 }

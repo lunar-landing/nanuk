@@ -150,9 +150,10 @@ async function onDelete(m: Memory) {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--bg-card);
   transition: opacity 0.15s ease;
 }
 .ml-row.off .ml-content {

@@ -44,6 +44,14 @@ export function getCurrentModel(): Promise<CurrentModel> {
   return http.get('/api/config/model')
 }
 
+export type McpTestResult =
+  | { ok: true; latencyMs: number; count: number; tools: string[] }
+  | { ok: false; code: string; status?: number }
+
+export function testMcp(body: McpServerConfig & { originalName?: string }): Promise<McpTestResult> {
+  return http.post('/api/config/mcp/test', body)
+}
+
 export function listMcpServers(): Promise<McpServerConfig[]> {
   return http.get('/api/config/mcp')
 }

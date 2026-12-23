@@ -293,12 +293,12 @@ onMounted(() => {
   align-items: center;
   gap: 13px;
   padding: 14px 16px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 12px;
   transition: opacity 0.15s ease;
 }
-.pg-card.off {
+.pg-card.off > * {
   opacity: 0.62;
 }
 .pg-ic {
@@ -458,7 +458,7 @@ onMounted(() => {
   font-size: 12px;
   color: var(--text-muted);
   padding: 14px 0;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-card);
   border-radius: 10px;
 }
 </style>

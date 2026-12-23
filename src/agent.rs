@@ -489,7 +489,7 @@ impl Agent {
         let fs_before = crate::service::fsdiff::snapshot_workspace(session_id);
 
         // 1. 记忆只存占位符（base64 与正文不入记忆）；重生成轮不新增用户消息（历史尾已是失败轮的用户消息）
-        if !options.regenerate {
+        let current_id = if !options.regenerate {
             let memory_text = build_memory_text(input, &attachments);
             let refs: Vec<AttachmentRef> = attachments
                 .iter()
@@ -498,8 +498,10 @@ impl Agent {
                     AttachmentKind::Document => AttachmentRef::document(a.name.clone()),
                 })
                 .collect();
-            self.memory.add_user_message(session_id, &memory_text, refs);
-        }
+            Some(self.memory.add_user_message(session_id, &memory_text, refs))
+        } else {
+            None
+        };
 
         // 2. 本地语言检测（零 LLM 成本）；重生成轮沿用历史语言（无当轮文本）
         let reply_language = if options.regenerate { None } else { detect_language(input) };
@@ -512,7 +514,7 @@ impl Agent {
                 &attachments,
                 reply_language.as_deref(),
                 read_only,
-                options.regenerate,
+                current_id.as_deref(),
                 Some(tx),
             )
             .await;
@@ -1173,7 +1175,7 @@ impl Agent {
 
     /// 消息排布：静态 msg[0] → 历史（摘要+只追加）→ 当轮 user（易变挂尾部）
     /// tx 非空时上下文压缩的 COMPRESS 进度帧透传到流（输入框压缩状态的数据源）
-    /// regenerate=true：不追加当轮 user 消息（历史尾已是失败轮的用户消息，直接续跑）
+    /// current_id 为空表示重生成：不追加当轮 user 消息（历史尾已是失败轮的用户消息，直接续跑）
     async fn initialize_messages(
         &self,
         session_id: &str,
@@ -1181,7 +1183,7 @@ impl Agent {
         attachments: &[Attachment],
         reply_language: Option<&str>,
         read_only: bool,
-        regenerate: bool,
+        current_id: Option<&str>,
         progress: Option<&mpsc::UnboundedSender<StreamFrame>>,
     ) -> Vec<ChatMessage> {
         let mut out = vec![ChatMessage::system(self.build_system_prompt(read_only))];
@@ -1189,6 +1191,10 @@ impl Agent {
         // 阶段 3:历史回喂形态开关——原生消息对(默认)/旧旁白(AB 对照);同一会话全程只用一种
         let native_history = self.history_native.load(Ordering::SeqCst);
         for msg in self.context.get_context_messages(session_id, progress).await {
+            // 当前消息已落盘，下面会单独附带附件和本轮提示。保留内容相同的历史消息。
+            if current_id == Some(msg.id.as_str()) {
+                continue;
+            }
             if msg.is_user() {
                 out.push(ChatMessage::user(msg.content));
             } else if native_history {
@@ -1198,7 +1204,7 @@ impl Agent {
             }
         }
 
-        if regenerate {
+        if current_id.is_none() {
             return out;
         }
 
@@ -1687,6 +1693,23 @@ fn log_info(msg: &str) {
 mod native_history_tests {
     use super::*;
     use crate::model::Role;
+
+    #[tokio::test]
+    async fn current_input_once_preserves_identical_history_and_retry() {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let memory = Arc::new(crate::memory::JsonMemory::new(&dir));
+        let agent = Agent::new(
+            Arc::new(RwLock::new(ChatCompletions::new("", "test", "openai", "", ""))),
+            memory.clone(), Arc::new(ToolRegistry::new()), Arc::new(AgentEventBus::new()),
+        );
+        memory.add_user_message("s", "same-marker", vec![]);
+        let id = memory.add_user_message("s", "same-marker", vec![]);
+        for current in [Some(id.as_str()), None] {
+            let messages = agent.initialize_messages("s", "same-marker", &[], None, false, current, None).await;
+            assert_eq!(messages.iter().filter(|m| m.content.contains("same-marker")).count(), 2);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     fn action(id: Option<&str>, name: &str) -> AgentStep {
         let args: Map<String, Value> = serde_json::from_str(r#"{"path":"config.toml"}"#).unwrap();

@@ -36,12 +36,7 @@ export function useChatStream() {
   /** 发送消息：无会话时先创建；带附件或超长文本走 POST 通道，短文本走 EventSource */
   async function send(text: string, pending: PendingAttachment[] = []) {
     const sessionStore = useSessionStore()
-
     if (!text.trim() && pending.length === 0) return
-
-    // /技能 语法：发送前改写为标准指令文本（前端单点改写，实时回显/历史回读与发送内容天然一致）
-    const slash = parseSkillSlash(text, useConfigStore().skills)
-    if (slash) text = rewriteSkillMessage(slash.rest, t('input.skillRewrite', { name: slash.name }))
 
     let sid = sessionStore.currentSessionId
     if (!sid) {
@@ -51,7 +46,7 @@ export function useChatStream() {
   }
 
   /** 显式会话发送（「继续」/定向通道）：互斥、历史落地、自动标题、流打开全在内部 */
-  async function sendTo(sid: string, text: string, pending: PendingAttachment[] = []) {
+  async function sendTo(sid: string, text: string, pending: PendingAttachment[] = [], queueId?: string) {
     const chat = useChatStore()
     const config = useConfigStore()
     if (!text.trim() && pending.length === 0) return
@@ -60,6 +55,12 @@ export function useChatStream() {
 
     // 确保历史已落地，避免懒加载竞态覆盖本轮本地消息
     await chat.ensureHistory(sid)
+    if (chat.isProcessing(sid)) return
+    if (queueId && (chat.queueOf(sid)[0]?.id !== queueId || chat.queueEditing[sid])) return
+
+    // /技能 语法：发送前改写为标准指令文本（前端单点改写，实时回显/历史回读与发送内容天然一致）
+    const slash = parseSkillSlash(text, useConfigStore().skills)
+    if (slash) text = rewriteSkillMessage(slash.rest, t('input.skillRewrite', { name: slash.name }))
 
     // 默认标题「新会话」就地替换为首条消息截断文本（与后端 getSessions 自动标题规则一致，免刷新同步）
     const session = useSessionStore().sessions.find((s) => s.id === sid)
@@ -89,6 +90,7 @@ export function useChatStream() {
       (frame) => handleFrame(sid, frame),
     )
     connections.set(sid, conn)
+    if (queueId) chat.removeQueued(sid, queueId)
   }
 
   /** 停止当前会话生成：先发真取消（后端中断模型流/工具等待并落盘部分回答），本地立即收尾不等网络 */
@@ -140,10 +142,10 @@ export function useChatStream() {
     const chatStore = useChatStore()
     if (consuming.has(sid)) return
     if (chatStore.isProcessing(sid) || chatStore.queueEditing[sid]) return
-    const next = chatStore.dequeue(sid)
+    const next = chatStore.queueOf(sid)[0]
     if (!next) return
     consuming.add(sid)
-    void send(next.text, next.attachments ?? []).finally(() => consuming.delete(sid))
+    void sendTo(sid, next.text, next.attachments ?? [], next.id).finally(() => consuming.delete(sid))
   }
 
   return { send, stop, stopSession, retry, continueTurn, closeAll, consumeQueue }

@@ -223,13 +223,6 @@ impl ChatService {
 
         // Agent
         let agent = Agent::new(Arc::new(std::sync::RwLock::new((*model_arc).clone())), self.memory.clone(), registry, self.event_bus.clone());
-        // 系统设置「最大迭代数」（缺省 100；put_config 热重载后随重建生效）
-        if let Ok(cfg) = self.config() {
-            if let Some(mi) = cfg.max_iterations {
-                agent.set_max_iterations(mi as usize);
-            }
-        }
-
         // 系统提示词分层（CC 同款拼接叠加）：全局 AGENT.md 打底在前，
         // 项目级 .nanuk/AGENT.md 追加在后（旧项目回退 .qualia/AGENT.md）；空白文件按不存在处理
         let global_md = config::read_global_agent_md();
@@ -237,6 +230,15 @@ impl ChatService {
         let base = config::compose_agent_md(global_md.as_deref(), project_md.as_deref());
         *self.prompt_base.write().unwrap() = base;
         self.recompose_system_prompt(&agent);
+        self.configure_agent(&agent, &cfg, &cfg.default_model);
+        *self.agent.write().unwrap() = Some(agent.clone());
+        Ok(agent)
+    }
+
+    fn configure_agent(&self, agent: &Agent, cfg: &Config, name: &str) {
+        if let Some(mi) = cfg.max_iterations {
+            agent.set_max_iterations(mi as usize);
+        }
         // 压缩预算 = 实填值（无自动派生；config 缺字段落钳制默认 500k）
         agent.set_max_context_tokens(self.compression_budget_value());
         // 工具结果双帽（truncate v2）：config 可调，双 0 = 关（AB 对照开关）
@@ -244,7 +246,7 @@ impl ChatService {
         // 切点压缩配置（阶段 2）：触发线 = 窗口 − 保留区（pi 同构），保留最近原文
         agent.set_compact_cfg(
             cfg.compact_enabled,
-            self.context_window_for(cfg.default_model.as_str()),
+            self.context_window_for(name),
             cfg.compact_reserve_tokens,
             cfg.compact_keep_recent_tokens,
         );
@@ -254,8 +256,6 @@ impl ChatService {
         agent.set_compact_trigger(cfg.compact_trigger_pct);
         // 历史原生消息对回喂（阶段 3）：false = 旧旁白形态（AB 对照开关）
         agent.set_history_native(cfg.history_native_pairs);
-        *self.agent.write().unwrap() = Some(agent.clone());
-        Ok(agent)
     }
 
     /// 提示词重组：promptBase + 工作区锚点 +（按需）资料库指引 + 长期记忆块
@@ -405,34 +405,26 @@ impl ChatService {
         Ok(agent.all_summaries(session_id))
     }
 
-    /// 模型动态切换（只换 ChatModel 不重建 Agent；缓存复用）
-    pub fn switch_model(&self, name: &str) -> Result<()> {
+    /// 每轮独立模型和上下文。仅复用连接、工具、记忆和事件总线。
+    fn turn_agent(&self, base: &Agent, model: Option<&str>, thinking: Option<&str>) -> Result<Arc<Agent>> {
         let cfg = self.config()?;
-        let m = cfg.models.iter().find(|m| m.name == name).ok_or_else(|| anyhow!("未找到模型: {}", name))?;
-        let mut cache = self.model_cache.lock().unwrap();
-        let client = cache
-            .entry(name.to_string())
-            .or_insert_with(|| Arc::new(config::create_model_for(m)))
-            .clone();
-        if let Some(agent) = self.agent.read().unwrap().clone() {
-            *agent.model.write().unwrap() = (*client).clone();
-            // 换模型同步压缩预算（实填值）与工具结果双帽/切点压缩/摘要压缩开关（config 可能已热改）
-            agent.set_max_context_tokens(self.compression_budget_value());
-            // 换模型同步摘要压缩开关与触发线（config 可能已热改）
-            agent.set_summary_compression(cfg.summary_compression_enabled);
-            agent.set_compact_trigger(cfg.compact_trigger_pct);
-            // 换模型同步工具结果双帽与切点压缩（config 可能已热改/窗口随模型变）
-            agent.set_tool_caps(cfg.tool_result_max_lines, cfg.tool_result_max_bytes);
-            agent.set_compact_cfg(
-                cfg.compact_enabled,
-                self.context_window_for(name),
-                cfg.compact_reserve_tokens,
-                cfg.compact_keep_recent_tokens,
-            );
-            // 历史回喂形态同步
-            agent.set_history_native(cfg.history_native_pairs);
-        }
-        Ok(())
+        let selected = model.filter(|name| !name.is_empty());
+        let mut client = if let Some(name) = selected {
+            let m = cfg.models.iter().find(|m| m.name == name)
+                .ok_or_else(|| anyhow!("未找到模型: {}", name))?;
+            let mut cache = self.model_cache.lock().unwrap();
+            cache.entry(name.to_string())
+                .or_insert_with(|| Arc::new(config::create_model_for(m)))
+                .as_ref().clone()
+        } else {
+            base.model.read().unwrap().clone()
+        };
+        client.thinking_mode = crate::model::ThinkingMode::parse(thinking.unwrap_or("auto"));
+        let agent = Agent::new(
+            Arc::new(RwLock::new(client)), self.memory.clone(), base.registry.clone(), self.event_bus.clone(),
+        );
+        self.configure_agent(&agent, &cfg, selected.unwrap_or(&cfg.default_model));
+        Ok(agent)
     }
 
     /// 配置热重载（对齐 reloadConfig：关 MCP、agent/config/缓存全清）
@@ -459,19 +451,8 @@ impl ChatService {
         regenerate: bool,
         mode: &str,
     ) -> Result<tokio::sync::mpsc::UnboundedReceiver<crate::agent::StreamFrame>> {
-        let agent = self.ensure_agent().await?;
-        if let Some(m) = model {
-            if !m.is_empty() {
-                self.switch_model(m)?;
-            }
-        }
-        // 思考三态（auto=不发参数走模型默认）：每次发送显式套用到当前模型实例；clone 后修改不污染 model_cache
-        if let Some(t) = thinking {
-            let mode = crate::model::ThinkingMode::parse(t);
-            let mut m = agent.model.read().unwrap().clone();
-            m.thinking_mode = mode;
-            *agent.model.write().unwrap() = m;
-        }
+        let base = self.ensure_agent().await?;
+        let agent = self.turn_agent(&base, model, thinking)?;
         self.recompose_system_prompt(&agent);
         // 技能热刷新（每轮）：skill_create/补写脚本/市场安装后，下一轮对话立即可用——
         // 注册表按 load_all 重建（add_all 同名覆盖 selector/loader；残留的已删脚本工具无消费方，无害）
@@ -1156,6 +1137,42 @@ fn workspace_block(root: &Path) -> String {
 #[cfg(test)]
 mod ws_block_tests {
     use super::*;
+
+    #[test]
+    fn concurrent_turns_keep_model_thinking_and_window() {
+        use crate::model::ThinkingMode;
+        use std::sync::atomic::Ordering;
+        let service = ChatService::create(std::env::temp_dir()).unwrap();
+        let mut cfg = Config::default();
+        cfg.models = [("A", 32000), ("B", 64000)].into_iter().map(|(name, window)| config::ModelConfig {
+            name: name.into(), model: name.into(), context_window: Some(window), ..Default::default()
+        }).collect();
+        let base = Agent::new(
+            Arc::new(RwLock::new(config::create_model_for(&cfg.models[0]))),
+            service.memory.clone(), Arc::new(ToolRegistry::new()), service.event_bus.clone(),
+        );
+        *service.config.write().unwrap() = Some(Arc::new(cfg));
+        std::thread::scope(|scope| {
+            let barrier = Arc::new(std::sync::Barrier::new(2));
+            for (name, mode, expected, window) in [
+                ("A", "on", ThinkingMode::On, 32000), ("B", "off", ThinkingMode::Off, 64000),
+            ] {
+                let (service, base, barrier) = (service.clone(), base.clone(), barrier.clone());
+                scope.spawn(move || {
+                    barrier.wait();
+                    for _ in 0..20 {
+                        let run = service.turn_agent(&base, Some(name), Some(mode));
+                        let run = run.unwrap();
+                        let client = run.model.read().unwrap();
+                        assert_eq!(client.model_name, name);
+                        assert_eq!(client.thinking_mode, expected);
+                        assert_eq!(run.compact_window.load(Ordering::Relaxed), window);
+                    }
+                });
+            }
+        });
+        assert_eq!(base.model.read().unwrap().thinking_mode, ThinkingMode::Auto);
+    }
 
     #[test]
     fn workspace_block_lists_root_and_entries() {

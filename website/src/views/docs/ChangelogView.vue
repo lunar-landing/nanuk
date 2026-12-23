@@ -12,6 +12,19 @@ import DocLayout from '../../components/DocLayout.vue'
   <div class="tl-wrap">
     <div class="tl">
       <div class="tl-node">
+        <div class="dt">2026-12-23 <span class="vt">v0.4.0</span></div>
+        <div class="tt">资源市场、桌面宠物与会话修复</div>
+        <ul>
+          <li><b>资源市场。</b>分别浏览插件和桌面宠物，查看详情、预览和安装说明，下载 ZIP 安装包。</li>
+          <li><b>桌面宠物。</b>默认使用牛哞，支持从市场安装宠物或导入本地 ZIP。</li>
+          <li><b>MCP 连接测试。</b>保存前可验证服务连接、查看响应耗时和工具列表。测试不会调用工具。</li>
+          <li><b>重启后继续对话。</b>直接发送消息前会先恢复已有记录，避免新消息因序号重复而在下次打开时消失。</li>
+          <li><b>排队消息留在原会话。</b>切换到其他会话后，后台排队的消息仍发往最初的会话。</li>
+          <li><b>减少重复输入。</b>每轮只向模型传入一次本轮问题，保留此前内容相同的历史消息。</li>
+          <li><b>并行任务独立使用模型。</b>同一工作区内的对话各自保留本轮模型、思考模式和上下文窗口，切换模型不会改变正在运行的其他任务。</li>
+        </ul>
+      </div>
+      <div class="tl-node">
         <div class="dt">2026-12-22 <span class="vt">v0.3.1</span></div>
         <div class="tt">深度思考三态 · 输入区浮层互斥 · 弹窗实心化</div>
         <ul>

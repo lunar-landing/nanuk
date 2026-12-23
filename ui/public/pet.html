@@ -96,7 +96,7 @@
 </head>
 <body>
   <div id="bubbles"></div>
-  <img id="bear" src="/pet/bear/idle.webp" alt="pet" draggable="false" />
+  <img id="bear" src="/pet/niumou/idle.webp" alt="pet" draggable="false" />
   <script>
   // 启动自愈：桌面启动时 webview 可能早于 server 绑定端口，首次加载失败后页面永不恢复
   // （表现为宠物窗空白/无卡）。/ping 连续探测失败 3 次 → 整页 reload。
@@ -135,7 +135,7 @@
   let states = { idle:'idle.webp' }
   let current = null
   let eggsAvail = []
-  const asset = name => current && name ? current.base + name + '?v=' + current.version : '/pet/bear/idle.webp'
+  const asset = name => current && name ? current.base + name + '?v=' + current.version : '/pet/niumou/idle.webp'
   function preload() {
     const available = eggsAvail = []
     for (const name of Object.values(states)) new Image().src = asset(name)
@@ -146,7 +146,7 @@
     }
   }
   bearEl.onerror = () => {
-    if (bearEl.getAttribute('src') !== '/pet/bear/idle.webp') bearEl.src = '/pet/bear/idle.webp'
+    if (bearEl.getAttribute('src') !== '/pet/niumou/idle.webp') bearEl.src = '/pet/niumou/idle.webp'
   }
   function showAsset(src) {
     if (bearEl.getAttribute('src') !== src) bearEl.src = src
@@ -166,7 +166,7 @@
       const [cfg, packs] = await Promise.all(['/api/config','/api/pets'].map(url => fetch(url).then(r => r.json())))
       cfgBubble = cfg?.pet?.bubble !== false
       syncBubbleVisible()
-      const next = packs.find(p => p.id === cfg?.pet?.character) || packs.find(p => p.id === 'bear')
+      const next = packs.find(p => p.id === cfg?.pet?.character) || packs.find(p => p.id === 'niumou')
       if (next && (current?.id !== next.id || current?.version !== next.version)) {
         current = next
         states = next.animations

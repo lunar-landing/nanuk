@@ -332,7 +332,7 @@ async function restoreSession(s: ChatSession) {
   padding: 0;
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  background: var(--bg-surface);
+  background: var(--bg-card);
   overflow: hidden;
 }
 .av-row {

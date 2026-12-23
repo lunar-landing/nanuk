@@ -153,7 +153,7 @@ function badgeStyle(model: string): { color: string; background: string } {
     modelColorCache.set(model, PALETTE[h % PALETTE.length] ?? '#79c0ff')
   }
   const c = modelColorCache.get(model)!
-  return { color: c, background: c + '22' }
+  return { color: 'color-mix(in srgb, var(--text-primary) 75%, ' + c + ')', background: c + '1a' }
 }
 
 const sessions = computed(() => {
@@ -354,26 +354,15 @@ onUnmounted(() => document.removeEventListener('click', closeDd))
 </template>
 
 <style scoped>
-/* 原型 v4 色板（docs/monitor-design.html :root 同源钉值）：应用未定义 --panel/--hair，组件内自给自足 */
 .uv{
-  --uv-panel:#12151c; --uv-panel2:#161a24; --uv-hair:rgba(255,255,255,.08);
-  --uv-tx:#e4e9f2; --uv-tx2:#8f97ae; --uv-tx3:#4f566b;
-  --uv-ok:#4aad80; --uv-blue:#79c0ff; --uv-bad:#e5695e;
-  --uv-segbg:#1a1e28; --uv-savebg:#0f1a15; --uv-savetx:#cfe8db;
-  --uv-axis:rgba(255,255,255,.14); --uv-grid:rgba(255,255,255,.05);
-  --uv-rowline:rgba(255,255,255,.04); --uv-hover:rgba(255,255,255,.03);
-  --uv-ddb:rgba(255,255,255,.14); --uv-shadow:0 8px 24px rgba(0,0,0,.4);
+  --uv-panel:var(--bg-card); --uv-panel2:var(--bg-input); --uv-hair:var(--border-color);
+  --uv-tx:var(--text-primary); --uv-tx2:var(--text-secondary); --uv-tx3:var(--text-muted);
+  --uv-ok:var(--success); --uv-bad:var(--error);
+  --uv-segbg:var(--bg-app); --uv-axis:var(--border-line-2); --uv-grid:var(--border-color);
+  --uv-rowline:var(--border-color); --uv-hover:var(--bg-hover);
+  --uv-ddb:var(--border-line-2); --uv-shadow:var(--shadow);
   --uv-mono:var(--mono, 'JetBrains Mono'), Consolas, monospace;
   color:var(--uv-tx);font-size:14px;line-height:1.6;
-}
-body.light-theme .uv{
-  --uv-panel:#ffffff; --uv-panel2:#f7f8fa; --uv-hair:rgba(0,0,0,.10);
-  --uv-tx:#1a1d24; --uv-tx2:#57607a; --uv-tx3:#8a91a0;
-  --uv-ok:#2e8b5f; --uv-blue:#2f6feb; --uv-bad:#d4524a;
-  --uv-segbg:#eef1f5; --uv-savebg:#eef7f1; --uv-savetx:#2f5c44;
-  --uv-axis:rgba(0,0,0,.16); --uv-grid:rgba(0,0,0,.06);
-  --uv-rowline:rgba(0,0,0,.06); --uv-hover:rgba(0,0,0,.03);
-  --uv-ddb:rgba(0,0,0,.14); --uv-shadow:0 8px 24px rgba(0,0,0,.14);
 }
 
 .uv-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
@@ -388,11 +377,11 @@ body.light-theme .uv{
 .seg{display:flex;background:var(--uv-segbg);border-radius:8px;padding:3px;gap:2px}
 .seg button{border:none;background:transparent;color:var(--uv-tx2);font-size:12px;
   padding:5px 13px;border-radius:6px;cursor:pointer;font-family:inherit;transition:all .15s}
-.seg button.on{background:#4aad8026;color:var(--uv-ok);font-weight:600}
+.seg button.on{background:var(--bg-active);color:var(--accent-light);font-weight:600}
 .dd{position:relative}
 .dd-t{background:var(--uv-panel2);border:1px solid var(--uv-hair);color:var(--uv-tx);font-size:12px;
   padding:6px 14px;border-radius:8px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:10px}
-.dd-t:hover{border-color:#4aad8044}
+.dd-t:hover{border-color:var(--border-active)}
 .dd-t:disabled{opacity:.5;cursor:default}
 .dd-arr{color:var(--uv-tx3)}
 .dd-p{position:absolute;top:calc(100% + 4px);left:0;min-width:180px;background:var(--uv-panel2);
@@ -401,25 +390,25 @@ body.light-theme .uv{
 .dd-o{display:block;width:100%;text-align:left;background:transparent;border:none;color:var(--uv-tx2);
   font-size:12px;padding:8px 14px;cursor:pointer;font-family:inherit}
 .dd-o:hover{background:var(--uv-hover)}
-.dd-o.on{color:var(--uv-ok);font-weight:600}
+.dd-o.on{background:var(--bg-active);color:var(--accent-light);font-weight:600}
 .dd-more{padding:6px 14px 8px;font-size:10.5px;color:var(--uv-tx3);border-top:1px solid var(--uv-hair)}
 
 /* KPI */
 .uv-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
 .kpi{background:var(--uv-panel);border:1px solid var(--uv-hair);border-radius:10px;padding:14px 16px;
   transition:border-color .15s;min-width:0}
-.kpi:hover{border-color:#4aad8044}
+.kpi:hover{border-color:var(--border-active)}
 .kpi .v{font-family:var(--uv-mono);font-size:21px;font-weight:700}
 .kpi .v.plain{color:var(--uv-tx)}
-.kpi .v.blue{color:var(--uv-blue)}
+.kpi .v.blue{color:var(--uv-tx)}
 .kpi .v.ok{color:var(--uv-ok)}
 .kpi .l{font-size:11.5px;color:var(--uv-tx2);margin-top:2px}
 .kpi .s{font-size:10.5px;color:var(--uv-tx3);margin-top:2px;font-family:var(--uv-mono)}
 
 /* 节省横幅 */
-.uv-save{background:var(--uv-savebg);border:1px solid #4aad8044;border-radius:12px;padding:14px 18px;margin-bottom:14px}
+.uv-save{background:var(--uv-panel);border:1px solid var(--uv-hair);border-radius:12px;padding:14px 18px;margin-bottom:14px}
 .uv-save .sv-t{color:var(--uv-ok);font-weight:700;font-size:14.5px}
-.uv-save p{color:var(--uv-savetx);font-size:13px;margin:5px 0 0}
+.uv-save p{color:var(--uv-tx2);font-size:13px;margin:5px 0 0}
 .uv-save b{color:var(--uv-tx)}
 
 /* 面板 */

@@ -133,7 +133,7 @@ pub struct PetConfig {
     pub opacity: f32,
     /// 顶部任务气泡
     pub bubble: bool,
-    /// 宠物资源包 ID，默认 bear
+    /// 宠物资源包 ID，默认 niumou
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub character: Option<String>,
 }
@@ -724,8 +724,8 @@ pub fn mask_mcp_headers(headers: &HashMap<String, String>) -> serde_json::Map<St
 pub fn merge_masked_mcp_headers(incoming: HashMap<String, String>, old: &HashMap<String, String>) -> HashMap<String, String> {
     let mut merged = incoming;
     for (k, v) in merged.iter_mut() {
-        if v.contains("****") {
-            if let Some(ov) = old.get(k) {
+        if let Some(ov) = old.get(k) {
+            if *v == mask_key(ov) {
                 *v = ov.clone();
             }
         }

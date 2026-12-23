@@ -116,7 +116,7 @@ pub fn run() {
             }
 
             // 主窗口：直接以本地服务 URL 打开（对齐 MainWindow 加载 baseUrl）
-            // 主题/底色与 ui 深色默认对齐：--bg-app #080a10；标题栏经 Theme::Dark 走 DWM 深色，
+            // 主题/底色与 ui 深色默认对齐：--bg-app #1b1b1c；标题栏经 Theme::Dark 走 DWM 深色，
             // 恢复旧契约「侧栏/工作区面板与外壳标题栏三方同色」，并消除 WebView 白闪
             // 主窗 URL 同样带时间戳：index.html 本身无哈希，靠它杜绝「改了前端桌面还是旧 UI」
             let cache_bust_main = std::time::SystemTime::now()
@@ -127,7 +127,7 @@ pub fn run() {
             let win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(url))
                 .title("Nanuk")
                 .theme(Some(Theme::Dark))
-                .background_color(tauri::window::Color(8, 10, 16, 255))
+                .background_color(tauri::window::Color(27, 27, 28, 255))
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(640.0, 480.0)
                 .on_navigation(move |nav_url| {
@@ -801,15 +801,15 @@ fn notify_icon_path() -> std::path::PathBuf {
 
 fn apply_shell_theme(win: &tauri::WebviewWindow, light: bool) {
     let _ = win.set_theme(Some(if light { Theme::Light } else { Theme::Dark }));
-    // WebView 底色跟随（夜间 #080a10 / 日间纯白），避免切主题/缩放窗口时露出错色边缘
-    let (r, g, b) = if light { (255u8, 255, 255) } else { (8, 10, 16) };
+    // WebView 底色跟随（夜间 #1b1b1c / 日间纯白），避免切主题/缩放窗口时露出错色边缘
+    let (r, g, b) = if light { (255u8, 255, 255) } else { (27, 27, 28) };
     let _ = win.set_background_color(Some(tauri::window::Color(r, g, b, 255)));
     #[cfg(windows)]
     {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         if let Ok(h) = win.window_handle() {
             if let RawWindowHandle::Win32(h32) = h.as_raw() {
-                let rgb = if light { (0xf3, 0xf5, 0xf8) } else { (0x12, 0x15, 0x1c) };
+                let rgb = if light { (0xf7, 0xf7, 0xf7) } else { (0x15, 0x15, 0x16) };
                 set_caption_color(h32.hwnd.get(), rgb);
             }
         }

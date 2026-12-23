@@ -1,39 +1,40 @@
 /* ===== CSS 变量 (深色主题 默认) ===== */
 :root {
-    --bg-app: #0b0e15;
+    --bg-app: #1b1b1c;
+    --bg-card: #242425;
     --bg-surface: rgba(255, 255, 255, 0.05);
-    /* 遗留定值：侧栏/壳面/工作区面板已改纵向渐变（顶色 夜#12151c / 日#f3f5f8 = DWM 标题栏染色，
-       「三方同顶色」契约见 desktop lib.rs apply_shell_theme）；本 token 仅剩次要消费者 */
-    --bg-sidebar: #0d0f15;
-    --bg-hover: rgba(255, 255, 255, 0.04);
-    --bg-active: rgba(230, 237, 243, 0.10);
-    --bg-input: rgba(255, 255, 255, 0.03);
-    --bg-bubble-user: rgba(255, 255, 255, 0.06);
+    /* 侧栏、工作区和 Windows 原生标题栏同色。 */
+    --bg-sidebar: #151516;
+    --bg-hover: #242425;
+    --bg-active: #2a2a2a;
+    --bg-input: #242425;
+    --bg-bubble-user: #29292a;
     /* 代码块底：夜间比终端底 #0d1117 深一档，与终端版 t-code --t-code-bg 对齐；日间 #eef1f4 两边同值 */
-    --bg-codeblock: #0b0e14;
-    --bg-inline-code: rgba(255, 255, 255, 0.07);
+    --bg-codeblock: #151516;
+    --bg-inline-code: #29292a;
     --bg-blockquote: rgba(128, 144, 168, 0.10);
     --bg-avatar: #2a2f3d;
     --bg-avatar-codex: linear-gradient(145deg, #f0f6fc, #8b949e);
 
-    --text-primary: #e4e9f2;
-    --text-secondary: #8f97ae;
-    --text-muted: #4f566b;
-    --text-white: #f0f4ff;
+    --text-primary: #e9e9e9;
+    --text-secondary: #b5b5b8;
+    --text-muted: #98989e;
+    --text-white: #f5f5f5;
     --text-code: #c8d0e6;
     --text-code-hl: #79c0ff;
     --text-code-hl2: #7ddfb0;
     --text-code-hl3: #f5b87e;
 
-    --border-color: rgba(255, 255, 255, 0.05);
-    --border-line-2: rgba(255, 255, 255, 0.1);
-    --border-active: rgba(230, 237, 243, 0.42);
+    --border-color: #323233;
+    --border-line-2: #464649;
+    --border-active: #606064;
     /* 质感口径（夜间=深空玻璃）：层叠柔影替代单层重影，近层收拢远层扩散 */
     --shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 10px 24px rgba(0, 0, 0, 0.38);
     /* 抬升影：顶部 1px 内发光发丝线（光从上方来的触感）+ 层叠暗影；日间由 .light-theme 覆盖 */
-    --shadow-input: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 12px rgba(0, 0, 0, 0.28);
+    --input-border: #3b3b3e;
+    --shadow-input: none;
     /* 面板抬升影：主内容区/工作区面板盖在侧栏上的左向柔影（夜间收轻一档：32%→18% 黑，只提示层级不压侧栏） */
-    --shadow-panel: -8px 0 22px rgba(0, 0, 0, 0.18);
+    --shadow-panel: none;
     /* 卡片/代码块顶缘发丝高光（不参与投影的组合件） */
     --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     --scrollbar-thumb: rgba(255, 255, 255, 0.10);
@@ -55,27 +56,27 @@
     --seg-thumb: rgba(230, 237, 243, 0.14);
     --seg-thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 
-    --accent: #e6edf3;
-    --accent-light: #f0f6fc;
-    --accent-gradient: linear-gradient(145deg, #f0f6fc, #8b949e);
-    --accent-ink: #0d1117;
+    --accent: #e9e9e9;
+    --accent-light: #e9e9e9;
+    --accent-gradient: var(--text-primary);
+    --accent-ink: #242425;
     --link: #58a6ff;
     --error: #f87171;
     --success: #34d399;
     --warning: #f59e0b;
     --info: #60a5fa;
 
-    /* token 热力图绿色阶梯（高亮绿体系，#4ade80 为轴） */
-    --th-lv1: #28a05a;
-    --th-lv2: #38cd62;
-    --th-lv3: #4ade80;
-    --th-lv4: #7ee787;
-    --th-glow: rgba(126, 231, 135, 0.45);
+    /* 用量热力图：中性灰阶 */
+    --th-lv1: #38383b;
+    --th-lv2: #59595e;
+    --th-lv3: #85858a;
+    --th-lv4: #b7bbc0;
+    --th-glow: transparent;
     --white: #ffffff;
     --black: #000000;
 
     /* 终端颜色 */
-    --terminal-bg: #080a10;
+    --terminal-bg: #1b1b1c;
     --terminal-text: #e6edf3;
     --terminal-prompt: #6e7681;
     --terminal-success: #7ee787;
@@ -83,7 +84,7 @@
 
     /* 资料库模块 token（--mat-*）：命名空间隔离，仅 materials 组件消费，
        夜间卡片与全局 --bg-surface 对齐，分层由 surface-2 → wash 递进；accent 为雾蓝 */
-    --mat-card: #14161c;
+    --mat-card: var(--bg-card);
     --mat-surface-2: #101218;
     --mat-wash: #1a1d24;
     --mat-wash-2: #21252c;
@@ -105,7 +106,7 @@
     --mat-ok: #7fb392;
     --mat-warn: #d8b26a;
     /* 列表页舞台底：与 --bg-app 同源统一（用户要求各页背景一致），卡片靠描边/浮层分离 */
-    --mat-stage: #0b0e15;
+    --mat-stage: var(--bg-app);
     /* 画布点阵底色：不能用 --mat-line，日间它与 --mat-stage 几乎同调会隐形，双主题各定一档 */
     --mat-dot: #22262e;
     /* 画布结构线（归属边 / 关系边 / 幽灵底纹）：夜间沿用 --mat-line，日间由 .light-theme 压深 */
@@ -131,7 +132,7 @@
     /* 浮层表面：夜间玻璃化 = 侧栏同族中性深色半透 + backdrop blur（blur 声明在各浮层规则内）；
        色相压住蓝头对齐 #0d0f15 族，避免浮层在侧栏上读成偏蓝亮板；
        日间由 .light-theme 覆盖为纯白实心（夜靠玻璃、日靠纸感，两模式质感来源刻意不同） */
-    --bg-pop: rgba(18, 21, 28, 0.90);
+    --bg-pop: #242425;
     /* 实心浮层表面（压缩弹层/弹窗专用）：不带透明度与毛玻璃 */
     --bg-pop-solid: rgb(18, 21, 28);
     --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.30), 0 16px 40px rgba(0, 0, 0, 0.50);
@@ -153,34 +154,35 @@
 /* ===== 浅色主题：石墨工程（GitHub 风 G2+ 定稿，去彩化灰阶方案） ===== */
 body.light-theme {
     --bg-app: #ffffff;
+    --bg-card: #fafafa;
     --bg-surface: #ffffff;
-    --bg-sidebar: #eff2f5;
-    --bg-hover: #e9edf1;
-    --bg-active: #e4e9ee;
+    --bg-sidebar: #f7f7f7;
+    --bg-hover: #f0f0f1;
+    --bg-active: #eaeaea;
     --bg-input: #ffffff;
-    --bg-bubble-user: #eff2f5;
-    --bg-codeblock: #eef1f4;
-    --bg-inline-code: #eff1f3;
+    --bg-bubble-user: #f6f6f6;
+    --bg-codeblock: #f6f6f6;
+    --bg-inline-code: #f6f6f6;
     --bg-blockquote: rgba(31, 35, 40, 0.05);
     --bg-avatar: #dfe3e8;
     --bg-avatar-codex: #24292f;
 
-    --text-primary: #1f2328;
-    --text-secondary: #57657a;
-    --text-muted: #8c959f;
-    --text-white: #1f2328;
+    --text-primary: #222223;
+    --text-secondary: #606064;
+    --text-muted: #737378;
+    --text-white: #222223;
     --text-code: #1f2328;
     --text-code-hl: #24292f;
     --text-code-hl2: #0550ae;
     --text-code-hl3: #9a6700;
 
-    --border-color: #d0d7de;
-    --border-line-2: #b6c0ca;
-    --border-active: rgba(31, 35, 40, 0.3);
+    --border-color: #e7e7e8;
+    --border-line-2: #cdcdcf;
+    --border-active: #a8a8ab;
     /* 质感口径（日间=纸面精工）：层叠柔影近实远虚，纯白浮层不透明保持挺括 */
     --shadow: 0 12px 28px rgba(31, 35, 40, 0.08), 0 24px 64px rgba(31, 35, 40, 0.12);
-    --shadow-input: 0 1px 2px rgba(31, 35, 40, 0.05), 0 4px 14px rgba(31, 35, 40, 0.07);
-    --shadow-panel: -10px 0 28px rgba(31, 35, 40, 0.06);
+    --input-border: #dcdcdf;
+    --shadow-panel: none;
     --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
     --scrollbar-thumb: rgba(31, 35, 40, 0.16);
     --scrollbar-thumb-hover: rgba(31, 35, 40, 0.30);
@@ -206,22 +208,22 @@ body.light-theme {
     --warning: #9a6700;
     --info: #0969da;
 
-    /* token 热力图绿色阶梯（日间同步提亮，保持浅→深梯度） */
-    --th-lv1: #b6f2c2;
-    --th-lv2: #4cd964;
-    --th-lv3: #33bd58;
-    --th-lv4: #219a42;
-    --th-glow: rgba(51, 189, 88, 0.35);
+    /* 用量热力图：中性灰阶 */
+    --th-lv1: #e1e1e2;
+    --th-lv2: #c2c3c5;
+    --th-lv3: #919599;
+    --th-lv4: #60646a;
+    --th-glow: transparent;
 
     /* 终端颜色 */
-    --terminal-bg: #f7f8fa;
+    --terminal-bg: #ffffff;
     --terminal-text: #24292f;
     --terminal-prompt: #57606a;
     --terminal-success: #0f7b4f;
     --terminal-idle: #8c959f;
 
     /* 资料库模块 token（日间）：冷白分层，accent 为墨青，类型色统一降饱和仅作数据表达 */
-    --mat-card: #ffffff;
+    --mat-card: var(--bg-card);
     --mat-surface-2: #f7f9fb;
     --mat-wash: #f2f5f8;
     --mat-wash-2: #e9eef3;
@@ -243,15 +245,15 @@ body.light-theme {
     --mat-ok: #4a7c59;
     --mat-warn: #9a6700;
     /* 列表页舞台底：与日间 --bg-app 同为纯白（用户要求各页背景统一），卡片靠描边分离 */
-    --mat-stage: #ffffff;
+    --mat-stage: var(--bg-app);
     /* 画布点阵底色：比 stage 压深两档，保证白底上能看到点 */
     --mat-dot: #d3dae2;
     /* 画布结构线：比纹理点再深一档，保证连线在白底上读得出来 */
     --mat-wire: #c9d3dd;
 
-    --accent: #24292f;
-    --accent-light: #32383f;
-    --accent-gradient: linear-gradient(145deg, #32383f, #24292f);
+    --accent: #222223;
+    --accent-light: #222222;
+    --accent-gradient: var(--text-primary);
     --accent-ink: #ffffff;
     --link: #0969da;
     --error: #cf222e;
@@ -333,8 +335,7 @@ body.light-theme::before {
 .app {
     width: 100%;
     height: 100vh;
-    /* 壳面夜间平涂=侧栏同色（渐变已撤），主内容区圆角缺口处无缝；日间保留渐变 */
-    background: #12151c;
+    background: var(--bg-sidebar);
     position: relative;
     z-index: 1;
     display: flex;
@@ -343,7 +344,7 @@ body.light-theme::before {
 }
 
 body.light-theme .app {
-    background: linear-gradient(180deg, #f3f5f8, #eaeef2);
+    background: var(--bg-sidebar);
 }
 
 /* ===== main layout（侧边栏右侧的内容列） ===== */
@@ -373,8 +374,7 @@ body.light-theme .app {
 .sidebar {
     width: 234px;
     min-width: 234px;
-    /* 夜间平涂 #12151c（拍板 12-08：渐变过渡撤掉）；色值=DWM 标题栏染色（lib.rs 契约），顶部仍无缝合龙 */
-    background: #12151c;
+    background: var(--bg-sidebar);
     display: flex;
     flex-direction: column;
     padding: 14px 11px 9px;    overflow: hidden;
@@ -385,7 +385,7 @@ body.light-theme .app {
 
 body.light-theme .sidebar {
     /* 日间保留纵向微渐变（与夜间平涂刻意不同档） */
-    background: linear-gradient(180deg, #f3f5f8, #eaeef2);
+    background: var(--bg-sidebar);
 }
 
 /* 右缘拖拽调宽手柄（对齐 .ws-resizer 手法） */
@@ -675,20 +675,12 @@ body:not(.light-theme) .icon-entry.open {
 }
 .settings-menu-item.active {
     background: var(--bg-active);
-    color: var(--text-primary);
+    color: var(--accent-light);
     font-weight: 600;
 }
 .settings-menu-item.active i {
     color: var(--accent-light);
 }
-/* 夜间：hover=叠加档 8%，选中=列表选中档 6%（与侧栏开启态入口同档） */
-body:not(.light-theme) .settings-menu-item:hover {
-    background: rgba(255, 255, 255, 0.08);
-}
-body:not(.light-theme) .settings-menu-item.active {
-    background: rgba(255, 255, 255, 0.06);
-}
-
 /* 插件中心菜单条目：图钉开关（hover 显现；固定态常显 + 高亮） */
 .settings-pin-btn {
     flex-shrink: 0;
@@ -897,15 +889,6 @@ body.light-theme .conversation-list mark {
     background: var(--bg-active);
     color: var(--accent-light);
 }
-/* 夜间选中态：中性浅白底、去泛蓝描边与光晕（与整体配色协调；日间由下方 light 覆盖） */
-body:not(.light-theme) .conversation-list li.active {
-    background: rgba(255, 255, 255, 0.06);
-    box-shadow: none;
-}
-body.light-theme .conversation-list li.active {
-    box-shadow: inset 0 0 0 1px #d0d7de;
-}
-
 .conversation-list li i {
     font-size: 14.5px;
     width: 18px;
@@ -1153,7 +1136,7 @@ body.light-theme .chat-area {
 }
 body:not(.light-theme) .chat-float-actions {
     /* 夜间实心：--bg-pop 半透仅剩玻璃语义，去 alpha 后 = 侧栏同族 #12151c */
-    background: #12151c;
+    background: var(--bg-sidebar);
 }
 
 .chat-float-btn {
@@ -1188,8 +1171,7 @@ body:not(.light-theme) .chat-float-actions {
     /* 默认固定 420px；拖拽后由内联 px 接管 */
     width: 420px;
     min-width: 420px;
-    /* 夜间平涂=侧栏同色（渐变随侧栏一并撤掉），右壳三方一体；日间保留渐变 */
-    background: #12151c;
+    background: var(--bg-sidebar);
     /* 左缘细描边（12-10 拍板加回）：柔影之外补一条发丝线定界，收起/放大态撤 */
     border-left: 1px solid var(--border-color);
     /* 投影只在静置态挂（:not 规则）：宽动画每帧带 28px 模糊影重绘是折叠卡顿主源之一，
@@ -1206,7 +1188,7 @@ body:not(.light-theme) .chat-float-actions {
 }
 
 body.light-theme .steps-panel {
-    background: linear-gradient(180deg, #f3f5f8, #eaeef2);
+    background: var(--bg-sidebar);
 }
 
 /* 静置态（未折叠未最大化未拖拽）挂浮起投影；box-shadow 延迟到宽动画落定后再淡入，
@@ -2441,14 +2423,6 @@ body.light-theme .msg .bubble tbody tr:nth-child(even) td {
 .welcome-hero .input-hold {
     max-width: 580px;
 }
-/* Hero 内输入卡悬空展示，阴影加强一档（夜间带顶缘发丝线与整体输入卡同语言） */
-.welcome-hero .input-wrapper {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 12px 36px rgba(0, 0, 0, 0.22);
-}
-body.light-theme .welcome-hero .input-wrapper {
-    box-shadow: 0 12px 36px rgba(31, 35, 40, 0.08);
-}
-
 /* ===== input area（透明容器，仅布局；方案 B 经典双层卡：上输入 / 下工具行） ===== */
 .input-area {
     padding: 6px 24px 14px;
@@ -2467,11 +2441,9 @@ body.light-theme .welcome-hero .input-wrapper {
     display: flex;
     flex-direction: column;
     background: var(--bg-input);
-    /* 边框/阴影归队：与气泡/面板同走 --border-color 细线，抬升交给 --shadow-input（夜暗影/日微影） */
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--input-border);
     border-radius: var(--radius-xl);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    box-shadow: var(--shadow-input);
 }
 /* /技能菜单：锚定输入框上沿向上展开（浮层规格对齐 .model-dropdown） */
 .input-wrapper .slash-menu {
@@ -2580,31 +2552,12 @@ body.light-theme .skill-chip {
 .input-wrapper .skill-chip .chip-x:hover {
     color: var(--text-primary);
 }
-body.light-theme .input-wrapper {
-    /* 日间底 #f7f8fa：脱离纯白、与聊天区拉开一档（对照板 D1 拍板）；边框减重一档（16% 墨→浅灰发丝） */
-    background: #f7f8fa;
-    border-color: #e4e9ee;
-    box-shadow: var(--shadow-input);
-}
-
-body.light-theme .input-wrapper:hover {
-    border-color: #cdd5dd;
-}
-
-body.light-theme .input-wrapper:focus-within {
-    border-color: var(--accent);
-    /* 聚焦环叠加在基础阴影上：顶缘发丝线/层叠影在聚焦态不消失 */
-    box-shadow: var(--ring-focus), var(--shadow-input);
-}
-
-/* 夜间交互态镜像日间结构：resting=细线 / hover=line-2 / focus=active 描边 + 聚焦环 */
 .input-wrapper:hover {
     border-color: var(--border-line-2);
 }
 
 .input-wrapper:focus-within {
     border-color: var(--border-active);
-    box-shadow: var(--ring-focus), var(--shadow-input);
 }
 
 .input-wrapper textarea {
@@ -3014,28 +2967,22 @@ body.light-theme .cg-tip .cg-compact-btn {
     font-size: 14px;
     border: none;
     margin-left: 4px;
-    box-shadow: 0 3px 10px rgba(230, 237, 243, 0.20);
     transition: filter 0.15s ease, opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-/* hover：浮起 + 光晕增强；active：回落按压；深浅主题各自调校阴影与明度 */
+
 .input-tools .send-btn:hover {
     filter: brightness(1.06);
     transform: translateY(-1px);
-    box-shadow: 0 5px 16px rgba(230, 237, 243, 0.32);
 }
 body.light-theme .input-tools .send-btn:hover {
     filter: brightness(1.18);
-    box-shadow: 0 5px 16px rgba(31, 35, 40, 0.30);
 }
 .input-tools .send-btn:active {
     transform: translateY(0);
     filter: brightness(0.96);
-    box-shadow: 0 2px 6px rgba(230, 237, 243, 0.18);
 }
-body.light-theme .input-tools .send-btn:active {
-    box-shadow: 0 2px 6px rgba(31, 35, 40, 0.22);
-}
+
 
 /* ===== 工作区 chip（唯一设置入口）：未设置虚线描边 / 已设置实底；下拉最近列表一键绑定 ===== */
 .bind-hold {
@@ -3123,7 +3070,7 @@ body.light-theme .input-tools .send-btn:active {
 
 body:not(.light-theme) .bind-menu {
     /* 夜间实心：--bg-pop 去 alpha = 侧栏同族 #12151c（实心化 sweep 续，撤 blur） */
-    background: #12151c;
+    background: var(--bg-sidebar);
 }
 
 .bind-menu .bm-item {
@@ -4799,10 +4746,7 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
     min-width: 60px;
     height: 100vh;
     align-self: stretch;
-    /* 底色=会话列表同源（夜间 #12151c 平涂 / 日间同款纵向微渐变）；
-       与侧栏的分隔线：::after 中线起向下约 80% 高度的短分割线；
-       整栏视图（自动化/资料库/需要我）从导航栏右缘铺开时隐藏（.rail-bleed） */
-    background: #12151c;
+    background: var(--bg-sidebar);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4844,8 +4788,8 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
     color: var(--text-primary);
 }
 .rail-item.active {
-    background: rgba(230, 237, 243, 0.09);
-    color: #e6edf3;
+    background: var(--bg-active);
+    color: var(--accent-light);
     font-weight: 600;
 }
 .rail-settings {
@@ -4863,19 +4807,14 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
     height: 7px;
     border-radius: 50%;
     background: var(--success);
-    border: 1.5px solid #12151c;
+    border: 1.5px solid var(--bg-sidebar);
 }
 body.light-theme .nav-rail {
-    background: linear-gradient(180deg, #f3f5f8, #eaeef2);
+    background: var(--bg-sidebar);
 }
 body.light-theme .rail-dot {
-    border-color: #f3f5f8;
+    border-color: var(--bg-sidebar);
 }
 body.light-theme .rail-item:hover {
     background: rgba(31, 35, 40, 0.06);
-}
-body.light-theme .rail-item.active {
-    background: rgba(31, 35, 40, 0.07);
-    color: #1f2430;
-    font-weight: 600;
 }

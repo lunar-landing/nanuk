@@ -747,7 +747,7 @@ function formatInstalls(n: number): string {
   flex-direction: column;
   border: 1px solid var(--border-color);
   border-radius: 14px;
-  background: var(--bg-surface);
+  background: var(--bg-card);
   padding: 14px 16px 12px;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -980,7 +980,7 @@ function formatInstalls(n: number): string {
 }
 .kv-hot {
   border: 1px solid var(--border-color);
-  background: var(--bg-surface);
+  background: var(--bg-card);
   color: var(--text-secondary);
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 11px;
@@ -1092,7 +1092,7 @@ function formatInstalls(n: number): string {
 .kd-card {
   border: 1px solid var(--border-color);
   border-radius: 14px;
-  background: var(--bg-surface);
+  background: var(--bg-card);
   padding: 18px 24px 20px;
 }
 .kd-cap {
