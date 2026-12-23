@@ -7,11 +7,6 @@ import ResourceDetail from '../components/ResourceDetail.vue'
 
 const route = useRoute()
 const router = useRouter()
-const introductions = {
-  'plugin/hello-view': '在一个面板里查看本地模块清单，了解哪些模块正在运行，哪些已停用。',
-  'pet/desk-otter': '戴着眼镜、穿着蓝衬衫的像素小水獭，陪你一起在桌前工作。',
-  'pet/diandian': '点点是一只睡眼惺忪的狸花白猫，喜欢蜷起身子，安静地陪在你身边。',
-}
 
 const RELEASE_NOTE = 'https://github.com/lunar-landing/nanuk-resources'
 const year = new Date().getFullYear()
@@ -29,7 +24,8 @@ const q = ref('')
 const categories = { plugin: '插件', pet: '桌面宠物' }
 const activeType = computed(() => route.params.category || (route.query.kind === 'pet' ? 'pet' : 'plugin'))
 const selected = computed(() => list.value.filter(p => p.category === activeType.value))
-const detail = computed(() => selected.value.find(p => p.id === route.params.id))
+const resourceId = computed(() => route.params.id || route.query.id)
+const detail = computed(() => selected.value.find(p => p.id === resourceId.value))
 watch(detail, item => {
   if (item) document.title = item.name + ' · ' + categories[item.category] + ' · Nanuk'
 })
@@ -62,7 +58,7 @@ async function fetchJson(sources) {
   let lastErr
   for (const src of sources) {
     try {
-      const r = await fetch(src + '?_=' + Date.now(), { cache: 'no-store' })
+      const r = await fetch(src, { cache: 'no-cache', signal: AbortSignal.timeout(10000) })
       if (!r.ok) throw new Error(String(r.status))
       return await r.json()
     } catch (e) { lastErr = e }
@@ -74,17 +70,12 @@ function display(data) {
   list.value = ['plugin', 'pet'].flatMap(category => (data[category + 's'] || []).map(p => {
     return {
       ...p, category,
-      description: introductions[category + '/' + p.id] || p.description,
-      previewUrl: p.previewUrl ? p.previewUrl + '?v=' + encodeURIComponent(p.version) : undefined,
+      previewUrl: category === 'pet' && p.previewUrl ? p.previewUrl + '?v=' + encodeURIComponent(p.version) : p.previewUrl,
     }
   }))
 }
 
 async function loadResources() {
-  try {
-    const snapshot = await fetchJson([import.meta.env.BASE_URL + 'market.json'])
-    display(snapshot)
-  } catch { /* Local development can use the live index alone. */ }
   try {
     display(await fetchJson(SOURCES))
     if (!list.value.length) state.value = '暂无已上架的资源。'
@@ -106,7 +97,7 @@ onMounted(loadResources)
 
 <template>
 <div class="page-plugins">
-<template v-if="route.name === 'resource'">
+<template v-if="resourceId">
   <ResourceDetail v-if="detail" :key="detail.category + detail.id + detail.version" :item="detail" :downloads="dlCount(detail)" :repo="RELEASE_NOTE" />
   <div v-else class="wrap state"><router-link to="/plugins">← 资源市场</router-link>
     <p>{{ list.length ? '找不到这项资源，请返回市场查看其他资源。' : state }}</p>
@@ -153,7 +144,7 @@ onMounted(loadResources)
 <div class="wrap">
   <div class="grid">
     <article v-for="p in filtered" :key="p.downloadUrl" class="card">
-      <router-link class="listing" :to="'/plugins/' + p.category + '/' + p.id + '/'">
+      <router-link class="listing" :to="{ path: '/plugins/', query: { kind: p.category, id: p.id } }">
         <div class="head">
           <img v-if="p.previewUrl" :src="p.previewUrl" :alt="p.name" width="110" height="110" loading="lazy" @error="previewFallback" style="object-fit:contain">
           <span v-else class="plugin-icon" aria-hidden="true">{{ p.category === 'pet' ? '🐾' : '▦' }}</span>

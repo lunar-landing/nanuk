@@ -1,5 +1,5 @@
 // 构建后处理：GitHub Pages 深度链接兜底（未知路径由 404.html 承接，交回 vue-router）
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -9,7 +9,7 @@ await copyFile(`${root}dist/index.html`, `${root}dist/plugins/index.html`)
 await copyFile(`${root}dist/index.html`, `${root}dist/404.html`)
 console.log('dist/404.html written')
 
-// Generate shareable routes and a small catalog fallback from index.json only.
+// Keep previously shared path-style links working. New links use /plugins/?kind=…&id=…
 const source = process.env.NANUK_MARKET_SOURCE
 if (source) {
   const index = JSON.parse(await readFile(source + '/index.json', 'utf8'))
@@ -21,5 +21,4 @@ if (source) {
       await copyFile(root + 'dist/index.html', page + '/index.html')
     }
   }
-  await writeFile(root + 'dist/market.json', JSON.stringify(index))
 }

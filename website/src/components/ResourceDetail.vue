@@ -10,7 +10,6 @@ const props = defineProps({
   repo: String,
 })
 const pet = computed(() => props.item.category === 'pet')
-const hello = computed(() => !pet.value && props.item.id === 'hello-view')
 const folder = computed(() => props.repo + '/tree/main/' + props.item.category + 's/' + props.item.id)
 const pack = ref(null)
 const action = ref('idle')
@@ -74,7 +73,7 @@ const steps = computed(() => pet.value ? [
 ] : [
   ['打开插件中心', '在 Nanuk 的插件中心选择「安装插件」。'],
   ['导入安装包', '选择「ZIP 安装」，选中下载的文件并确认。'],
-  ['开始使用', hello.value ? '在插件中心打开 Hello，查看本地模块的启用状态。' : '在插件管理页确认插件已启用。'],
+  ['开始使用', props.item.usage || '在插件管理页确认插件已启用。'],
 ])
 </script>
 
@@ -90,8 +89,8 @@ const steps = computed(() => pet.value ? [
       <section class="viewer" :class="{ night }" :aria-label="pet ? '宠物动作预览' : '插件界面预览'">
         <div class="display">
           <div class="controls">
-            <span class="caption"><i/>{{ pet ? (current?.name || '动作预览') : hello ? '界面示意 · 示例数据' : '插件预览' }}</span>
-            <button v-if="pet || hello" type="button" class="switch" :aria-pressed="night" aria-label="夜间预览" @click="night = !night">
+            <span class="caption"><i/>{{ pet ? (current?.name || '动作预览') : (item.caption || '插件预览') }}</span>
+            <button v-if="pet || item.nightPreviewUrl" type="button" class="switch" :aria-pressed="night" aria-label="夜间预览" @click="night = !night">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path v-if="!night" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>
                 <g v-else><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
@@ -163,19 +162,16 @@ const steps = computed(() => pet.value ? [
         </ol>
       </section>
       <section class="more">
-        <template v-if="hello">
-          <h2>如何读懂模块状态？</h2>
-          <p>打开面板时，它会读取本机的模块列表。想知道自动化是否启用，查看 <code>schedules</code> 这一行即可。</p>
-          <p>面板只显示状态。要启用或停用模块，请前往插件管理页。</p>
+        <h2>{{ item.title || (pet ? '关于这只宠物' : '关于插件') }}</h2>
+        <p v-for="(paragraph, i) in item.paragraphs" :key="i">{{ paragraph }}</p>
+        <template v-if="!pet">
           <router-link to="/docs/plugin-market">阅读插件指南 →</router-link>
         </template>
         <template v-else>
-          <h2>{{ pet ? '关于这只宠物' : '关于插件' }}</h2>
-          <p v-if="pet">在「设置 → 桌面宠物 → 宠物市场」中也能直接安装 {{ item.name }}。使用后，它会根据任务进度切换动作。</p>
+          <p>在「设置 → 桌面宠物 → 宠物市场」中也能直接安装 {{ item.name }}。使用后，它会根据任务进度切换动作。</p>
           <p v-if="item.license">许可协议　<b>{{ item.license }}</b></p>
           <a v-if="item.source" :href="item.source">查看原作 ↗</a>
           <details v-if="pack?.attribution"><summary>署名与许可全文</summary><p>{{ pack.attribution }}</p></details>
-          <a v-if="!pet" :href="folder">查看作者说明 ↗</a>
         </template>
       </section>
     </div>
