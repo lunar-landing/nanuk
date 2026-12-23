@@ -1,12 +1,10 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
-const query = ref('')
+import DocMenu from './DocMenu.vue'
+import { articles } from '../content/docsPages.js'
+
 const article = ref(null)
 const headings = ref([])
-const groups = computed(() => DOC_GROUPS.map(group => ({
-  ...group,
-  items: group.items.filter(item => (item.label + item.slug + (item.description || '')).toLowerCase().includes(query.value.trim().toLowerCase()))
-})).filter(group => group.items.length))
 onMounted(() => {
   article.value.querySelectorAll('pre.code').forEach(block => {
     const button = document.createElement('button')
@@ -30,8 +28,6 @@ onMounted(() => {
   })
 })
 
-import { DOC_GROUPS, articles } from '../content/docsPages.js'
-
 const props = defineProps({ active: { type: String, default: '' }, wrapperClass: { type: String, default: '' } })
 
 const position = computed(() => articles.findIndex(item => item.slug === props.active))
@@ -42,19 +38,7 @@ const docPath = (slug) => (slug === 'index' ? '/docs' : `/docs/${slug}`)
 
 <template>
   <div class="wrap-wide doc-layout" :class="wrapperClass">
-    <aside class="dside">
-      <input type="search" v-model="query" placeholder="搜索文档目录…" aria-label="搜索文档目录">
-      <span v-if="!groups.length">没有匹配的目录</span>
-      <template v-for="grp in groups" :key="grp.label">
-        <div class="grp">{{ grp.label }}</div>
-        <router-link
-          v-for="it in grp.items"
-          :key="it.slug"
-          :to="docPath(it.slug)"
-          :class="{ active: it.slug === active }"
-        >{{ it.label }}<span v-if="active !== it.slug" aria-hidden="true"> ↗</span></router-link>
-      </template>
-    </aside>
+    <DocMenu :active="active" />
     <main class="dmain" ref="article">
       <slot />
       <nav v-if="position >= 0" class="pager" aria-label="继续阅读">
