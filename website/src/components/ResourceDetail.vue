@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
+import { assetUrl, loadManifest, previewFallback } from '../marketAssets.js'
 
 const props = defineProps({
   item: { type: Object, required: true },
@@ -35,16 +36,12 @@ const actions = computed(() => {
   ].filter(a => /^[a-z0-9-]+\.webp$/.test(a.file))
 })
 const current = computed(() => actions.value.find(a => a.key === action.value))
-const image = computed(() => current.value ? props.item.assetBase + current.value.file : props.item.previewUrl)
+const image = computed(() => current.value ? assetUrl(props.item, current.value.file) : props.item.previewUrl)
 
 onMounted(async () => {
-  if (!pet.value || !props.item.assetBase) return
+  if (!pet.value) return
   try {
-    const response = await fetch(props.item.assetBase + 'pet.json')
-    if (!response.ok) throw Error()
-    const manifest = await response.json()
-    if (manifest.id !== props.item.id || !manifest.animations || !Array.isArray(manifest.extras ?? [])) throw Error()
-    pack.value = manifest
+    pack.value = await loadManifest(props.item)
   } catch {
     note.value = '动作清单暂时无法加载，仅展示封面。'
   }
@@ -69,7 +66,7 @@ onMounted(async () => {
       </section>
       <section v-if="pet" class="preview" aria-label="宠物动作预览">
         <div class="stage">
-          <img v-if="!failed" :key="image" :src="image" :alt="item.name + ' · ' + (current?.name || '预览')" @error="failed = true">
+          <img v-if="!failed" :key="image" :src="image" :alt="item.name + ' · ' + (current?.name || '预览')" @error="failed = !previewFallback($event)">
           <span v-else>这张动图暂时无法显示</span>
         </div>
         <div class="actions" role="group" aria-label="选择动作">

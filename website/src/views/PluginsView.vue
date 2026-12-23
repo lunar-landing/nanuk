@@ -2,11 +2,11 @@
 import BearArt from '../components/BearArt.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { previewFallback } from '../marketAssets.js'
 import ResourceDetail from '../components/ResourceDetail.vue'
 
 const route = useRoute()
 const router = useRouter()
-const marketBase = import.meta.env.BASE_URL + 'market/'
 const introductions = {
   'plugin/hello-view': '在一个面板里查看本地模块清单，了解哪些模块正在运行，哪些已停用。',
   'pet/desk-otter': '戴着眼镜、穿着蓝衬衫的像素小水獭，陪你一起在桌前工作。',
@@ -70,15 +70,12 @@ async function fetchJson(sources) {
   throw lastErr
 }
 
-const snapshots = new Map()
 function display(data) {
   list.value = ['plugin', 'pet'].flatMap(category => (data[category + 's'] || []).map(p => {
-    const local = snapshots.get(p.sha256)
     return {
       ...p, category,
       description: introductions[category + '/' + p.id] || p.description,
-      previewUrl: local ? marketBase + p.sha256 + '/' + local : p.previewUrl,
-      assetBase: local ? marketBase + p.sha256 + '/' : p.previewUrl?.replace(/[^/]+$/, ''),
+      previewUrl: p.previewUrl ? p.previewUrl + '?v=' + encodeURIComponent(p.version) : undefined,
     }
   }))
 }
@@ -86,7 +83,6 @@ function display(data) {
 async function loadResources() {
   try {
     const snapshot = await fetchJson([import.meta.env.BASE_URL + 'market.json'])
-    for (const p of snapshot.pets || []) if (p.localPreview) snapshots.set(p.sha256, p.localPreview)
     display(snapshot)
   } catch { /* Local development can use the live index alone. */ }
   try {
@@ -159,7 +155,7 @@ onMounted(loadResources)
     <article v-for="p in filtered" :key="p.downloadUrl" class="card">
       <router-link class="listing" :to="'/plugins/' + p.category + '/' + p.id + '/'">
         <div class="head">
-          <img v-if="p.previewUrl" :src="p.previewUrl" :alt="p.name" width="110" height="110" loading="lazy" style="object-fit:contain">
+          <img v-if="p.previewUrl" :src="p.previewUrl" :alt="p.name" width="110" height="110" loading="lazy" @error="previewFallback" style="object-fit:contain">
           <span v-else class="plugin-icon" aria-hidden="true">{{ p.category === 'pet' ? '🐾' : '▦' }}</span>
           <span class="face">{{ categories[p.category] }}</span>
         </div>

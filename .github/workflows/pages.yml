@@ -24,9 +24,7 @@ jobs:
           repository: lunar-landing/nanuk-resources
           path: market-source
           persist-credentials: false
-          sparse-checkout: |
-            pets
-            index.json
+          sparse-checkout: /index.json
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
