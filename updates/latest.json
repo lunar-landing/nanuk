@@ -1,11 +1,11 @@
 {
-    "version":  "0.3.1",
-    "notes":  "深度思考三态开关：模型行内 Auto/开/关 随请求下发（auto 不发禁用参数，强制思考模型不再报 400）· 输入区三浮层互斥 · 模型/模式/权限弹窗实心化。",
-    "pub_date":  "2026-12-22T09:30:43Z",
-    "platforms":  {
-                      "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTY5ZWo5WkkzVGdnNThuY2tFNElqc1h0NmwvYkRxMDhoRlgvcEdhZDRORFl0eTVCd0dML041VXJpSGNNZW5FVDFIME50QVV6dDVKU2RDSHJkbVlRb0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTMxODE4CWZpbGU6TmFudWtfMC4zLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMy4xCktXWDFabVZFQjF3SnN5Qms5R1Nic3AydnV5T2dyK1VWUWJXNG5SUmZSZHBBc1h0cDRpd1JqaStTaDVLVXhrWldFVEZCWWVGSllJS2tha1k5SjJUTkN3PT0K",
-                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.3.1/Nanuk_0.3.1_x64-setup.exe"
-                                         }
-                  }
+  "version": "0.4.0",
+  "notes": "插件与桌面宠物市场支持详情预览和 ZIP 下载。默认宠物改为牛哞，支持在线安装或本地导入。新增 MCP 连接测试和工具列表预览。修复重启后会话恢复、排队消息归属和并行对话模型设置问题，优化深浅色主题。",
+  "pub_date": "2026-12-23T14:27:41Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZXpiOVo2dTlVb25VbzBjeHdQRjFENnkxSU83K0VIRE5tRWROeE0zUlZJSWFMRlBzY1ZlYUpYRTI0UitvYUhmMk9CbDJrazhXcmF2WTY1N3BnbWRDT2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDM2MDE3CWZpbGU6TmFudWtfMC40LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNC4wCmdSZWQxbEVBUXl4aTFEL1F6WFFhOUh2ZWhIdS9NSitKR3lVbWVxWXFwU0lhYTB1MmRaYlBXQk50T1p6NDk1TllHbnV4RDE4VWFJMVYxbmN3VlIvV0JBPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.4.0/Nanuk_0.4.0_x64-setup.exe"
+    }
+  }
 }
