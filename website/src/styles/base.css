@@ -140,3 +140,22 @@ img{max-width:100%}
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+html:not(.dark){
+  --bg:#faf5e9;--bg-soft:#f9e9d4;--card:#fffdf8;--line:#dfd6c6;--line-faint:#e6dece;
+  --t1:#302016;--t2:#705e50;--t3:#876855;--t4:#866e5d;--accent:#9e3910;
+  --accent-soft:#ffdebf;--text-1:var(--t1);--text-2:var(--t2);--text-3:var(--t3);
+  --brand:var(--accent);--brand-strong:#80300d;--brand-soft:var(--accent-soft);
+  --divider:var(--line);--border:var(--line);--code-bg:#f4e4cf;--link:var(--brand);
+  --btn-bg:var(--t1);--btn-fg:white;--btn-hover:#743117;--vp-c-brand:var(--accent);
+  --vp-c-bg:var(--card);--vp-c-bg-soft:var(--bg-soft);--vp-c-text-2:var(--t2);
+}
+html.dark{--accent:#ffb07c;--brand:#ffb07c;--accent-soft:#553221;--brand-soft:#553221;--link:#ffc198}
+.warm-banner{position:relative;overflow:hidden;border-radius:28px;background:#ffab74;color:#302016;padding:32px 34% 32px 40px;margin-bottom:20px}
+.warm-banner small{font:bold 12px monospace;letter-spacing:2px;color:#80300d}
+.warm-banner .bear-art{position:absolute;right:0;bottom:0;width:auto;height:100%;max-width:33%}
+.warm-banner h1,.page-docs .warm-banner h1{font-size:clamp(28px,3.5vw,46px);line-height:1.22;margin:12px 0;color:#302016;letter-spacing:-1px}
+@media(max-width:700px){
+  .warm-banner{padding:22px 34% 22px 20px;border-radius:20px}
+  .warm-banner .bear-art{height:auto;width:33%}
+  .warm-banner small{letter-spacing:1px}
+}

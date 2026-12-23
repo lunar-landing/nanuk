@@ -40,7 +40,7 @@ const router = createRouter({
       path: '/docs',
       name: 'docs-index',
       component: () => import('../views/docs/DocsIndexView.vue'),
-      meta: { section: 'docs', title: '文档 · Nanuk', description: 'Nanuk 文档中心：快速开始、四种形态、会话管理、模型接入、扩展能力、记忆定时、用量安全、会话压缩、全局提示、命令参考、常见问题与更新日志。' },
+      meta: { section: 'docs', title: '文档 · Nanuk', description: '从快速开始到插件开发，查找模型配置、会话管理、命令行参考和常见问题。' },
     },
     ...docRoutes,
     // 旧站 .html 深度链接兼容（pages 部署后由 404.html 兜底进入 SPA）

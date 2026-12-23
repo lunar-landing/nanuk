@@ -12,7 +12,7 @@ export function initTheme() {
   try { q = new URLSearchParams(location.search).get('theme') } catch {}
   let saved = null
   try { saved = localStorage.getItem(THEME_KEY) } catch {}
-  theme.value = q || saved || 'dark'
+  theme.value = q || saved || 'light'
   apply()
   // 旧站口径：?theme= 覆盖同样写入持久化
   try { localStorage.setItem(THEME_KEY, theme.value) } catch {}

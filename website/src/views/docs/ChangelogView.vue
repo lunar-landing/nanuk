@@ -1,13 +1,13 @@
 <script setup>
+import BearArt from '../../components/BearArt.vue'
 import DocLayout from '../../components/DocLayout.vue'
 </script>
 
 <template>
   <DocLayout active="changelog">
     <section>
-    <span class="pill">CHANGELOG · 更新日志</span>
-  <h1 class="doc-title">更新日志</h1>
-  <p class="doc-lead">每一次发布、每一批能力，都在这条时间线上——全部实测，无一编造。</p>
+    <div class="warm-banner"><small>使用文档　/　参考排错</small><h1 class="doc-title">更新日志</h1><BearArt /></div>
+  <p class="doc-lead">按版本查看新增功能、行为变化和问题修复。</p>
 
   <div class="tl-wrap">
     <div class="tl">
@@ -180,7 +180,7 @@ import DocLayout from '../../components/DocLayout.vue'
   </section>
     <template #foot>
       <span>© 2026 Nanuk Authors · Apache-2.0 · 全部实测，无一编造</span>
-  <span><a href="/">首页</a> · <a href="/">文档中心</a> · <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">下载最新版</a></span>
+  <span><router-link to="/">首页</router-link> · <router-link to="/docs">文档中心</router-link> · <a href="https://github.com/lunar-landing/nanuk/releases/latest" target="_blank" rel="noopener">下载最新版</a></span>
     </template>
 </DocLayout>
 </template>

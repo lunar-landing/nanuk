@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import BearArt from '../components/BearArt.vue'
+import { computed, onMounted, ref } from 'vue'
 
 const RELEASE_NOTE = 'https://github.com/lunar-landing/nanuk-plugins'
 const year = new Date().getFullYear()
@@ -9,10 +10,7 @@ const SOURCES = [
   'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-plugins@main/index.json',
 ]
 const REPO_API = 'https://api.github.com/repos/lunar-landing/nanuk-plugins/releases/tags/market'
-const PROMPT_SOURCES = [
-  'https://raw.githubusercontent.com/lunar-landing/nanuk-plugins/main/PROMPT.md',
-  'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-plugins@main/PROMPT.md',
-]
+
 
 const list = ref([])
 const dlMap = ref({})
@@ -22,10 +20,7 @@ const state = ref('正在拉取插件清单……')
 const listFailed = ref(false)
 const stPlugins = ref('–')
 const stDl = ref('–')
-const promptText = ref('')
-const promptFailed = ref(false)
-const copyOk = ref(false)
-const copyState = ref('')
+
 
 const filtered = computed(() => {
   const kw = q.value.toLowerCase()
@@ -58,24 +53,12 @@ async function fetchJson(sources) {
   throw lastErr
 }
 
-async function fetchText(sources) {
-  let lastErr
-  for (const src of sources) {
-    try {
-      const r = await fetch(src + '?_=' + Date.now(), { cache: 'no-store' })
-      if (!r.ok) throw new Error(String(r.status))
-      return await r.text()
-    } catch (e) { lastErr = e }
-  }
-  throw lastErr
-}
-
 async function loadPlugins() {
   try {
     const data = await fetchJson(SOURCES)
     list.value = (data && data.plugins) || []
     stPlugins.value = list.value.length
-    if (!list.value.length) state.value = '货架暂时是空的——点上方仓库链接来当 pioneer。'
+    if (!list.value.length) state.value = '暂无已上架的插件。'
     listFailed.value = false
   } catch {
     listFailed.value = true
@@ -95,106 +78,58 @@ async function loadPlugins() {
   } catch { /* 限流时保持 index 快照值 */ }
 }
 
-let copyTimer = 0
-async function copyPrompt() {
-  if (!promptText.value) return
-  let ok = false
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(promptText.value)
-      ok = true
-    } else throw new Error('no clipboard')
-  } catch {
-    const ta = document.createElement('textarea')
-    ta.value = promptText.value
-    document.body.appendChild(ta)
-    ta.select()
-    ok = document.execCommand('copy')
-    document.body.removeChild(ta)
-  }
-  copyOk.value = ok
-  copyState.value = ok ? 'copied' : 'copy failed'
-  clearTimeout(copyTimer)
-  copyTimer = setTimeout(() => { copyState.value = ''; copyOk.value = false }, 2200)
-}
-
-onMounted(() => {
-  loadPlugins()
-  fetchText(PROMPT_SOURCES)
-    .then((t) => { promptText.value = String(t).trim() })
-    .catch(() => { promptFailed.value = true })
-})
-onUnmounted(() => clearTimeout(copyTimer))
+onMounted(loadPlugins)
 </script>
 
 <template>
 <div class="page-plugins">
-<section class="hero">
-  <div class="hero-bg"></div>
-  <div class="wrap">
-    <div class="top">
-      <div class="copy">
-        <span class="badge"><i></i>MARKETPLACE · COMMUNITY</span>
-        <h1>插件<span class="gd">市场</span></h1>
-        <p class="lead">社区插件的官方货架：向 <a :href="RELEASE_NOTE" target="_blank" rel="noopener">nanuk-plugins</a> 仓库提交 PR，审核 merge 即自动打包上架。<router-link to="/docs/plugin-market">上架指引 →</router-link></p>
-      </div>
-      <div class="stats">
-        <div class="st"><div class="n">{{ stPlugins }}</div><div class="l">个插件</div></div>
-        <div class="st"><div class="n g">{{ stDl }}</div><div class="l">次下载</div></div>
-        <div class="st"><div class="n">100%</div><div class="l">审核上架</div></div>
-      </div>
+<section class="wrap">
+    <div class="warm-banner">
+      <small>NANUK　/　PLUGINS</small>
+      <h1>插件市场</h1>
+      <p>为工作区添加新面板，或让 AI 调用更多工具。</p>
+      <router-link to="/docs/plugin-market">安装与上架指南　→</router-link>
+      <BearArt />
     </div>
     <div class="deck">
       <label class="search">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input v-model="q" type="search" placeholder="搜索名称 / 描述 / 作者" autocomplete="off">
+
+        <input v-model="q" type="search" aria-label="搜索插件" placeholder="搜索插件名称或功能…" autocomplete="off">
       </label>
       <div class="chips">
         <button class="chip" :class="{ on: activeType === '' }" @click="activeType = ''">全部</button>
-        <button class="chip" :class="{ on: activeType === 'view' }" @click="activeType = 'view'">界面</button>
-        <button class="chip" :class="{ on: activeType === 'tool' }" @click="activeType = 'tool'">工具</button>
+        <button class="chip" :class="{ on: activeType === 'view' }" @click="activeType = 'view'">界面插件</button>
+        <button class="chip" :class="{ on: activeType === 'tool' }" @click="activeType = 'tool'">MCP 工具</button>
       </div>
     </div>
-  </div>
 </section>
 
 <div class="wrap">
   <div class="count-row">
-    <span class="count">{{ filtered.length }} / {{ list.length }}</span>
+    <span class="count">{{ filtered.length }} / {{ stPlugins }} 个插件　·　{{ stDl }} 次下载</span>
   </div>
   <div class="grid">
-    <div v-for="p in filtered" :key="p.id" class="card">
-      <div class="head">
-        <b>{{ p.name }}</b><span class="ver">v{{ p.version }}</span>
-        <span v-for="t in p.types || []" :key="t" class="face" :title="faceTitle(t)">{{ t === 'tool' ? '工具' : '界面' }}</span>
-      </div>
-      <p class="desc">{{ p.description }}</p>
+    <details v-for="p in filtered" :key="p.id" class="card">
+      <summary>
+        <div class="head">
+          <span class="plugin-icon" aria-hidden="true">{{ p.types?.includes('view') ? '▦' : '{ }' }}</span>
+          <span v-for="t in p.types || []" :key="t" class="face" :title="faceTitle(t)">{{ t === 'tool' ? 'MCP 工具' : '界面插件' }}</span>
+        </div>
+        <h3>{{ p.name }}</h3>
+        <p>{{ p.description }}</p>
+        <b>查看详情　＋</b>
+      </summary>
       <div class="foot">
-        <span class="dl">↓ <b>{{ dlCount(p) }}</b></span>
+        <span>{{ p.author }} · v{{ p.version }} · ↓ {{ dlCount(p) }}</span>
         <a class="btn" :href="p.downloadUrl">下载 zip ↓</a>
       </div>
-    </div>
+    </details>
   </div>
   <div v-if="stateText" class="state">{{ stateText }}</div>
 
-  <div class="panel">
-    <div class="p-label">How to install · 安装</div>
-    <div class="how-row">
-      <div class="how-cell"><span class="step">01</span>点卡片「下载 zip」</div>
-      <div class="how-cell"><span class="step">02</span>打开 Nanuk <b>插件中心 → 安装插件 → zip 安装</b></div>
-      <div class="how-cell"><span class="step">03</span>选中 zip，<b>即装即用</b>。上架指引见 <router-link to="/docs/plugin-market">文档</router-link></div>
-    </div>
-  </div>
-
-  <div class="panel ai-block">
-    <div class="p-label">AI Prompt · 一句话上架</div>
-    <p>把整段提示词复制给任意编码智能体（<b>Nanuk / Claude Code / Cursor</b>…），它会照规范创建插件、本地实测并向货架提交 PR——你只剩审核 merge 这一步。<button class="copy-btn" :class="{ ok: copyOk }" :disabled="!promptText" @click="copyPrompt">复制上架提示词</button><span class="copy-state">{{ copyState }}</span></p>
-    <pre>{{ promptFailed ? '提示词加载失败——直接到货架仓库查看 PROMPT.md。' : (promptText || '加载中…') }}</pre>
-  </div>
-
   <footer>
     <span>© {{ year }} NANUK AUTHORS · APACHE-2.0</span>
-    <span><router-link to="/">首页</router-link> · <router-link to="/docs">文档中心</router-link> · <a :href="RELEASE_NOTE" target="_blank" rel="noopener">货架仓库</a></span>
+    <span><router-link to="/">首页</router-link> · <router-link to="/docs">文档中心</router-link> · <a :href="RELEASE_NOTE" target="_blank" rel="noopener">插件仓库</a></span>
   </footer>
 </div>
 </div>

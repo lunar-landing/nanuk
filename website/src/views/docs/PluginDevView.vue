@@ -1,26 +1,25 @@
 <script setup>
+import BearArt from '../../components/BearArt.vue'
 import DocLayout from '../../components/DocLayout.vue'
 </script>
 
 <template>
   <DocLayout active="plugin-dev">
     <section>
-    <span class="pill">13 · PLUGINS</span>
-  <h1 class="doc-title">插件开发</h1>
-  <p class="doc-lead">外部插件让 Nanuk 获得程序里本来没有的能力——<strong>工具型</strong>（MCP 协议，工具进入 AI 工具列表）与<strong>界面型</strong>（导航入口 + 整栏视图）两种形态，可混合声明。一个目录 + 一份 <code>plugin.json</code> 就是插件；zip 包或 git 仓库一键安装，装卸即时生效。</p>
-  <p class="doc-meta">适用于 Nanuk 0.2.1+ · stdio / streamable-http / http-sse 三种传输 · 状态持久化于 ~/.nanuk/plugins.json</p>
+    <div class="warm-banner"><small>使用文档　/　扩展功能</small><h1 class="doc-title">插件开发</h1><BearArt /></div>
+  <p class="doc-lead">从示例面板开始，编写插件清单，添加界面或工具。</p>
 
   <div class="doc">
-    <h2 class="doc-h2">1 · 插件包是什么</h2>
+    <h2 class="doc-h2">插件目录结构</h2>
     <p>一个插件 = 一个目录 + 一份 <code>plugin.json</code> 清单。安装后落在 <code>~/.nanuk/plugins/&lt;id&gt;/</code>：</p>
 <pre class="code">~/.nanuk/plugins/
 └── <span class="k">hello-view/</span>            <span class="c"># 目录名 = 插件 id</span>
     ├── <span class="k">plugin.json</span>       <span class="c"># 清单（必需）</span>
     ├── index.html         <span class="c"># 界面型：入口页面（ui 声明）</span>
     └── server.js          <span class="c"># 工具型：MCP 服务脚本（mcp 声明）</span></pre>
-    <p>三种能力形态按需声明（至少一项）：<strong>工具型</strong>（<code>mcp</code> 字段——服务以 MCP 协议向 AI 提供工具）、<strong>界面型</strong>（<code>ui</code> 字段——导航入口 + 整栏视图页面）、或两者同时（混合型）。界面型插件默认收敛在左侧导航的「插件」入口二级菜单里，图钉固定后升格为导航栏独立入口。</p>
+    <p>插件至少要声明一种能力：<strong>工具型</strong>（<code>mcp</code> 字段——服务以 MCP 协议向 AI 提供工具）、<strong>界面型</strong>（<code>ui</code> 字段——导航入口 + 整栏视图页面）、或两者同时（混合型）。界面型插件默认收敛在左侧导航的「插件」入口二级菜单里，图钉固定后升格为导航栏独立入口。</p>
 
-    <h2 class="doc-h2">2 · plugin.json 字段定义</h2>
+    <h2 class="doc-h2">编写 plugin.json</h2>
     <table>
       <tr><th>字段</th><th>类型</th><th>必需</th><th>说明</th></tr>
       <tr><td><code>id</code></td><td>string</td><td>必需</td><td>插件唯一标识，<code>^[a-z0-9-]+$</code>；不得与内置模块 id（needsme / schedules / materials）或其他已装插件冲突；同时用作目录名。</td></tr>
@@ -34,7 +33,7 @@ import DocLayout from '../../components/DocLayout.vue'
     </table>
     <p>校验规则：id 不合法 / 与内置或已装插件冲突 / type 与能力字段不匹配 / 三传输参数缺失——任一命中即拒绝安装，已有目录不受影响。</p>
 
-    <h2 class="doc-h2">3 · 工具声明（mcp 字段）</h2>
+    <h2 class="doc-h2">声明 MCP 工具</h2>
     <p>工具型插件自带或连接一个 MCP 服务。Nanuk 会话装配时连接服务、拉取 <code>tools/list</code>，把每个工具适配进 AI 工具列表；模型调用经 <code>tools/call</code> 回到服务，返回文本作为工具结果进入对话。</p>
     <table>
       <tr><th>transport</th><th>连接方式</th><th>适用场景</th></tr>
@@ -44,7 +43,7 @@ import DocLayout from '../../components/DocLayout.vue'
     </table>
     <p>网络型可带 <code>headers</code> 鉴权头（如 Authorization）。插件工具与内置工具走同一执行管线与审批门禁；工具命名建议带插件语义前缀（如 <code>weather_query</code>），避免与其他插件撞名。</p>
 
-    <h2 class="doc-h2">4 · 界面声明（ui 字段）</h2>
+    <h2 class="doc-h2">添加界面入口</h2>
     <table>
       <tr><th>字段</th><th>必需</th><th>说明</th></tr>
       <tr><td><code>entry</code></td><td>必需</td><td>入口页面相对路径（插件目录内，禁止绝对路径与 ..），如 index.html。</td></tr>
@@ -54,7 +53,7 @@ import DocLayout from '../../components/DocLayout.vue'
     </table>
     <p>界面型插件页面与主应用<strong>同源加载</strong>——可直接 <code>fetch('/api/...')</code> 调用本地 API（读取会话、模块状态等），与内置前端同等权限；安装即信任，请只安装来源可信的插件。主题适配见 <a href="#theme">第 8 节</a>。</p>
 
-    <h2 class="doc-h2">5 · 十分钟上手：Hello 面板</h2>
+    <h2 class="doc-h2">示例：创建 Hello 面板</h2>
     <p>以「界面型 + 工具型」混合插件为例：一个目录，三个文件。</p>
 <pre class="code">hello-view/
 ├── plugin.json
@@ -72,7 +71,7 @@ import DocLayout from '../../components/DocLayout.vue'
 <span class="p">}</span></pre>
     <p>index.html 就是一个普通网页——同源加载，可直接 <code>fetch('/api/modules')</code> 调用本地 API；server.js 是逐行 JSON-RPC 的 stdio MCP 服务（initialize → tools/list → tools/call）。打包成 zip（plugin.json 在包根或唯一子目录），即可在 设置 → 插件 → 安装插件 → zip 包 一键装入。</p>
 
-    <h2 class="doc-h2">6 · 安装 · 启停 · 卸载语义</h2>
+    <h2 class="doc-h2">安装、启用、停用和卸载</h2>
     <table>
       <tr><th>动作</th><th>发生什么</th><th>生效时机</th></tr>
       <tr><td class="req">安装（zip / git）</td><td>解压/克隆 → 校验 manifest → 落位 <code>~/.nanuk/plugins/&lt;id&gt;/</code> → 默认装载</td><td>即时；已运行会话需新会话装配工具</td></tr>
@@ -83,7 +82,7 @@ import DocLayout from '../../components/DocLayout.vue'
     </table>
     <p>图钉固定的插件：导航栏独立入口常显，点击直达其整栏视图；取消图钉即收回「插件」中心二级菜单，插件本体仍在、可随时再开。</p>
 
-    <h2 class="doc-h2">7 · 约束与保留 id</h2>
+    <h2 class="doc-h2">命名限制与保留 ID</h2>
     <table>
       <tr><th>规则</th><th>说明</th></tr>
       <tr><td class="req">id 规则</td><td><code>^[a-z0-9-]+$</code>；不得与内置模块 id（needsme / schedules / materials）冲突；与目录名一致由安装器强制。</td></tr>
@@ -93,7 +92,7 @@ import DocLayout from '../../components/DocLayout.vue'
       <tr><td class="req">停用集共享</td><td>外部插件与内置模块共用 <code>plugins.json</code> 停用集；插件 id 不得为保留 id（needsme / schedules / materials）。</td></tr>
     </table>
 
-    <h2 class="doc-h2">8 · 主题适配</h2>
+    <h2 class="doc-h2">适配明暗主题</h2>
     <p>Nanuk 有日间/夜间两套主题。宿主会在插件页面装载后<strong>自动注入官方主题变量表</strong>（挂 <code>&lt;html&gt;</code> 根元素，夜 = 默认值，日 = <code>html.nanuk-light</code>），并在用户切换主题时<strong>实时同步</strong>。插件页样式只要使用下列变量名即自动适配两态，无需任何 JS。</p>
     <table>
       <tr><th>变量</th><th>夜间值</th><th>日间值</th><th>用途</th></tr>

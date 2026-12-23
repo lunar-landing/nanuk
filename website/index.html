@@ -8,7 +8,7 @@
 <meta property="og:title" content="Nanuk · 本地优先的编码智能体">
 <meta property="og:description" content="单二进制，四种形态，一个内核。会话与数据一步都不出门。">
 <meta property="og:image" content="https://lunar-landing.github.io/nanuk/assets/desktop-dark.png">
-<meta name="theme-color" content="#0a0a0a">
+<meta name="theme-color" content="#faf5e9">
 <meta name="robots" content="index,follow">
 <link rel="icon" type="image/png" href="/nanuk/assets/nanuk-logo.png">
 <script>
@@ -16,7 +16,7 @@
 (function(){
   var q = null; try { q = new URLSearchParams(location.search).get("theme"); } catch (e) {}
   var s = null; try { s = localStorage.getItem("nanuk-site-theme"); } catch (e) {}
-  if ((q || s || "dark") === "dark") document.documentElement.classList.add("dark");
+  if ((q || s || "light") === "dark") document.documentElement.classList.add("dark");
 })();
 </script>
 </head>
