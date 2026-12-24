@@ -110,7 +110,7 @@ const locatorStop = computed(() => {
   return messageStops.value[activeMessageIndex.value] ?? null
 })
 
-const locatorHeight = computed(() => Math.max(88, (messageStops.value.length - 1) * 11 + 16))
+const locatorHeight = computed(() => Math.max(10, (messageStops.value.length - 1) * 10))
 
 const locatorVisible = computed(() => messageOverflow.value && messageStops.value.length > 1)
 
