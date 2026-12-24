@@ -82,6 +82,8 @@ const locatorStop = computed(() => {
   return messageStops.value[activeMessageIndex.value] ?? null
 })
 
+const locatorHeight = computed(() => Math.max(88, (messageStops.value.length - 1) * 11 + 16))
+
 const locatorVisible = computed(() => messageOverflow.value && messageStops.value.length > 1)
 
 function updateMessageMeasure() {
@@ -183,6 +185,7 @@ watch(
       v-if="locatorVisible"
       class="chat-message-locator"
       :class="{ hovering: locatorHover }"
+      :style="{ height: locatorHeight + 'px' }"
       @mouseenter="locatorHover = true"
       @mouseleave="locatorHover = false; hoveredMessageId = null"
     >
@@ -232,25 +235,16 @@ watch(
   position: absolute;
   z-index: 6;
   left: 11px;
-  top: 62px;
-  bottom: 108px;
+  top: 50%;
   width: 24px;
+  max-height: calc(100% - 150px);
   pointer-events: auto;
+  transform: translateY(-50%);
 }
 
 .chat-locator-track {
   position: absolute;
   inset: 0 4px;
-}
-
-.chat-locator-track::before {
-  content: '';
-  position: absolute;
-  left: 8px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: color-mix(in srgb, var(--text-muted) 24%, transparent);
 }
 
 .chat-locator-stop {
