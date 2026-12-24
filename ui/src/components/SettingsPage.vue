@@ -971,7 +971,9 @@ onUnmounted(() => {
     </div>
     <div class="settings-main">
       <div class="settings-content">
-          <div class="settings-body">
+           <div class="settings-body">
+             <Transition name="settings-tab" mode="out-in">
+             <div class="settings-tab-content" :key="activeTab">
             <!-- 关于 Tab：品牌信息 + 版本徽章（纯静态，置于链首优先于加载/错误态） -->
             <template v-if="activeTab === 'about'">
               <div class="about-hero">
@@ -1104,16 +1106,16 @@ onUnmounted(() => {
               <div class="appearance-page">
                 <div class="appearance-toolbar">
                   <nav class="appearance-tabs" aria-label="主题分类">
-                    <button type="button" :class="{ active: themeScope === 'mine' }" @click="themeScope = 'mine'">我的主题</button>
-                    <button type="button" :class="{ active: themeScope === 'all' }" @click="themeScope = 'all'">全部主题</button>
+                     <button type="button" :class="{ active: themeScope === 'mine' }" @click="themeScope = 'mine'">我的</button>
+                     <button type="button" :class="{ active: themeScope === 'all' }" @click="themeScope = 'all'">市场</button>
                   </nav>
                   <div v-if="themeScope === 'all'" class="appearance-market-controls">
                     <input v-model="themeMarketQuery" type="search" placeholder="搜索主题名称或描述" aria-label="搜索主题" />
                     <button type="button" class="appearance-refresh" :disabled="themeMarketLoading" title="刷新主题市场" aria-label="刷新主题市场" @click="refreshThemeMarket">
                       <GIcon name="refresh" :spin="themeMarketLoading" />
                     </button>
-                  </div>
-                </div>
+                   </div>
+                 </div>
                 <ThemeMarketPanel v-if="themeScope === 'all'" ref="themeMarket" :hide-toolbar="true" :query="themeMarketQuery" @update:query="themeMarketQuery = $event" />
                 <div v-else class="theme-pack-list" role="radiogroup" aria-label="我的主题">
                   <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
@@ -1359,9 +1361,11 @@ onUnmounted(() => {
                 </div>
                 <div class="tool-note"><GIcon name="circle-info" /><span><strong>{{ t('settings.toolsTipLabel') }}</strong>{{ t('settings.toolsTipBody') }}</span></div>
               </template>
-            </template>
-          </div>
-        </div>
+             </template>
+             </div>
+             </Transition>
+           </div>
+         </div>
       <!-- 即时保存反馈：底部居中轻提示（改什么保存什么，无整体保存按钮） -->
       <transition name="toast">
         <div v-if="saveMsg" class="save-toast" :class="saveState">
@@ -3304,6 +3308,136 @@ body.light-theme .about-logo {
 
 .au-btn.primary:hover:not(:disabled) {
     background: #3f9e73;
+}
+
+/* ===== 设置页统一规格 ===== */
+.settings-view-head {
+    min-height: 58px;
+    padding: 12px 24px 11px;
+    background: var(--bg-content, var(--bg-app));
+}
+.set-search {
+    width: min(320px, 100%);
+    height: 32px;
+    margin-left: auto;
+    padding: 0 10px;
+    border-radius: 9px;
+    transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.set-search:focus-within {
+    background: var(--bg-card);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.settings-body {
+    padding: 22px 30px 38px;
+    gap: 12px;
+    scrollbar-gutter: stable;
+}
+.settings-tab-content {
+    width: min(100%, 980px);
+    min-height: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.settings-tab-enter-active,
+.settings-tab-leave-active {
+    transition: opacity .18s ease, transform .18s cubic-bezier(.22, 1, .36, 1);
+}
+.settings-tab-enter-from {
+    opacity: 0;
+    transform: translateY(5px);
+}
+.settings-tab-leave-to {
+    opacity: 0;
+    transform: translateY(-3px);
+}
+.pref-card {
+    min-height: 64px;
+    margin-bottom: 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.pref-card:hover {
+    border-color: color-mix(in srgb, var(--text-muted) 55%, var(--border-color));
+}
+.pref-title {
+    font-size: 13px;
+}
+.pref-desc {
+    line-height: 1.5;
+}
+.appearance-page {
+    padding: 4px 0 30px;
+}
+.appearance-toolbar {
+    margin-top: 0;
+    gap: 12px;
+}
+.appearance-tabs,
+.settings-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-input);
+}
+.appearance-tabs button,
+.settings-tabs button {
+    height: 30px;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.appearance-tabs button:hover,
+.settings-tabs button:hover {
+    color: var(--text-primary);
+}
+.appearance-tabs button.active,
+.settings-tabs button.active,
+.settings-tabs button[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--bg-active);
+    color: var(--text-primary);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+}
+.appearance-market-controls {
+    width: min(340px, 100%);
+}
+.appearance-market-controls input,
+.appearance-refresh {
+    height: 32px;
+}
+.theme-pack-card {
+    border-radius: 12px;
+    transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.theme-pack-card:hover {
+    transform: translateY(-1px);
+}
+.theme-pack-action {
+    min-height: 30px;
+    border-radius: 8px;
+    transition: background .16s ease, border-color .16s ease, color .16s ease, transform .1s ease;
+}
+.theme-pack-action:active {
+    transform: scale(.98);
+}
+.model-card,
+.mcp-entry,
+.sys-derived,
+.tool-card {
+    border-radius: 12px;
+}
+.settings-body .set-empty {
+    min-height: 260px;
 }
 
 </style>

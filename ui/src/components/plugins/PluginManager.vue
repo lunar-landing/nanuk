@@ -266,7 +266,16 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.pg-tabs { display: flex; gap: 6px; }
+.pg-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: flex-start;
+  padding: 3px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-input);
+}
 .pg-wrap {
   display: flex;
   flex-direction: column;
@@ -325,7 +334,11 @@ onMounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.15s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.pg-card:hover {
+  border-color: color-mix(in srgb, var(--text-muted) 55%, var(--border-color));
+  transform: translateY(-1px);
 }
 .pg-card.off > * {
   opacity: 0.62;
@@ -437,21 +450,15 @@ onMounted(() => {
 .pg-install-menu { position: absolute; z-index: 10; top: calc(100% + 7px); right: 0; min-width: 190px; padding: 5px; border: 1px solid var(--border-color); border-radius: 11px; background: var(--bg-card); box-shadow: 0 12px 30px rgba(0,0,0,.18); }
 .pg-install-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .pg-install-menu button:hover { background: var(--bg-active); }
-.pg-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-}
 .pg-tabs button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 30px;
-  padding: 0 11px;
-  border: 1px solid transparent;
+  padding: 0 13px;
+  border: 0;
   border-radius: 7px;
-  background: color-mix(in srgb,currentColor 6%,transparent);
+  background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
   font-size: 12px;
@@ -460,9 +467,10 @@ onMounted(() => {
 }
 .pg-tabs button.primary,
 .pg-tabs button[aria-pressed='true'] {
-  border-color: var(--accent,#5287db);
-  background: color-mix(in srgb,var(--accent,#5287db) 8%,transparent);
+  border-color: transparent;
+  background: var(--bg-active);
   color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
 }
 .pg-install-body {
   display: flex;

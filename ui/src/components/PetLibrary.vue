@@ -134,15 +134,17 @@ onMounted(() => browse(Boolean(props.marketOnly)))
 </template>
 
 <style scoped>
-.library { padding: 12px 0 18px; font-size: 13px; }
+.library { padding: 4px 0 18px; font-size: 13px; }
 .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-button { border: 1px solid transparent; background: color-mix(in srgb,currentColor 6%,transparent); color: inherit; padding: 6px 11px; border-radius: 8px; cursor:pointer; font: inherit; }
+button { min-height: 30px; border: 1px solid transparent; background: color-mix(in srgb,currentColor 6%,transparent); color: inherit; padding: 0 11px; border-radius: 8px; cursor:pointer; font: inherit; transition: background .16s ease, border-color .16s ease, color .16s ease, transform .1s ease; }
 button:hover:not(:disabled), button[aria-pressed=true], article.selected { border-color: var(--accent,#5287db); background: color-mix(in srgb,var(--accent,#5287db) 8%,transparent); }
+button:active:not(:disabled) { transform: scale(.98); }
 button:disabled { cursor: default; opacity: .65; }
 .import { margin-left: auto; }
 .market-link { display:inline-flex; align-items:center; gap:6px; }
 .pets { display:grid; grid-template-columns:repeat(auto-fill,minmax(154px,1fr)); gap:12px; margin-top:14px; }
-article { display:flex; flex-direction:column; align-items:center; gap:5px; border:1px solid color-mix(in srgb,currentColor 13%,transparent); border-radius:14px; padding:12px; overflow-wrap:anywhere; min-width:0; }
+article { display:flex; flex-direction:column; align-items:center; gap:5px; border:1px solid color-mix(in srgb,currentColor 13%,transparent); border-radius:12px; padding:12px; overflow-wrap:anywhere; min-width:0; transition: border-color .16s ease, background .16s ease, transform .16s ease; }
+article:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--text-muted) 55%, transparent); }
 article .actions { margin-top:auto; padding-top:7px; justify-content:center; }
 img { width:100%; height:100px; object-fit:contain; }
 small, details { opacity:.8; font-size:12px; }
