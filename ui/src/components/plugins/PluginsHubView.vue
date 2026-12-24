@@ -82,10 +82,13 @@ onMounted(() => {
   position: absolute;
   inset: 0;
   z-index: 5;
-  background: var(--bg-app);
+  /* 与聊天区一致的内容底色，保持不透明以隔离底层页面。 */
+  background: color-mix(in srgb, var(--bg-app) 90%, #000);
   display: flex;
   overflow: hidden;
 }
+:global(body.light-theme) .hub-pane { background: var(--bg-app); }
+:global(body.theme-pack) .hub-pane { background: var(--bg-app) !important; }
 /* 右内容区 */
 .hub-stage {
   flex: 1;

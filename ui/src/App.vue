@@ -35,12 +35,16 @@ import { useUiStore } from '@/stores/ui'
 
 /** 设置模式：侧栏切菜单 + 会话区域渲染设置页（stores/settings.ts）；tab = 全局搜索技能项等 deep-link 目标页 */
 const settings = useSettingsStore()
+const plugins = usePluginsStore()
 function onOpenSettings(tab?: string) {
+  // 设置是整栏覆盖页，打开前收起所有会话外的模块，避免内容从设置页头部透出。
+  uiModules.forEach((m) => m.close())
+  plugins.closeExternal()
+  plugins.closeHub()
   settings.show(tab)
 }
 const wsStore = useWorkspaceStore()
 const schedStore = useSchedulesStore()
-const plugins = usePluginsStore()
 const sessionStore = useSessionStore()
 const materialsStore = useMaterialsStore()
 const uiStore = useUiStore()

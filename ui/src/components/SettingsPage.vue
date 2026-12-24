@@ -1619,7 +1619,11 @@ body:not(.light-theme) .settings-view .mc-btn:not(.primary):not(.ghost) {
     overflow: hidden;
 }
 body:not(.light-theme) .settings-view {
-    background: rgba(0, 0, 0, 0.1);
+    /* 与聊天区保持同一层次的夜间底色，同时保持不透明，避免底层插件页面透出。 */
+    background: color-mix(in srgb, var(--bg-app) 90%, #000);
+}
+body.light-theme .settings-view {
+    background: var(--bg-app);
 }
 body[data-theme='ink-paper'] .settings-view { background: #f1ede4 url('/themes/ink-paper/background.png') center / cover fixed no-repeat; }
 .settings-view-head {

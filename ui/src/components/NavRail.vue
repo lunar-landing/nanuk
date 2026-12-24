@@ -96,6 +96,10 @@ function toggleSettings() {
     settings.close()
   } else {
     if (ui.updateAvailable) settings.tab = 'about'
+    // 设置页覆盖整个主内容区，先关闭需要我、插件中心和外部插件，避免底层内容透出。
+    uiModules.forEach((m) => m.close())
+    plugins.closeExternal()
+    plugins.closeHub()
     settings.show()
   }
 }
