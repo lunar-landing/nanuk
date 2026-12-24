@@ -581,6 +581,7 @@ export default {
     pluginsSecSub: 'Browse the marketplace, install and manage plugins',
     tabUsage: 'Usage',
     tabPersonalize: 'Personalize',
+    tabAppearance: 'Appearance',
     tabPet: 'Pet',
     tabAbout: 'About',
     notifyEnable: 'Desktop notifications',

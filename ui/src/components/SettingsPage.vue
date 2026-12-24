@@ -1109,7 +1109,7 @@ onUnmounted(() => {
               </div>
             </template>
 
-            <template v-else-if="activeTab === 'personalize'">
+            <template v-else-if="activeTab === 'appearance'">
               <div class="pref-card pref-theme-picker">
                 <div class="pref-info">
                   <span class="pref-title"><i class="fas fa-circle-half-stroke"></i>{{ t('settings.appearance') }}</span>

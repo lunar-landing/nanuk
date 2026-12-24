@@ -577,6 +577,7 @@ export default {
     pluginsSecSub: '浏览插件市场，安装和管理插件',
     tabUsage: '用量',
     tabPersonalize: '个性',
+    tabAppearance: '外观',
     tabPet: '宠物',
     tabAbout: '关于',
     notifyEnable: '桌面通知',
