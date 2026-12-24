@@ -1652,7 +1652,7 @@ onUnmounted(() => {
  .appearance-refresh:disabled { opacity:.6; cursor:wait; }
  .theme-pack-card { overflow:hidden; border:1px solid var(--border-color); border-radius:16px; background:var(--bg-input); box-shadow:0 8px 24px rgba(0,0,0,.08); }
  .theme-pack-card.on { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent),0 12px 28px rgba(0,0,0,.1); }
- .theme-pack-preview { width:100%; aspect-ratio:1520 / 800; display:flex; align-items:center; justify-content:center; padding:0; color:white; font-weight:700; letter-spacing:.03em; background:var(--bg-app); overflow:hidden; }
+ .theme-pack-preview { width:100%; aspect-ratio:3 / 2; display:flex; align-items:center; justify-content:center; padding:0; color:white; font-weight:700; letter-spacing:.03em; background:var(--bg-app); overflow:hidden; }
  .theme-pack-preview img { width:100%; height:auto; object-fit:contain; object-position:center; display:block; }
  .preview-nanuk-day { color:#243047; background:linear-gradient(135deg,#f5efe2,#d9e7e8 55%,#a9c8c5); }
  .preview-ink-paper { color:#45382f; background:linear-gradient(135deg,#eee7d7,#c9bca9 55%,#b24b32); }
