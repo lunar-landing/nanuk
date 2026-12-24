@@ -119,6 +119,21 @@ function locatorTickStyle(index: number): Record<string, string> {
   }
 }
 
+const locatorTipStyle = computed<Record<string, string>>(() => {
+  const stop = locatorStop.value
+  if (!stop) return { top: '0%', left: '0px' }
+  const hoverIndex = hoveredMessageId.value
+    ? messageStops.value.findIndex((item) => item.id === hoveredMessageId.value)
+    : -1
+  const distance = hoverIndex >= 0 ? Math.abs(stop.position - hoverIndex) : Number.POSITIVE_INFINITY
+  const falloff = Number.isFinite(distance) ? Math.max(0, 1 - distance / 4) : 0
+  const width = 6 + Math.round(falloff * falloff * 22)
+  return {
+    top: (stop.position / Math.max(1, messageStops.value.length - 1) * 100) + '%',
+    left: (4 + width + 8) + 'px',
+  }
+})
+
 function updateMessageMeasure() {
   const el = messagesEl.value
   if (!el) return
@@ -266,7 +281,7 @@ watch(
       <div
         v-if="locatorStop"
         class="chat-locator-tip"
-        :style="{ top: (locatorStop.position / Math.max(1, messageStops.length - 1) * 100) + '%' }"
+        :style="locatorTipStyle"
       >
         <div class="chat-locator-line">
           <span class="chat-locator-key question">问</span>
@@ -353,7 +368,6 @@ watch(
 
 .chat-locator-tip {
   position: absolute;
-  left: 21px;
   width: 220px;
   max-width: min(260px, calc(100vw - 70px));
   padding: 8px 10px;
