@@ -5,7 +5,7 @@
 # 前置：
 #   GitHub 令牌（env:GITHUB_TOKEN 或 -Token，权限含 contents 读写）；
 #   签名私钥 C:\Users\85408\.nanuk-keys\nanuk.key（丢失则历史装包版无法再升级，务必备份）。
-# 货架口径（REL-01 已拍板）：GitHub 单货架；Gitee 仅作为已装 0.1.x 客户端的 raw 价签端点保留。
+# 发布口径：GitHub 单一代码仓库、发行版和更新清单来源。
 param(
   [Parameter(Mandatory = $true)][string]$Version,
   [string]$Notes = "",
@@ -13,7 +13,7 @@ param(
   [string]$KeyPath = "C:\Users\85408\.nanuk-keys\nanuk.key",
   [switch]$SkipUiBuild,
   [switch]$SkipPublish,
-  # 单远端发布：跳过 Gitee push 与 Gitee raw 校验（GitHub 单远端发版用）
+  # 旧参数保留兼容性，当前版本始终只访问 GitHub
   [switch]$SkipGitee
 )
 $ErrorActionPreference = 'Stop'
@@ -21,13 +21,12 @@ $root = Split-Path -Parent $PSScriptRoot
 $tauriDir = Join-Path $root 'desktop\pharos-desktop\src-tauri'
 $tag = "v$Version"
 $org = 'lunar-landing'
-$giteeOrg = 'lunarlanding'
 $repo = 'nanuk'
 $api = "https://api.github.com/repos/$org/$repo"
 $ghHeaders = @{ Accept = 'application/vnd.github+json'; Authorization = "Bearer $Token" }
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "版本号须为 x.y.z 形式：$Version" }
-if (-not $SkipGitee -and -not $Token) { throw '缺 GITEE_TOKEN（env 或 -Token 参数）' }
+if (-not $Token) { throw '缺 GITHUB_TOKEN（env 或 -Token 参数）' }
 if (-not (Test-Path $KeyPath)) { throw "找不到签名私钥：$KeyPath" }
 
 function Replace-Once($file, $pattern, $replacement, $label) {
@@ -46,6 +45,7 @@ Replace-Once (Join-Path $root 'Cargo.toml') '^version = "[^"]+"' "version = $vv"
 Replace-Once (Join-Path $tauriDir 'Cargo.toml') '^version = "[^"]+"' "version = $vv" '桌面 Cargo.toml'
 Replace-Once (Join-Path $tauriDir 'tauri.conf.json') '"version": "[^"]+"' "`"version`": $vv" 'tauri.conf.json'
 Replace-Once (Join-Path $root 'ui\src\components\SettingsPage.vue') "APP_VERSION = '[^']+'" "APP_VERSION = '$Version'" '设置页版本徽章'
+Replace-Once (Join-Path $root 'ui\package.json') '"version": "[^"]+"' "`"version`": $vv" '前端 package.json'
 
 Write-Host "== 1b/6 Cargo.lock 随动（REL-02：版本 bump 后两个 workspace 的 lock 必改，v0.1.1 实战教训）=="
 cargo update -p nanuk --quiet | Out-Null
@@ -83,7 +83,7 @@ if ($SkipPublish) {
 if (-not $Token) { throw '缺 GITHUB_TOKEN（env 或 -Token 参数）' }
 
 Write-Host "== 4/6 发布 GitHub Release $tag =="
-# GitHub release：JSON body（与 Gitee 只认表单编码不同）；已存在（422）则复用
+# GitHub release：已存在（422）则复用
 $bodyObj = @{ tag_name = $tag; target_commitish = 'master'; name = "nanuk $tag"; body = $Notes } | ConvertTo-Json
 $release = $null
 try {
@@ -129,26 +129,13 @@ git -C $root add updates/latest.json
 $staged = git -C $root diff --cached --numstat -- updates/latest.json
 if ($staged) {
   git -C $root commit -m "发版清单：$tag" -- updates/latest.json
-  if ($SkipGitee) {
-    git -C $root push github master
-    Write-Host '  [ok] 已推送 master（仅 github；-SkipGitee 跳过 Gitee）'
-  } else {
-    git -C $root push origin master
-    git -C $root push github master
-    Write-Host '  [ok] 已推送 master（origin=Gitee + github 双远端）'
-  }
+  git -C $root push github master
+  Write-Host '  [ok] 已推送 master（github）'
 } else {
   Write-Host '  [skip] 清单无变化，无需提交'
 }
 
 Write-Host '== 校验：远端清单可读性 =='
-# Gitee raw = 已装 0.1.x 桌面壳（更新端点烧的是 Gitee 地址）的价签来源，必须优先验证
-if (-not $SkipGitee) {
-  $check = Invoke-RestMethod -Method Get -Uri "https://gitee.com/$giteeOrg/$repo/raw/master/updates/latest.json" -MaximumRedirection 5
-  Write-Host "  [ok] Gitee raw 端点已伺服 v$($check.version)"
-} else {
-  Write-Host '  [skip] Gitee raw 校验（-SkipGitee）'
-}
 $checkGh = Invoke-RestMethod -Method Get -Uri "https://raw.githubusercontent.com/$org/$repo/master/updates/latest.json"
 Write-Host "  [ok] GitHub raw 端点已伺服 v$($checkGh.version)"
 Write-Host "`n发版完成：$tag。已装旧版的用户将在启动时收到更新提示；新用户从 GitHub 发行版页下载安装包。"
