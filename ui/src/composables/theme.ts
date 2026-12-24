@@ -59,8 +59,8 @@ export function useTheme() {
   function toggleTheme() {
     setTheme(isLight.value ? 'nanuk-night' : 'nanuk-day')
   }
-  async function setTheme(id: ThemeId) {
-    if (id === 'ink-paper' && !localStorage.getItem('nanuk-theme-pack:ink-paper')) {
+  async function setTheme(id: ThemeId, refreshRemote = false) {
+    if (id === 'ink-paper' && (refreshRemote || !localStorage.getItem('nanuk-theme-pack:ink-paper'))) {
       const url = 'https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/ink-paper/theme.json'
       try { const response = await fetch(url, { signal: AbortSignal.timeout(10000) }); if (response.ok) localStorage.setItem('nanuk-theme-pack:ink-paper', await response.text()) } catch { return }
     }

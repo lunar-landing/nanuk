@@ -715,6 +715,16 @@ const visibleThemePacks = computed(() => appearanceTab.value === 'installed'
   ? themePacks.value.filter((p) => p.source === '内置' || Boolean(localStorage.getItem(`nanuk-theme-pack:${p.id}`)))
   : themePacks.value.filter((p) => p.source === '资源市场'))
   const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`))
+const themeInstalledVersion = (id: string) => {
+  try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || '{}').version || '' } catch { return '' }
+}
+const themeNeedsUpdate = (pack: { id: string; version?: string; source: string }) => {
+  if (pack.source !== '资源市场' || !themeInstalled(pack.id)) return false
+  const local = themeInstalledVersion(pack.id).split('.').map(Number)
+  const remote = (pack.version || '0.0.0').split('.').map(Number)
+  for (let i = 0; i < 3; i++) { if ((remote[i] || 0) !== (local[i] || 0)) return (remote[i] || 0) > (local[i] || 0) }
+  return false
+}
 const { view: chatView, setView: setChatView } = useChatView()
 const { mode: sessionGroupMode, setMode: setSessionGroupMode } = useSessionGroupMode()
 // 菜单分组与侧栏设置菜单共享（stores/settings.ts 的 NAV_GROUPS）
@@ -1173,7 +1183,7 @@ onUnmounted(() => {
                   <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
                     <div class="theme-pack-preview"><img :src="`/themes/${pack.id}/preview.png`" :alt="pack.name" loading="lazy"></div>
                     <div class="theme-pack-meta"><div><h3>{{ pack.name }}</h3><small>{{ pack.source }} · v{{ pack.version || '1.0.0' }}</small></div><b v-if="activeTheme === pack.id" class="theme-active">已启用</b></div>
-                    <button type="button" class="theme-pack-action" @click="setTheme(pack.id)">{{ activeTheme === pack.id ? '已启用' : (pack.source === '资源市场' && !themeInstalled(pack.id) ? '下载并启用' : '启用') }}</button>
+                    <button type="button" class="theme-pack-action" @click="setTheme(pack.id, pack.source === '资源市场')">{{ activeTheme === pack.id && !themeNeedsUpdate(pack) ? '已启用' : (themeNeedsUpdate(pack) ? '更新并启用' : (pack.source === '资源市场' && !themeInstalled(pack.id) ? '下载并启用' : '启用')) }}</button>
                   </article>
                 </div>
               </div>            </template>
