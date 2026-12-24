@@ -161,6 +161,91 @@ const rows = computed<Row[]>(() => {
 /** 刷新新增行：session.refreshSessions 记录的 freshIds（软色落位动画的消费端） */
 const freshSet = computed(() => new Set(sessionStore.freshIds))
 
+type TransitionDone = () => void
+
+function clearConversationTransition(node: HTMLElement) {
+  node.style.transition = ''
+  node.style.maxHeight = ''
+  node.style.opacity = ''
+  node.style.overflow = ''
+  node.style.paddingTop = ''
+  node.style.paddingBottom = ''
+  node.style.marginBottom = ''
+}
+
+function runConversationTransition(node: HTMLElement, done: TransitionDone) {
+  let finished = false
+  let timer = 0
+  const finish = () => {
+    if (finished) return
+    finished = true
+    window.clearTimeout(timer)
+    node.removeEventListener('transitionend', onEnd)
+    clearConversationTransition(node)
+    done()
+  }
+  const onEnd = (event: TransitionEvent) => {
+    if (event.target === node && event.propertyName === 'max-height') finish()
+  }
+  node.addEventListener('transitionend', onEnd)
+  timer = window.setTimeout(finish, 320)
+  return finish
+}
+
+function beforeConversationEnter(el: Element) {
+  const node = el as HTMLElement
+  const naturalHeight = node.offsetHeight
+  const styles = window.getComputedStyle(node)
+  node.dataset.transitionHeight = String(naturalHeight)
+  node.dataset.transitionPaddingTop = styles.paddingTop
+  node.dataset.transitionPaddingBottom = styles.paddingBottom
+  node.dataset.transitionMarginBottom = styles.marginBottom
+  node.style.overflow = 'hidden'
+  node.style.maxHeight = '0px'
+  node.style.opacity = '0'
+  node.style.paddingTop = '0px'
+  node.style.paddingBottom = '0px'
+  node.style.marginBottom = '0px'
+}
+
+function enterConversation(el: Element, done: TransitionDone) {
+  const node = el as HTMLElement
+  const finish = runConversationTransition(node, done)
+  const height = node.dataset.transitionHeight || String(node.scrollHeight)
+  const paddingTop = node.dataset.transitionPaddingTop || '0px'
+  const paddingBottom = node.dataset.transitionPaddingBottom || '0px'
+  const marginBottom = node.dataset.transitionMarginBottom || '0px'
+  node.style.transition = 'max-height .24s cubic-bezier(.22,1,.36,1), opacity .18s ease, padding .24s cubic-bezier(.22,1,.36,1), margin .24s cubic-bezier(.22,1,.36,1)'
+  requestAnimationFrame(() => {
+    node.style.maxHeight = `${height}px`
+    node.style.opacity = '1'
+    node.style.paddingTop = paddingTop
+    node.style.paddingBottom = paddingBottom
+    node.style.marginBottom = marginBottom
+  })
+  return finish
+}
+
+function beforeConversationLeave(el: Element) {
+  const node = el as HTMLElement
+  node.style.overflow = 'hidden'
+  node.style.maxHeight = `${node.offsetHeight}px`
+}
+
+function leaveConversation(el: Element, done: TransitionDone) {
+  const node = el as HTMLElement
+  const finish = runConversationTransition(node, done)
+  node.style.transition = 'max-height .24s cubic-bezier(.22,1,.36,1), opacity .18s ease, padding .24s cubic-bezier(.22,1,.36,1), margin .24s cubic-bezier(.22,1,.36,1)'
+  requestAnimationFrame(() => {
+    node.style.maxHeight = '0px'
+    node.style.opacity = '0'
+    node.style.paddingTop = '0px'
+    node.style.paddingBottom = '0px'
+    node.style.marginBottom = '0px'
+  })
+  return finish
+}
+
 // ===== 右键菜单（会话：重命名/导出/归档/删除；工作区组头：置顶/归档项目） =====
 const menu = ref({ open: false, x: 0, y: 0, sid: '', kind: 'session' as 'session' | 'workspace', wsPath: '', wsLabel: '', wsPinned: false })
 
@@ -323,7 +408,15 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="conv-wrap">
-    <TransitionGroup name="conversation-row" tag="ul" class="conversation-list">
+    <TransitionGroup
+      tag="ul"
+      class="conversation-list"
+      :css="false"
+      @before-enter="beforeConversationEnter"
+      @enter="enterConversation"
+      @before-leave="beforeConversationLeave"
+      @leave="leaveConversation"
+    >
       <li
         v-for="row in rows"
         :key="row.key"
