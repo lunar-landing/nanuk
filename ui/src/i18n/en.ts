@@ -125,6 +125,10 @@ export default {
   chat: {
     thoughtProcess: 'Thought process',
     thinking: 'Thinking…',
+    executingStep: 'Running step {step}',
+    executionDone: 'Execution complete',
+    executionInterrupted: 'Execution interrupted',
+    stepCount: '{count} steps',
     expand: 'Expand',
     collapse: 'Collapse',
     workspacePanel: 'Workspace panel',

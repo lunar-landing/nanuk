@@ -263,6 +263,24 @@ const isStopped = computed(() => (props.msg.steps ?? []).some((s) => s.stepType 
 /** 继续按钮：末条停止消息（停止轮专属动作，普通消息不显示） */
 const showContinue = computed(() => props.msg.role === 'assistant' && !isLive.value && isStopped.value && isLastMsg.value)
 
+/** 摘要行仅提供当前执行状态，展开后的思考正文与步骤内容保持原样 */
+const summaryLabel = computed(() => {
+  if (isLive.value) return summaryCount.value > 0 ? t('chat.executingStep', { step: summaryCount.value }) : t('chat.thinking')
+  if (showRetry.value) return t('chat.executionInterrupted')
+  if (isStopped.value) return t('chat.stopped')
+  return t('chat.executionDone')
+})
+const summaryElapsed = computed(() => {
+  const timestamps = (props.msg.steps ?? []).map((step) => step.timestamp).filter((ts) => Number.isFinite(ts))
+  if (timestamps.length < 2) return ''
+  const elapsed = Math.max(0, Math.max(...timestamps) - Math.min(...timestamps))
+  return elapsed > 0 ? fmtDuration(elapsed) : ''
+})
+const summaryMeta = computed(() => {
+  const count = t('chat.stepCount', { count: summaryCount.value })
+  return summaryElapsed.value ? `${count} · ${summaryElapsed.value}` : count
+})
+
 /** 审批/反问应答逻辑已迁 InteractionDock（输入框上方停靠面板） */
 
 // ===== 编辑重发：仅末条用户消息（后端按用户消息序号截断，本地/后端用户序列 1:1 对齐） =====
@@ -376,11 +394,11 @@ function editResend() {
     <div class="act-col">
       <!-- 过程折叠区：思考段落与工具执行按时间序交错；live=展开流式，完成=自动收起 -->
       <div class="think-block">
-        <div class="think-head" :class="{ open: isLive || thoughtOpen }" @click="thoughtOpen = !thoughtOpen">
-          <GIcon v-if="isLive" name="spinner" spin class="th-spin" />
-          <GIcon v-else name="chevron-right" class="th-chevron" />
-          <span class="th-label">{{ isLive ? t('chat.thinking') : t('chat.thoughtProcess') }}</span>
-          <span class="th-count">· {{ summaryCount }}</span>
+        <div class="think-head" :class="{ open: isLive || thoughtOpen, running: isLive, failed: showRetry }" @click="thoughtOpen = !thoughtOpen">
+          <span class="th-status" aria-hidden="true"></span>
+          <span class="th-label">{{ summaryLabel }}</span>
+          <span class="th-meta">{{ summaryMeta }}</span>
+          <GIcon name="chevron-right" class="th-chevron" />
         </div>
         <Transition name="think-collapse">
         <div v-if="isLive || thoughtOpen" ref="thinkBody" class="think-body">

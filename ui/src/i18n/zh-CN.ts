@@ -123,6 +123,10 @@ export default {
   chat: {
     thoughtProcess: '思考过程',
     thinking: '思考中…',
+    executingStep: '正在执行第 {step} 步',
+    executionDone: '执行完成',
+    executionInterrupted: '执行中断',
+    stepCount: '{count} 步',
     expand: '展开',
     collapse: '收起',
     workspacePanel: '工作区面板',
