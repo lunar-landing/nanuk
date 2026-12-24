@@ -271,7 +271,6 @@ watch(
   left: 11px;
   top: 50%;
   width: 24px;
-  max-height: calc(100% - 150px);
   pointer-events: auto;
   transform: translateY(-50%);
 }
@@ -313,7 +312,7 @@ watch(
 }
 
 .chat-locator-stop.active::after {
-  width: 18px;
+  width: 6px;
   background: var(--text-primary);
 }
 
