@@ -6,12 +6,13 @@ import { useUiStore } from '@/stores/ui'
 import { useTheme } from '@/composables/theme'
 import GIcon from '@/components/icons/GIcon.vue'
 
-defineEmits<{ manage: [] }>()
+const props = withDefaults(defineProps<{ hideToolbar?: boolean; query?: string }>(), { hideToolbar: false, query: '' })
+const emit = defineEmits<{ manage: []; 'update:query': [value: string] }>()
 const plugins = usePluginsStore()
 const ui = useUiStore()
 const { isLight } = useTheme()
 const items = ref<MarketPlugin[]>([])
-const query = ref('')
+const query = computed({ get: () => props.query, set: (value: string) => emit('update:query', value) })
 const detail = ref<MarketPlugin>()
 const loading = ref(false)
 const error = ref('')
@@ -90,11 +91,12 @@ async function install(p: MarketPlugin) {
   }
 }
 onMounted(refresh)
+defineExpose({ refresh, loading })
 </script>
 
 <template>
   <section class="market">
-    <div v-if="!detail" class="tools">
+    <div v-if="!detail && !props.hideToolbar" class="tools">
       <input v-model="query" type="search" placeholder="搜索插件名称、功能或作者" aria-label="搜索插件" />
       <button :disabled="loading || !!busy" @click="refresh">{{ loading ? '正在刷新…' : '检查更新' }}</button>
     </div>

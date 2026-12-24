@@ -3,11 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { useTheme } from '@/composables/theme'
 import GIcon from '@/components/icons/GIcon.vue'
 
+const props = withDefaults(defineProps<{ hideToolbar?: boolean; query?: string }>(), { hideToolbar: false, query: '' })
+const emit = defineEmits<{ 'update:query': [value: string] }>()
 const { activeTheme, setTheme, themes, loadMarketplaceThemes } = useTheme()
 const loading = ref(false)
 const busy = ref('')
 const error = ref('')
-const query = ref('')
+const query = computed({ get: () => props.query, set: (value: string) => emit('update:query', value) })
 
 const remoteThemes = computed(() => themes.value.filter((theme) => theme.source === '资源市场'))
 const results = computed(() => {
@@ -38,11 +40,12 @@ async function activate(theme: (typeof remoteThemes.value)[number]) {
   try { await setTheme(theme.id, true) } catch (e) { error.value = e instanceof Error ? e.message : String(e) } finally { busy.value = '' }
 }
 onMounted(refresh)
+defineExpose({ refresh, loading })
 </script>
 
 <template>
   <section class="resource-market theme-market">
-    <div class="resource-tools">
+    <div v-if="!props.hideToolbar" class="resource-tools">
       <input v-model="query" type="search" placeholder="搜索主题名称或描述" aria-label="搜索主题" />
       <button type="button" :disabled="loading" @click="refresh"><GIcon name="refresh" :spin="loading" />{{ loading ? '刷新中…' : '刷新市场' }}</button>
     </div>
