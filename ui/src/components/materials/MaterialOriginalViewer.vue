@@ -87,7 +87,7 @@ watch(() => [props.src, props.kind], start)
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--bg-app);
+  background: var(--bg-content, var(--bg-app));
 }
 .ov-frame,
 .ov-docx {

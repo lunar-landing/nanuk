@@ -147,7 +147,7 @@ function goSession(sid: string) {
   position: absolute;
   inset: 0;
   z-index: 5;
-  background: var(--bg-app, #12151c);
+  background: var(--bg-content, var(--bg-app, #12151c));
   display: flex;
   flex-direction: column;
   overflow: hidden;

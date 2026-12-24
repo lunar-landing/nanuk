@@ -220,7 +220,7 @@ function updatedText(kb: MaterialInfo): string {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--mat-stage);
+  background: var(--bg-content, var(--mat-stage));
   color: var(--mat-ink);
 }
 .list-pad {

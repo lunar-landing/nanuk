@@ -272,7 +272,7 @@ const activeCount = computed(() => sched.list.filter((d) => d.enabled).length)
   display: flex;
   flex-direction: column;
   /* 与资料列表页舞台同底（--mat-stage 全局定义），两个覆盖视图切换时底色一致 */
-  background: var(--mat-stage, var(--bg-app));
+  background: var(--bg-content, var(--mat-stage, var(--bg-app)));
 }
 
 /* ===== 页头（大标题式，对齐资料列表页 list-head：留白分层，无分隔线） ===== */

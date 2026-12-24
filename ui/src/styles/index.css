@@ -1,6 +1,9 @@
 /* ===== CSS 变量 (深色主题 默认) ===== */
 :root {
     --bg-app: #1b1b1c;
+    /* 内容工作区底色。夜间聊天区原本是在 --bg-app 上叠一层 10% 黑，
+       资料库、自动化、需要我等整栏页面也复用这一档，避免切换模块时跳色。 */
+    --bg-content: color-mix(in srgb, var(--bg-app) 90%, #000 10%);
     --bg-card: #242425;
     --bg-surface: rgba(255, 255, 255, 0.05);
     /* 侧栏、工作区和 Windows 原生标题栏同色。 */
@@ -106,7 +109,7 @@
     --mat-ok: #7fb392;
     --mat-warn: #d8b26a;
     /* 列表页舞台底：与 --bg-app 同源统一（用户要求各页背景一致），卡片靠描边/浮层分离 */
-    --mat-stage: var(--bg-app);
+    --mat-stage: var(--bg-content);
     /* 画布点阵底色：不能用 --mat-line，日间它与 --mat-stage 几乎同调会隐形，双主题各定一档 */
     --mat-dot: #22262e;
     /* 画布结构线（归属边 / 关系边 / 幽灵底纹）：夜间沿用 --mat-line，日间由 .light-theme 压深 */
@@ -179,6 +182,7 @@ body[data-theme='ink-paper'] .settings-body { background: transparent; }
    downloaded background image behind transparent work areas. */
 body.theme-pack {
     background: var(--bg-app) var(--theme-background-image) center / cover fixed no-repeat;
+    --bg-content: var(--bg-app);
 }
 body.theme-pack .app { background: transparent; }
 body.theme-pack .main,
@@ -196,6 +200,7 @@ body.theme-pack .sidebar .nav-entry { background-color: transparent; }
 /* ===== 浅色主题：石墨工程（GitHub 风 G2+ 定稿，去彩化灰阶方案） ===== */
 body.light-theme {
     --bg-app: #ffffff;
+    --bg-content: var(--bg-app);
     --bg-card: #fafafa;
     --bg-surface: #ffffff;
     --bg-sidebar: #f7f7f7;
@@ -287,7 +292,7 @@ body.light-theme {
     --mat-ok: #4a7c59;
     --mat-warn: #9a6700;
     /* 列表页舞台底：与日间 --bg-app 同为纯白（用户要求各页背景统一），卡片靠描边分离 */
-    --mat-stage: var(--bg-app);
+    --mat-stage: var(--bg-content);
     /* 画布点阵底色：比 stage 压深两档，保证白底上能看到点 */
     --mat-dot: #d3dae2;
     /* 画布结构线：比纹理点再深一档，保证连线在白底上读得出来 */
@@ -397,7 +402,7 @@ body.light-theme .app {
     overflow: hidden;
     position: relative;
     /* 不透明面板底（body 同款深色）：盖住壳面色，聊天区保留深色调 */
-    background: var(--bg-app);
+    background: var(--bg-content);
     /* 主区左上角圆角：与侧栏交界处软化（描边已按用户要求全部去掉） */
     border-top-left-radius: 16px;
     /* 面板从侧栏上浮起：左向柔影替代描边线（日间浅灰/夜间暗影由 token 切换） */
@@ -1151,12 +1156,12 @@ body.light-theme .tree-item .node .fa-folder-open {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    background: rgba(0, 0, 0, 0.1);
+    background: var(--bg-content);
     transition: background 0.25s;
     position: relative;
 }
 body.light-theme .chat-area {
-    background: var(--bg-app);
+    background: var(--bg-content);
 }
 
 /* 聊天区右上角悬浮操作舱：胶囊竖排（工作区开关 + 主题切换），避开 690px 消息窄栏。

@@ -23,6 +23,6 @@ const materials = useMaterialsStore()
   position: absolute;
   inset: 0;
   z-index: 45;
-  background: var(--bg-app);
+  background: var(--bg-content, var(--bg-app));
 }
 </style>

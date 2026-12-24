@@ -1428,7 +1428,7 @@ function dateText(ts: number): string {
   z-index: 200;
   min-width: 132px;
   padding: 4px;
-  background: var(--bg-app);
+  background: var(--bg-content, var(--bg-app));
   border: 1px solid var(--border-color);
   border-radius: 10px;
   box-shadow: var(--shadow);
@@ -1480,7 +1480,7 @@ function dateText(ts: number): string {
   padding: 34px 52px;
   text-align: center;
   color: var(--info);
-  background: var(--bg-app);
+  background: var(--bg-content, var(--bg-app));
   box-shadow: var(--shadow);
 }
 .drop-veil .box i {
