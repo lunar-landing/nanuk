@@ -105,6 +105,19 @@ const locatorHeight = computed(() => Math.max(10, (messageStops.value.length - 1
 
 const locatorVisible = computed(() => messageOverflow.value && messageStops.value.length > 1)
 
+function locatorTickStyle(index: number): Record<string, string> {
+  const hoverIndex = hoveredMessageId.value
+    ? messageStops.value.findIndex((stop) => stop.id === hoveredMessageId.value)
+    : -1
+  const distance = hoverIndex >= 0 ? Math.abs(index - hoverIndex) : Number.POSITIVE_INFINITY
+  const strength = Number.isFinite(distance) ? Math.max(0, 1 - distance / 5) : 0
+  return {
+    top: (index / Math.max(1, messageStops.value.length - 1) * 100) + '%',
+    '--tick-width': (6 + Math.round(strength * 8)) + 'px',
+    '--tick-opacity': String(0.68 + strength * 0.32),
+  }
+}
+
 function updateMessageMeasure() {
   const el = messagesEl.value
   if (!el) return
@@ -243,7 +256,7 @@ watch(
           type="button"
           class="chat-locator-stop"
           :class="{ active: i === activeMessageIndex, hovered: stop.id === hoveredMessageId }"
-          :style="{ top: (stop.position / Math.max(1, messageStops.length - 1) * 100) + '%' }"
+          :style="locatorTickStyle(i)"
           :aria-label="'定位到 ' + stop.label"
           @mouseenter="hoveredMessageId = stop.id"
           @click="scrollToMessage(stop)"
@@ -317,21 +330,23 @@ watch(
   position: absolute;
   left: 4px;
   top: 5px;
-  width: 6px;
+  width: var(--tick-width, 6px);
   height: 2px;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--text-muted) 68%, transparent);
-  transition: width .14s ease, background .14s ease;
+  opacity: var(--tick-opacity, .68);
+  background: var(--text-muted);
+  transition: width .18s ease, opacity .18s ease, background .18s ease;
 }
 
 .chat-locator-stop:hover::after,
 .chat-locator-stop.hovered::after {
-  width: 13px;
+  width: var(--tick-width, 14px);
+  opacity: 1;
   background: var(--text-primary);
 }
 
 .chat-locator-stop.active::after {
-  width: 6px;
+  width: var(--tick-width, 6px);
   background: var(--text-primary);
 }
 
