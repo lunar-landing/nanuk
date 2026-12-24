@@ -1,0 +1,11 @@
+{
+  "id": "ink-paper",
+  "name": "水墨纸本",
+  "version": "1.0.0",
+  "minNanukVersion": "0.4.1",
+  "type": "theme",
+  "license": "CC BY-NC 4.0",
+  "preview": "preview.webp",
+  "assets": { "preview": "preview.svg", "background": "background.svg" },
+  "colors": { "window": "#f1ede4", "sidebar": "#e8e1d5", "surface": "#f8f5ee", "text": "#292621", "muted": "#82786c", "border": "#cfc3b3", "accent": "#b24b32" }
+}

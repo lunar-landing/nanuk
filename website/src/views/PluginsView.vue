@@ -21,8 +21,8 @@ const REPO_API = 'https://api.github.com/repos/lunar-landing/nanuk-resources/rel
 const list = ref([])
 const dlMap = ref({})
 const q = ref('')
-const categories = { plugin: '插件', pet: '桌面宠物' }
-const activeType = computed(() => route.params.category || (route.query.kind === 'pet' ? 'pet' : 'plugin'))
+const categories = { plugin: '插件', pet: '桌面宠物', theme: '主题' }
+const activeType = computed(() => route.params.category || (route.query.kind === 'pet' ? 'pet' : route.query.kind === 'theme' ? 'theme' : 'plugin'))
 const selected = computed(() => list.value.filter(p => p.category === activeType.value))
 const resourceId = computed(() => route.params.id || route.query.id)
 const detail = computed(() => selected.value.find(p => p.id === resourceId.value))
@@ -61,7 +61,7 @@ async function fetchJson(src) {
 }
 
 function display(data) {
-  list.value = ['plugin', 'pet'].flatMap(category => (data[category + 's'] || []).map(p => {
+  list.value = ['plugin', 'pet', 'theme'].flatMap(category => (data[category + 's'] || []).map(p => {
     return {
       ...p, category,
       previewUrl: category === 'pet' && p.previewUrl ? p.previewUrl + '?v=' + encodeURIComponent(p.version) : p.previewUrl,

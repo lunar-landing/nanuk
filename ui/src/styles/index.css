@@ -151,6 +151,16 @@
     --font-chat: 'Inter Variable', 'Inter', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
 }
 
+/* Theme packs. Components consume the existing semantic tokens while custom packs add only presentation. */
+body[data-theme='ink-paper'] {
+    --bg-app: #f1ede4; --bg-card: #f8f5ee; --bg-surface: rgba(92,76,57,.07); --bg-sidebar: #e8e1d5;
+    --bg-hover: #ded5c8; --bg-active: #d5c9ba; --bg-input: #faf7f0; --text-primary: #292621;
+    --text-secondary: #5d554b; --text-muted: #82786c; --border-color: #cfc3b3; --border-line-2: #b8a998;
+    --accent: #b24b32; --accent-ink: #8d3825; --input-border: #b9aa98;
+    background: #f1ede4;
+}
+body[data-theme='ink-paper']::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .12; background-image: radial-gradient(#7b6b59 0.5px, transparent .5px); background-size: 5px 5px; }
+
 /* ===== 浅色主题：石墨工程（GitHub 风 G2+ 定稿，去彩化灰阶方案） ===== */
 body.light-theme {
     --bg-app: #ffffff;

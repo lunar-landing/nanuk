@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 // 全局明暗主题（沿用旧实现约定：body.light-theme + localStorage['codex-theme']）
 // hljs 高亮主题在构建期取本地资源（无 CDN），按主题动态切换 link href
@@ -7,10 +7,22 @@ import hljsDarkUrl from 'highlight.js/styles/github-dark.css?url'
 import hljsLightUrl from 'highlight.js/styles/github.css?url'
 import { syncPluginFrames } from '@/utils/pluginTheme'
 
+export type ThemeId = 'nanuk-night' | 'nanuk-day' | 'ink-paper'
+export const THEME_PACKS = [
+  { id: 'nanuk-night' as ThemeId, name: 'Nanuk 夜间', source: '内置', mode: 'dark', preview: '深色默认主题' },
+  { id: 'nanuk-day' as ThemeId, name: 'Nanuk 日间', source: '内置', mode: 'light', preview: '明亮默认主题' },
+  { id: 'ink-paper' as ThemeId, name: '水墨纸本', source: '资源市场', mode: 'light', preview: '宣纸与淡墨山水' },
+]
+const marketplaceThemes = ref<typeof THEME_PACKS>([])
+const activeTheme = ref<ThemeId>('nanuk-night')
 const isLight = ref(false)
 let inited = false
 
-function apply(light: boolean) {
+function applyTheme(id: ThemeId) {
+  activeTheme.value = id
+  const light = id !== 'nanuk-night'
+  isLight.value = light
+  document.body.dataset.theme = id
   document.body.classList.toggle('light-theme', light)
   const link = document.getElementById('hljsTheme') as HTMLLinkElement | null
   if (link) link.href = light ? hljsLightUrl : hljsDarkUrl
@@ -36,15 +48,32 @@ function apply(light: boolean) {
 export function initTheme() {
   if (inited) return
   inited = true
-  isLight.value = localStorage.getItem('codex-theme') === 'light'
-  apply(isLight.value)
+  const saved = localStorage.getItem('nanuk-theme') as ThemeId | null
+  applyTheme(saved && THEME_PACKS.some((x) => x.id === saved) ? saved : 'nanuk-night')
 }
 
 export function useTheme() {
   function toggleTheme() {
-    isLight.value = !isLight.value
-    localStorage.setItem('codex-theme', isLight.value ? 'light' : 'dark')
-    apply(isLight.value)
+    setTheme(isLight.value ? 'nanuk-night' : 'nanuk-day')
   }
-  return { isLight, toggleTheme }
+  function setTheme(id: ThemeId) {
+    localStorage.setItem('nanuk-theme', id)
+    localStorage.setItem('codex-theme', id === 'nanuk-day' ? 'light' : 'dark')
+    applyTheme(id)
+  }
+  async function loadMarketplaceThemes() {
+    const sources = ['https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/index.json', 'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-resources@main/index.json']
+    for (const source of sources) {
+      try {
+        const response = await fetch(source, { signal: AbortSignal.timeout(8000), cache: 'no-store' })
+        if (!response.ok) continue
+        const data = await response.json()
+        const remote = (data.themes ?? []).map((theme: any) => ({ id: theme.id as ThemeId, name: theme.name, source: '资源市场', mode: theme.mode ?? 'light', preview: theme.description ?? '在线主题' }))
+        marketplaceThemes.value = remote
+        return remote
+      } catch { /* fallback to built-ins when offline */ }
+    }
+    return []
+  }
+  return { isLight, activeTheme, toggleTheme, setTheme, themes: computed(() => [...THEME_PACKS, ...marketplaceThemes.value]), loadMarketplaceThemes }
 }

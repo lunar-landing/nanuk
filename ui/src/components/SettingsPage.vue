@@ -708,7 +708,8 @@ const toolGroups = computed(() => {
 // ===== D2 IDE 设置风：导航分组搜索 + 数量徽章 + 未保存指示 =====
 const searchKw = ref('')
 // ===== 个性 Tab：外观 / 视图 / 语言（纯本地偏好即时生效，localStorage 持久化，不依赖配置加载态） =====
-const { isLight, toggleTheme } = useTheme()
+const { isLight, activeTheme, setTheme, themes: themePacks, loadMarketplaceThemes } = useTheme()
+loadMarketplaceThemes()
 const { view: chatView, setView: setChatView } = useChatView()
 const { mode: sessionGroupMode, setMode: setSessionGroupMode } = useSessionGroupMode()
 // 菜单分组与侧栏设置菜单共享（stores/settings.ts 的 NAV_GROUPS）
@@ -1109,15 +1110,18 @@ onUnmounted(() => {
             </template>
 
             <template v-else-if="activeTab === 'personalize'">
-              <div class="pref-card">
+              <div class="pref-card pref-theme-picker">
                 <div class="pref-info">
                   <span class="pref-title"><i class="fas fa-circle-half-stroke"></i>{{ t('settings.appearance') }}</span>
-                  <span class="pref-desc">{{ t('settings.appearanceDesc') }}</span>
+                  <span class="pref-desc">选择主题包，内置主题与资源市场主题统一管理</span>
                 </div>
-                <label class="toggle-switch">
-                  <input type="checkbox" :checked="isLight" tabindex="-1" @change="toggleTheme()" />
-                  <span class="toggle-slider"></span>
-                </label>
+                <div class="theme-pack-list" role="radiogroup" aria-label="主题">
+                  <button v-for="pack in themePacks" :key="pack.id" type="button" class="theme-pack-option" :class="{ on: activeTheme === pack.id }" @click="setTheme(pack.id)">
+                    <span class="theme-pack-swatch" :class="`swatch-${pack.id}`"></span>
+                    <span><b>{{ pack.name }}</b><small>{{ pack.source }}</small></span>
+                    <i v-if="activeTheme === pack.id" class="fas fa-check"></i>
+                  </button>
+                </div>
               </div>
               <!-- 视图行：标题描述在上，双缩略图在下等宽并排（微缩预览所见即所选） -->
               <div class="pref-card pref-view">
@@ -1611,6 +1615,14 @@ onUnmounted(() => {
 </template>
 
 <style>
+ .theme-pack-list { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+ .theme-pack-option { display:flex; align-items:center; gap:9px; min-width:165px; padding:9px 11px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); color:var(--text-primary); text-align:left; cursor:pointer; }
+ .theme-pack-option.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+ .theme-pack-option small { display:block; color:var(--text-muted); margin-top:2px; font-size:11px; }
+ .theme-pack-option i { margin-left:auto; color:var(--accent); }
+ .theme-pack-swatch { width:28px; height:28px; border-radius:7px; border:1px solid var(--border-color); background:#17181c; }
+ .swatch-nanuk-day { background:linear-gradient(135deg,#fff,#dfe8f2); }
+ .swatch-ink-paper { background:linear-gradient(135deg,#f4eee3 45%,#9a8875 46%,#b64b32 70%); }
 /* 夜间设置页与专属菜单共用配色，不影响插件中心和聊天区。 */
 body:not(.light-theme) :is(.settings-view, .settings-preferences) {
     --bg-app: #1b1b1c;

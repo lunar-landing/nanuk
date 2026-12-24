@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "themes": [{ "id": "ink-paper", "name": "水墨纸本", "version": "1.0.0", "description": "宣纸、淡墨山水与朱砂强调色", "author": "Nanuk Team", "license": "CC BY-NC 4.0", "minNanukVersion": "0.4.1", "path": "themes/ink-paper", "preview": "preview.svg", "download": "theme.json" }]
+}
