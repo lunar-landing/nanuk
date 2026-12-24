@@ -130,7 +130,7 @@ const locatorTipStyle = computed<Record<string, string>>(() => {
   const width = 6 + Math.round(falloff * falloff * 22)
   return {
     top: (stop.position / Math.max(1, messageStops.value.length - 1) * 100) + '%',
-    left: (4 + width + 8) + 'px',
+    left: (4 + width + 14) + 'px',
   }
 })
 
@@ -284,11 +284,9 @@ watch(
         :style="locatorTipStyle"
       >
         <div class="chat-locator-line">
-          <span class="chat-locator-key question">问</span>
           <span>{{ locatorStop.question }}</span>
         </div>
         <div class="chat-locator-line answer">
-          <span class="chat-locator-key">答</span>
           <span>{{ locatorStop.answer }}</span>
         </div>
       </div>
@@ -386,13 +384,19 @@ watch(
 .chat-locator-line {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
   min-width: 0;
   line-height: 1.4;
 }
 
-.chat-locator-line + .chat-locator-line {
-  margin-top: 4px;
+.chat-locator-line:first-child {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.chat-locator-line.answer {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent);
   color: var(--text-secondary);
 }
 
@@ -401,17 +405,6 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chat-locator-key {
-  flex: none;
-  min-width: 14px;
-  color: var(--text-muted);
-  font-size: 10px;
-}
-
-.chat-locator-key.question {
-  color: var(--accent);
 }
 
 .chat-message-locator:not(.hovering) .chat-locator-tip {
