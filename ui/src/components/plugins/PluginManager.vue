@@ -438,28 +438,31 @@ onMounted(() => {
 .pg-install-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .pg-install-menu button:hover { background: var(--bg-active); }
 .pg-tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 9px;
-  background: var(--bg-input);
+  display: flex;
+  align-items: center;
+  gap: 6px;
   align-self: flex-start;
 }
 .pg-tabs button {
-  height: 26px;
-  padding: 0 12px;
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid transparent;
   border-radius: 7px;
-  background: transparent;
+  background: color-mix(in srgb,currentColor 6%,transparent);
   color: var(--text-secondary);
   font-family: inherit;
   font-size: 12px;
+  line-height: 1;
   cursor: pointer;
 }
-.pg-tabs button.on {
-  background: var(--bg-app, #12151c);
+.pg-tabs button.primary,
+.pg-tabs button[aria-pressed='true'] {
+  border-color: var(--accent,#5287db);
+  background: color-mix(in srgb,var(--accent,#5287db) 8%,transparent);
   color: var(--text-primary);
-  font-weight: 600;
 }
 .pg-install-body {
   display: flex;
