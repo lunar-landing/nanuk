@@ -1181,7 +1181,7 @@ onUnmounted(() => {
                 </div>
                 <div class="theme-pack-list" role="radiogroup" aria-label="主题">
                   <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
-                    <div class="theme-pack-preview"><img :src="`/themes/${pack.id}/preview.png`" :alt="pack.name" loading="lazy"></div>
+                    <div class="theme-pack-preview"><img :src="pack.previewUrl || `/themes/${pack.id}/preview.png`" :alt="pack.name" loading="lazy"></div>
                     <div class="theme-pack-meta"><div><h3>{{ pack.name }}</h3><small>{{ pack.source }} · v{{ pack.version || '1.0.0' }}</small></div><b v-if="activeTheme === pack.id" class="theme-active">已启用</b></div>
                     <button type="button" class="theme-pack-action" @click="setTheme(pack.id, pack.source === '资源市场')">{{ activeTheme === pack.id && !themeNeedsUpdate(pack) ? '已启用' : (themeNeedsUpdate(pack) ? '更新并启用' : (pack.source === '资源市场' && !themeInstalled(pack.id) ? '下载并启用' : '启用')) }}</button>
                   </article>

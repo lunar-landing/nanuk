@@ -7,27 +7,57 @@ import hljsDarkUrl from 'highlight.js/styles/github-dark.css?url'
 import hljsLightUrl from 'highlight.js/styles/github.css?url'
 import { syncPluginFrames } from '@/utils/pluginTheme'
 
-export type ThemeId = 'nanuk-night' | 'nanuk-day' | 'ink-paper'
+export type ThemeId = string
+type ThemePack = {
+  id: ThemeId
+  name: string
+  source: string
+  mode: string
+  version: string
+  preview: string
+  previewUrl?: string
+  downloadUrl?: string
+  backgroundUrl?: string
+}
 export const THEME_PACKS = [
   { id: 'nanuk-night' as ThemeId, name: 'Nanuk 夜间', source: '内置', mode: 'dark', version: '1.0.0', preview: '深色默认主题' },
   { id: 'nanuk-day' as ThemeId, name: 'Nanuk 日间', source: '内置', mode: 'light', version: '1.0.0', preview: '明亮默认主题' },
 ]
-const marketplaceThemes = ref<typeof THEME_PACKS>([])
+const marketplaceThemes = ref<ThemePack[]>([])
 const activeTheme = ref<ThemeId>('nanuk-night')
 const isLight = ref(false)
 let inited = false
 
-function applyTheme(id: ThemeId) {
+function readPackage(id: ThemeId): any | null {
+  try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || 'null') } catch { return null }
+}
+
+function applyTheme(id: ThemeId, manifest: any | null = readPackage(id)) {
   activeTheme.value = id
-  const light = id !== 'nanuk-night'
+  const light = id !== 'nanuk-night' && manifest?.mode !== 'dark'
   isLight.value = light
   document.body.dataset.theme = id
-  if (id === 'ink-paper') {
-    const vars: Record<string, string> = { '--bg-app':'#f1ede4', '--bg-card':'#f8f5ee', '--bg-surface':'rgba(80,55,35,.06)', '--bg-sidebar':'#e8e1d5', '--bg-hover':'#eee8dd', '--bg-active':'#e2d8c8', '--bg-input':'#f8f5ee', '--text-primary':'#292621', '--text-secondary':'#5d5147', '--text-muted':'#82786c', '--border-color':'#cfc3b3', '--border-line-2':'#b9aa98', '--accent':'#b24b32', '--accent-light':'#c56b50', '--link':'#8d4b35' }
+  const colors = manifest?.colors
+  if (colors) {
+    const vars: Record<string, string> = {
+      '--bg-app': colors.window, '--bg-card': colors.surface, '--bg-surface': colors.surface,
+      '--bg-sidebar': colors.sidebar, '--bg-hover': colors.hover || colors.surface,
+      '--bg-active': colors.active || colors.hover || colors.surface, '--bg-input': colors.input || colors.surface,
+      '--text-primary': colors.text, '--text-secondary': colors.muted || colors.text,
+      '--text-muted': colors.muted || colors.text, '--border-color': colors.border,
+      '--border-line-2': colors.border, '--accent': colors.accent,
+      '--accent-ink': colors.accentInk || '#ffffff', '--accent-light': colors.accent,
+      '--link': colors.accent,
+    }
     for (const [key, value] of Object.entries(vars)) document.body.style.setProperty(key, value)
   } else {
-    for (const key of ['--bg-app','--bg-card','--bg-surface','--bg-sidebar','--bg-hover','--bg-active','--bg-input','--text-primary','--text-secondary','--text-muted','--border-color','--border-line-2','--accent','--accent-light','--link']) document.body.style.removeProperty(key)
+    for (const key of ['--bg-app','--bg-card','--bg-surface','--bg-sidebar','--bg-hover','--bg-active','--bg-input','--text-primary','--text-secondary','--text-muted','--border-color','--border-line-2','--accent','--accent-ink','--accent-light','--link']) document.body.style.removeProperty(key)
   }
+  const background = id === 'ink-paper'
+    ? "url('/themes/ink-paper/background.png')"
+    : manifest?.backgroundUrl ? `url("${manifest.backgroundUrl}")` : 'none'
+  document.body.style.setProperty('--theme-background-image', background)
+  document.body.classList.toggle('theme-pack', Boolean(colors))
   document.body.classList.toggle('light-theme', light)
   const link = document.getElementById('hljsTheme') as HTMLLinkElement | null
   if (link) link.href = light ? hljsLightUrl : hljsDarkUrl
@@ -54,7 +84,7 @@ export function initTheme() {
   if (inited) return
   inited = true
   const saved = localStorage.getItem('nanuk-theme') as ThemeId | null
-  const validSaved = saved && (THEME_PACKS.some((x) => x.id === saved) || (saved === 'ink-paper' && localStorage.getItem('nanuk-theme-pack:ink-paper')))
+  const validSaved = saved && (THEME_PACKS.some((x) => x.id === saved) || localStorage.getItem(`nanuk-theme-pack:${saved}`))
   applyTheme(validSaved ? saved : 'nanuk-night')
 }
 
@@ -63,22 +93,38 @@ export function useTheme() {
     setTheme(isLight.value ? 'nanuk-night' : 'nanuk-day')
   }
   async function setTheme(id: ThemeId, refreshRemote = false) {
-    if (id === 'ink-paper' && (refreshRemote || !localStorage.getItem('nanuk-theme-pack:ink-paper'))) {
-      const url = 'https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/ink-paper/theme.json'
-      try { const response = await fetch(url, { signal: AbortSignal.timeout(10000) }); if (response.ok) localStorage.setItem('nanuk-theme-pack:ink-paper', await response.text()) } catch { return }
+    const pack = marketplaceThemes.value.find((item) => item.id === id)
+    if (id === 'ink-paper' || pack) {
+      const cached = readPackage(id)
+      if (refreshRemote || !cached) {
+        const url = pack?.downloadUrl || 'https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/ink-paper/theme.json'
+        try {
+          const response = await fetch(url, { signal: AbortSignal.timeout(10000), cache: 'no-store' })
+          if (!response.ok) return
+          const manifest = await response.json()
+          manifest.backgroundUrl = pack?.backgroundUrl || `https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/${id}/${manifest.assets?.background || 'background.png'}`
+          localStorage.setItem(`nanuk-theme-pack:${id}`, JSON.stringify(manifest))
+        } catch { return }
+      }
     }
     localStorage.setItem('nanuk-theme', id)
     localStorage.setItem('codex-theme', id === 'nanuk-day' ? 'light' : 'dark')
-    applyTheme(id)
+    applyTheme(id, readPackage(id))
   }
   async function loadMarketplaceThemes() {
     const sources = ['https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/index.json', 'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-resources@main/index.json']
     for (const source of sources) {
       try {
-        const response = await fetch(source, { signal: AbortSignal.timeout(8000), cache: 'no-store' })
+        const response = await fetch(`${source}?v=${Date.now()}`, { signal: AbortSignal.timeout(8000), cache: 'no-store' })
         if (!response.ok) continue
         const data = await response.json()
-        const remote = (data.themes ?? []).map((theme: any) => ({ id: theme.id as ThemeId, name: theme.name, source: '资源市场', mode: theme.mode ?? 'light', version: theme.version ?? '1.0.0', preview: theme.description ?? '在线主题' }))
+        const remote = (data.themes ?? []).map((theme: any) => ({
+          id: theme.id as ThemeId, name: theme.name, source: '资源市场', mode: theme.mode ?? 'light',
+          version: theme.version ?? '1.0.0', preview: theme.description ?? '在线主题',
+          previewUrl: theme.previewUrl,
+          downloadUrl: theme.downloadUrl,
+          backgroundUrl: `https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/${theme.path || `themes/${theme.id}`}/${theme.assets?.background || 'background.png'}`,
+        }))
         marketplaceThemes.value = remote
         return remote
       } catch { /* fallback to built-ins when offline */ }
