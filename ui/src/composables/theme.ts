@@ -42,7 +42,7 @@ function applyTheme(id: ThemeId) {
   const invoke = tauri?.core?.invoke ?? tauri?.invoke
   if (typeof invoke === 'function') {
     try {
-      invoke('set_shell_theme', { light }).catch(() => {})
+      invoke('set_shell_theme', { light, inkPaper: id === 'ink-paper' }).catch(() => {})
     } catch {
       /* 外壳不在或 IPC 不可用：忽略 */
     }

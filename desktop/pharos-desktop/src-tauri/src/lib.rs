@@ -142,7 +142,7 @@ pub fn run() {
                 })
                 .build()?;
             // 启动外壳按夜间染（存储的日间偏好会在页面 initTheme 时经 set_shell_theme 推回来）
-            apply_shell_theme(&win, false);
+            apply_shell_theme(&win, false, false);
             let _ = win.set_focus();
 
             // 托盘：Nanuk 图标；左键单击恢复窗口，右键菜单「打开 / 退出」
@@ -305,8 +305,8 @@ async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
 /// （日间标题栏 #f3f5f8 / 夜间 #12151c = ui 侧栏纵向渐变的顶色，
 /// 维持「侧栏/工作区面板与外壳标题栏三方同顶色」契约——壳与侧栏在顶部无缝合龙）
 #[tauri::command]
-fn set_shell_theme(window: tauri::WebviewWindow, light: bool) {
-    apply_shell_theme(&window, light);
+fn set_shell_theme(window: tauri::WebviewWindow, light: bool, ink_paper: Option<bool>) {
+    apply_shell_theme(&window, light, ink_paper.unwrap_or(false));
 }
 
 /// 任务完成系统通知（Windows Toast）：前端在窗口不可见时检测到定时任务新完成轮次后调用。
@@ -799,17 +799,17 @@ fn notify_icon_path() -> std::path::PathBuf {
     path
 }
 
-fn apply_shell_theme(win: &tauri::WebviewWindow, light: bool) {
+fn apply_shell_theme(win: &tauri::WebviewWindow, light: bool, ink_paper: bool) {
     let _ = win.set_theme(Some(if light { Theme::Light } else { Theme::Dark }));
     // WebView 底色跟随（夜间 #1b1b1c / 日间纯白），避免切主题/缩放窗口时露出错色边缘
-    let (r, g, b) = if light { (255u8, 255, 255) } else { (27, 27, 28) };
+    let (r, g, b) = if ink_paper { (241u8, 237, 228) } else if light { (255u8, 255, 255) } else { (27, 27, 28) };
     let _ = win.set_background_color(Some(tauri::window::Color(r, g, b, 255)));
     #[cfg(windows)]
     {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         if let Ok(h) = win.window_handle() {
             if let RawWindowHandle::Win32(h32) = h.as_raw() {
-                let rgb = if light { (0xf7, 0xf7, 0xf7) } else { (0x15, 0x15, 0x16) };
+                let rgb = if ink_paper { (0xe8, 0xe1, 0xd5) } else if light { (0xf7, 0xf7, 0xf7) } else { (0x15, 0x15, 0x16) };
                 set_caption_color(h32.hwnd.get(), rgb);
             }
         }
