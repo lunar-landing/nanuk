@@ -31,7 +31,7 @@
       "name": "Desk Otter",
       "author": "zihualiu1997",
       "description": "戴着眼镜、穿着蓝衬衫的小水獭，陪你一起在桌前工作。",
-      "version": "1.0.0",
+        "version": "1.0.0",
       "downloadUrl": "https://github.com/lunar-landing/nanuk-resources/releases/download/market/pet-desk-otter-1.0.0.zip",
       "sha256": "ce65b5ebf0b4be849668233cb6a0996706cc82e055a9c11823c0597bcb26b53c",
       "downloads": 4,
@@ -57,7 +57,7 @@
     {
       "id": "ink-paper",
       "name": "水墨纸本",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "宣纸、淡墨山水与朱砂强调色",
       "author": "Nanuk Team",
       "license": "CC BY-NC 4.0",
