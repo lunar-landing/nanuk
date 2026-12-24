@@ -49,16 +49,44 @@ const locatorHover = ref(false)
 const hoveredMessageId = ref<string | null>(null)
 let messagesResizeObserver: ResizeObserver | null = null
 
-type MessageStop = { id: string; index: number; label: string }
+type MessageStop = {
+  id: string
+  messageIndex: number
+  position: number
+  question: string
+  answer: string
+  label: string
+}
 
-const messageStops = computed<MessageStop[]>(() =>
-  messages.value.map((message, index) => {
-    const firstLine = message.content.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? ''
-    const prefix = message.role === 'user' ? '你' : 'Nanuk'
-    const text = firstLine.length > 28 ? firstLine.slice(0, 28) + '…' : firstLine
-    return { id: message.id, index, label: text ? prefix + ' · ' + text : prefix }
-  }),
-)
+function brief(text: string, max: number): string {
+  const compact = text.replace(/\s+/g, ' ').trim()
+  return compact.length > max ? compact.slice(0, max) + '…' : compact
+}
+
+const messageStops = computed<MessageStop[]>(() => {
+  const source = messages.value
+  const turns: MessageStop[] = []
+  for (let i = 0; i < source.length; i += 1) {
+    const question = source[i]
+    if (!question || question.role !== 'user') continue
+    const answerParts: string[] = []
+    for (let j = i + 1; j < source.length && source[j]?.role !== 'user'; j += 1) {
+      const reply = source[j]
+      if (reply?.role === 'assistant' && reply.content.trim()) answerParts.push(reply.content)
+    }
+    const questionText = brief(question.content, 34) || '（空问题）'
+    const answerText = brief(answerParts.join(' '), 42) || '等待回答…'
+    turns.push({
+      id: question.id,
+      messageIndex: i,
+      position: turns.length,
+      question: questionText,
+      answer: answerText,
+      label: questionText,
+    })
+  }
+  return turns
+})
 
 const activeMessageIndex = computed(() => {
   if (!messageStops.value.length) return -1
@@ -68,7 +96,7 @@ const activeMessageIndex = computed(() => {
   for (let i = 0; i < messageStops.value.length; i += 1) {
     const stop = messageStops.value[i]
     if (!stop) continue
-    const d = Math.abs(stop.index - target)
+    const d = Math.abs(stop.messageIndex - target)
     if (d < distance) {
       distance = d
       best = i
@@ -196,7 +224,7 @@ watch(
           type="button"
           class="chat-locator-stop"
           :class="{ active: i === activeMessageIndex, hovered: stop.id === hoveredMessageId }"
-          :style="{ top: (stop.index / Math.max(1, messages.length - 1) * 100) + '%' }"
+          :style="{ top: (stop.position / Math.max(1, messageStops.length - 1) * 100) + '%' }"
           :aria-label="'定位到 ' + stop.label"
           @mouseenter="hoveredMessageId = stop.id"
           @click="scrollToMessage(stop)"
@@ -205,10 +233,16 @@ watch(
       <div
         v-if="locatorStop"
         class="chat-locator-tip"
-        :style="{ top: (locatorStop.index / Math.max(1, messages.length - 1) * 100) + '%' }"
+        :style="{ top: (locatorStop.position / Math.max(1, messageStops.length - 1) * 100) + '%' }"
       >
-        <span class="chat-locator-tip-dot"></span>
-        <span>{{ locatorStop.label }}</span>
+        <div class="chat-locator-line">
+          <span class="chat-locator-key question">问</span>
+          <span>{{ locatorStop.question }}</span>
+        </div>
+        <div class="chat-locator-line answer">
+          <span class="chat-locator-key">答</span>
+          <span>{{ locatorStop.answer }}</span>
+        </div>
       </div>
     </div>
 
@@ -286,9 +320,9 @@ watch(
 .chat-locator-tip {
   position: absolute;
   left: 21px;
-  max-width: 230px;
-  min-width: 86px;
-  padding: 7px 10px;
+  width: 220px;
+  max-width: min(260px, calc(100vw - 70px));
+  padding: 8px 10px;
   border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
   border-radius: 10px;
   background: var(--bg-card);
@@ -296,21 +330,40 @@ watch(
   color: var(--text-primary);
   font-size: 11px;
   line-height: 1.35;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   transform: translateY(-50%);
   pointer-events: none;
 }
 
-.chat-locator-tip-dot {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  vertical-align: 1px;
+.chat-locator-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.chat-locator-line + .chat-locator-line {
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.chat-locator-line > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-locator-key {
+  flex: none;
+  min-width: 14px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.chat-locator-key.question {
+  color: var(--accent);
 }
 
 .chat-message-locator:not(.hovering) .chat-locator-tip {
