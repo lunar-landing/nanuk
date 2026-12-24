@@ -35,8 +35,6 @@ const sid = computed(() => sessionStore.currentSessionId)
 const messages = computed(() => (sid.value ? chat.messagesOf(sid.value) : []))
 const stream = computed<StreamState>(() => (sid.value ? chat.streamOf(sid.value) : EMPTY_STREAM))
 
-/** typing indicator 窗口 = 发送后到首个 step/answer 前（对齐旧版时序） */
-const typingVisible = computed(() => stream.value.status === 'connecting')
 /** 空会话（或未选会话）显示欢迎 Hero，输入框随 Teleport 移入 */
 const welcome = computed(() => messages.value.length === 0)
 
@@ -296,9 +294,6 @@ watch(
     <div ref="messagesEl" class="messages" :class="{ 'new-session': welcome }" @scroll="onScroll">
       <WelcomeHero v-if="welcome" />
       <MessageItem v-for="m in messages" :key="m.id" :sid="sid ?? ''" :msg="m" />
-      <div v-show="typingVisible" class="typing-indicator">
-        <div class="typing-dots"><span></span><span></span><span></span></div>
-      </div>
     </div>
 
     <!-- 输入区：欢迎态 Teleport 进 Hero，常态就地渲染于聊天区底部 -->

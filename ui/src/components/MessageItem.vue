@@ -38,7 +38,7 @@ const activeSteps = computed<AgentStep[]>(() => {
   if (isLive.value && stream.value.steps.length) return stream.value.steps
   return props.msg.steps ?? []
 })
-const hasSteps = computed(() => activeSteps.value.length > 0 || (isLive.value && stream.value.reasoningLive.length > 0))
+const hasSteps = computed(() => isLive.value || activeSteps.value.length > 0)
 const timeStr = nowTimeStr()
 
 // ===== 定时任务标注：执行记录按消息 id 精确匹配（user=虚线气泡+来源行，assistant=尾部摘要行） =====
@@ -125,10 +125,10 @@ const hasThought = computed(() => thoughtSegs.value.length > 0)
 const chipCount = computed(() =>
   segments.value.reduce((n, s) => (s.kind === 'chips' ? n + s.chips.length : n), 0),
 )
-// live 展开流式、完成自动收起（Qoder 口径）；手动开合在完成后生效
+// 摘要行默认收起；用户点击后可在流式期间展开，回合结束再次收起
 const thoughtOpen = ref(false)
 watch(isLive, (live) => {
-  thoughtOpen.value = live ? true : false
+  if (!live) thoughtOpen.value = false
 })
 // 思考步骤级封顶（.think-text max-height）后步骤内滚：流式期间当前步骤新文本贴底可见；
 // 两阶段都要跟：reasoningLive 增量（REASONING 步骤落位前）+ 末段文本增长（步骤接管后）
@@ -282,6 +282,7 @@ const summaryElapsed = computed(() => {
   return elapsed > 0 ? fmtDuration(elapsed) : ''
 })
 const summaryMeta = computed(() => {
+  if (!summaryCount.value) return ''
   const count = t('chat.stepCount', { count: summaryCount.value })
   return summaryElapsed.value ? `${count} · ${summaryElapsed.value}` : count
 })
@@ -399,14 +400,14 @@ function editResend() {
     <div class="act-col">
       <!-- 过程折叠区：思考段落与工具执行按时间序交错；live=展开流式，完成=自动收起 -->
       <div class="think-block">
-        <div class="think-head" :class="{ open: isLive || thoughtOpen, running: isLive, failed: showRetry }" @click="thoughtOpen = !thoughtOpen">
+        <div class="think-head" :class="{ open: thoughtOpen, running: isLive, failed: showRetry }" @click="thoughtOpen = !thoughtOpen">
           <span class="th-status" aria-hidden="true"></span>
           <span class="th-label">{{ summaryLabel }}</span>
           <span class="th-meta">{{ summaryMeta }}</span>
           <GIcon name="chevron-right" class="th-chevron" />
         </div>
         <Transition name="think-collapse">
-        <div v-if="isLive || thoughtOpen" ref="thinkBody" class="think-body">
+        <div v-if="thoughtOpen" ref="thinkBody" class="think-body">
           <template v-for="seg in segments" :key="seg.key">
             <template v-if="seg.kind === 'thought'">
               <div class="think-text" :class="thoughtClass(seg)" :data-key="seg.key">{{ seg.text }}</div>
