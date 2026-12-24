@@ -99,7 +99,6 @@ async function restoreSession(s: ChatSession) {
   <section class="archive-view">
     <header class="av-head">
       <div class="av-title-row">
-        <h1>{{ t('archive.title') }}</h1>
         <span class="av-count">{{ totalCount }} {{ t('archive.items') }}</span>
         <span class="spring"></span>
         <button
@@ -117,7 +116,6 @@ async function restoreSession(s: ChatSession) {
           <i class="fas" :class="loading ? 'fa-circle-notch fa-spin' : 'fa-rotate'"></i>
         </button>
       </div>
-      <div class="av-sub">{{ t('archive.sub') }}</div>
     </header>
 
     <div class="av-body">

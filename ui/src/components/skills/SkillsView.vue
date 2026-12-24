@@ -378,7 +378,6 @@ function formatInstalls(n: number): string {
     <!-- 页头：大标题式（sv-head 语言），已安装/市场分段与搜索框同行（分段右靠） -->
     <header class="kv-head">
       <div class="kv-title-row">
-        <h1>{{ t('skills.title') }}</h1>
         <span class="kv-count">{{ skills.enabledCount }}/{{ totalCount }} {{ t('skills.enabled') }}</span>
         <span class="spring"></span>
         <!-- 重扫只留图标，语义走 title；关闭入口收回侧栏技能项（再点即收起） -->

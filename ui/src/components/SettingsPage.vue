@@ -958,7 +958,6 @@ onUnmounted(() => {
 <template>
   <section v-if="settings.open" class="settings-view">
     <div class="settings-view-head">
-      <h4>{{ t('settings.title') }}</h4>
       <div class="set-search">
         <GIcon name="search" />
         <input

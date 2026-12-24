@@ -245,10 +245,6 @@ onUnmounted(() => document.removeEventListener('click', closeDd))
 <template>
   <div class="uv">
     <div class="uv-head">
-      <div>
-        <div class="uv-h">{{ t('usage.title') }}</div>
-        <div class="uv-d">{{ t('usage.localNote') }}</div>
-      </div>
       <button class="dd-t" :disabled="loading" @click.stop="load">↻ {{ t('usage.refresh') }}</button>
     </div>
 
@@ -365,7 +361,7 @@ onUnmounted(() => document.removeEventListener('click', closeDd))
   color:var(--uv-tx);font-size:14px;line-height:1.6;
 }
 
-.uv-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.uv-head{display:flex;justify-content:flex-end;align-items:flex-start;margin-bottom:16px}
 .uv-h{font-size:17px;font-weight:700}
 .uv-d{color:var(--uv-tx2);font-size:12.5px;margin-top:4px}
 

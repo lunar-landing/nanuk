@@ -40,7 +40,6 @@ onMounted(() => {
     <!-- 页头：标题 + 统计 + 添加（一行排定） -->
     <header class="mv-bar">
       <div class="mv-title-row">
-        <h1>{{ t('mem.title') }}</h1>
         <span class="cnt">{{ statLine }}</span>
         <span class="spring"></span>
         <div class="mv-search">
