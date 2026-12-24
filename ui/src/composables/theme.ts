@@ -135,12 +135,16 @@ export function useTheme() {
         const response = await fetch(`${source}?v=${Date.now()}`, { signal: AbortSignal.timeout(8000), cache: 'no-store' })
         if (!response.ok) continue
         const data = await response.json()
+        const withVersion = (url: string | undefined, version: string) => {
+          if (!url) return undefined
+          return `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`
+        }
         const remote = (data.themes ?? []).map((theme: any) => ({
           id: theme.id as ThemeId, name: theme.name, source: '资源市场', mode: theme.mode ?? 'light',
           version: theme.version ?? '1.0.0', preview: theme.description ?? '在线主题',
-          previewUrl: theme.previewUrl,
+          previewUrl: withVersion(theme.previewUrl, theme.version ?? '1.0.0'),
           downloadUrl: theme.downloadUrl,
-          backgroundUrl: `https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/${theme.path || `themes/${theme.id}`}/${theme.assets?.background || 'background.png'}`,
+          backgroundUrl: withVersion(`https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/${theme.path || `themes/${theme.id}`}/${theme.assets?.background || 'background.png'}`, theme.version ?? '1.0.0'),
         }))
         marketplaceThemes.value = remote
         // Refresh an active downloaded pack in the background. This makes a
