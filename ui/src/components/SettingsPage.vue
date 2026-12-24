@@ -710,6 +710,8 @@ const searchKw = ref('')
 // ===== 个性 Tab：外观 / 视图 / 语言（纯本地偏好即时生效，localStorage 持久化，不依赖配置加载态） =====
 const { isLight, activeTheme, setTheme, themes: themePacks, loadMarketplaceThemes } = useTheme()
 loadMarketplaceThemes()
+const appearanceTab = ref<'installed' | 'all'>('installed')
+const visibleThemePacks = computed(() => appearanceTab.value === 'installed' ? themePacks.value.filter((p) => p.source === '内置' || p.id === activeTheme.value || localStorage.getItem(`nanuk-theme-pack:${p.id}`)) : themePacks.value)
 const { view: chatView, setView: setChatView } = useChatView()
 const { mode: sessionGroupMode, setMode: setSessionGroupMode } = useSessionGroupMode()
 // 菜单分组与侧栏设置菜单共享（stores/settings.ts 的 NAV_GROUPS）
@@ -815,6 +817,8 @@ const secMeta = computed(() => {
       return { title: t('settings.tabApp'), sub: t('settings.secAppSub') }
     case 'personalize':
       return { title: t('settings.tabPersonalize'), sub: t('settings.secPersonalizeSub') }
+    case 'appearance':
+      return { title: t('settings.tabAppearance'), sub: '主题包、预览与启用' }
     case 'notify':
       return { title: t('settings.tabNotify'), sub: t('settings.notifyStayDesc') }
     case 'pet':
@@ -1115,8 +1119,12 @@ onUnmounted(() => {
                   <span class="pref-title"><i class="fas fa-circle-half-stroke"></i>{{ t('settings.appearance') }}</span>
                   <span class="pref-desc">选择主题包，内置主题与资源市场主题统一管理</span>
                 </div>
+                <div class="appearance-tabs" role="tablist">
+                  <button type="button" :class="{ on: appearanceTab === 'installed' }" @click="appearanceTab = 'installed'">已安装</button>
+                  <button type="button" :class="{ on: appearanceTab === 'all' }" @click="appearanceTab = 'all'">全部</button>
+                </div>
                 <div class="theme-pack-list" role="radiogroup" aria-label="主题">
-                  <button v-for="pack in themePacks" :key="pack.id" type="button" class="theme-pack-option" :class="{ on: activeTheme === pack.id }" @click="setTheme(pack.id)">
+                  <button v-for="pack in visibleThemePacks" :key="pack.id" type="button" class="theme-pack-option" :class="{ on: activeTheme === pack.id }" @click="setTheme(pack.id)">
                     <span class="theme-pack-swatch" :class="`swatch-${pack.id}`"></span>
                     <span><b>{{ pack.name }}</b><small>{{ pack.source }}</small></span>
                     <i v-if="activeTheme === pack.id" class="fas fa-check"></i>
@@ -1618,6 +1626,9 @@ onUnmounted(() => {
 
 <style>
  .theme-pack-list { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+ .appearance-tabs { display:flex; gap:4px; margin-top:16px; padding:3px; width:max-content; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); }
+ .appearance-tabs button { border:0; border-radius:7px; padding:7px 22px; color:var(--text-secondary); background:transparent; cursor:pointer; }
+ .appearance-tabs button.on { color:var(--text-primary); background:var(--bg-active); box-shadow:0 1px 4px rgba(0,0,0,.18); }
  .theme-pack-option { display:flex; align-items:center; gap:9px; min-width:165px; padding:9px 11px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); color:var(--text-primary); text-align:left; cursor:pointer; }
  .theme-pack-option.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
  .theme-pack-option small { display:block; color:var(--text-muted); margin-top:2px; font-size:11px; }
