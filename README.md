@@ -25,7 +25,7 @@ Nanuk is an open-source AI coding assistant that runs on your own machine: one R
 
 **Your data is yours.** Sessions, memories, skills, and API keys live in `~/.nanuk/` on your hardware. No account, no hosted service, no telemetry. Models are swappable: 11 built-in presets — Zhipu, DeepSeek, OpenAI, Claude, Kimi, Gemini, and more — plus any custom OpenAI-compatible endpoint, and switching providers touches nothing else.
 
-**Updates and exposure are explicit.** On startup Nanuk fetches a version manifest from GitHub to check for updates (Gitee as the fallback endpoint); upgrade packages are verified with an ed25519 signature, one click away under Settings → About. serve binds to the loopback interface only — pass `--lan` to explicitly open LAN access.
+**Updates and exposure are explicit.** On startup Nanuk fetches a version manifest from GitHub to check for updates; upgrade packages are verified with an ed25519 signature, one click away under Settings → About. serve binds to the loopback interface only — pass `--lan` to explicitly open LAN access.
 
 ---
 
@@ -45,7 +45,7 @@ Grab it from [Releases](https://github.com/lunar-landing/nanuk/releases/latest):
 You need a stable Rust toolchain (edition 2021) and Node.js `^20.19.0 || >=22.12.0` (for building the frontend and the desktop installer).
 
 ```bash
-git clone https://github.com/lunar-landing/nanuk.git   # or https://gitee.com/lunarlanding/nanuk.git
+git clone https://github.com/lunar-landing/nanuk.git
 cd nanuk
 
 # Build the frontend first: release builds embed ui/dist into the binary (a self-contained single file)

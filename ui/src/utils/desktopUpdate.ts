@@ -1,6 +1,6 @@
 /**
  * 桌面应用在线更新（装包版专用）：
- * - 检查/安装走桌面壳自定义命令（Rust 侧 updater 插件：拉 Gitee 更新清单 → ed25519 验签 →
+ * - 检查/安装走桌面壳自定义命令（Rust 侧 updater 插件：拉 GitHub 更新清单 → ed25519 验签 →
  *   下载签名安装包 → NSIS 静默升级 → 重启新版本）；下载进度经 nanuk-update-progress 事件回推。
  * - 启动后台检查命中新版本时，Rust 推 nanuk-update-available，此处转 toast 引导去 设置→关于。
  * - 纯浏览器（serve 模式）无 Tauri 全局：检测/监听全部静默跳过（走手动下载安装包的路子）。
