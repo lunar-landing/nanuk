@@ -1571,9 +1571,9 @@ onUnmounted(() => {
  .appearance-heading p { margin:7px 0 0; color:var(--text-muted); }
  .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,280px)); justify-content:start; gap:12px; margin-top:14px; }
  .appearance-toolbar { display:flex; align-items:center; gap:10px; width:100%; margin-top:16px; flex-wrap:nowrap; }
- .appearance-tabs { display:flex; flex:0 0 auto; gap:2px; padding:2px; width:max-content; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-input); }
- .appearance-tabs button { border:0; border-radius:6px; padding:5px 12px; color:var(--text-secondary); background:transparent; cursor:pointer; font-size:12px; }
- .appearance-tabs button.active { color:var(--text-primary); background:var(--bg-active); box-shadow:0 1px 4px rgba(0,0,0,.18); }
+ .appearance-tabs { display:inline-flex; flex:0 0 auto; gap:2px; padding:2px; width:max-content; border-radius:9px; background:var(--bg-input); }
+ .appearance-tabs button { height:26px; padding:0 12px; border:0; border-radius:7px; color:var(--text-secondary); background:transparent; cursor:pointer; font:inherit; font-size:12px; }
+ .appearance-tabs button.active { color:var(--accent-ink,#0a0e14); background:var(--accent); font-weight:600; }
  .appearance-market-controls { display:flex; align-items:center; gap:6px; width:min(330px, 100%); margin-left:auto; }
  .appearance-market-controls input { flex:1; min-width:0; height:30px; padding:5px 10px; border:1px solid var(--border-color); border-radius:7px; background:var(--bg-input); color:var(--text-primary); font:inherit; font-size:12px; outline:none; }
  .appearance-market-controls input:focus { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 14%,transparent); }

@@ -68,7 +68,7 @@ defineExpose({ refresh, loading })
 </template>
 
 <style scoped>
-.resource-market { display:flex; flex-direction:column; gap:16px; }
+.resource-market { display:flex; flex-direction:column; gap:16px; margin-top:10px; }
 .resource-tools { display:flex; gap:10px; }
 .resource-tools input { flex:1; min-width:0; }
 .resource-tools input, .resource-tools button { font:inherit; color:inherit; background:var(--bg-input); border:1px solid var(--border-color); border-radius:10px; padding:9px 13px; }
