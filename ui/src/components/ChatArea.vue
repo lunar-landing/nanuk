@@ -44,9 +44,11 @@ const welcome = computed(() => messages.value.length === 0)
 const messagesEl = ref<HTMLElement | null>(null)
 const stick = ref(true)
 const messageOverflow = ref(false)
-const messageScrollRatio = ref(0)
 const locatorHover = ref(false)
 const hoveredMessageId = ref<string | null>(null)
+const activeMessageId = ref<string | null>(null)
+const locatorLockId = ref<string | null>(null)
+let locatorSettleTimer: ReturnType<typeof setTimeout> | null = null
 let messagesResizeObserver: ResizeObserver | null = null
 
 type MessageStop = {
@@ -90,19 +92,8 @@ const messageStops = computed<MessageStop[]>(() => {
 
 const activeMessageIndex = computed(() => {
   if (!messageStops.value.length) return -1
-  const target = messageScrollRatio.value * Math.max(0, messages.value.length - 1)
-  let best = 0
-  let distance = Number.POSITIVE_INFINITY
-  for (let i = 0; i < messageStops.value.length; i += 1) {
-    const stop = messageStops.value[i]
-    if (!stop) continue
-    const d = Math.abs(stop.messageIndex - target)
-    if (d < distance) {
-      distance = d
-      best = i
-    }
-  }
-  return best
+  const active = messageStops.value.findIndex((stop) => stop.id === activeMessageId.value)
+  return active >= 0 ? active : 0
 })
 
 const locatorStop = computed(() => {
@@ -119,7 +110,27 @@ function updateMessageMeasure() {
   if (!el) return
   const max = Math.max(0, el.scrollHeight - el.clientHeight)
   messageOverflow.value = max > 8
-  messageScrollRatio.value = max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0
+  if (locatorLockId.value) return
+  const viewportTop = el.scrollTop + 24
+  let currentId: string | null = messageStops.value[0]?.id ?? null
+  for (const stop of messageStops.value) {
+    const node = Array.from(el.querySelectorAll<HTMLElement>('[data-msg-id]')).find((item) => item.dataset.msgId === stop.id)
+    if (!node) continue
+    const top = node.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
+    if (top <= viewportTop) currentId = stop.id
+    else break
+  }
+  activeMessageId.value = currentId
+}
+
+function scheduleLocatorUnlock() {
+  if (!locatorLockId.value) return
+  if (locatorSettleTimer) clearTimeout(locatorSettleTimer)
+  locatorSettleTimer = setTimeout(() => {
+    locatorLockId.value = null
+    locatorSettleTimer = null
+    updateMessageMeasure()
+  }, 180)
 }
 
 function onScroll() {
@@ -127,6 +138,7 @@ function onScroll() {
   if (!el) return
   stick.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
   updateMessageMeasure()
+  scheduleLocatorUnlock()
 }
 
 function scrollToBottom() {
@@ -154,6 +166,8 @@ watch(
   sid,
   (s) => {
     stick.value = true
+    locatorLockId.value = null
+    activeMessageId.value = null
     if (s) void chat.ensureHistory(s)
     void nextTick(() => {
       scrollToBottom()
@@ -167,7 +181,11 @@ function scrollToMessage(stop: MessageStop) {
   const el = messagesEl.value
   if (!el) return
   const target = Array.from(el.querySelectorAll<HTMLElement>('[data-msg-id]')).find((node) => node.dataset.msgId === stop.id)
-  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  if (!target) return
+  locatorLockId.value = stop.id
+  activeMessageId.value = stop.id
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  scheduleLocatorUnlock()
 }
 
 onMounted(() => {
@@ -183,6 +201,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   messagesResizeObserver?.disconnect()
   messagesResizeObserver = null
+  if (locatorSettleTimer) clearTimeout(locatorSettleTimer)
 })
 
 // ===== 欢迎态输入框移入 Hero（对齐旧 showWelcome 的 DOM 移动：Teleport 动态挂载点） =====
