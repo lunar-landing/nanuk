@@ -161,6 +161,88 @@ const rows = computed<Row[]>(() => {
 /** 刷新新增行：session.refreshSessions 记录的 freshIds（软色落位动画的消费端） */
 const freshSet = computed(() => new Set(sessionStore.freshIds))
 
+// ===== 长列表快速定位条 =====
+const listEl = ref<HTMLUListElement | null>(null)
+const hasOverflow = ref(false)
+const scrollRatio = ref(0)
+const railHover = ref(false)
+const hoveredStop = ref<string | null>(null)
+let listResizeObserver: ResizeObserver | null = null
+
+type QuickStop = { key: string; index: number; label: string }
+
+const quickStops = computed<QuickStop[]>(() => {
+  const source = rows.value
+  if (!source.length) return []
+  const stride = Math.max(1, Math.ceil(source.length / 90))
+  const out: QuickStop[] = []
+  for (let i = 0; i < source.length; i += stride) {
+    const row = source[i]
+    if (!row) continue
+    out.push({ key: row.key, index: i, label: row.kind === 'group' ? row.label : row.title })
+  }
+  const last = source[source.length - 1]
+  if (last && out[out.length - 1]?.key !== last.key) {
+    out.push({ key: last.key, index: source.length - 1, label: last.kind === 'group' ? last.label : last.title })
+  }
+  return out
+})
+
+const activeStopIndex = computed(() => {
+  const stops = quickStops.value
+  if (!stops.length) return -1
+  const target = scrollRatio.value * Math.max(0, rows.value.length - 1)
+  let best = 0
+  let distance = Number.POSITIVE_INFINITY
+  for (let i = 0; i < stops.length; i += 1) {
+    const stop = stops[i]
+    if (!stop) continue
+    const d = Math.abs(stop.index - target)
+    if (d < distance) {
+      distance = d
+      best = i
+    }
+  }
+  return best
+})
+
+const tipStop = computed(() => {
+  if (hoveredStop.value) return quickStops.value.find((s) => s.key === hoveredStop.value) ?? null
+  return quickStops.value[activeStopIndex.value] ?? null
+})
+
+const quickNavVisible = computed(() => hasOverflow.value && quickStops.value.length > 1)
+
+function updateListMeasure() {
+  const el = listEl.value
+  if (!el) return
+  const max = Math.max(0, el.scrollHeight - el.clientHeight)
+  hasOverflow.value = max > 4
+  scrollRatio.value = max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0
+}
+
+function onListScroll() {
+  updateListMeasure()
+}
+
+function scrollToQuickStop(stop: QuickStop) {
+  const el = listEl.value
+  if (!el) return
+  const target = Array.from(el.querySelectorAll<HTMLElement>('[data-row-key]')).find((node) => node.dataset.rowKey === stop.key)
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    return
+  }
+  const max = Math.max(0, el.scrollHeight - el.clientHeight)
+  el.scrollTo({ top: max * (stop.index / Math.max(1, rows.value.length - 1)), behavior: 'smooth' })
+}
+
+function scheduleListMeasure() {
+  void nextTick(updateListMeasure)
+}
+
+watch(() => rows.value.length, scheduleListMeasure)
+
 // ===== 右键菜单（会话：重命名/导出/归档/删除；工作区组头：置顶/归档项目） =====
 const menu = ref({ open: false, x: 0, y: 0, sid: '', kind: 'session' as 'session' | 'workspace', wsPath: '', wsLabel: '', wsPinned: false })
 
@@ -313,20 +395,59 @@ function onGlobalKeydown(e: KeyboardEvent) {
 onMounted(() => {
   document.addEventListener('click', onGlobalClick)
   document.addEventListener('keydown', onGlobalKeydown)
+  void nextTick(() => {
+    updateListMeasure()
+    if (listEl.value && typeof ResizeObserver !== 'undefined') {
+      listResizeObserver = new ResizeObserver(updateListMeasure)
+      listResizeObserver.observe(listEl.value)
+    }
+  })
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', onGlobalClick)
   document.removeEventListener('keydown', onGlobalKeydown)
+  listResizeObserver?.disconnect()
+  listResizeObserver = null
 })
 </script>
 
 <template>
   <div class="conv-wrap">
-    <ul class="conversation-list">
+    <div
+      v-if="quickNavVisible"
+      class="conversation-quick-nav"
+      :class="{ hovering: railHover }"
+      @mouseenter="railHover = true"
+      @mouseleave="railHover = false; hoveredStop = null"
+    >
+      <div class="quick-nav-track" aria-label="会话快速定位">
+        <button
+          v-for="(stop, i) in quickStops"
+          :key="stop.key"
+          type="button"
+          class="quick-nav-stop"
+          :class="{ active: i === activeStopIndex, hovered: stop.key === hoveredStop }"
+          :style="{ top: (stop.index / Math.max(1, rows.length - 1) * 100) + '%' }"
+          :aria-label="'定位到 ' + stop.label"
+          @mouseenter="hoveredStop = stop.key"
+          @click="scrollToQuickStop(stop)"
+        ></button>
+      </div>
+      <div
+        v-if="tipStop"
+        class="quick-nav-tip"
+        :style="{ top: (tipStop.index / Math.max(1, rows.length - 1) * 100) + '%' }"
+      >
+        <span class="quick-nav-tip-dot"></span>
+        <span>{{ tipStop.label }}</span>
+      </div>
+    </div>
+    <ul ref="listEl" class="conversation-list" @scroll="onListScroll">
       <template v-for="row in rows" :key="row.key">
         <li
           v-if="row.kind === 'group'"
+          :data-row-key="row.key"
           class="conv-group"
           :class="{ folded: row.folded, foldable: groupMode === 'workspace' }"
           :title="row.tip"
@@ -341,6 +462,7 @@ onBeforeUnmount(() => {
         </li>
         <li
           v-else
+          :data-row-key="row.key"
           :data-id="row.id"
           :class="{ active: row.active, streaming: row.streaming, 'row-fresh': freshSet.has(row.id) }"
           @click="sessionStore.switchTo(row.id)"
@@ -386,3 +508,110 @@ onBeforeUnmount(() => {
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+.conv-wrap {
+  position: relative;
+}
+
+.conversation-quick-nav {
+  position: absolute;
+  z-index: 4;
+  left: -9px;
+  top: 13px;
+  bottom: 12px;
+  width: 24px;
+  pointer-events: auto;
+}
+
+.quick-nav-track {
+  position: absolute;
+  inset: 0 4px;
+}
+
+.quick-nav-track::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--text-muted) 24%, transparent);
+}
+
+.quick-nav-stop {
+  position: absolute;
+  left: 4px;
+  width: 14px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.quick-nav-stop::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 5px;
+  width: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 68%, transparent);
+  transition: width .14s ease, background .14s ease;
+}
+
+.quick-nav-stop:hover::after,
+.quick-nav-stop.hovered::after {
+  width: 13px;
+  background: var(--text-primary);
+}
+
+.quick-nav-stop.active::after {
+  width: 18px;
+  background: var(--text-primary);
+}
+
+.quick-nav-tip {
+  position: absolute;
+  left: 21px;
+  top: 50%;
+  max-width: 150px;
+  min-width: 74px;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
+  border-radius: 10px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.quick-nav-tip-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+
+.conversation-quick-nav:not(.hovering) .quick-nav-tip {
+  opacity: 0;
+}
+
+@media (max-width: 820px) {
+  .conversation-quick-nav { left: -7px; }
+  .quick-nav-tip { display: none; }
+}
+</style>
