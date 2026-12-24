@@ -916,6 +916,7 @@ body.light-theme .conversation-list mark {
     right: 4px;
     z-index: 0;
     transform-origin: top center;
+    transition: opacity .16s ease;
 }
 .conversation-row-enter-from,
 .conversation-row-leave-to {
@@ -930,7 +931,11 @@ body.light-theme .conversation-list mark {
     transform: translateY(-5px) scale(.985);
 }
 .conversation-row-leave-to {
-    transform: scale(.985);
+    max-height: 300px;
+    margin-bottom: 5px !important;
+    padding-top: 9px !important;
+    padding-bottom: 9px !important;
+    transform: none;
 }
 .conversation-row-move {
     transition: none;
@@ -4513,9 +4518,6 @@ body.light-theme .lb-sep {
     padding-top: 10px;
     padding-bottom: 8px;
     margin-bottom: 4px;
-}
-.conversation-list li + li.conv-group.foldable {
-    margin-top: 8px;
 }
 .conversation-list li.conv-group.foldable:hover {
     background: var(--bg-hover);
