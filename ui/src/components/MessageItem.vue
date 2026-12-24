@@ -125,11 +125,8 @@ const hasThought = computed(() => thoughtSegs.value.length > 0)
 const chipCount = computed(() =>
   segments.value.reduce((n, s) => (s.kind === 'chips' ? n + s.chips.length : n), 0),
 )
-// 摘要行默认收起；用户点击后可在流式期间展开，回合结束再次收起
-const thoughtOpen = ref(false)
-watch(isLive, (live) => {
-  if (!live) thoughtOpen.value = false
-})
+// 先默认展开，便于观察摘要与思考步骤的实时变化；用户仍可点击摘要行收起
+const thoughtOpen = ref(true)
 // 思考步骤级封顶（.think-text max-height）后步骤内滚：流式期间当前步骤新文本贴底可见；
 // 两阶段都要跟：reasoningLive 增量（REASONING 步骤落位前）+ 末段文本增长（步骤接管后）
 const thinkBody = ref<HTMLElement | null>(null)
@@ -398,7 +395,7 @@ function editResend() {
   <!-- 助手消息（有步骤）：Qoder 式 = 过程折叠区（思考与执行按时序交错，收起一行头）+ 回答 -->
   <div v-else-if="hasSteps" class="msg codex" :data-msg-id="msg.id">
     <div class="act-col">
-      <!-- 过程折叠区：思考段落与工具执行按时间序交错；live=展开流式，完成=自动收起 -->
+      <!-- 过程折叠区：摘要默认展开，思考段落与工具执行按时间序交错 -->
       <div class="think-block">
         <div class="think-head" :class="{ open: thoughtOpen, running: isLive, failed: showRetry }" @click="thoughtOpen = !thoughtOpen">
           <span class="th-status" aria-hidden="true"></span>
