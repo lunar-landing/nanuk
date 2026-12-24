@@ -895,6 +895,68 @@ body.light-theme .conversation-list mark {
     transition: background 0.15s ease, color 0.15s ease;
 }
 
+/* 编码模式以整组作为折叠动画单位，组内会话保持原有行样式。 */
+.conversation-list li.conv-workspace-group-block {
+    display: block;
+    padding: 0;
+    margin: 0 0 4px;
+    max-height: none;
+    cursor: default;
+    background: transparent;
+    transition: none;
+}
+.conversation-list li.conv-workspace-group-block:hover {
+    background: transparent;
+}
+.conversation-list .conv-workspace-group-block > .conv-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 11px 8px;
+    margin-bottom: 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--text-secondary) 55%, var(--text-muted));
+    letter-spacing: 0.5px;
+    cursor: pointer;
+}
+.conversation-list .conv-workspace-group-block > .conv-group:hover {
+    background: var(--bg-hover);
+    color: color-mix(in srgb, var(--text-secondary) 55%, var(--text-muted));
+}
+.conversation-list .conv-group .cg-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.conv-group-sessions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* 与思考过程相同的单容器折叠曲线，避免每一行分别压缩产生的闪动。 */
+.conversation-collapse-enter-active,
+.conversation-collapse-leave-active {
+    overflow: hidden;
+    transition: opacity .2s ease, transform .22s cubic-bezier(.22, 1, .36, 1),
+        max-height .24s cubic-bezier(.22, 1, .36, 1);
+}
+.conversation-collapse-enter-from,
+.conversation-collapse-leave-to {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-5px);
+}
+.conversation-collapse-enter-to,
+.conversation-collapse-leave-from {
+    max-height: 1800px;
+    opacity: 1;
+    transform: translateY(0);
+}
+
 .conversation-list li:hover {
     background: var(--bg-hover);
 }

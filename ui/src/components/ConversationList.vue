@@ -163,6 +163,23 @@ const freshSet = computed(() => new Set(sessionStore.freshIds))
 
 type TransitionDone = () => void
 
+type SessionRow = Extract<Row, { kind: 'session' }>
+type GroupRow = Extract<Row, { kind: 'group' }>
+
+type WorkspaceGroup = GroupRow & { sessions: SessionRow[] }
+
+/** 编码模式用完整分组作为动画单位。把会话行包在同一个容器里，折叠时整体收起，
+ * 避免 TransitionGroup 逐行离场造成列表被压扁、下方内容跳动。 */
+const workspaceGroups = computed<WorkspaceGroup[]>(() => {
+  if (groupMode.value !== 'workspace') return []
+  const out: WorkspaceGroup[] = []
+  for (const row of rows.value) {
+    if (row.kind === 'group') out.push({ ...row, sessions: [] })
+    else out[out.length - 1]?.sessions.push(row)
+  }
+  return out
+})
+
 function clearConversationTransition(node: HTMLElement) {
   node.style.transition = ''
   node.style.maxHeight = ''
@@ -408,7 +425,58 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="conv-wrap">
+    <ul v-if="groupMode === 'workspace'" class="conversation-list workspace-conversation-list">
+      <li v-for="group in workspaceGroups" :key="group.key" class="conv-workspace-group-block">
+        <div
+          class="conv-group foldable"
+          :class="{ folded: group.folded }"
+          :title="group.tip"
+          @click="toggleFold(group.gkey)"
+          @contextmenu="openWsMenu($event, group.gkey, group.label)"
+        >
+          <svg class="fg-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
+          <span class="cg-name">{{ group.label }}</span>
+          <span v-if="group.pinned" class="fg-pin" :title="t('conversation.pinnedTip')"><GIcon name="pin" /></span>
+          <span v-if="group.hasUnread" class="fg-dot" :title="t('conversation.unreadInGroup')"></span>
+          <span class="fg-count">{{ group.n }}</span>
+        </div>
+        <Transition name="conversation-collapse">
+          <ul v-if="!group.folded" class="conv-group-sessions">
+            <li
+              v-for="row in group.sessions"
+              :key="row.key"
+              :data-id="row.id"
+              :class="{ active: row.active, streaming: row.streaming, 'row-fresh': freshSet.has(row.id) }"
+              @click="sessionStore.switchTo(row.id)"
+              @contextmenu="openMenu($event, row.id)"
+            >
+              <span v-if="row.streaming" class="streaming-dot" :title="t('conversation.streaming')"></span>
+              <span v-else-if="row.unread" class="unread-dot" :title="t('conversation.completed')"></span>
+              <GIcon
+                v-else
+                :name="row.schedCron ? 'clock' : 'chat'"
+                :title="row.schedCron ? t('conversation.schedSession', { cron: row.schedCron }) : undefined"
+              />
+              <input
+                v-if="renaming === row.id"
+                ref="renameInput"
+                v-model="renameValue"
+                type="text"
+                class="session-rename"
+                maxlength="50"
+                @keydown="onRenameKeydown"
+                @click.stop
+                @blur="commitRename"
+              />
+              <span v-else class="session-title">{{ row.title }}</span>
+              <span class="session-time">{{ row.time }}</span>
+            </li>
+          </ul>
+        </Transition>
+      </li>
+    </ul>
     <TransitionGroup
+      v-else
       tag="ul"
       class="conversation-list"
       :css="false"
@@ -422,20 +490,17 @@ onBeforeUnmount(() => {
         :key="row.key"
         :data-id="row.kind === 'session' ? row.id : undefined"
         :class="row.kind === 'group'
-          ? ['conv-group', { folded: row.folded, foldable: groupMode === 'workspace' }]
+          ? ['conv-group']
           : { active: row.active, streaming: row.streaming, 'row-fresh': freshSet.has(row.id) }"
         :title="row.kind === 'group' ? row.tip : undefined"
-        @click="row.kind === 'group' ? toggleFold(row.gkey) : sessionStore.switchTo(row.id)"
+        @click="row.kind === 'session' && sessionStore.switchTo(row.id)"
         @contextmenu="row.kind === 'group'
-          ? (groupMode === 'workspace' && openWsMenu($event, row.gkey, row.label))
+          ? undefined
           : openMenu($event, row.id)"
       >
         <template v-if="row.kind === 'group'">
-          <svg v-if="groupMode === 'workspace'" class="fg-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
           <span class="cg-name">{{ row.label }}</span>
           <span v-if="row.pinned" class="fg-pin" :title="t('conversation.pinnedTip')"><GIcon name="pin" /></span>
-          <span v-if="groupMode === 'workspace' && row.hasUnread" class="fg-dot" :title="t('conversation.unreadInGroup')"></span>
-          <span v-if="groupMode === 'workspace'" class="fg-count">{{ row.n }}</span>
         </template>
         <template v-else>
           <span v-if="row.streaming" class="streaming-dot" :title="t('conversation.streaming')"></span>
