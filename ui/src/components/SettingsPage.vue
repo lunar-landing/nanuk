@@ -710,6 +710,12 @@ const searchKw = ref('')
 // ===== 个性 Tab：外观 / 视图 / 语言（纯本地偏好即时生效，localStorage 持久化，不依赖配置加载态） =====
 const { isLight, activeTheme, setTheme, themes: themePacks, loadMarketplaceThemes } = useTheme()
 const appearanceTab = ref<'installed' | 'all'>('installed')
+const refreshingThemes = ref(false)
+async function refreshThemes() {
+  if (refreshingThemes.value) return
+  refreshingThemes.value = true
+  try { await loadMarketplaceThemes() } finally { refreshingThemes.value = false }
+}
 const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
 const visibleThemePacks = computed(() => appearanceTab.value === 'installed'
   ? themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id))
@@ -1174,9 +1180,14 @@ onUnmounted(() => {
                 </div>
               </div>
               <div class="appearance-page">
-                <div class="appearance-tabs" role="tablist">
-                  <button type="button" :class="{ on: appearanceTab === 'installed' }" @click="appearanceTab = 'installed'">我的</button>
-                  <button type="button" :class="{ on: appearanceTab === 'all' }" @click="appearanceTab = 'all'">市场</button>
+                <div class="appearance-toolbar">
+                  <div class="appearance-tabs" role="tablist">
+                    <button type="button" :class="{ on: appearanceTab === 'installed' }" @click="appearanceTab = 'installed'">我的</button>
+                    <button type="button" :class="{ on: appearanceTab === 'all' }" @click="appearanceTab = 'all'">市场</button>
+                  </div>
+                  <button type="button" class="appearance-refresh" :disabled="refreshingThemes" @click="refreshThemes">
+                    <GIcon name="refresh" :spin="refreshingThemes" />{{ refreshingThemes ? '刷新中' : '刷新市场' }}
+                  </button>
                 </div>
                 <div class="theme-pack-list" role="radiogroup" aria-label="主题">
                   <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
@@ -1632,9 +1643,13 @@ onUnmounted(() => {
  .appearance-heading h2 { margin:0; font-size:28px; letter-spacing:-.03em; }
  .appearance-heading p { margin:7px 0 0; color:var(--text-muted); }
  .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,360px)); justify-content:start; gap:18px; margin-top:20px; }
- .appearance-tabs { display:flex; gap:4px; margin-top:16px; padding:3px; width:max-content; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); }
+ .appearance-toolbar { display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap; }
+ .appearance-tabs { display:flex; gap:4px; padding:3px; width:max-content; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); }
  .appearance-tabs button { border:0; border-radius:7px; padding:7px 22px; color:var(--text-secondary); background:transparent; cursor:pointer; }
  .appearance-tabs button.on { color:var(--text-primary); background:var(--bg-active); box-shadow:0 1px 4px rgba(0,0,0,.18); }
+ .appearance-refresh { display:inline-flex; align-items:center; gap:7px; padding:8px 13px; border:1px solid var(--border-color); border-radius:9px; background:transparent; color:var(--text-secondary); cursor:pointer; }
+ .appearance-refresh:hover:not(:disabled) { color:var(--text-primary); border-color:var(--accent); }
+ .appearance-refresh:disabled { opacity:.6; cursor:wait; }
  .theme-pack-card { overflow:hidden; border:1px solid var(--border-color); border-radius:16px; background:var(--bg-input); box-shadow:0 8px 24px rgba(0,0,0,.08); }
  .theme-pack-card.on { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent),0 12px 28px rgba(0,0,0,.1); }
  .theme-pack-preview { height:170px; display:flex; align-items:flex-end; padding:16px; color:white; font-weight:700; letter-spacing:.03em; background:linear-gradient(135deg,#111827,#374151 55%,#0f766e); }
