@@ -542,12 +542,7 @@ function onFileChange() {
         >
           <GIcon name="paperclip" />
         </button>
-        <ContextMeter :info="ctx" :busy="!!compressBatch" :session-id="sid" @refresh="refreshCtx" />
-        <!-- 压缩进度：上下文超阈值触发分批摘要时就地亮出批次，占用随批次下降见信号条 -->
-        <span v-if="compressBatch" class="compress-hint">
-          <GIcon name="spinner" class="ch-spin" />
-          <span>{{ compressBatch > 1 ? t('input.compressBatch', { n: compressBatch }) : t('input.compressing') }}</span>
-        </span>
+        <ContextMeter :info="ctx" :busy="!!compressBatch" />
         <ModelSelector />
         <ModeSelector />
         <PermSelector v-if="configStore.mode !== 'readonly'" />

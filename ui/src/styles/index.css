@@ -720,22 +720,6 @@ body:not(.light-theme) .icon-entry.open {
     opacity: 1;
     transform: scale(1);
 }
-.settings-menu-item.active::after {
-    content: '';
-    position: absolute;
-    left: 3px;
-    top: 50%;
-    width: 3px;
-    height: 16px;
-    border-radius: 3px;
-    background: var(--accent);
-    transform: translateY(-50%) scaleY(.35);
-    transform-origin: center;
-    animation: settings-active-mark .22s cubic-bezier(.22, 1, .36, 1) forwards;
-}
-@keyframes settings-active-mark {
-    to { transform: translateY(-50%) scaleY(1); }
-}
 .settings-menu-item i {
     font-size: 12px;
     width: 16px;
@@ -2669,15 +2653,13 @@ body.light-theme .skill-chip {
     padding: 4px 9px 9px 11px;
 }
 
-/* ===== 上下文占用条（ContextMeter，原型 ctx 横条形态）：百分比 + 占用条 + 已用/窗口 token 数，
-   与模型选择并列只读；70% 刻度 = 压缩触发线；hover 浮层给详细信息；≥80% 整体转警示色 ===== */
+/* ===== 输入框上下文占用条：保持轻量，只显示压缩条和触发刻度 ===== */
 .ctx-gauge {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 7px;
-    /* 上下 8px 让 hover 背景块与旁侧 30px 按钮同高，避免背景紧贴占用条显得局促 */
-    padding: 8px 7px;
+    width: 78px;
+    padding: 8px 4px;
     border-radius: 6px;
     cursor: default;
 }
@@ -4875,22 +4857,6 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
 .rail-item.active::before {
     opacity: 1;
     transform: scale(1);
-}
-.rail-item.active::after {
-    content: '';
-    position: absolute;
-    left: 2px;
-    top: 50%;
-    width: 3px;
-    height: 17px;
-    border-radius: 3px;
-    background: var(--accent);
-    transform: translateY(-50%) scaleY(.35);
-    transform-origin: center;
-    animation: rail-active-mark .22s cubic-bezier(.22, 1, .36, 1) forwards;
-}
-@keyframes rail-active-mark {
-    to { transform: translateY(-50%) scaleY(1); }
 }
 .rail-item .rail-ico {
     width: 20px;
