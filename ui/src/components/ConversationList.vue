@@ -323,10 +323,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="conv-wrap">
-    <ul class="conversation-list">
-      <template v-for="row in rows" :key="row.key">
+    <TransitionGroup name="conversation-row" tag="ul" class="conversation-list">
+      <template v-for="row in rows">
         <li
           v-if="row.kind === 'group'"
+          :key="`${row.key}-group`"
           class="conv-group"
           :class="{ folded: row.folded, foldable: groupMode === 'workspace' }"
           :title="row.tip"
@@ -341,6 +342,7 @@ onBeforeUnmount(() => {
         </li>
         <li
           v-else
+          :key="row.key"
           :data-id="row.id"
           :class="{ active: row.active, streaming: row.streaming, 'row-fresh': freshSet.has(row.id) }"
           @click="sessionStore.switchTo(row.id)"
@@ -368,7 +370,7 @@ onBeforeUnmount(() => {
           <span class="session-time">{{ row.time }}</span>
         </li>
       </template>
-    </ul>
+    </TransitionGroup>
   </div>
 
   <Teleport to="body">

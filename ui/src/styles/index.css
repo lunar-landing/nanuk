@@ -900,6 +900,27 @@ body.light-theme .conversation-list mark {
     animation: row-fresh-in 2.2s ease-out;
 }
 
+/* 会话新增、删除、分组折叠时保持列表连续，避免内容瞬间跳变。 */
+.conversation-row-enter-active,
+.conversation-row-leave-active {
+    overflow: hidden;
+    transition: opacity .18s ease, transform .22s cubic-bezier(.22, 1, .36, 1),
+        max-height .22s cubic-bezier(.22, 1, .36, 1), margin .22s ease, padding .22s ease;
+}
+.conversation-row-enter-from,
+.conversation-row-leave-to {
+    opacity: 0;
+    transform: translateY(-5px) scale(.985);
+    max-height: 0;
+    margin-top: 0;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+.conversation-row-move {
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+
 @keyframes row-fresh-in {
     0% {
         background: var(--bg-active);
@@ -1621,6 +1642,23 @@ body.light-theme .steps-panel {
 /* live 思考转轮：品牌绿 */
 .think-head .th-spin {
     color: var(--terminal-success, #4aad80);
+}
+.think-collapse-enter-active,
+.think-collapse-leave-active {
+    overflow: hidden;
+    transition: opacity .2s ease, transform .22s cubic-bezier(.22, 1, .36, 1), max-height .24s cubic-bezier(.22, 1, .36, 1);
+}
+.think-collapse-enter-from,
+.think-collapse-leave-to {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-5px);
+}
+.think-collapse-enter-to,
+.think-collapse-leave-from {
+    max-height: 1800px;
+    opacity: 1;
+    transform: translateY(0);
 }
 .think-body {
     padding: 8px 12px 4px 2px;

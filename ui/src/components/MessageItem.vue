@@ -382,7 +382,8 @@ function editResend() {
           <span class="th-label">{{ isLive ? t('chat.thinking') : t('chat.thoughtProcess') }}</span>
           <span class="th-count">· {{ summaryCount }}</span>
         </div>
-        <div ref="thinkBody" v-show="isLive || thoughtOpen" class="think-body">
+        <Transition name="think-collapse">
+        <div v-if="isLive || thoughtOpen" ref="thinkBody" class="think-body">
           <template v-for="seg in segments" :key="seg.key">
             <template v-if="seg.kind === 'thought'">
               <div class="think-text" :class="thoughtClass(seg)" :data-key="seg.key">{{ seg.text }}</div>
@@ -410,6 +411,7 @@ function editResend() {
           <!-- 深度思考流式增量（reasoning_delta）：REASONING 步骤落位后由步骤接管 -->
           <div v-if="isLive && stream.reasoningLive" class="think-text current">{{ stream.reasoningLive }}</div>
         </div>
+        </Transition>
       </div>
 
       <!-- 审批/反问卡已迁输入框上方停靠面板（InteractionDock，2026-12-13 拍板 A1+S2） -->
