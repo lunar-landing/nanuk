@@ -938,7 +938,7 @@ body.light-theme .conversation-list mark {
     padding: 0;
 }
 .conv-group-sessions > li:first-child {
-    margin-top: 10px;
+    margin-top: 6px;
 }
 
 /* 与思考过程相同的单容器折叠曲线，避免每一行分别压缩产生的闪动。 */
