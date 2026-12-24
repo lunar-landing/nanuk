@@ -1123,6 +1123,8 @@ onUnmounted(() => {
                   </button>
                 </div>
               </div>
+              </template>
+            <template v-else-if="activeTab === 'personalize'">
               <!-- 视图行：标题描述在上，双缩略图在下等宽并排（微缩预览所见即所选） -->
               <div class="pref-card pref-view">
                 <div class="pref-info">
@@ -3328,3 +3330,6 @@ body.light-theme .about-logo {
 }
 
 </style>
+
+
+
