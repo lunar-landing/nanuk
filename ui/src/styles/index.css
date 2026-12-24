@@ -851,6 +851,7 @@ body:not(.light-theme) .icon-entry.open {
     margin-top: 9px;
     flex: 1;
     min-height: 0;
+    position: relative;
     overflow-y: auto;
     overflow-x: hidden;
     padding-right: 4px;
@@ -907,15 +908,27 @@ body.light-theme .conversation-list mark {
     transition: opacity .18s ease, transform .22s cubic-bezier(.22, 1, .36, 1),
         max-height .22s cubic-bezier(.22, 1, .36, 1), margin .22s ease, padding .22s ease;
 }
+.conversation-row-leave-active {
+    position: absolute;
+    left: 0;
+    right: 4px;
+    z-index: 0;
+    transform-origin: top center;
+}
 .conversation-row-enter-from,
 .conversation-row-leave-to {
     opacity: 0;
-    transform: translateY(-5px) scale(.985);
     max-height: 0;
     margin-top: 0;
     margin-bottom: 0 !important;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
+}
+.conversation-row-enter-from {
+    transform: translateY(-5px) scale(.985);
+}
+.conversation-row-leave-to {
+    transform: scale(.985);
 }
 .conversation-row-move {
     transition: transform .22s cubic-bezier(.22, 1, .36, 1);
