@@ -711,10 +711,10 @@ const searchKw = ref('')
 const { isLight, activeTheme, setTheme, themes: themePacks, loadMarketplaceThemes } = useTheme()
 loadMarketplaceThemes()
 const appearanceTab = ref<'installed' | 'all'>('installed')
+const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
 const visibleThemePacks = computed(() => appearanceTab.value === 'installed'
-  ? themePacks.value.filter((p) => p.source === '内置' || Boolean(localStorage.getItem(`nanuk-theme-pack:${p.id}`)))
+  ? themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id))
   : themePacks.value.filter((p) => p.source === '资源市场'))
-  const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`))
 const themeInstalledVersion = (id: string) => {
   try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || '{}').version || '' } catch { return '' }
 }
