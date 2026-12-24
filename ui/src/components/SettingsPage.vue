@@ -712,6 +712,12 @@ const { isLight, activeTheme, setTheme, themes: themePacks } = useTheme()
 const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
 const visibleThemePacks = computed(() => themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id)))
 const themeScope = ref<'mine' | 'all'>('mine')
+const themeMarket = ref<{ refresh: () => Promise<void>; loading: boolean }>()
+const themeMarketQuery = ref('')
+const themeMarketLoading = computed(() => Boolean(themeMarket.value?.loading))
+function refreshThemeMarket() {
+  void themeMarket.value?.refresh()
+}
 const themeInstalledVersion = (id: string) => {
   try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || '{}').version || '' } catch { return '' }
 }
@@ -1102,8 +1108,14 @@ onUnmounted(() => {
                     <button type="button" :class="{ active: themeScope === 'mine' }" @click="themeScope = 'mine'">我的主题</button>
                     <button type="button" :class="{ active: themeScope === 'all' }" @click="themeScope = 'all'">全部主题</button>
                   </nav>
+                  <div v-if="themeScope === 'all'" class="appearance-market-controls">
+                    <input v-model="themeMarketQuery" type="search" placeholder="搜索主题名称或描述" aria-label="搜索主题" />
+                    <button type="button" class="appearance-refresh" :disabled="themeMarketLoading" title="刷新主题市场" aria-label="刷新主题市场" @click="refreshThemeMarket">
+                      <GIcon name="refresh" :spin="themeMarketLoading" />
+                    </button>
+                  </div>
                 </div>
-                <ThemeMarketPanel v-if="themeScope === 'all'" />
+                <ThemeMarketPanel v-if="themeScope === 'all'" ref="themeMarket" :hide-toolbar="true" :query="themeMarketQuery" @update:query="themeMarketQuery = $event" />
                 <div v-else class="theme-pack-list" role="radiogroup" aria-label="我的主题">
                   <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
                     <div class="theme-pack-preview"><img :src="pack.previewUrl || `/themes/${pack.id}/preview.png`" :alt="pack.name" loading="lazy"></div>
@@ -1558,11 +1570,14 @@ onUnmounted(() => {
  .appearance-heading h2 { margin:0; font-size:28px; letter-spacing:-.03em; }
  .appearance-heading p { margin:7px 0 0; color:var(--text-muted); }
  .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,280px)); justify-content:start; gap:12px; margin-top:14px; }
- .appearance-toolbar { display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap; }
- .appearance-tabs { display:flex; gap:4px; padding:3px; width:max-content; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); }
- .appearance-tabs button { border:0; border-radius:7px; padding:7px 22px; color:var(--text-secondary); background:transparent; cursor:pointer; }
+ .appearance-toolbar { display:flex; align-items:center; gap:10px; width:100%; margin-top:16px; flex-wrap:nowrap; }
+ .appearance-tabs { display:flex; flex:0 0 auto; gap:2px; padding:2px; width:max-content; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-input); }
+ .appearance-tabs button { border:0; border-radius:6px; padding:5px 12px; color:var(--text-secondary); background:transparent; cursor:pointer; font-size:12px; }
  .appearance-tabs button.active { color:var(--text-primary); background:var(--bg-active); box-shadow:0 1px 4px rgba(0,0,0,.18); }
- .appearance-refresh { display:inline-flex; align-items:center; gap:7px; padding:8px 13px; border:1px solid var(--border-color); border-radius:9px; background:transparent; color:var(--text-secondary); cursor:pointer; }
+ .appearance-market-controls { display:flex; align-items:center; gap:6px; width:min(330px, 100%); margin-left:auto; }
+ .appearance-market-controls input { flex:1; min-width:0; height:30px; padding:5px 10px; border:1px solid var(--border-color); border-radius:7px; background:var(--bg-input); color:var(--text-primary); font:inherit; font-size:12px; outline:none; }
+ .appearance-market-controls input:focus { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 14%,transparent); }
+ .appearance-refresh { display:inline-grid; place-items:center; width:30px; height:30px; flex:0 0 30px; padding:0; border:1px solid var(--border-color); border-radius:7px; background:transparent; color:var(--text-secondary); cursor:pointer; }
  .appearance-refresh:hover:not(:disabled) { color:var(--text-primary); border-color:var(--accent); }
  .appearance-refresh:disabled { opacity:.6; cursor:wait; }
  .theme-pack-card { overflow:hidden; border:1px solid var(--border-color); border-radius:11px; background:var(--bg-card); }
@@ -1579,6 +1594,7 @@ onUnmounted(() => {
  .theme-pack-card.on .theme-pack-action { background:var(--accent); border-color:var(--accent); color:white; }
  .swatch-nanuk-day { background:linear-gradient(135deg,#fff,#dfe8f2); }
  .swatch-ink-paper { background:linear-gradient(135deg,#f4eee3 45%,#9a8875 46%,#b64b32 70%); }
+ @media (max-width:720px) { .appearance-toolbar { flex-wrap:wrap; } .appearance-market-controls { width:100%; } }
 /* 夜间设置页与专属菜单共用配色，不影响插件中心和聊天区。 */
 body:not(.light-theme) :is(.settings-view, .settings-preferences) {
     --bg-app: #1b1b1c;
