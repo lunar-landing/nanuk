@@ -709,7 +709,6 @@ const toolGroups = computed(() => {
 const searchKw = ref('')
 // ===== 个性 Tab：外观 / 视图 / 语言（纯本地偏好即时生效，localStorage 持久化，不依赖配置加载态） =====
 const { isLight, activeTheme, setTheme, themes: themePacks, loadMarketplaceThemes } = useTheme()
-loadMarketplaceThemes()
 const appearanceTab = ref<'installed' | 'all'>('installed')
 const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
 const visibleThemePacks = computed(() => appearanceTab.value === 'installed'

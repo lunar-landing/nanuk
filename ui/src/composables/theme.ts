@@ -28,6 +28,15 @@ const activeTheme = ref<ThemeId>('nanuk-night')
 const isLight = ref(false)
 let inited = false
 
+function isNewerVersion(remote: string, local: string) {
+  const r = remote.split('.').map(Number)
+  const l = local.split('.').map(Number)
+  for (let i = 0; i < 3; i++) {
+    if ((r[i] || 0) !== (l[i] || 0)) return (r[i] || 0) > (l[i] || 0)
+  }
+  return false
+}
+
 function readPackage(id: ThemeId): any | null {
   try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || 'null') } catch { return null }
 }
@@ -134,6 +143,14 @@ export function useTheme() {
           backgroundUrl: `https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/${theme.path || `themes/${theme.id}`}/${theme.assets?.background || 'background.png'}`,
         }))
         marketplaceThemes.value = remote
+        // Refresh an active downloaded pack in the background. This makes a
+        // published theme update take effect after restarting the desktop app,
+        // without requiring the user to open Settings first.
+        const activePack = remote.find((item: ThemePack) => item.id === activeTheme.value)
+        const cached = readPackage(activeTheme.value)
+        if (activePack && cached?.version && isNewerVersion(activePack.version, cached.version)) {
+          await setTheme(activeTheme.value, true)
+        }
         return remote
       } catch { /* fallback to built-ins when offline */ }
     }

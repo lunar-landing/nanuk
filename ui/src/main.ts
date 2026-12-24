@@ -13,7 +13,7 @@ import '@/styles/index.css'
 
 import App from './App.vue'
 import GIcon from './components/icons/GIcon.vue'
-import { initTheme } from './composables/theme'
+import { initTheme, useTheme } from './composables/theme'
 import { i18n } from './i18n'
 
 const app = createApp(App)
@@ -23,4 +23,5 @@ app.use(i18n)
 // 全局图标组件（docs/global-icon-set-v1.html）：模板直接 <GIcon name="x" />，免逐文件 import
 app.component('GIcon', GIcon)
 initTheme()
+void useTheme().loadMarketplaceThemes()
 app.mount('#app')
