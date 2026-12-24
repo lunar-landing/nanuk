@@ -103,7 +103,7 @@ watch(
     </div>
 
     <!-- ===== MESSAGES ===== -->
-    <div ref="messagesEl" class="messages" @scroll="onScroll">
+    <div ref="messagesEl" class="messages" :class="{ 'new-session': welcome }" @scroll="onScroll">
       <WelcomeHero v-if="welcome" />
       <MessageItem v-for="m in messages" :key="m.id" :sid="sid ?? ''" :msg="m" />
       <div v-show="typingVisible" class="typing-indicator">

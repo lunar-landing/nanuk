@@ -4874,3 +4874,20 @@ body.theme-pack .settings-body,
 body.theme-pack .settings-view { background: transparent !important; }
 body.theme-pack .chat-area { background: transparent !important; }
 body.theme-pack .sidebar { background: color-mix(in srgb, var(--bg-sidebar) 86%, transparent) !important; }
+
+/* Theme artwork belongs to the empty new-session surface only. Existing
+   conversations and every full-page settings/module view keep solid tokens. */
+body.theme-pack { background: var(--bg-app) !important; }
+body.theme-pack .app { background: var(--bg-sidebar) !important; }
+body.theme-pack .main,
+body.theme-pack .main-content,
+body.theme-pack .chat-area,
+body.theme-pack .settings-content,
+body.theme-pack .settings-body,
+body.theme-pack .settings-view { background: var(--bg-app) !important; }
+body.theme-pack .sidebar { background: var(--bg-sidebar) !important; }
+body.theme-pack .messages.new-session {
+    background: var(--bg-app) var(--theme-background-image) center / cover fixed no-repeat !important;
+}
+body.theme-pack .welcome-hero { background: transparent !important; }
+body[data-theme='ink-paper'] .settings-view { background: var(--bg-app) !important; }
