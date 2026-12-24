@@ -146,8 +146,6 @@ onBeforeUnmount(() => {
           </span>
         </div>
         <div class="hub-menu-sp"></div>
-        <div class="settings-menu-group">管理</div>
-        <button class="hub-manage-btn" @click="openPluginManager(true)">插件市场</button>
         <button class="hub-manage-btn" @click="openPluginManager()">管理插件</button>
       </nav>
     </template>
