@@ -24,8 +24,10 @@ function applyTheme(id: ThemeId) {
   document.body.dataset.theme = id
   if (id === 'ink-paper') {
     const vars: Record<string, string> = { '--bg-app':'#f1ede4', '--bg-card':'#f8f5ee', '--bg-surface':'rgba(80,55,35,.06)', '--bg-sidebar':'#e8e1d5', '--bg-hover':'#eee8dd', '--bg-active':'#e2d8c8', '--bg-input':'#f8f5ee', '--text-primary':'#292621', '--text-secondary':'#5d5147', '--text-muted':'#82786c', '--border-color':'#cfc3b3', '--border-line-2':'#b9aa98', '--accent':'#b24b32', '--accent-light':'#c56b50', '--link':'#8d4b35' }
-    for (const [key, value] of Object.entries(vars)) document.documentElement.style.setProperty(key, value)
-  } else document.documentElement.removeAttribute('style')
+    for (const [key, value] of Object.entries(vars)) document.body.style.setProperty(key, value)
+  } else {
+    for (const key of ['--bg-app','--bg-card','--bg-surface','--bg-sidebar','--bg-hover','--bg-active','--bg-input','--text-primary','--text-secondary','--text-muted','--border-color','--border-line-2','--accent','--accent-light','--link']) document.body.style.removeProperty(key)
+  }
   document.body.classList.toggle('light-theme', light)
   const link = document.getElementById('hljsTheme') as HTMLLinkElement | null
   if (link) link.href = light ? hljsLightUrl : hljsDarkUrl
@@ -52,7 +54,8 @@ export function initTheme() {
   if (inited) return
   inited = true
   const saved = localStorage.getItem('nanuk-theme') as ThemeId | null
-  applyTheme(saved && THEME_PACKS.some((x) => x.id === saved) ? saved : 'nanuk-night')
+  const validSaved = saved && (THEME_PACKS.some((x) => x.id === saved) || (saved === 'ink-paper' && localStorage.getItem('nanuk-theme-pack:ink-paper')))
+  applyTheme(validSaved ? saved : 'nanuk-night')
 }
 
 export function useTheme() {
