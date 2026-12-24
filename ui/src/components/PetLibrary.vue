@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { http } from '@/api/http'
+import GIcon from '@/components/icons/GIcon.vue'
 
 interface Pet {
   id: string
@@ -19,7 +20,7 @@ interface Pet {
   animations?: Record<string, string>
 }
 
-const props = defineProps<{ active: string; activate: (id: string) => Promise<void>; marketOnly?: boolean; marketDisabled?: boolean }>()
+const props = defineProps<{ active: string; activate: (id: string) => Promise<void>; marketOnly?: boolean; marketDisabled?: boolean; openMarket?: () => void }>()
 const { t, locale } = useI18n()
 const label = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const mine = ref<Pet[]>([])
@@ -103,6 +104,7 @@ onMounted(() => browse(Boolean(props.marketOnly)))
         <button v-if="!props.marketDisabled" :aria-pressed="!market" :disabled="busy" @click="browse(false)">{{ label('我的宠物','My pets') }}</button>
         <button v-if="!props.marketDisabled" :aria-pressed="market" :disabled="busy" @click="browse(true)">{{ label('宠物市场','Pet market') }}</button>
         <button class="import" :disabled="busy" @click="input?.click()">{{ label('导入 ZIP','Import ZIP') }}</button>
+        <button v-if="props.marketDisabled" class="market-link" :disabled="busy" @click="props.openMarket?.()"><GIcon name="store" />{{ label('浏览宠物市场','Browse pet market') }}</button>
       </template>
       <input ref="input" hidden type="file" accept=".zip" @change="importZip">
     </div>
@@ -138,6 +140,7 @@ button { border: 1px solid transparent; background: color-mix(in srgb,currentCol
 button:hover:not(:disabled), button[aria-pressed=true], article.selected { border-color: var(--accent,#5287db); background: color-mix(in srgb,var(--accent,#5287db) 8%,transparent); }
 button:disabled { cursor: default; opacity: .65; }
 .import { margin-left: auto; }
+.market-link { display:inline-flex; align-items:center; gap:6px; }
 .pets { display:grid; grid-template-columns:repeat(auto-fill,minmax(154px,1fr)); gap:12px; margin-top:14px; }
 article { display:flex; flex-direction:column; align-items:center; gap:5px; border:1px solid color-mix(in srgb,currentColor 13%,transparent); border-radius:14px; padding:12px; overflow-wrap:anywhere; min-width:0; }
 article .actions { margin-top:auto; padding-top:7px; justify-content:center; }

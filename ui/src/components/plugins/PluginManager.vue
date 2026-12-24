@@ -5,6 +5,8 @@ import GIcon from '@/components/icons/GIcon.vue'
 import { uiModules } from '@/modules'
 import { usePluginsStore } from '@/stores/plugins'
 import { useUiStore } from '@/stores/ui'
+import { useSettingsStore } from '@/stores/settings'
+import { useResourceCenterStore } from '@/stores/resourceCenter'
 import { installGit, installZip, type ExternalPluginInfo } from '@/api/plugins'
 
 /**
@@ -16,6 +18,8 @@ import { installGit, installZip, type ExternalPluginInfo } from '@/api/plugins'
 const plugins = usePluginsStore()
 const ui = useUiStore()
 const props = defineProps<{ marketDisabled?: boolean }>()
+const settings = useSettingsStore()
+const resources = useResourceCenterStore()
 const market = ref(plugins.openMarketOnEntry)
 if (props.marketDisabled) market.value = false
 plugins.openMarketOnEntry = false
@@ -25,10 +29,24 @@ const busyId = ref('')
 const extList = computed(() => plugins.external)
 const extLoaded = ref(false)
 const installOpen = ref(false)
+const installMenuOpen = ref(false)
 const installMode = ref<'zip' | 'git'>('zip')
 const gitUrl = ref('')
 const installBusy = ref(false)
 const zipInput = ref<HTMLInputElement | null>(null)
+
+function selectInstallMode(mode: 'zip' | 'git') {
+  installMode.value = mode
+  installOpen.value = true
+  installMenuOpen.value = false
+}
+
+function openPluginMarket() {
+  installMenuOpen.value = false
+  installOpen.value = false
+  resources.kind = 'plugins'
+  settings.show('resource-center')
+}
 
 async function loadExt() {
   await plugins.loadExternal()
@@ -158,17 +176,20 @@ onMounted(() => {
         <span>外部插件</span>
         <span class="cnt" v-if="extList.length">{{ extList.length }}</span>
         <span class="sp"></span>
-        <button class="pg-btn primary" @click="installOpen = !installOpen">
-          <GIcon name="plus" />安装插件
-        </button>
+        <div class="pg-install-menu-wrap">
+          <button class="pg-btn primary" @click="installMenuOpen = !installMenuOpen">
+            <GIcon name="plus" />安装插件<GIcon name="chevron-down" />
+          </button>
+          <div v-if="installMenuOpen" class="pg-install-menu">
+            <button type="button" @click="selectInstallMode('zip')"><GIcon name="folder-plus" />从 ZIP 包安装</button>
+            <button type="button" @click="selectInstallMode('git')"><GIcon name="code" />从 Git 仓库安装</button>
+            <button type="button" @click="openPluginMarket"><GIcon name="store" />前往插件市场</button>
+          </div>
+        </div>
       </div>
 
       <!-- 安装面板：zip / git 两种来源 -->
       <div v-if="installOpen" class="pg-install">
-        <div class="pg-tabs">
-          <button :class="{ on: installMode === 'zip' }" @click="installMode = 'zip'">zip 包</button>
-          <button :class="{ on: installMode === 'git' }" @click="installMode = 'git'">Git 仓库</button>
-        </div>
         <div v-if="installMode === 'zip'" class="pg-install-body">
           <input ref="zipInput" type="file" accept=".zip" style="display: none" @change="onZipPicked" />
           <button class="pg-btn" :disabled="installBusy" @click="pickZip">
@@ -417,6 +438,10 @@ onMounted(() => {
   flex-direction: column;
   gap: 10px;
 }
+.pg-install-menu-wrap { position: relative; }
+.pg-install-menu { position: absolute; z-index: 10; top: calc(100% + 7px); right: 0; min-width: 190px; padding: 5px; border: 1px solid var(--border-color); border-radius: 11px; background: var(--bg-card); box-shadow: 0 12px 30px rgba(0,0,0,.18); }
+.pg-install-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text-primary); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.pg-install-menu button:hover { background: var(--bg-active); }
 .pg-tabs {
   display: inline-flex;
   gap: 2px;

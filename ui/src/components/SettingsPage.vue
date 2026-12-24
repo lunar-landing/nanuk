@@ -711,17 +711,15 @@ const toolGroups = computed(() => {
 // ===== D2 IDE 设置风：导航分组搜索 + 数量徽章 + 未保存指示 =====
 const searchKw = ref('')
 // ===== 个性 Tab：外观 / 视图 / 语言（纯本地偏好即时生效，localStorage 持久化，不依赖配置加载态） =====
-const { isLight, activeTheme, setTheme, themes: themePacks, loadMarketplaceThemes } = useTheme()
-const refreshingThemes = ref(false)
-async function refreshThemes() {
-  if (refreshingThemes.value) return
-  refreshingThemes.value = true
-  try { await loadMarketplaceThemes() } finally { refreshingThemes.value = false }
-}
+const { isLight, activeTheme, setTheme, themes: themePacks } = useTheme()
 const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
 const visibleThemePacks = computed(() => themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id)))
 function openThemeMarket() {
   resources.kind = 'themes'
+  settings.tab = 'resource-center'
+}
+function openPetMarket() {
+  resources.kind = 'pets'
   settings.tab = 'resource-center'
 }
 const themeInstalledVersion = (id: string) => {
@@ -1115,7 +1113,7 @@ onUnmounted(() => {
 
             <!-- 宠物 Tab：桌面悬浮宠物（config.pet 持久化，壳层 pet_cmd 即时应用窗口属性） -->
             <template v-else-if="activeTab === 'pet'">
-              <PetLibrary :active="petCfg.character" :activate="setPetCharacter" :market-disabled="true" />
+              <PetLibrary :active="petCfg.character" :activate="setPetCharacter" :market-disabled="true" :open-market="openPetMarket" />
               <div class="pref-card">
                 <div class="pref-info">
                   <span class="pref-title"><GIcon name="paw-print" />{{ t('settings.petEnable') }}</span>
@@ -1190,11 +1188,7 @@ onUnmounted(() => {
               </div>
               <div class="appearance-page">
                 <div class="appearance-toolbar">
-                  <div class="appearance-tabs" role="tablist"><button type="button" class="on">我的主题</button></div>
-                  <button type="button" class="appearance-refresh" :disabled="refreshingThemes" @click="refreshThemes">
-                    <GIcon name="refresh" :spin="refreshingThemes" />{{ refreshingThemes ? '刷新中' : '刷新市场' }}
-                  </button>
-                  <button type="button" class="appearance-refresh" @click="openThemeMarket">浏览主题市场</button>
+                  <button type="button" class="appearance-refresh" @click="openThemeMarket"><GIcon name="download" />下载并安装主题</button>
                 </div>
                 <div class="theme-pack-list" role="radiogroup" aria-label="主题">
                   <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
