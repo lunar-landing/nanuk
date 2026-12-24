@@ -752,7 +752,6 @@ fn restore_main_window(app: &tauri::AppHandle) {
 /// 第二实例唤醒监听：等命名事件置位 → 恢复主窗口（进程级常驻）
 #[cfg(windows)]
 fn spawn_show_event_thread() {
-    use tauri::Emitter;
     use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
     std::thread::spawn(move || {
         let name: Vec<u16> = SHOW_EVENT_NAME.encode_utf16().chain([0]).collect();
@@ -763,8 +762,7 @@ fn spawn_show_event_thread() {
         loop {
             unsafe { WaitForSingleObject(handle, INFINITE) };
             if let Some(app) = APP.get() {
-                // 第二次点击 exe 不是恢复上次模块，而是回到工作台新会话。
-                let _ = app.emit("nanuk-open-new-chat", ());
+                // 第二次点击 exe 只唤回已有窗口，保留用户当前页面与会话。
                 restore_main_window(app);
             }
         }

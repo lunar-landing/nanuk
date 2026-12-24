@@ -81,7 +81,7 @@ const preview = usePreviewStore()
 const showOnboarding = ref(false)
 const { t } = useI18n()
 
-/** 应用启动与第二实例唤醒都回到工作台新会话，避免沿用上次停留的整栏模块。 */
+/** 冷启动回到工作台新会话，避免应用首次打开时沿用覆盖模块。 */
 function openNewChat() {
   settings.close()
   schedStore.closeView()
@@ -105,12 +105,6 @@ onMounted(async () => {
       settings.open = true
       settings.tab = 'pet'
     })
-  }
-
-  // 桌面端第二次启动时唤醒已有实例，也必须落到新会话，而不是恢复“需要我”等旧模块。
-  const appEventListen = ((window as any).__TAURI__ ?? (window as any).__TAURI_INTERNALS__)?.event?.listen
-  if (typeof appEventListen === 'function') {
-    void appEventListen('nanuk-open-new-chat', () => openNewChat())
   }
 
   const config = useConfigStore()
