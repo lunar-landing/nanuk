@@ -324,30 +324,27 @@ onBeforeUnmount(() => {
 <template>
   <div class="conv-wrap">
     <TransitionGroup name="conversation-row" tag="ul" class="conversation-list">
-      <template v-for="row in rows">
-        <li
-          v-if="row.kind === 'group'"
-          :key="`${row.key}-group`"
-          class="conv-group"
-          :class="{ folded: row.folded, foldable: groupMode === 'workspace' }"
-          :title="row.tip"
-          @click="toggleFold(row.gkey)"
-          @contextmenu="groupMode === 'workspace' && openWsMenu($event, row.gkey, row.label)"
-        >
+      <li
+        v-for="row in rows"
+        :key="row.key"
+        :data-id="row.kind === 'session' ? row.id : undefined"
+        :class="row.kind === 'group'
+          ? ['conv-group', { folded: row.folded, foldable: groupMode === 'workspace' }]
+          : { active: row.active, streaming: row.streaming, 'row-fresh': freshSet.has(row.id) }"
+        :title="row.kind === 'group' ? row.tip : undefined"
+        @click="row.kind === 'group' ? toggleFold(row.gkey) : sessionStore.switchTo(row.id)"
+        @contextmenu="row.kind === 'group'
+          ? (groupMode === 'workspace' && openWsMenu($event, row.gkey, row.label))
+          : openMenu($event, row.id)"
+      >
+        <template v-if="row.kind === 'group'">
           <svg v-if="groupMode === 'workspace'" class="fg-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
           <span class="cg-name">{{ row.label }}</span>
           <span v-if="row.pinned" class="fg-pin" :title="t('conversation.pinnedTip')"><GIcon name="pin" /></span>
           <span v-if="groupMode === 'workspace' && row.hasUnread" class="fg-dot" :title="t('conversation.unreadInGroup')"></span>
           <span v-if="groupMode === 'workspace'" class="fg-count">{{ row.n }}</span>
-        </li>
-        <li
-          v-else
-          :key="row.key"
-          :data-id="row.id"
-          :class="{ active: row.active, streaming: row.streaming, 'row-fresh': freshSet.has(row.id) }"
-          @click="sessionStore.switchTo(row.id)"
-          @contextmenu="openMenu($event, row.id)"
-        >
+        </template>
+        <template v-else>
           <span v-if="row.streaming" class="streaming-dot" :title="t('conversation.streaming')"></span>
           <span v-else-if="row.unread" class="unread-dot" :title="t('conversation.completed')"></span>
           <GIcon
@@ -368,8 +365,8 @@ onBeforeUnmount(() => {
           />
           <span v-else class="session-title">{{ row.title }}</span>
           <span class="session-time">{{ row.time }}</span>
-        </li>
-      </template>
+        </template>
+      </li>
     </TransitionGroup>
   </div>
 
