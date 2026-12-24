@@ -38,7 +38,7 @@ const filtered = computed(() => {
 
 function selectCategory(key) {
   if (activeType.value === key) return
-  router.replace({ name: 'plugins', query: key === 'pet' ? { kind: 'pet' } : {} })
+  router.replace({ name: 'plugins', query: key === 'pet' || key === 'theme' ? { kind: key } : {} })
   q.value = ''
 }
 
@@ -64,7 +64,7 @@ function display(data) {
   list.value = ['plugin', 'pet', 'theme'].flatMap(category => (data[category + 's'] || []).map(p => {
     return {
       ...p, category,
-      previewUrl: category === 'pet' && p.previewUrl ? p.previewUrl + '?v=' + encodeURIComponent(p.version) : p.previewUrl,
+      previewUrl: p.previewUrl ? p.previewUrl + '?v=' + encodeURIComponent(p.version) : p.previewUrl,
     }
   }))
 }

@@ -21,7 +21,7 @@ console.log('dist/404.html written')
 const source = process.env.NANUK_MARKET_SOURCE
 if (source) {
   const index = JSON.parse(await readFile(source + '/index.json', 'utf8'))
-  for (const kind of ['plugin', 'pet']) {
+  for (const kind of ['plugin', 'pet', 'theme']) {
     for (const item of index[kind + 's']) {
       if (!/^[a-z0-9-]+$/.test(item.id)) throw Error('Invalid resource ID')
       const page = root + 'dist/plugins/' + kind + '/' + item.id
