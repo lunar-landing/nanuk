@@ -125,8 +125,8 @@ const hasThought = computed(() => thoughtSegs.value.length > 0)
 const chipCount = computed(() =>
   segments.value.reduce((n, s) => (s.kind === 'chips' ? n + s.chips.length : n), 0),
 )
-// 先默认展开，便于观察摘要与思考步骤的实时变化；用户仍可点击摘要行收起
-const thoughtOpen = ref(true)
+// 默认收起，用户点击摘要行后查看思考正文与步骤
+const thoughtOpen = ref(false)
 // 思考步骤级封顶（.think-text max-height）后步骤内滚：流式期间当前步骤新文本贴底可见；
 // 两阶段都要跟：reasoningLive 增量（REASONING 步骤落位前）+ 末段文本增长（步骤接管后）
 const thinkBody = ref<HTMLElement | null>(null)
