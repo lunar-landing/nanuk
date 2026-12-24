@@ -27,6 +27,7 @@ const marketplaceThemes = ref<ThemePack[]>([])
 const activeTheme = ref<ThemeId>('nanuk-night')
 const isLight = ref(false)
 let inited = false
+let themeTransitionTimer: number | undefined
 
 function isNewerVersion(remote: string, local: string) {
   const r = remote.split('.').map(Number)
@@ -126,7 +127,10 @@ export function useTheme() {
     }
     localStorage.setItem('nanuk-theme', id)
     localStorage.setItem('codex-theme', id === 'nanuk-day' ? 'light' : 'dark')
+    document.body.classList.add('theme-switching')
     applyTheme(id, readPackage(id))
+    if (themeTransitionTimer) window.clearTimeout(themeTransitionTimer)
+    themeTransitionTimer = window.setTimeout(() => document.body.classList.remove('theme-switching'), 420)
   }
   async function loadMarketplaceThemes() {
     const sources = ['https://raw.githubusercontent.com/lunar-landing/nanuk-resources/refs/heads/main/index.json', 'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-resources@main/index.json']

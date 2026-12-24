@@ -687,6 +687,8 @@ body:not(.light-theme) .icon-entry.open {
     padding-top: 2px;
 }
 .settings-menu-item {
+    position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
     gap: 9px;
@@ -701,7 +703,38 @@ body:not(.light-theme) .icon-entry.open {
     font-family: inherit;
     cursor: pointer;
     text-align: left;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.18s cubic-bezier(.22, 1, .36, 1);
+}
+.settings-menu-item::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--bg-active);
+    opacity: 0;
+    transform: scale(.96);
+    transition: opacity .16s ease, transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+.settings-menu-item.active::before {
+    opacity: 1;
+    transform: scale(1);
+}
+.settings-menu-item.active::after {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 50%;
+    width: 3px;
+    height: 16px;
+    border-radius: 3px;
+    background: var(--accent);
+    transform: translateY(-50%) scaleY(.35);
+    transform-origin: center;
+    animation: settings-active-mark .22s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes settings-active-mark {
+    to { transform: translateY(-50%) scaleY(1); }
 }
 .settings-menu-item i {
     font-size: 12px;
@@ -721,7 +754,7 @@ body:not(.light-theme) .icon-entry.open {
     color: var(--text-primary);
 }
 .settings-menu-item.active {
-    background: var(--bg-active);
+    background: transparent;
     color: var(--accent-light);
     font-weight: 600;
 }
@@ -4814,6 +4847,8 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
     display: none;
 }
 .rail-item {
+    position: relative;
+    isolation: isolate;
     width: 48px;
     height: 44px;
     display: flex;
@@ -4824,7 +4859,38 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
     border-radius: 9px;
     color: var(--text-muted);
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.18s cubic-bezier(.22, 1, .36, 1);
+}
+.rail-item::before {
+    content: '';
+    position: absolute;
+    inset: 2px 4px;
+    z-index: -1;
+    border-radius: 10px;
+    background: var(--bg-active);
+    opacity: 0;
+    transform: scale(.88);
+    transition: opacity .16s ease, transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+.rail-item.active::before {
+    opacity: 1;
+    transform: scale(1);
+}
+.rail-item.active::after {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    width: 3px;
+    height: 17px;
+    border-radius: 3px;
+    background: var(--accent);
+    transform: translateY(-50%) scaleY(.35);
+    transform-origin: center;
+    animation: rail-active-mark .22s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes rail-active-mark {
+    to { transform: translateY(-50%) scaleY(1); }
 }
 .rail-item .rail-ico {
     width: 20px;
@@ -4835,7 +4901,7 @@ body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
     color: var(--text-primary);
 }
 .rail-item.active {
-    background: var(--bg-active);
+    background: transparent;
     color: var(--accent-light);
     font-weight: 600;
 }
@@ -4864,6 +4930,34 @@ body.light-theme .rail-dot {
 }
 body.light-theme .rail-item:hover {
     background: rgba(31, 35, 40, 0.06);
+}
+.rail-item.active:hover {
+    background: transparent;
+}
+
+/* 主题切换保留结构，只让视觉层平滑过渡。 */
+body.theme-switching,
+body.theme-switching .app,
+body.theme-switching .main,
+body.theme-switching .main-content,
+body.theme-switching .chat-area,
+body.theme-switching .sidebar,
+body.theme-switching .nav-rail,
+body.theme-switching .settings-view,
+body.theme-switching .settings-view-head,
+body.theme-switching .pref-card,
+body.theme-switching .resource-card,
+body.theme-switching .theme-pack-card {
+    transition: background-color .34s ease, color .28s ease, border-color .34s ease, box-shadow .34s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+    }
 }
 
 /* Keep downloaded theme packs visible above the light-theme defaults. */

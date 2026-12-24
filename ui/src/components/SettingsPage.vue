@@ -715,8 +715,18 @@ const themeScope = ref<'mine' | 'all'>('mine')
 const themeMarket = ref<{ refresh: () => Promise<void>; loading: boolean }>()
 const themeMarketQuery = ref('')
 const themeMarketLoading = computed(() => Boolean(themeMarket.value?.loading))
+const themeApplying = ref('')
 function refreshThemeMarket() {
   void themeMarket.value?.refresh()
+}
+async function applyThemePack(pack: (typeof themePacks.value)[number]) {
+  if (themeApplying.value) return
+  themeApplying.value = pack.id
+  try {
+    await setTheme(pack.id, pack.source === '资源市场')
+  } finally {
+    themeApplying.value = ''
+  }
 }
 const themeInstalledVersion = (id: string) => {
   try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || '{}').version || '' } catch { return '' }
@@ -1118,10 +1128,10 @@ onUnmounted(() => {
                  </div>
                 <ThemeMarketPanel v-if="themeScope === 'all'" ref="themeMarket" :hide-toolbar="true" :query="themeMarketQuery" @update:query="themeMarketQuery = $event" />
                 <div v-else class="theme-pack-list" role="radiogroup" aria-label="我的主题">
-                  <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
+                  <article v-for="(pack, index) in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id, applying: themeApplying === pack.id }" :style="{ '--card-index': index }">
                     <div class="theme-pack-preview"><img :src="pack.previewUrl || `/themes/${pack.id}/preview.png`" :alt="pack.name" loading="lazy"></div>
                     <div class="theme-pack-meta"><div><h3>{{ pack.name }}</h3><small>{{ pack.source }} · v{{ pack.version || '1.0.0' }}</small></div><b v-if="activeTheme === pack.id" class="theme-active">已启用</b></div>
-                    <button type="button" class="theme-pack-action" @click="setTheme(pack.id, pack.source === '资源市场')">{{ activeTheme === pack.id && !themeNeedsUpdate(pack) ? '已启用' : (themeNeedsUpdate(pack) ? '更新并启用' : (pack.source === '资源市场' && !themeInstalled(pack.id) ? '下载并启用' : '启用')) }}</button>
+                    <button type="button" class="theme-pack-action" :disabled="Boolean(themeApplying)" :aria-busy="themeApplying === pack.id" @click="applyThemePack(pack)">{{ themeApplying === pack.id ? '应用中…' : (activeTheme === pack.id && !themeNeedsUpdate(pack) ? '已启用' : (themeNeedsUpdate(pack) ? '更新并启用' : (pack.source === '资源市场' && !themeInstalled(pack.id) ? '下载并启用' : '启用'))) }}</button>
                   </article>
                 </div>
               </div>            </template>
@@ -3418,9 +3428,25 @@ body.light-theme .about-logo {
 .theme-pack-card {
     border-radius: 12px;
     transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+    animation: theme-card-in .24s cubic-bezier(.22, 1, .36, 1) both;
+    animation-delay: calc(var(--card-index, 0) * 28ms);
+}
+@keyframes theme-card-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 .theme-pack-card:hover {
     transform: translateY(-1px);
+}
+.theme-pack-preview img {
+    transition: transform .36s cubic-bezier(.22, 1, .36, 1), filter .36s ease;
+}
+.theme-pack-card:hover .theme-pack-preview img {
+    transform: scale(1.018);
+}
+.theme-pack-card.applying .theme-pack-preview img {
+    transform: scale(1.035);
+    filter: saturate(1.08);
 }
 .theme-pack-action {
     min-height: 30px;
@@ -3429,6 +3455,9 @@ body.light-theme .about-logo {
 }
 .theme-pack-action:active {
     transform: scale(.98);
+}
+.theme-pack-action:disabled[aria-busy='true'] {
+    cursor: wait;
 }
 .model-card,
 .mcp-entry,
