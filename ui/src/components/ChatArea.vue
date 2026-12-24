@@ -110,10 +110,11 @@ function locatorTickStyle(index: number): Record<string, string> {
     ? messageStops.value.findIndex((stop) => stop.id === hoveredMessageId.value)
     : -1
   const distance = hoverIndex >= 0 ? Math.abs(index - hoverIndex) : Number.POSITIVE_INFINITY
-  const strength = Number.isFinite(distance) ? Math.max(0, 1 - distance / 4) : 0
+  const falloff = Number.isFinite(distance) ? Math.max(0, 1 - distance / 4) : 0
+  const strength = falloff * falloff
   return {
     top: (index / Math.max(1, messageStops.value.length - 1) * 100) + '%',
-    '--tick-width': (6 + Math.round(strength * 18)) + 'px',
+    '--tick-width': (6 + Math.round(strength * 22)) + 'px',
     '--tick-opacity': String(0.68 + strength * 0.32),
   }
 }
