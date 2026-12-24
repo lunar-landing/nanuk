@@ -162,6 +162,14 @@ body[data-theme='ink-paper'] {
 body[data-theme='ink-paper']::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .12; background-image: radial-gradient(#7b6b59 0.5px, transparent .5px); background-size: 5px 5px; }
 body[data-theme='ink-paper'] .main { background: transparent; }
 body[data-theme='ink-paper'] .main-content { background: transparent; }
+body[data-theme='ink-paper'] .app {
+    background: #e8e1d5 url('/themes/ink-paper/background.png') center / cover fixed no-repeat;
+}
+body[data-theme='ink-paper'] .sidebar { background: rgba(232,225,213,.92); }
+body[data-theme='ink-paper'] .sidebar-header,
+body[data-theme='ink-paper'] .sidebar .nav-entry { background-color: transparent; }
+body[data-theme='ink-paper'] .settings-content,
+body[data-theme='ink-paper'] .settings-body { background: transparent; }
 
 /* ===== 浅色主题：石墨工程（GitHub 风 G2+ 定稿，去彩化灰阶方案） ===== */
 body.light-theme {
