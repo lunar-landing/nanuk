@@ -15,7 +15,9 @@ import { installGit, installZip, type ExternalPluginInfo } from '@/api/plugins'
  */
 const plugins = usePluginsStore()
 const ui = useUiStore()
+const props = defineProps<{ marketDisabled?: boolean }>()
 const market = ref(plugins.openMarketOnEntry)
+if (props.marketDisabled) market.value = false
 plugins.openMarketOnEntry = false
 const busyId = ref('')
 
@@ -139,7 +141,7 @@ onMounted(() => {
 
 <template>
   <div class="pg-wrap">
-    <nav class="pg-tabs" aria-label="插件管理">
+    <nav v-if="!props.marketDisabled" class="pg-tabs" aria-label="插件管理">
       <button class="pg-btn" :class="{ primary: !market }" :aria-pressed="!market" @click="market = false">已安装</button>
       <button class="pg-btn" :class="{ primary: market }" :aria-pressed="market" @click="market = true">插件市场</button>
     </nav>

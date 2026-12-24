@@ -6,6 +6,7 @@ import { useSettingsStore, NAV_GROUPS, SETTINGS_TABS } from '@/stores/settings'
 import { usePluginsStore } from '@/stores/plugins'
 import { uiModules } from '@/modules'
 import { useCommandPalette } from '@/composables/cmdk'
+import { useResourceCenterStore } from '@/stores/resourceCenter'
 import ConversationList from '@/components/ConversationList.vue'
 
 const sessionStore = useSessionStore()
@@ -13,9 +14,16 @@ const settings = useSettingsStore()
 const plugins = usePluginsStore()
 const { t } = useI18n()
 const cmdk = useCommandPalette()
+const resources = useResourceCenterStore()
 
 /** 插件中心：打开设置页的插件管理 tab（中心页关闭交由设置 store show 联动） */
 function openPluginManager(market = false) {
+  if (market) {
+    plugins.closeHub()
+    settings.close()
+    resources.show('plugins')
+    return
+  }
   plugins.openMarketOnEntry = market
   plugins.closeHub()
   settings.show('plugins')

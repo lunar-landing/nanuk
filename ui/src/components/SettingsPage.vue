@@ -20,6 +20,7 @@ import { NAV_GROUPS, SETTINGS_TABS, useSettingsStore, type SettingsTabId } from 
 import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notifyPrefs'
 import { useUiStore } from '@/stores/ui'
 import { usePluginsStore } from '@/stores/plugins'
+import { useResourceCenterStore } from '@/stores/resourceCenter'
 
 /**
  * 全局设置页（~/.nanuk/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
@@ -30,6 +31,7 @@ import { usePluginsStore } from '@/stores/plugins'
 const settings = useSettingsStore()
 const { t, locale } = useI18n()
 const config = useConfigStore()
+const resources = useResourceCenterStore()
 
 // ===== 预设（对齐旧 MODEL_TYPES / MODEL_PRESETS；label 存字典 key，渲染时翻译保证切语言同步）=====
 // 型号清单 2026-12 联网校准（kimi-k3.1 / gpt-6.1 / gemini-4 / doubao-seed-2-1 现役型号；型号 ID 随厂商演进，清单外一律可手输）
@@ -709,7 +711,6 @@ const toolGroups = computed(() => {
 const searchKw = ref('')
 // ===== 个性 Tab：外观 / 视图 / 语言（纯本地偏好即时生效，localStorage 持久化，不依赖配置加载态） =====
 const { isLight, activeTheme, setTheme, themes: themePacks, loadMarketplaceThemes } = useTheme()
-const appearanceTab = ref<'installed' | 'all'>('installed')
 const refreshingThemes = ref(false)
 async function refreshThemes() {
   if (refreshingThemes.value) return
@@ -717,9 +718,11 @@ async function refreshThemes() {
   try { await loadMarketplaceThemes() } finally { refreshingThemes.value = false }
 }
 const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
-const visibleThemePacks = computed(() => appearanceTab.value === 'installed'
-  ? themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id))
-  : themePacks.value.filter((p) => p.source === '资源市场'))
+const visibleThemePacks = computed(() => themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id)))
+function openThemeMarket() {
+  resources.show('themes')
+  settings.close()
+}
 const themeInstalledVersion = (id: string) => {
   try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || '{}').version || '' } catch { return '' }
 }
@@ -1106,7 +1109,7 @@ onUnmounted(() => {
 
             <!-- 宠物 Tab：桌面悬浮宠物（config.pet 持久化，壳层 pet_cmd 即时应用窗口属性） -->
             <template v-else-if="activeTab === 'pet'">
-              <PetLibrary :active="petCfg.character" :activate="setPetCharacter" />
+              <PetLibrary :active="petCfg.character" :activate="setPetCharacter" :market-disabled="true" />
               <div class="pref-card">
                 <div class="pref-info">
                   <span class="pref-title"><GIcon name="paw-print" />{{ t('settings.petEnable') }}</span>
@@ -1181,13 +1184,11 @@ onUnmounted(() => {
               </div>
               <div class="appearance-page">
                 <div class="appearance-toolbar">
-                  <div class="appearance-tabs" role="tablist">
-                    <button type="button" :class="{ on: appearanceTab === 'installed' }" @click="appearanceTab = 'installed'">我的</button>
-                    <button type="button" :class="{ on: appearanceTab === 'all' }" @click="appearanceTab = 'all'">市场</button>
-                  </div>
+                  <div class="appearance-tabs" role="tablist"><button type="button" class="on">我的主题</button></div>
                   <button type="button" class="appearance-refresh" :disabled="refreshingThemes" @click="refreshThemes">
                     <GIcon name="refresh" :spin="refreshingThemes" />{{ refreshingThemes ? '刷新中' : '刷新市场' }}
                   </button>
+                  <button type="button" class="appearance-refresh" @click="openThemeMarket">浏览主题市场</button>
                 </div>
                 <div class="theme-pack-list" role="radiogroup" aria-label="主题">
                   <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
@@ -1393,7 +1394,7 @@ onUnmounted(() => {
 
             <!-- 插件管理 Tab：内置模块运行时装卸（不重启，plugin-spec-v0） -->
             <template v-else-if="activeTab === 'plugins'">
-              <PluginManager />
+              <PluginManager :market-disabled="true" />
             </template>
 
             <!-- 用量 Tab：token 消耗总览/趋势/明细（阶段监控数据源） -->

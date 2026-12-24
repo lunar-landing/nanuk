@@ -4,6 +4,7 @@ import GIcon from '@/components/icons/GIcon.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { usePluginsStore, PLUGINS_HUB_ID } from '@/stores/plugins'
 import { useUiStore } from '@/stores/ui'
+import { useResourceCenterStore } from '@/stores/resourceCenter'
 import { uiModules } from '@/modules'
 
 /**
@@ -15,6 +16,7 @@ import { uiModules } from '@/modules'
 const settings = useSettingsStore()
 const ui = useUiStore()
 const plugins = usePluginsStore()
+const resources = useResourceCenterStore()
 
 /** 内置模块入口（插件停用即卸） */
 const builtinEntries = computed(() =>
@@ -43,6 +45,7 @@ const navItems = computed(() => [
   { id: 'workbench', icon: 'panel', label: '工作台' },
   ...pinnedEntries.value,
   { id: PLUGINS_HUB_ID, icon: 'puzzle', label: '插件' },
+  { id: 'resource-center', icon: 'store', label: '资源中心' },
 ])
 
 /** 导航栏右缘分隔线：插件中心/设置页等「菜单+内容」页显示（与左菜单列区分）；
@@ -62,6 +65,7 @@ const onWorkbench = () =>
 
 function isActive(id: string): boolean {
   if (id === 'workbench') return onWorkbench()
+  if (id === 'resource-center') return resources.open
   if (id === PLUGINS_HUB_ID) return plugins.hubOpen
   if (plugins.externalOpenId === id) return true
   return uiModules.find((m) => m.id === id)?.isOpen() ?? false
@@ -70,10 +74,15 @@ function isActive(id: string): boolean {
 function go(id: string) {
   // 坑位互斥：先收起全部整栏覆盖
   settings.close()
+  resources.close()
   uiModules.forEach((m) => m.close())
   plugins.closeExternal()
   plugins.closeHub()
   if (id === 'workbench') return
+  if (id === 'resource-center') {
+    resources.show()
+    return
+  }
   if (id === PLUGINS_HUB_ID) {
     plugins.openHub()
     return
@@ -95,6 +104,7 @@ function toggleSettings() {
   if (settings.open) {
     settings.close()
   } else {
+    resources.close()
     if (ui.updateAvailable) settings.tab = 'about'
     settings.show()
   }

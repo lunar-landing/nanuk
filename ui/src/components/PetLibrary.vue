@@ -19,12 +19,12 @@ interface Pet {
   animations?: Record<string, string>
 }
 
-const props = defineProps<{ active: string; activate: (id: string) => Promise<void> }>()
+const props = defineProps<{ active: string; activate: (id: string) => Promise<void>; marketOnly?: boolean; marketDisabled?: boolean }>()
 const { t, locale } = useI18n()
 const label = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const mine = ref<Pet[]>([])
 const catalog = ref<Pet[]>([])
-const market = ref(false)
+const market = ref(Boolean(props.marketOnly))
 const busy = ref(false)
 const error = ref('')
 const input = ref<HTMLInputElement>()
@@ -93,15 +93,17 @@ function remove(p: Pet) {
     await refresh()
   })
 }
-onMounted(() => browse(false))
+onMounted(() => browse(Boolean(props.marketOnly)))
 </script>
 
 <template>
   <section class="library" :aria-busy="busy">
     <div class="actions">
-      <button :aria-pressed="!market" :disabled="busy" @click="browse(false)">{{ label('我的宠物','My pets') }}</button>
-      <button :aria-pressed="market" :disabled="busy" @click="browse(true)">{{ label('宠物市场','Pet market') }}</button>
-      <button class="import" :disabled="busy" @click="input?.click()">{{ label('导入 ZIP','Import ZIP') }}</button>
+      <template v-if="!props.marketOnly">
+        <button v-if="!props.marketDisabled" :aria-pressed="!market" :disabled="busy" @click="browse(false)">{{ label('我的宠物','My pets') }}</button>
+        <button v-if="!props.marketDisabled" :aria-pressed="market" :disabled="busy" @click="browse(true)">{{ label('宠物市场','Pet market') }}</button>
+        <button class="import" :disabled="busy" @click="input?.click()">{{ label('导入 ZIP','Import ZIP') }}</button>
+      </template>
       <input ref="input" hidden type="file" accept=".zip" @change="importZip">
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
