@@ -5,8 +5,6 @@ import GIcon from '@/components/icons/GIcon.vue'
 import { uiModules } from '@/modules'
 import { usePluginsStore } from '@/stores/plugins'
 import { useUiStore } from '@/stores/ui'
-import { useSettingsStore } from '@/stores/settings'
-import { useResourceCenterStore } from '@/stores/resourceCenter'
 import { installGit, installZip, type ExternalPluginInfo } from '@/api/plugins'
 
 /**
@@ -18,8 +16,6 @@ import { installGit, installZip, type ExternalPluginInfo } from '@/api/plugins'
 const plugins = usePluginsStore()
 const ui = useUiStore()
 const props = defineProps<{ marketDisabled?: boolean }>()
-const settings = useSettingsStore()
-const resources = useResourceCenterStore()
 const market = ref(plugins.openMarketOnEntry)
 if (props.marketDisabled) market.value = false
 plugins.openMarketOnEntry = false
@@ -44,8 +40,7 @@ function selectInstallMode(mode: 'zip' | 'git') {
 function openPluginMarket() {
   installMenuOpen.value = false
   installOpen.value = false
-  resources.kind = 'plugins'
-  settings.show('resource-center')
+  market.value = true
 }
 
 async function loadExt() {
@@ -160,8 +155,8 @@ onMounted(() => {
 <template>
   <div class="pg-wrap">
     <nav v-if="!props.marketDisabled" class="pg-tabs" aria-label="插件管理">
-      <button class="pg-btn" :class="{ primary: !market }" :aria-pressed="!market" @click="market = false">已安装</button>
-      <button class="pg-btn" :class="{ primary: market }" :aria-pressed="market" @click="market = true">插件市场</button>
+      <button class="pg-btn" :class="{ primary: !market }" :aria-pressed="!market" @click="market = false">我的插件</button>
+      <button class="pg-btn" :class="{ primary: market }" :aria-pressed="market" @click="market = true">全部插件</button>
     </nav>
     <PluginMarket v-if="market" @manage="market = false" />
     <template v-else>

@@ -5,7 +5,6 @@ import { testMcp, getAgentMd, getConfig, listTools, saveAgentMd } from '@/api/co
 import { renderMarkdown } from '@/utils/markdown'
 import { useConfigStore } from '@/stores/config'
 import { useTheme } from '@/composables/theme'
-import { useChatView } from '@/composables/chatView'
 import { useSessionGroupMode } from '@/composables/sessionGroupMode'
 import { setLocale } from '@/i18n'
 import { checkUpdate, installUpdate, isDesktopShell, type UpdateMeta } from '@/utils/desktopUpdate'
@@ -15,13 +14,12 @@ import MemoryView from '@/components/memory/MemoryView.vue'
 import ArchiveView from '@/components/archive/ArchiveView.vue'
 import PluginManager from '@/components/plugins/PluginManager.vue'
 import UsageView from '@/components/UsageView.vue'
+import ThemeMarketPanel from '@/components/ThemeMarketPanel.vue'
 import type { AppConfigPatch, ModelConfig, ModelType, McpTransport, ToolInfo } from '@/types'
 import { NAV_GROUPS, SETTINGS_TABS, useSettingsStore, type SettingsTabId } from '@/stores/settings'
 import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notifyPrefs'
 import { useUiStore } from '@/stores/ui'
 import { usePluginsStore } from '@/stores/plugins'
-import { useResourceCenterStore } from '@/stores/resourceCenter'
-import ResourceCenter from '@/components/ResourceCenter.vue'
 
 /**
  * 全局设置页（~/.nanuk/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
@@ -32,7 +30,6 @@ import ResourceCenter from '@/components/ResourceCenter.vue'
 const settings = useSettingsStore()
 const { t, locale } = useI18n()
 const config = useConfigStore()
-const resources = useResourceCenterStore()
 
 // ===== 预设（对齐旧 MODEL_TYPES / MODEL_PRESETS；label 存字典 key，渲染时翻译保证切语言同步）=====
 // 型号清单 2026-12 联网校准（kimi-k3.1 / gpt-6.1 / gemini-4 / doubao-seed-2-1 现役型号；型号 ID 随厂商演进，清单外一律可手输）
@@ -714,14 +711,7 @@ const searchKw = ref('')
 const { isLight, activeTheme, setTheme, themes: themePacks } = useTheme()
 const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
 const visibleThemePacks = computed(() => themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id)))
-function openThemeMarket() {
-  resources.kind = 'themes'
-  settings.tab = 'resource-center'
-}
-function openPetMarket() {
-  resources.kind = 'pets'
-  settings.tab = 'resource-center'
-}
+const themeScope = ref<'mine' | 'all'>('mine')
 const themeInstalledVersion = (id: string) => {
   try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || '{}').version || '' } catch { return '' }
 }
@@ -732,7 +722,6 @@ const themeNeedsUpdate = (pack: { id: string; version?: string; source: string }
   for (let i = 0; i < 3; i++) { if ((remote[i] || 0) !== (local[i] || 0)) return (remote[i] || 0) > (local[i] || 0) }
   return false
 }
-const { view: chatView, setView: setChatView } = useChatView()
 const { mode: sessionGroupMode, setMode: setSessionGroupMode } = useSessionGroupMode()
 // 菜单分组与侧栏设置菜单共享（stores/settings.ts 的 NAV_GROUPS）
 const metaOf = (id: TabId) => TABS.find((x) => x.id === id)!
@@ -807,50 +796,6 @@ function setNotifyStay(stay: NotifyStay) {
   saveNotifyPrefs(notifyPrefs.value)
   stayOpen.value = false
 }
-
-/** 内容区节标题行（标题 + 动态副标题） */
-const secMeta = computed(() => {
-  // 关于页/个性页/通知页为纯本地内容，技能/记忆页自拉数据，插件页自拉清单，均不受配置加载状态影响，始终可看
-    if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'resource-center' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'archive' && activeTab.value !== 'notify' && activeTab.value !== 'pet' && activeTab.value !== 'plugins' && (loading.value || loadError.value)) return null
-  switch (activeTab.value) {
-    case 'models': {
-      const d = models.value[defaultIndex.value]?.name || models.value[defaultIndex.value]?.model || '—'
-      return {
-        title: t('settings.tabModels'),
-        sub: models.value.length ? t('settings.secModelsDyn', { n: models.value.length, d }) : t('settings.secModelsEmpty'),
-      }
-    }
-    case 'mcp':
-      return {
-        title: t('settings.tabMcp'),
-        sub: mcpServers.value.length ? t('settings.secMcpSub', { n: mcpServers.value.length }) : '',
-      }
-    case 'skills':
-      return null // SkillsView 自带页头（标题/计数/重扫/分段/搜索），不重复出节标题
-    case 'memory':
-      return null // MemoryView 自带页头（标题/统计/分段/图例/添加），不重复出节标题
-    case 'archive':
-      return null // ArchiveView 自带页头（标题/计数/副标题），不重复出节标题
-    case 'usage':
-      return null // UsageView 自带页头（标题/本机说明），不重复出节标题
-    case 'app':
-      return { title: t('settings.tabApp'), sub: t('settings.secAppSub') }
-    case 'personalize':
-      return { title: t('settings.tabPersonalize'), sub: t('settings.secPersonalizeSub') }
-    case 'notify':
-      return { title: t('settings.tabNotify'), sub: t('settings.notifyStayDesc') }
-    case 'pet':
-      return { title: t('settings.tabPet'), sub: t('settings.petSecSub') }
-    case 'about':
-      return { title: t('settings.tabAbout'), sub: t('settings.secAboutSub') }
-    case 'plugins':
-      return { title: t('settings.tabPlugins'), sub: t('settings.pluginsSecSub') }
-    case 'resource-center':
-      return { title: t('settings.tabResource'), sub: '' }
-    default:
-      return { title: t('settings.tabTools'), sub: tools.value.length ? t('settings.secToolsSub', { n: tools.value.length }) : '' }
-  }
-})
 
 // ===== 即时保存：改什么保存什么（无草稿、无整体保存按钮，反馈走底部轻提示） =====
 const saving = ref(false)
@@ -1022,15 +967,8 @@ onUnmounted(() => {
     <div class="settings-main">
       <div class="settings-content">
           <div class="settings-body">
-            <div v-if="secMeta" class="sec-head">
-              <div class="sec-title">{{ secMeta.title }}</div>
-              <div class="sec-sub">{{ secMeta.sub }}</div>
-            </div>
-            <template v-if="activeTab === 'resource-center'">
-              <ResourceCenter :embedded="true" />
-            </template>
             <!-- 关于 Tab：品牌信息 + 版本徽章（纯静态，置于链首优先于加载/错误态） -->
-            <template v-else-if="activeTab === 'about'">
+            <template v-if="activeTab === 'about'">
               <div class="about-hero">
                 <div class="about-logo">
                   <!-- 品牌 logo：北极熊（四角圆角版，与桌面 ICO/欢迎页同源） -->
@@ -1113,7 +1051,6 @@ onUnmounted(() => {
 
             <!-- 宠物 Tab：桌面悬浮宠物（config.pet 持久化，壳层 pet_cmd 即时应用窗口属性） -->
             <template v-else-if="activeTab === 'pet'">
-              <PetLibrary :active="petCfg.character" :activate="setPetCharacter" :market-disabled="true" :open-market="openPetMarket" />
               <div class="pref-card">
                 <div class="pref-info">
                   <span class="pref-title"><GIcon name="paw-print" />{{ t('settings.petEnable') }}</span>
@@ -1134,37 +1071,10 @@ onUnmounted(() => {
                   <span class="toggle-slider"></span>
                 </label>
               </div>
+              <PetLibrary :active="petCfg.character" :activate="setPetCharacter" />
             </template>
 
             <template v-else-if="activeTab === 'personalize'">
-              <!-- 视图行：标题描述在上，双缩略图在下等宽并排（微缩预览所见即所选） -->
-              <div class="pref-card pref-view">
-                <div class="pref-info">
-                  <span class="pref-title"><i class="fas fa-tv"></i>{{ t('settings.viewMode') }}</span>
-                  <span class="pref-desc">{{ t('settings.viewModeDesc') }}</span>
-                </div>
-                <div class="view-thumbs" role="radiogroup" :aria-label="t('settings.viewMode')">
-                  <button type="button" class="view-thumb" role="radio" :aria-checked="chatView === 'bubble'" :class="{ on: chatView === 'bubble' }" @click="setChatView('bubble')">
-                    <span class="vt-preview vtp-bubble" aria-hidden="true">
-                      <i class="vt-line l-a"></i>
-                      <i class="vt-user-bubble"></i>
-                      <i class="vt-line l-b"></i>
-                      <i class="vt-input"></i>
-                    </span>
-                    <span class="vt-label"><GIcon name="check" />{{ t('settings.viewBubble') }}</span>
-                  </button>
-                  <button type="button" class="view-thumb" role="radio" :aria-checked="chatView === 'terminal'" :class="{ on: chatView === 'terminal' }" @click="setChatView('terminal')">
-                    <span class="vt-preview vtp-term" aria-hidden="true">
-                      <span class="vt-trow"><i class="vt-ps"></i><i class="vt-seg s-a"></i></span>
-                      <span class="vt-trow indent"><i class="vt-seg s-b"></i></span>
-                      <span class="vt-trow"><i class="vt-ps"></i><i class="vt-seg s-c"></i></span>
-                      <span class="vt-trow indent"><i class="vt-seg s-d"></i></span>
-                      <span class="vt-trow"><i class="vt-ps"></i><i class="vt-caret"></i></span>
-                    </span>
-                    <span class="vt-label"><GIcon name="check" />{{ t('settings.viewTerminal') }}</span>
-                  </button>
-                </div>
-              </div>
               <!-- 会话列表分组模式：通用=时间线（现状）；编码=按工作空间归堆（侧栏实时切换） -->
               <div class="pref-card">
                 <div class="pref-info">
@@ -1188,9 +1098,13 @@ onUnmounted(() => {
               </div>
               <div class="appearance-page">
                 <div class="appearance-toolbar">
-                  <button type="button" class="appearance-refresh" @click="openThemeMarket"><GIcon name="download" />下载并安装主题</button>
+                  <nav class="appearance-tabs" aria-label="主题分类">
+                    <button type="button" :class="{ active: themeScope === 'mine' }" @click="themeScope = 'mine'">我的主题</button>
+                    <button type="button" :class="{ active: themeScope === 'all' }" @click="themeScope = 'all'">全部主题</button>
+                  </nav>
                 </div>
-                <div class="theme-pack-list" role="radiogroup" aria-label="主题">
+                <ThemeMarketPanel v-if="themeScope === 'all'" />
+                <div v-else class="theme-pack-list" role="radiogroup" aria-label="我的主题">
                   <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
                     <div class="theme-pack-preview"><img :src="pack.previewUrl || `/themes/${pack.id}/preview.png`" :alt="pack.name" loading="lazy"></div>
                     <div class="theme-pack-meta"><div><h3>{{ pack.name }}</h3><small>{{ pack.source }} · v{{ pack.version || '1.0.0' }}</small></div><b v-if="activeTheme === pack.id" class="theme-active">已启用</b></div>
@@ -1394,7 +1308,7 @@ onUnmounted(() => {
 
             <!-- 插件管理 Tab：内置模块运行时装卸（不重启，plugin-spec-v0） -->
             <template v-else-if="activeTab === 'plugins'">
-              <PluginManager :market-disabled="true" />
+              <PluginManager />
             </template>
 
             <!-- 用量 Tab：token 消耗总览/趋势/明细（阶段监控数据源） -->
@@ -1643,25 +1557,25 @@ onUnmounted(() => {
  .appearance-page { padding: 8px 4px 30px; }
  .appearance-heading h2 { margin:0; font-size:28px; letter-spacing:-.03em; }
  .appearance-heading p { margin:7px 0 0; color:var(--text-muted); }
- .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,360px)); justify-content:start; gap:18px; margin-top:20px; }
+ .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,280px)); justify-content:start; gap:12px; margin-top:14px; }
  .appearance-toolbar { display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap; }
  .appearance-tabs { display:flex; gap:4px; padding:3px; width:max-content; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); }
  .appearance-tabs button { border:0; border-radius:7px; padding:7px 22px; color:var(--text-secondary); background:transparent; cursor:pointer; }
- .appearance-tabs button.on { color:var(--text-primary); background:var(--bg-active); box-shadow:0 1px 4px rgba(0,0,0,.18); }
+ .appearance-tabs button.active { color:var(--text-primary); background:var(--bg-active); box-shadow:0 1px 4px rgba(0,0,0,.18); }
  .appearance-refresh { display:inline-flex; align-items:center; gap:7px; padding:8px 13px; border:1px solid var(--border-color); border-radius:9px; background:transparent; color:var(--text-secondary); cursor:pointer; }
  .appearance-refresh:hover:not(:disabled) { color:var(--text-primary); border-color:var(--accent); }
  .appearance-refresh:disabled { opacity:.6; cursor:wait; }
- .theme-pack-card { overflow:hidden; border:1px solid var(--border-color); border-radius:16px; background:var(--bg-input); box-shadow:0 8px 24px rgba(0,0,0,.08); }
- .theme-pack-card.on { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent),0 12px 28px rgba(0,0,0,.1); }
- .theme-pack-preview { width:100%; aspect-ratio:3 / 2; display:flex; align-items:center; justify-content:center; padding:0; color:white; font-weight:700; letter-spacing:.03em; background:var(--bg-app); overflow:hidden; }
+ .theme-pack-card { overflow:hidden; border:1px solid var(--border-color); border-radius:11px; background:var(--bg-card); }
+ .theme-pack-card.on { border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent); }
+ .theme-pack-preview { width:100%; aspect-ratio:16 / 9; display:flex; align-items:center; justify-content:center; padding:0; color:white; font-weight:700; letter-spacing:.03em; background:var(--bg-app); overflow:hidden; }
  .theme-pack-preview img { width:100%; height:auto; object-fit:contain; object-position:center; display:block; }
  .preview-nanuk-day { color:#243047; background:linear-gradient(135deg,#f5efe2,#d9e7e8 55%,#a9c8c5); }
  .preview-ink-paper { color:#45382f; background:linear-gradient(135deg,#eee7d7,#c9bca9 55%,#b24b32); }
- .theme-pack-meta { display:flex; justify-content:space-between; gap:12px; padding:16px 16px 8px; }
- .theme-pack-meta h3 { margin:0; font-size:16px; }
- .theme-pack-meta small { display:block; margin-top:5px; color:var(--text-muted); }
- .theme-active { color:var(--accent); font-size:12px; white-space:nowrap; }
- .theme-pack-action { margin:0 16px 16px; width:calc(100% - 32px); padding:9px 12px; border:1px solid var(--border-color); border-radius:9px; background:transparent; color:var(--text-primary); cursor:pointer; }
+ .theme-pack-meta { display:flex; justify-content:space-between; gap:8px; padding:10px 11px 6px; }
+ .theme-pack-meta h3 { margin:0; font-size:13px; }
+ .theme-pack-meta small { display:block; margin-top:4px; color:var(--text-muted); font-size:10.5px; }
+ .theme-active { color:var(--accent); font-size:11px; white-space:nowrap; }
+ .theme-pack-action { margin:0 11px 11px; width:calc(100% - 22px); padding:7px 10px; border:1px solid var(--border-color); border-radius:7px; background:transparent; color:var(--text-primary); cursor:pointer; font-size:12px; }
  .theme-pack-card.on .theme-pack-action { background:var(--accent); border-color:var(--accent); color:white; }
  .swatch-nanuk-day { background:linear-gradient(135deg,#fff,#dfe8f2); }
  .swatch-ink-paper { background:linear-gradient(135deg,#f4eee3 45%,#9a8875 46%,#b64b32 70%); }

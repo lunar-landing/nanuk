@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import NavRail from '@/components/NavRail.vue'
 import SidebarArea from '@/components/SidebarArea.vue'
 import ChatArea from '@/components/ChatArea.vue'
-import ChatTerminal from '@/components/ChatTerminal.vue'
 import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import FileTabsView from '@/components/FileTabsView.vue'
 import ScheduleDialog from '@/components/schedules/ScheduleDialog.vue'
@@ -17,7 +16,6 @@ import CommandPalette from '@/components/CommandPalette.vue'
 import AppToast from '@/components/ui/AppToast.vue'
 import AppConfirm from '@/components/ui/AppConfirm.vue'
 import { initTheme } from '@/composables/theme'
-import { initChatView, useChatView } from '@/composables/chatView'
 import { initSessionGroupMode } from '@/composables/sessionGroupMode'
 import { startNotifyOpenListener } from '@/utils/desktopNotify'
 import { startUpdateListener } from '@/utils/desktopUpdate'
@@ -40,9 +38,6 @@ const settings = useSettingsStore()
 function onOpenSettings(tab?: string) {
   settings.show(tab)
 }
-/** 聊天区视图模式（气泡/终端，localStorage 持久化） */
-const { view: chatView } = useChatView()
-
 const wsStore = useWorkspaceStore()
 const schedStore = useSchedulesStore()
 const plugins = usePluginsStore()
@@ -94,7 +89,6 @@ function openNewChat() {
 
 onMounted(async () => {
   initTheme()
-  initChatView()
   initSessionGroupMode()
   startNotifyOpenListener() // 桌面壳：系统通知点击 → 拉起窗口跳对应会话
   startUpdateListener() // 桌面壳：启动检查命中新版本 → toast 引导去 设置→关于
@@ -148,8 +142,7 @@ function onOnboardSkip() {
     <div class="main">
       <div class="main-content">
         <!-- 聊天区双组件并存（v-show 保活：切换不卸载，输入草稿与后台流不断）；预览签打开且未收起时让位 -->
-        <ChatArea v-show="chatView !== 'terminal' && preview.chatVisible" />
-        <ChatTerminal v-show="chatView === 'terminal' && preview.chatVisible" />
+        <ChatArea v-show="preview.chatVisible" />
         <!-- 聊天位文件预览：多签查看工作区文件/内联页/网页，签全关回到聊天 -->
         <FileTabsView />
         <WorkspacePanel />

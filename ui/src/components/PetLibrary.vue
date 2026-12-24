@@ -102,7 +102,7 @@ onMounted(() => browse(Boolean(props.marketOnly)))
     <div class="actions">
       <template v-if="!props.marketOnly">
         <button v-if="!props.marketDisabled" :aria-pressed="!market" :disabled="busy" @click="browse(false)">{{ label('我的宠物','My pets') }}</button>
-        <button v-if="!props.marketDisabled" :aria-pressed="market" :disabled="busy" @click="browse(true)">{{ label('宠物市场','Pet market') }}</button>
+        <button v-if="!props.marketDisabled" :aria-pressed="market" :disabled="busy" @click="browse(true)">{{ label('全部宠物','All pets') }}</button>
         <button class="import" :disabled="busy" @click="input?.click()">{{ label('导入 ZIP','Import ZIP') }}</button>
         <button v-if="props.marketDisabled" class="market-link" :disabled="busy" @click="props.openMarket?.()"><GIcon name="store" />{{ label('浏览宠物市场','Browse pet market') }}</button>
       </template>
