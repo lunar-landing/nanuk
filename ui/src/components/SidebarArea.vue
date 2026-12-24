@@ -110,7 +110,6 @@ onBeforeUnmount(() => {
     <template v-else-if="plugins.hubOpen">
       <!-- 插件中心模式：同一侧栏容器承载插件菜单（与设置页同构，背景必然一致） -->
       <nav class="settings-menu" style="padding-bottom: 6px">
-        <div class="settings-menu-group">内置模块</div>
         <div
           v-for="m in uiModules" :key="m.id" class="settings-menu-item"
           :class="{ active: plugins.hubSelectedId === m.id }"
