@@ -16,7 +16,6 @@ export const SETTINGS_TABS = [
   { id: 'notify', icon: 'bell', label: 'settings.tabNotify' },
   { id: 'archive', icon: 'archive', label: 'settings.tabArchive' },
   { id: 'personalize', icon: 'palette', label: 'settings.tabPersonalize' },
-  { id: 'appearance', icon: 'palette', label: 'settings.tabAppearance' },
   { id: 'pet', icon: 'paw-print', label: 'settings.tabPet' },
   { id: 'usage', icon: 'chart-line', label: 'settings.tabUsage' },
   { id: 'about', icon: 'circle-info', label: 'settings.tabAbout' },
@@ -27,7 +26,7 @@ export const NAV_GROUPS = [
   { key: 'svc', label: 'settings.groupService', items: ['models', 'mcp'] },
   { key: 'ext', label: 'settings.groupExtend', items: ['tools', 'skills', 'memory', 'plugins'] },
   { key: 'data', label: 'settings.groupData', items: ['usage', 'archive'] },
-  { key: 'desk', label: 'settings.groupDesktop', items: ['appearance', 'personalize', 'pet', 'notify'] },
+  { key: 'desk', label: 'settings.groupDesktop', items: ['personalize', 'pet', 'notify'] },
   { key: 'sys', label: 'settings.groupSystem', items: ['app', 'about'] },
 ] as const
 

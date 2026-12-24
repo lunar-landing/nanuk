@@ -711,7 +711,10 @@ const searchKw = ref('')
 const { isLight, activeTheme, setTheme, themes: themePacks, loadMarketplaceThemes } = useTheme()
 loadMarketplaceThemes()
 const appearanceTab = ref<'installed' | 'all'>('installed')
-const visibleThemePacks = computed(() => appearanceTab.value === 'installed' ? themePacks.value.filter((p) => p.source === '内置' || p.id === activeTheme.value || localStorage.getItem(`nanuk-theme-pack:${p.id}`)) : themePacks.value)
+const visibleThemePacks = computed(() => appearanceTab.value === 'installed'
+  ? themePacks.value.filter((p) => p.source === '内置' || Boolean(localStorage.getItem(`nanuk-theme-pack:${p.id}`)))
+  : themePacks.value.filter((p) => p.source === '资源市场'))
+  const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`))
 const { view: chatView, setView: setChatView } = useChatView()
 const { mode: sessionGroupMode, setMode: setSessionGroupMode } = useSessionGroupMode()
 // 菜单分组与侧栏设置菜单共享（stores/settings.ts 的 NAV_GROUPS）
@@ -817,8 +820,6 @@ const secMeta = computed(() => {
       return { title: t('settings.tabApp'), sub: t('settings.secAppSub') }
     case 'personalize':
       return { title: t('settings.tabPersonalize'), sub: t('settings.secPersonalizeSub') }
-    case 'appearance':
-      return { title: t('settings.tabAppearance'), sub: '主题包、预览与启用' }
     case 'notify':
       return { title: t('settings.tabNotify'), sub: t('settings.notifyStayDesc') }
     case 'pet':
@@ -1113,25 +1114,6 @@ onUnmounted(() => {
               </div>
             </template>
 
-            <template v-else-if="activeTab === 'appearance'">
-              <div class="pref-card pref-theme-picker">
-                <div class="pref-info">
-                  <span class="pref-title"><i class="fas fa-circle-half-stroke"></i>{{ t('settings.appearance') }}</span>
-                  <span class="pref-desc">选择主题包，内置主题与资源市场主题统一管理</span>
-                </div>
-                <div class="appearance-tabs" role="tablist">
-                  <button type="button" :class="{ on: appearanceTab === 'installed' }" @click="appearanceTab = 'installed'">已安装</button>
-                  <button type="button" :class="{ on: appearanceTab === 'all' }" @click="appearanceTab = 'all'">全部</button>
-                </div>
-                <div class="theme-pack-list" role="radiogroup" aria-label="主题">
-                  <button v-for="pack in visibleThemePacks" :key="pack.id" type="button" class="theme-pack-option" :class="{ on: activeTheme === pack.id }" @click="setTheme(pack.id)">
-                    <span class="theme-pack-swatch" :class="`swatch-${pack.id}`"></span>
-                    <span><b>{{ pack.name }}</b><small>{{ pack.source }}</small></span>
-                    <i v-if="activeTheme === pack.id" class="fas fa-check"></i>
-                  </button>
-                </div>
-              </div>
-              </template>
             <template v-else-if="activeTab === 'personalize'">
               <!-- 视图行：标题描述在上，双缩略图在下等宽并排（微缩预览所见即所选） -->
               <div class="pref-card pref-view">
@@ -1182,7 +1164,19 @@ onUnmounted(() => {
                   <button type="button" :class="{ on: locale === 'en' }" @click="setLocale('en')">English</button>
                 </div>
               </div>
-            </template>
+              <div class="appearance-page">
+                <div class="appearance-tabs" role="tablist">
+                  <button type="button" :class="{ on: appearanceTab === 'installed' }" @click="appearanceTab = 'installed'">我的</button>
+                  <button type="button" :class="{ on: appearanceTab === 'all' }" @click="appearanceTab = 'all'">市场</button>
+                </div>
+                <div class="theme-pack-list" role="radiogroup" aria-label="主题">
+                  <article v-for="pack in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id }">
+                    <div class="theme-pack-preview"><img :src="`/themes/${pack.id}/preview.png`" :alt="pack.name" loading="lazy"></div>
+                    <div class="theme-pack-meta"><div><h3>{{ pack.name }}</h3><small>{{ pack.source }} · v{{ pack.version || '1.0.0' }}</small></div><b v-if="activeTheme === pack.id" class="theme-active">已启用</b></div>
+                    <button type="button" class="theme-pack-action" @click="setTheme(pack.id)">{{ activeTheme === pack.id ? '已启用' : (pack.source === '资源市场' && !themeInstalled(pack.id) ? '下载并启用' : '启用') }}</button>
+                  </article>
+                </div>
+              </div>            </template>
 
             <div v-else-if="loading" class="set-empty"><i class="fas fa-sliders-h"></i><span>{{ t('settings.loading') }}</span></div>
             <div v-else-if="loadError" class="set-empty">
@@ -1625,15 +1619,25 @@ onUnmounted(() => {
 </template>
 
 <style>
- .theme-pack-list { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+ .appearance-page { padding: 8px 4px 30px; }
+ .appearance-heading h2 { margin:0; font-size:28px; letter-spacing:-.03em; }
+ .appearance-heading p { margin:7px 0 0; color:var(--text-muted); }
+ .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:20px; }
  .appearance-tabs { display:flex; gap:4px; margin-top:16px; padding:3px; width:max-content; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); }
  .appearance-tabs button { border:0; border-radius:7px; padding:7px 22px; color:var(--text-secondary); background:transparent; cursor:pointer; }
  .appearance-tabs button.on { color:var(--text-primary); background:var(--bg-active); box-shadow:0 1px 4px rgba(0,0,0,.18); }
- .theme-pack-option { display:flex; align-items:center; gap:9px; min-width:165px; padding:9px 11px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); color:var(--text-primary); text-align:left; cursor:pointer; }
- .theme-pack-option.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
- .theme-pack-option small { display:block; color:var(--text-muted); margin-top:2px; font-size:11px; }
- .theme-pack-option i { margin-left:auto; color:var(--accent); }
- .theme-pack-swatch { width:28px; height:28px; border-radius:7px; border:1px solid var(--border-color); background:#17181c; }
+ .theme-pack-card { overflow:hidden; border:1px solid var(--border-color); border-radius:16px; background:var(--bg-input); box-shadow:0 8px 24px rgba(0,0,0,.08); }
+ .theme-pack-card.on { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent),0 12px 28px rgba(0,0,0,.1); }
+ .theme-pack-preview { height:170px; display:flex; align-items:flex-end; padding:16px; color:white; font-weight:700; letter-spacing:.03em; background:linear-gradient(135deg,#111827,#374151 55%,#0f766e); }
+ .theme-pack-preview img { width:100%; height:100%; object-fit:cover; display:block; margin:-16px; width:calc(100% + 32px); height:calc(100% + 32px); }
+ .preview-nanuk-day { color:#243047; background:linear-gradient(135deg,#f5efe2,#d9e7e8 55%,#a9c8c5); }
+ .preview-ink-paper { color:#45382f; background:linear-gradient(135deg,#eee7d7,#c9bca9 55%,#b24b32); }
+ .theme-pack-meta { display:flex; justify-content:space-between; gap:12px; padding:16px 16px 8px; }
+ .theme-pack-meta h3 { margin:0; font-size:16px; }
+ .theme-pack-meta small { display:block; margin-top:5px; color:var(--text-muted); }
+ .theme-active { color:var(--accent); font-size:12px; white-space:nowrap; }
+ .theme-pack-action { margin:0 16px 16px; width:calc(100% - 32px); padding:9px 12px; border:1px solid var(--border-color); border-radius:9px; background:transparent; color:var(--text-primary); cursor:pointer; }
+ .theme-pack-card.on .theme-pack-action { background:var(--accent); border-color:var(--accent); color:white; }
  .swatch-nanuk-day { background:linear-gradient(135deg,#fff,#dfe8f2); }
  .swatch-ink-paper { background:linear-gradient(135deg,#f4eee3 45%,#9a8875 46%,#b64b32 70%); }
 /* 夜间设置页与专属菜单共用配色，不影响插件中心和聊天区。 */
@@ -3341,6 +3345,10 @@ body.light-theme .about-logo {
 }
 
 </style>
+
+
+
+
 
 
 

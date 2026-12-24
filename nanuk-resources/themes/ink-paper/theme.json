@@ -5,7 +5,8 @@
   "minNanukVersion": "0.4.1",
   "type": "theme",
   "license": "CC BY-NC 4.0",
-  "preview": "preview.webp",
-  "assets": { "preview": "preview.svg", "background": "background.svg" },
+  "preview": "preview.png",
+  "assets": { "preview": "preview.png", "background": "background.png" },
+  "resources": { "repository": "nanuk-resources", "previewMime": "image/png", "previewSha256": "72278bbf4c1715cafd1f7074f2f629b9bc746d6e4081109022b0277e6954d83e", "backgroundSha256": "875315ef44bacaeaf8edc80d2595f3863d62a88f9707340b34a5270e8d24a838" },
   "colors": { "window": "#f1ede4", "sidebar": "#e8e1d5", "surface": "#f8f5ee", "text": "#292621", "muted": "#82786c", "border": "#cfc3b3", "accent": "#b24b32" }
 }
