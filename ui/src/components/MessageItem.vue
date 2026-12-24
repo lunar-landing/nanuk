@@ -33,7 +33,12 @@ const stream = computed(() => chat.streamOf(props.sid))
 const isLive = computed(() => chat.isProcessing(props.sid) && stream.value.msgId === props.msg.id)
 /** 用户消息的技能指定改写头（命中则渲染为标签 + 正文） */
 const userSkill = computed(() => (props.msg.role === 'user' ? splitSkillMessage(props.msg.content) : null))
-const hasSteps = computed(() => (props.msg.steps?.length ?? 0) > 0)
+/** 流式期间优先使用 store 中的实时步骤，消息对象在收尾时才是最终快照 */
+const activeSteps = computed<AgentStep[]>(() => {
+  if (isLive.value && stream.value.steps.length) return stream.value.steps
+  return props.msg.steps ?? []
+})
+const hasSteps = computed(() => activeSteps.value.length > 0 || (isLive.value && stream.value.reasoningLive.length > 0))
 const timeStr = nowTimeStr()
 
 // ===== 定时任务标注：执行记录按消息 id 精确匹配（user=虚线气泡+来源行，assistant=尾部摘要行） =====
@@ -80,7 +85,7 @@ interface ChipsSeg {
 type Seg = ThoughtSeg | ChipsSeg
 
 const segments = computed<Seg[]>(() => {
-  const steps = props.msg.steps ?? []
+  const steps = activeSteps.value
   const out: Seg[] = []
   let chipsSeg: ChipsSeg | null = null
   let pending: ChipItem | null = null
@@ -271,7 +276,7 @@ const summaryLabel = computed(() => {
   return t('chat.executionDone')
 })
 const summaryElapsed = computed(() => {
-  const timestamps = (props.msg.steps ?? []).map((step) => step.timestamp).filter((ts) => Number.isFinite(ts))
+  const timestamps = activeSteps.value.map((step) => step.timestamp).filter((ts) => Number.isFinite(ts))
   if (timestamps.length < 2) return ''
   const elapsed = Math.max(0, Math.max(...timestamps) - Math.min(...timestamps))
   return elapsed > 0 ? fmtDuration(elapsed) : ''
