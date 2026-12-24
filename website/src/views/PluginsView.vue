@@ -148,7 +148,7 @@ onMounted(loadResources)
     <article v-for="p in filtered" :key="p.downloadUrl" class="card">
       <router-link class="listing" :to="{ path: '/plugins/', query: { kind: p.category, id: p.id } }">
         <div class="head">
-          <img v-if="p.previewUrl" :src="p.previewUrl" :alt="p.name" width="110" height="110" loading="lazy" @error="previewFallback" style="object-fit:contain">
+          <img v-if="p.previewUrl" :src="p.previewUrl" :alt="p.name" width="220" height="150" loading="lazy" @error="previewFallback" style="object-fit:contain">
           <span v-else class="plugin-icon" aria-hidden="true">{{ p.category === 'pet' ? '🐾' : '▦' }}</span>
           <span class="face">{{ categories[p.category] }}</span>
         </div>
@@ -173,3 +173,4 @@ onMounted(loadResources)
 </template>
 </div>
 </template>
+
