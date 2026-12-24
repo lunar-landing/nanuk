@@ -114,12 +114,12 @@ export function useTheme() {
     if (id === 'ink-paper' || pack) {
       const cached = readPackage(id)
       if (refreshRemote || !cached) {
-        const url = pack?.downloadUrl || 'https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/ink-paper/theme.json'
+        const url = pack?.downloadUrl || 'https://raw.githubusercontent.com/lunar-landing/nanuk-resources/refs/heads/main/themes/ink-paper/theme.json'
         try {
           const response = await fetch(url, { signal: AbortSignal.timeout(10000), cache: 'no-store' })
           if (!response.ok) return
           const manifest = await response.json()
-          manifest.backgroundUrl = pack?.backgroundUrl || `https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/${id}/${manifest.assets?.background || 'background.png'}`
+          manifest.backgroundUrl = pack?.backgroundUrl || `https://raw.githubusercontent.com/lunar-landing/nanuk-resources/refs/heads/main/themes/${id}/${manifest.assets?.background || 'background.png'}`
           localStorage.setItem(`nanuk-theme-pack:${id}`, JSON.stringify(manifest))
         } catch { return }
       }
@@ -129,22 +129,24 @@ export function useTheme() {
     applyTheme(id, readPackage(id))
   }
   async function loadMarketplaceThemes() {
-    const sources = ['https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/index.json', 'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-resources@main/index.json']
+    const sources = ['https://raw.githubusercontent.com/lunar-landing/nanuk-resources/refs/heads/main/index.json', 'https://cdn.jsdelivr.net/gh/lunar-landing/nanuk-resources@main/index.json']
     for (const source of sources) {
       try {
         const response = await fetch(`${source}?v=${Date.now()}`, { signal: AbortSignal.timeout(8000), cache: 'no-store' })
         if (!response.ok) continue
         const data = await response.json()
+        const normalizeResourceUrl = (url: string | undefined) => url?.replace('/nanuk-resources/main/', '/nanuk-resources/refs/heads/main/')
         const withVersion = (url: string | undefined, version: string) => {
           if (!url) return undefined
-          return `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`
+          const normalized = normalizeResourceUrl(url) || url
+          return `${normalized}${normalized.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`
         }
         const remote = (data.themes ?? []).map((theme: any) => ({
           id: theme.id as ThemeId, name: theme.name, source: '资源市场', mode: theme.mode ?? 'light',
           version: theme.version ?? '1.0.0', preview: theme.description ?? '在线主题',
           previewUrl: withVersion(theme.previewUrl, theme.version ?? '1.0.0'),
-          downloadUrl: theme.downloadUrl,
-          backgroundUrl: withVersion(`https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/${theme.path || `themes/${theme.id}`}/${theme.assets?.background || 'background.png'}`, theme.version ?? '1.0.0'),
+          downloadUrl: normalizeResourceUrl(theme.downloadUrl),
+          backgroundUrl: withVersion(`https://raw.githubusercontent.com/lunar-landing/nanuk-resources/refs/heads/main/${theme.path || `themes/${theme.id}`}/${theme.assets?.background || 'background.png'}`, theme.version ?? '1.0.0'),
         }))
         marketplaceThemes.value = remote
         // Refresh an active downloaded pack in the background. This makes a
