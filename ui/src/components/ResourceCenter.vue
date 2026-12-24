@@ -39,7 +39,7 @@ function activatePet(id: string) {
 <template>
   <section v-if="resources.open || props.embedded" class="resource-center" :class="{ embedded: props.embedded }">
     <header v-if="!props.embedded" class="resource-header">
-      <div><h1>资源</h1><p>浏览、安装和更新 Nanuk 的主题、插件与桌面宠物</p></div>
+      <div><h1>资源</h1></div>
       <button type="button" class="resource-close" title="返回工作台" @click="resources.close()"><GIcon name="x" /></button>
     </header>
     <div class="resource-toolbar">
@@ -55,7 +55,7 @@ function activatePet(id: string) {
       <span v-else class="resource-toolbar-note">市场资源</span>
     </div>
     <div class="resource-content">
-      <div class="resource-section-title"><div><h2>{{ activeLabel }}</h2><p>从资源市场获取并安装 {{ activeLabel }} 资源</p></div></div>
+      <div class="resource-section-title"><h2>{{ activeLabel }}</h2></div>
       <ThemeMarketPanel v-if="resources.kind === 'themes'" ref="themeMarket" :hide-toolbar="true" :query="marketQuery" @update:query="marketQuery = $event" />
       <PluginMarket v-else-if="resources.kind === 'plugins'" ref="pluginMarket" :hide-toolbar="true" :query="marketQuery" @update:query="marketQuery = $event" />
       <PetLibrary v-else :active="config.config?.pet?.character || 'niumou'" :activate="activatePet" :market-only="true" />
