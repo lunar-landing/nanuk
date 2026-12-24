@@ -91,13 +91,13 @@ label:focus-within { border-color: var(--accent) }
 kbd { font: 13px monospace; border: 1px solid var(--line); padding: 1px 5px; border-radius: 5px }
 button, summary { cursor: pointer }
 button { display: none }
-a { min-height: 34px; padding: 0 11px; color: var(--t2); border-radius: 9px; scroll-margin-top: 52px }
+a { min-height: 42px; margin: 3px 0; padding: 0 11px; color: var(--t2); border-radius: 9px; scroll-margin-top: 52px }
 .home { min-height: 36px; font-weight: 600 }
 a:hover, summary:hover { background: #ed995022; color: var(--t1) }
 a.selected { background: var(--brand-soft); color: var(--brand); font-weight: bold }
 a.selected::after { content: ""; width: 6px; height: 6px; background: #e96426; border-radius: 50%; margin-left: auto }
 details + details { border-top: 1px solid var(--line); margin-top: 9px }
-summary { list-style: none; font-weight: bold; font-size: 13px; height: 33px; margin-top: 9px; padding: 0 10px; color: var(--t2); border-radius: 9px }
+summary { list-style: none; font-weight: bold; font-size: 13px; height: 38px; margin-top: 14px; padding: 0 10px; color: var(--t2); border-radius: 9px }
 summary::-webkit-details-marker { display: none }
 summary svg { margin-left: auto; opacity: .7 }
 details:not([open]) summary svg, button[aria-expanded="false"] svg { transform: rotate(-90deg) }
