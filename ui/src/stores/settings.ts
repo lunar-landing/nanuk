@@ -12,7 +12,7 @@ export const SETTINGS_TABS = [
   { id: 'skills', icon: 'bolt', label: 'settings.tabSkills' },
   { id: 'memory', icon: 'database', label: 'settings.tabMemory' },
   { id: 'plugins', icon: 'puzzle', label: 'settings.tabPlugins' },
-  { id: 'resource-center', icon: 'store', label: 'settings.tabResourceCenter' },
+  { id: 'resource-center', icon: 'store', label: 'settings.tabResource' },
   { id: 'app', icon: 'settings', label: 'settings.tabApp' },
   { id: 'notify', icon: 'bell', label: 'settings.tabNotify' },
   { id: 'archive', icon: 'archive', label: 'settings.tabArchive' },

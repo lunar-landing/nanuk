@@ -846,7 +846,7 @@ const secMeta = computed(() => {
     case 'plugins':
       return { title: t('settings.tabPlugins'), sub: t('settings.pluginsSecSub') }
     case 'resource-center':
-      return { title: t('settings.tabResourceCenter'), sub: '' }
+      return { title: t('settings.tabResource'), sub: '' }
     default:
       return { title: t('settings.tabTools'), sub: tools.value.length ? t('settings.secToolsSub', { n: tools.value.length }) : '' }
   }
