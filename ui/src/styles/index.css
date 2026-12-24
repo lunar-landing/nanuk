@@ -890,6 +890,7 @@ body.light-theme .conversation-list mark {
     color: var(--text-secondary);
     font-size: 12.5px;
     font-weight: 500;
+    max-height: 120px;
     position: relative;
     transition: background 0.15s ease, color 0.15s ease;
 }
@@ -910,14 +911,6 @@ body.light-theme .conversation-list mark {
     transition: opacity .18s ease, transform .22s cubic-bezier(.22, 1, .36, 1),
         max-height .22s cubic-bezier(.22, 1, .36, 1), margin .22s ease, padding .22s ease;
 }
-.conversation-row-leave-active {
-    position: absolute;
-    left: 0;
-    right: 4px;
-    z-index: 0;
-    transform-origin: top center;
-    transition: opacity .16s ease;
-}
 .conversation-row-enter-from,
 .conversation-row-leave-to {
     opacity: 0;
@@ -931,10 +924,6 @@ body.light-theme .conversation-list mark {
     transform: translateY(-5px) scale(.985);
 }
 .conversation-row-leave-to {
-    max-height: 300px;
-    margin-bottom: 5px !important;
-    padding-top: 9px !important;
-    padding-bottom: 9px !important;
     transform: none;
 }
 .conversation-row-move {
