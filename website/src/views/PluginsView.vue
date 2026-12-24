@@ -145,7 +145,7 @@ onMounted(loadResources)
 
 <div class="wrap">
   <div class="grid">
-    <article v-for="p in filtered" :key="p.downloadUrl" class="card">
+    <article v-for="p in filtered" :key="p.downloadUrl" :class="['card', 'card-' + p.category]">
       <router-link class="listing" :to="{ path: '/plugins/', query: { kind: p.category, id: p.id } }">
         <div class="head">
           <img v-if="p.previewUrl" :src="p.previewUrl" :alt="p.name" width="220" height="150" loading="lazy" @error="previewFallback" style="object-fit:contain">

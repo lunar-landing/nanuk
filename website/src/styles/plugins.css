@@ -59,3 +59,31 @@
   .page-plugins .warm-banner h1{font-size:34px}
   .page-plugins .warm-banner p{max-width:66%;font-size:14px}
 }
+
+/* 资源卡片 V2 —— 三类资源使用各自适合的展示方式 */
+.page-plugins .card{padding:18px;border-radius:22px;background:var(--card);border:1px solid var(--line-faint);box-shadow:0 8px 20px rgba(91,59,33,.05);transition:transform .18s,box-shadow .18s,border-color .18s}
+.page-plugins .card:hover{transform:translateY(-4px);border-color:#d69a72;box-shadow:0 16px 30px rgba(91,59,33,.11)}
+.page-plugins .card .listing{display:block}
+.page-plugins .card .head{height:178px;margin:-18px -18px 0;padding:14px;border-radius:21px 21px 0 0;background:#f1ecdf;position:relative;overflow:hidden;align-items:center}
+.page-plugins .card .head img{width:100%;height:100%;object-fit:contain!important;padding:0}
+.page-plugins .card .head .face{position:absolute;right:14px;top:13px;background:#fffdf8e8;border-color:var(--line);z-index:1}
+.page-plugins .card .head:has(img)::after{content:'PREVIEW';position:absolute;left:12px;top:11px;border-radius:99px;padding:3px 9px;color:#fff;background:#30221bcc;font:700 10px ui-monospace,monospace;letter-spacing:.08em}
+.page-plugins .card-plugin .head{background:#f0e9ff}
+.page-plugins .card-plugin .head img{object-fit:cover!important}
+.page-plugins .card-pet .head{height:220px;background:#cfe8ca}
+.page-plugins .card-pet:nth-child(3n+2) .head{background:#e6dbfa}
+.page-plugins .card-pet .head img{object-fit:contain!important;padding:8px}
+.page-plugins .card-pet .head:before{content:'';position:absolute;width:210px;height:210px;border-radius:50%;background:#fff8;left:50%;top:16px;transform:translateX(-50%)}
+.page-plugins .card-pet .head img{position:relative;z-index:1}
+.page-plugins .card-theme .head{height:190px;background:#eee6d5;padding:14px}
+.page-plugins .card-theme .head img{object-fit:contain!important;padding:0}
+.page-plugins .card h3{margin:16px 0 4px;font-size:21px;line-height:1.2}
+.page-plugins .card .listing p{min-height:48px;margin:11px 0 17px;color:var(--t2)}
+.page-plugins .card .foot{border-top:1px solid var(--line);padding-top:13px}
+.page-plugins .card .btn{display:inline-flex;align-items:center;justify-content:center;min-width:108px;white-space:nowrap;border-radius:99px;background:#ff995f;border-color:#ff995f;color:#30221b!important;padding:9px 15px;line-height:1.2;font-weight:700}
+.page-plugins .card .btn:hover{background:#f1844b;border-color:#f1844b;color:#30221b!important}
+@media(max-width:700px){
+  .page-plugins .card .head{height:178px}
+  .page-plugins .card-pet .head{height:220px}
+  .page-plugins .card-theme .head{height:190px}
+}
