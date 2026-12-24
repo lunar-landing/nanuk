@@ -46,6 +46,9 @@ const { view: chatView } = useChatView()
 const wsStore = useWorkspaceStore()
 const schedStore = useSchedulesStore()
 const plugins = usePluginsStore()
+const sessionStore = useSessionStore()
+const materialsStore = useMaterialsStore()
+const uiStore = useUiStore()
 /** 模块整栏视图（需要我/自动化/资料库）与外部界面型插件打开时隐藏会话侧栏；
      插件中心打开时侧栏保留（承载插件菜单） */
 const sidebarVisible = computed(() => {
@@ -61,7 +64,7 @@ const sidebarVisible = computed(() => {
 /** 坑位互斥：设置页 / 外部插件视图打开时关闭插件中心；
  * 内置模块打开时，若其并非中心当前选中项才关闭（中心选中项的开启不算冲突） */
 watch(
-  () => [settings.open, schedStore.open, useMaterialsStore().open, useUiStore().needsmeOpen] as const,
+  () => [settings.open, schedStore.open, materialsStore.open, uiStore.needsmeOpen] as const,
   () => {
     if (settings.open || plugins.externalOpenId) {
       plugins.closeHub()
@@ -78,6 +81,17 @@ const preview = usePreviewStore()
 const showOnboarding = ref(false)
 const { t } = useI18n()
 
+/** 应用启动与第二实例唤醒都回到工作台新会话，避免沿用上次停留的整栏模块。 */
+function openNewChat() {
+  settings.close()
+  schedStore.closeView()
+  materialsStore.closeView()
+  uiModules.forEach((m) => m.close())
+  plugins.closeExternal()
+  plugins.closeHub()
+  sessionStore.prepareDraft()
+}
+
 onMounted(async () => {
   initTheme()
   initChatView()
@@ -93,17 +107,19 @@ onMounted(async () => {
     })
   }
 
+  // 桌面端第二次启动时唤醒已有实例，也必须落到新会话，而不是恢复“需要我”等旧模块。
+  const appEventListen = ((window as any).__TAURI__ ?? (window as any).__TAURI_INTERNALS__)?.event?.listen
+  if (typeof appEventListen === 'function') {
+    void appEventListen('nanuk-open-new-chat', () => openNewChat())
+  }
+
   const config = useConfigStore()
-  const sessionStore = useSessionStore()
 
   // 并行加载配置与会话列表与任务列表与插件清单（失败不阻塞主界面；任务列表驱动会话列表时钟标识与 30s 轮询）
   await Promise.allSettled([config.loadAll(), sessionStore.loadSessions(), schedStore.load(), plugins.load()])
 
-  // 旧版 loadSessions：自动选中第一个会话；列表为空落到欢迎态
-  if (!sessionStore.currentSessionId) {
-    const first = sessionStore.sessions[0]
-    if (first) sessionStore.switchTo(first.id)
-  }
+  // 启动始终落到新会话草稿。历史会话仍保留在左侧列表，用户点击后再进入。
+  openNewChat()
 
   // 首启向导：模型未配置 → 品牌主视觉向导（本会话跳过则不再弹，直接落欢迎态）
   if (!config.modelReady) {
