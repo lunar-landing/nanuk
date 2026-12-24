@@ -854,6 +854,8 @@ body:not(.light-theme) .icon-entry.open {
     position: relative;
     overflow-y: auto;
     overflow-x: hidden;
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
     padding-right: 4px;
 }
 
@@ -931,7 +933,8 @@ body.light-theme .conversation-list mark {
     transform: scale(.985);
 }
 .conversation-row-move {
-    transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+    transition: none;
+    transform: none !important;
 }
 
 @keyframes row-fresh-in {
