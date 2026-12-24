@@ -120,6 +120,7 @@ onMounted(loadResources)
               :aria-label="label" @click="selectCategory(key)">
         <svg class="category-art" viewBox="0 0 64 64" aria-hidden="true" fill="#fffaf0" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round">
           <path v-if="key === 'plugin'" d="M9 17Q9 13 13 13H25C21 1 41 1 37 13H49Q53 13 53 17V28C65 24 65 44 53 40V51Q53 55 49 55H37C41 43 21 43 25 55H13Q9 55 9 51V40C21 44 21 24 9 28Z"/>
+          <path v-else-if="key === 'theme'" d="M12 12H52V52H12Z M20 42L31 27L38 35L43 29L52 42Z M20 20H20.1"/>
           <g v-else>
             <ellipse cx="10" cy="27" rx="6" ry="8" transform="rotate(-24 10 27)"/>
             <ellipse cx="24" cy="15" rx="6" ry="9" transform="rotate(-10 24 15)"/>
@@ -128,7 +129,7 @@ onMounted(loadResources)
             <path d="M32 29C23 29 20 37 14 43C6 53 16 61 25 57Q32 54 39 57C48 61 58 53 50 43C44 37 41 29 32 29Z"/>
           </g>
         </svg>
-        <span><strong>{{ label }}</strong><small>{{ key === 'plugin' ? '为工作区添加新功能' : '挑一只陪你工作的伙伴' }}</small></span>
+        <span><strong>{{ label }}</strong><small>{{ key === 'plugin' ? '为工作区添加新功能' : key === 'pet' ? '挑一只陪你工作的伙伴' : '为 Nanuk 更换视觉主题' }}</small></span>
         <span class="choice" aria-hidden="true">{{ activeType === key ? '✓' : '' }}</span>
       </button>
     </div>

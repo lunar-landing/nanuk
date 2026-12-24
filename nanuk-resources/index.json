@@ -3,5 +3,6 @@
   "updatedAt": "2026-12-24T00:00:00Z",
   "plugins": [],
   "pets": [],
-  "themes": [{ "id": "ink-paper", "name": "水墨纸本", "version": "1.0.0", "description": "宣纸、淡墨山水与朱砂强调色", "author": "Nanuk Team", "license": "CC BY-NC 4.0", "minNanukVersion": "0.4.1", "path": "themes/ink-paper", "previewUrl": "https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/ink-paper/preview.svg", "downloadUrl": "https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/ink-paper/theme.json" }]
+  "themes": [{ "id": "ink-paper", "name": "水墨纸本", "version": "1.0.0", "description": "宣纸、淡墨山水与朱砂强调色", "author": "Nanuk Team", "license": "CC BY-NC 4.0", "minNanukVersion": "0.4.1", "path": "themes/ink-paper", "previewUrl": "https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/ink-paper/preview.png", "downloadUrl": "https://raw.githubusercontent.com/lunar-landing/nanuk-resources/main/themes/ink-paper/theme.json" }]
 }
+

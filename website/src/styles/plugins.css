@@ -5,13 +5,15 @@
 .page-plugins .warm-banner a{display:inline-block;margin-top:20px;font:bold 14px/1.65 Arial,"Microsoft YaHei",sans-serif}
 .page-plugins .deck,.page-plugins .head,.page-plugins .foot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .page-plugins .warm-banner a+a{margin-left:20px}
-.page-plugins .categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.page-plugins .categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .page-plugins .category{
   background:#e0d6ff;color:#302016;border:0;border-radius:24px;
   display:flex;align-items:center;text-align:left;gap:22px;padding:24px 32px;
   cursor:pointer;font:inherit;transition:box-shadow .15s;
 }
 .page-plugins .category.pet{background:#cee7cb}
+.page-plugins .category.theme{background:#f1d2c5;color:#54291f}
+.page-plugins .theme .category-art{transform:rotate(-4deg)}
 .page-plugins .category:hover{box-shadow:inset 0 0 0 2px #30201666}
 .page-plugins .category[aria-pressed=true]{box-shadow:inset 0 0 0 3px #302016}
 .page-plugins .category:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
