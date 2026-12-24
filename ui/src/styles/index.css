@@ -1155,6 +1155,9 @@ body.light-theme .tree-item .node .fa-folder-open {
     transition: background 0.25s;
     position: relative;
 }
+body:not(.light-theme) .chat-area {
+    background: var(--bg-app);
+}
 body.light-theme .chat-area {
     background: var(--bg-app);
 }
