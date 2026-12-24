@@ -1632,7 +1632,7 @@ onUnmounted(() => {
  .appearance-page { padding: 8px 4px 30px; }
  .appearance-heading h2 { margin:0; font-size:28px; letter-spacing:-.03em; }
  .appearance-heading p { margin:7px 0 0; color:var(--text-muted); }
- .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:20px; }
+ .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,360px)); justify-content:start; gap:18px; margin-top:20px; }
  .appearance-tabs { display:flex; gap:4px; margin-top:16px; padding:3px; width:max-content; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); }
  .appearance-tabs button { border:0; border-radius:7px; padding:7px 22px; color:var(--text-secondary); background:transparent; cursor:pointer; }
  .appearance-tabs button.on { color:var(--text-primary); background:var(--bg-active); box-shadow:0 1px 4px rgba(0,0,0,.18); }
