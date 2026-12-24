@@ -4494,6 +4494,12 @@ body.light-theme .lb-sep {
 .conversation-list li.conv-group.foldable {
     cursor: pointer;
     border-radius: var(--radius-sm);
+    padding-top: 10px;
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+}
+.conversation-list li + li.conv-group.foldable {
+    margin-top: 8px;
 }
 .conversation-list li.conv-group.foldable:hover {
     background: var(--bg-hover);
