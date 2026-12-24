@@ -165,6 +165,10 @@ body[data-theme='ink-paper'] .main-content { background: transparent; }
 body[data-theme='ink-paper'] .app {
     background: #e8e1d5 url('/themes/ink-paper/background.png') center / cover fixed no-repeat;
 }
+body[data-theme='ink-paper'] .chat-area {
+    background: #f1ede4 url('/themes/ink-paper/background.png') center / cover fixed no-repeat !important;
+}
+body[data-theme='ink-paper'] .welcome-hero { background: transparent; }
 body[data-theme='ink-paper'] .sidebar { background: rgba(232,225,213,.92); }
 body[data-theme='ink-paper'] .sidebar-header,
 body[data-theme='ink-paper'] .sidebar .nav-entry { background-color: transparent; }

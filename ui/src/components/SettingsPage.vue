@@ -1673,6 +1673,7 @@ body:not(.light-theme) .settings-view .mc-btn:not(.primary):not(.ghost) {
     flex-direction: column;
     overflow: hidden;
 }
+body[data-theme='ink-paper'] .settings-view { background: #f1ede4 url('/themes/ink-paper/background.png') center / cover fixed no-repeat; }
 .settings-view-head {
     flex-shrink: 0;
     display: flex;
