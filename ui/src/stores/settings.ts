@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { useMaterialsStore } from '@/stores/materials'
 import { useSchedulesStore } from '@/stores/schedules'
 
-export type SettingsTabId = 'models' | 'mcp' | 'tools' | 'skills' | 'memory' | 'plugins' | 'app' | 'notify' | 'archive' | 'personalize' | 'appearance' | 'pet' | 'usage' | 'about'
+export type SettingsTabId = 'models' | 'mcp' | 'tools' | 'skills' | 'memory' | 'plugins' | 'resource-center' | 'app' | 'notify' | 'archive' | 'personalize' | 'appearance' | 'pet' | 'usage' | 'about'
 
 /** 设置页 Tab 定义：侧栏设置菜单与设置页共用（icon = GIcon 名，label = i18n key） */
 export const SETTINGS_TABS = [
@@ -12,6 +12,7 @@ export const SETTINGS_TABS = [
   { id: 'skills', icon: 'bolt', label: 'settings.tabSkills' },
   { id: 'memory', icon: 'database', label: 'settings.tabMemory' },
   { id: 'plugins', icon: 'puzzle', label: 'settings.tabPlugins' },
+  { id: 'resource-center', icon: 'store', label: 'settings.tabResourceCenter' },
   { id: 'app', icon: 'settings', label: 'settings.tabApp' },
   { id: 'notify', icon: 'bell', label: 'settings.tabNotify' },
   { id: 'archive', icon: 'archive', label: 'settings.tabArchive' },
@@ -24,7 +25,7 @@ export const SETTINGS_TABS = [
 /** 菜单分组：侧栏设置菜单按此分组渲染（group label = i18n key，items 指向 SETTINGS_TABS id） */
 export const NAV_GROUPS = [
   { key: 'svc', label: 'settings.groupService', items: ['models', 'mcp'] },
-  { key: 'ext', label: 'settings.groupExtend', items: ['tools', 'skills', 'memory', 'plugins'] },
+  { key: 'ext', label: 'settings.groupExtend', items: ['tools', 'skills', 'memory', 'plugins', 'resource-center'] },
   { key: 'data', label: 'settings.groupData', items: ['usage', 'archive'] },
   { key: 'desk', label: 'settings.groupDesktop', items: ['personalize', 'pet', 'notify'] },
   { key: 'sys', label: 'settings.groupSystem', items: ['app', 'about'] },

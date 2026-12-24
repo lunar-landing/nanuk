@@ -13,7 +13,6 @@ import MemoryView from '@/components/memory/MemoryView.vue'
 import WorkspaceSwitcher from '@/components/WorkspaceSwitcher.vue'
 import Lightbox from '@/components/Lightbox.vue'
 import SettingsPage from '@/components/SettingsPage.vue'
-import ResourceCenter from '@/components/ResourceCenter.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import AppToast from '@/components/ui/AppToast.vue'
 import AppConfirm from '@/components/ui/AppConfirm.vue'
@@ -35,7 +34,6 @@ import { usePluginsStore } from '@/stores/plugins'
 import { useSettingsStore } from '@/stores/settings'
 import { usePreviewStore } from '@/stores/preview'
 import { useUiStore } from '@/stores/ui'
-import { useResourceCenterStore } from '@/stores/resourceCenter'
 
 /** 设置模式：侧栏切菜单 + 会话区域渲染设置页（stores/settings.ts）；tab = 全局搜索技能项等 deep-link 目标页 */
 const settings = useSettingsStore()
@@ -48,13 +46,11 @@ const { view: chatView } = useChatView()
 const wsStore = useWorkspaceStore()
 const schedStore = useSchedulesStore()
 const plugins = usePluginsStore()
-const resources = useResourceCenterStore()
 /** 模块整栏视图（需要我/自动化/资料库）与外部界面型插件打开时隐藏会话侧栏；
      插件中心打开时侧栏保留（承载插件菜单） */
 const sidebarVisible = computed(() => {
   // 插件中心：侧栏保留（承载扩展插件/内置模块菜单）——最优先
   if (plugins.hubOpen) return true
-  if (resources.open) return false
   // 设置模式：侧栏显示设置二级菜单（从需要我/插件中心等页面进入设置也如此）
   if (settings.open) return true
   // 外部插件视图：侧栏隐藏（插件整栏铺满）
@@ -65,9 +61,8 @@ const sidebarVisible = computed(() => {
 /** 坑位互斥：设置页 / 外部插件视图打开时关闭插件中心；
  * 内置模块打开时，若其并非中心当前选中项才关闭（中心选中项的开启不算冲突） */
 watch(
-  () => [settings.open, resources.open, schedStore.open, useMaterialsStore().open, useUiStore().needsmeOpen] as const,
+  () => [settings.open, schedStore.open, useMaterialsStore().open, useUiStore().needsmeOpen] as const,
   () => {
-    if (settings.open && resources.open) resources.close()
     if (settings.open || plugins.externalOpenId) {
       plugins.closeHub()
       return
@@ -159,7 +154,6 @@ function onOnboardSkip() {
         <PluginsHubView />
         <!-- 设置整栏视图：侧栏切菜单，本层渲染当前设置页（内部随 settings store 开合，与资料/任务互斥） -->
         <SettingsPage />
-        <ResourceCenter />
       </div>
     </div>
 

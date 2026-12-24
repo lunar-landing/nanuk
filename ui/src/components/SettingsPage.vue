@@ -21,6 +21,7 @@ import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notif
 import { useUiStore } from '@/stores/ui'
 import { usePluginsStore } from '@/stores/plugins'
 import { useResourceCenterStore } from '@/stores/resourceCenter'
+import ResourceCenter from '@/components/ResourceCenter.vue'
 
 /**
  * 全局设置页（~/.nanuk/config.json，与工作区无关）：旧弹窗壳退役，现为整栏覆盖视图——
@@ -720,8 +721,8 @@ async function refreshThemes() {
 const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
 const visibleThemePacks = computed(() => themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id)))
 function openThemeMarket() {
-  resources.show('themes')
-  settings.close()
+  resources.kind = 'themes'
+  settings.tab = 'resource-center'
 }
 const themeInstalledVersion = (id: string) => {
   try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || '{}').version || '' } catch { return '' }
@@ -812,7 +813,7 @@ function setNotifyStay(stay: NotifyStay) {
 /** 内容区节标题行（标题 + 动态副标题） */
 const secMeta = computed(() => {
   // 关于页/个性页/通知页为纯本地内容，技能/记忆页自拉数据，插件页自拉清单，均不受配置加载状态影响，始终可看
-  if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'archive' && activeTab.value !== 'notify' && activeTab.value !== 'pet' && activeTab.value !== 'plugins' && (loading.value || loadError.value)) return null
+    if (activeTab.value !== 'about' && activeTab.value !== 'personalize' && activeTab.value !== 'resource-center' && activeTab.value !== 'skills' && activeTab.value !== 'memory' && activeTab.value !== 'archive' && activeTab.value !== 'notify' && activeTab.value !== 'pet' && activeTab.value !== 'plugins' && (loading.value || loadError.value)) return null
   switch (activeTab.value) {
     case 'models': {
       const d = models.value[defaultIndex.value]?.name || models.value[defaultIndex.value]?.model || '—'
@@ -846,6 +847,8 @@ const secMeta = computed(() => {
       return { title: t('settings.tabAbout'), sub: t('settings.secAboutSub') }
     case 'plugins':
       return { title: t('settings.tabPlugins'), sub: t('settings.pluginsSecSub') }
+    case 'resource-center':
+      return { title: t('settings.tabResourceCenter'), sub: '' }
     default:
       return { title: t('settings.tabTools'), sub: tools.value.length ? t('settings.secToolsSub', { n: tools.value.length }) : '' }
   }
@@ -1025,8 +1028,11 @@ onUnmounted(() => {
               <div class="sec-title">{{ secMeta.title }}</div>
               <div class="sec-sub">{{ secMeta.sub }}</div>
             </div>
+            <template v-if="activeTab === 'resource-center'">
+              <ResourceCenter :embedded="true" />
+            </template>
             <!-- 关于 Tab：品牌信息 + 版本徽章（纯静态，置于链首优先于加载/错误态） -->
-            <template v-if="activeTab === 'about'">
+            <template v-else-if="activeTab === 'about'">
               <div class="about-hero">
                 <div class="about-logo">
                   <!-- 品牌 logo：北极熊（四角圆角版，与桌面 ICO/欢迎页同源） -->

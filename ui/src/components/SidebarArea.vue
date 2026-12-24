@@ -20,8 +20,8 @@ const resources = useResourceCenterStore()
 function openPluginManager(market = false) {
   if (market) {
     plugins.closeHub()
-    settings.close()
-    resources.show('plugins')
+    resources.kind = 'plugins'
+    settings.show('resource-center')
     return
   }
   plugins.openMarketOnEntry = market

@@ -7,6 +7,7 @@ import GIcon from '@/components/icons/GIcon.vue'
 import { useResourceCenterStore, type ResourceKind } from '@/stores/resourceCenter'
 import { useConfigStore } from '@/stores/config'
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const resources = useResourceCenterStore()
 const config = useConfigStore()
 const tabs: { id: ResourceKind; label: string; icon: string }[] = [
@@ -23,8 +24,8 @@ function activatePet(id: string) {
 </script>
 
 <template>
-  <section v-if="resources.open" class="resource-center">
-    <header class="resource-header">
+  <section v-if="resources.open || props.embedded" class="resource-center" :class="{ embedded: props.embedded }">
+    <header v-if="!props.embedded" class="resource-header">
       <div><h1>资源中心</h1><p>浏览、安装和更新 Nanuk 的主题、插件与桌面宠物</p></div>
       <button type="button" class="resource-close" title="返回工作台" @click="resources.close()"><GIcon name="x" /></button>
     </header>
@@ -44,6 +45,7 @@ function activatePet(id: string) {
 
 <style scoped>
 .resource-center { position:absolute; inset:0; overflow:auto; padding:38px 48px 56px; background:var(--bg-app); color:var(--text-primary); }
+.resource-center.embedded { position:static; inset:auto; overflow:visible; padding:0; background:transparent; }
 .resource-header { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; max-width:1160px; margin:0 auto; }
 h1 { margin:0; font-size:28px; letter-spacing:-.03em; }
 .resource-header p { margin:8px 0 0; color:var(--text-secondary); }

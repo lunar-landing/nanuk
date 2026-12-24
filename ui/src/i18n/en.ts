@@ -578,6 +578,7 @@ export default {
     tabNotify: 'Notifications',
     tabArchive: 'Archive',
     tabPlugins: 'Plugins',
+    tabResourceCenter: 'Resource center',
     pluginsSecSub: 'Browse the marketplace, install and manage plugins',
     tabUsage: 'Usage',
     tabPersonalize: 'Personalize',
