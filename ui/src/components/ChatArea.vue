@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { emptyStreamState, useChatStore } from '@/stores/chat'
 import type { StreamState } from '@/stores/chat'
@@ -43,11 +43,60 @@ const welcome = computed(() => messages.value.length === 0)
 // ===== 滚动跟随：消息数/流内容变化时跟随到底，用户上滚（距底 >80px）即暂停 =====
 const messagesEl = ref<HTMLElement | null>(null)
 const stick = ref(true)
+const messageOverflow = ref(false)
+const messageScrollRatio = ref(0)
+const locatorHover = ref(false)
+const hoveredMessageId = ref<string | null>(null)
+let messagesResizeObserver: ResizeObserver | null = null
+
+type MessageStop = { id: string; index: number; label: string }
+
+const messageStops = computed<MessageStop[]>(() =>
+  messages.value.map((message, index) => {
+    const firstLine = message.content.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? ''
+    const prefix = message.role === 'user' ? '你' : 'Nanuk'
+    const text = firstLine.length > 28 ? firstLine.slice(0, 28) + '…' : firstLine
+    return { id: message.id, index, label: text ? prefix + ' · ' + text : prefix }
+  }),
+)
+
+const activeMessageIndex = computed(() => {
+  if (!messageStops.value.length) return -1
+  const target = messageScrollRatio.value * Math.max(0, messages.value.length - 1)
+  let best = 0
+  let distance = Number.POSITIVE_INFINITY
+  for (let i = 0; i < messageStops.value.length; i += 1) {
+    const stop = messageStops.value[i]
+    if (!stop) continue
+    const d = Math.abs(stop.index - target)
+    if (d < distance) {
+      distance = d
+      best = i
+    }
+  }
+  return best
+})
+
+const locatorStop = computed(() => {
+  if (hoveredMessageId.value) return messageStops.value.find((s) => s.id === hoveredMessageId.value) ?? null
+  return messageStops.value[activeMessageIndex.value] ?? null
+})
+
+const locatorVisible = computed(() => messageOverflow.value && messageStops.value.length > 1)
+
+function updateMessageMeasure() {
+  const el = messagesEl.value
+  if (!el) return
+  const max = Math.max(0, el.scrollHeight - el.clientHeight)
+  messageOverflow.value = max > 8
+  messageScrollRatio.value = max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0
+}
 
 function onScroll() {
   const el = messagesEl.value
   if (!el) return
   stick.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+  updateMessageMeasure()
 }
 
 function scrollToBottom() {
@@ -64,7 +113,10 @@ const contentSig = useThrottledRef(
 )
 
 watch([() => messages.value.length, contentSig], () => {
-  if (stick.value) void nextTick(scrollToBottom)
+  void nextTick(() => {
+    if (stick.value) scrollToBottom()
+    updateMessageMeasure()
+  })
 })
 
 // 切会话：懒加载历史 + 重置跟随并滚底（活跃流消息常驻 store，无需 restoreLiveMessage）
@@ -73,10 +125,35 @@ watch(
   (s) => {
     stick.value = true
     if (s) void chat.ensureHistory(s)
-    void nextTick(scrollToBottom)
+    void nextTick(() => {
+      scrollToBottom()
+      updateMessageMeasure()
+    })
   },
   { immediate: true },
 )
+
+function scrollToMessage(stop: MessageStop) {
+  const el = messagesEl.value
+  if (!el) return
+  const target = Array.from(el.querySelectorAll<HTMLElement>('[data-msg-id]')).find((node) => node.dataset.msgId === stop.id)
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+onMounted(() => {
+  void nextTick(() => {
+    updateMessageMeasure()
+    if (messagesEl.value && typeof ResizeObserver !== 'undefined') {
+      messagesResizeObserver = new ResizeObserver(updateMessageMeasure)
+      messagesResizeObserver.observe(messagesEl.value)
+    }
+  })
+})
+
+onBeforeUnmount(() => {
+  messagesResizeObserver?.disconnect()
+  messagesResizeObserver = null
+})
 
 // ===== 欢迎态输入框移入 Hero（对齐旧 showWelcome 的 DOM 移动：Teleport 动态挂载点） =====
 const heroAnchor = ref<HTMLElement | null>(null)
@@ -102,6 +179,36 @@ watch(
       </button>
     </div>
 
+    <div
+      v-if="locatorVisible"
+      class="chat-message-locator"
+      :class="{ hovering: locatorHover }"
+      @mouseenter="locatorHover = true"
+      @mouseleave="locatorHover = false; hoveredMessageId = null"
+    >
+      <div class="chat-locator-track" aria-label="当前会话快速定位">
+        <button
+          v-for="(stop, i) in messageStops"
+          :key="stop.id"
+          type="button"
+          class="chat-locator-stop"
+          :class="{ active: i === activeMessageIndex, hovered: stop.id === hoveredMessageId }"
+          :style="{ top: (stop.index / Math.max(1, messages.length - 1) * 100) + '%' }"
+          :aria-label="'定位到 ' + stop.label"
+          @mouseenter="hoveredMessageId = stop.id"
+          @click="scrollToMessage(stop)"
+        ></button>
+      </div>
+      <div
+        v-if="locatorStop"
+        class="chat-locator-tip"
+        :style="{ top: (locatorStop.index / Math.max(1, messages.length - 1) * 100) + '%' }"
+      >
+        <span class="chat-locator-tip-dot"></span>
+        <span>{{ locatorStop.label }}</span>
+      </div>
+    </div>
+
     <!-- ===== MESSAGES ===== -->
     <div ref="messagesEl" class="messages" :class="{ 'new-session': welcome }" @scroll="onScroll">
       <WelcomeHero v-if="welcome" />
@@ -119,3 +226,105 @@ watch(
     </Teleport>
   </section>
 </template>
+
+<style scoped>
+.chat-message-locator {
+  position: absolute;
+  z-index: 6;
+  left: 11px;
+  top: 62px;
+  bottom: 108px;
+  width: 24px;
+  pointer-events: auto;
+}
+
+.chat-locator-track {
+  position: absolute;
+  inset: 0 4px;
+}
+
+.chat-locator-track::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--text-muted) 24%, transparent);
+}
+
+.chat-locator-stop {
+  position: absolute;
+  left: 4px;
+  width: 14px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.chat-locator-stop::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 5px;
+  width: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 68%, transparent);
+  transition: width .14s ease, background .14s ease;
+}
+
+.chat-locator-stop:hover::after,
+.chat-locator-stop.hovered::after {
+  width: 13px;
+  background: var(--text-primary);
+}
+
+.chat-locator-stop.active::after {
+  width: 18px;
+  background: var(--text-primary);
+}
+
+.chat-locator-tip {
+  position: absolute;
+  left: 21px;
+  max-width: 230px;
+  min-width: 86px;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
+  border-radius: 10px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.chat-locator-tip-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+
+.chat-message-locator:not(.hovering) .chat-locator-tip {
+  opacity: 0;
+}
+
+@media (max-width: 820px) {
+  .chat-message-locator { left: 7px; }
+  .chat-locator-tip { display: none; }
+}
+</style>

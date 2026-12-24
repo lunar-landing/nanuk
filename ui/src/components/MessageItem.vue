@@ -291,7 +291,7 @@ function editResend() {
 <template>
   <!-- 用户消息：技能指定渲染为标签 + 正文，普通消息纯文本 + 附件卡片组（气泡与时间戳之间）；
        定时轮次：来源行注明任务与触发时间，气泡转虚线弱化 -->
-  <div v-if="msg.role === 'user'" class="msg user" :class="{ 'sched-user': schedMark?.kind === 'user' }">
+  <div v-if="msg.role === 'user'" class="msg user" :class="{ 'sched-user': schedMark?.kind === 'user' }" :data-msg-id="msg.id">
     <div>
       <div v-if="schedMark?.kind === 'user'" class="sched-origin">
         <GIcon name="clock" />
@@ -337,7 +337,7 @@ function editResend() {
   </div>
 
   <!-- 助手消息（无步骤）：普通气泡；流式占位在首帧内容到达前不渲染，等待期由 typing 点独占，避免空壳显示在加载点上方 -->
-  <div v-else-if="!hasSteps && msg.content" class="msg codex">
+  <div v-else-if="!hasSteps && msg.content" class="msg codex" :data-msg-id="msg.id">
     <div>
       <div ref="mdContainer" class="bubble" v-html="answerHtml"></div>
       <div v-if="isStopped" class="msg-stopped"><GIcon name="stop" /><span>{{ t('chat.stopped') }}</span></div>
