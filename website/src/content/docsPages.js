@@ -16,6 +16,8 @@ export const DOC_GROUPS = [
     { slug: 'mcp-skills', label: '工具技能', description: '通过 MCP 接入外部工具，用技能复用常见任务的操作步骤。' },
     { slug: 'plugin-market', label: '插件指南', description: '安装 ZIP 插件，或提交自己的插件申请上架。' },
     { slug: 'plugin-dev', label: '插件开发', description: '从示例面板开始，编写插件清单，添加界面或工具。' },
+    { slug: 'theme-dev', label: '主题开发', description: '编写主题包、准备预览资源，并提交到 Nanuk 资源市场。' },
+    { slug: 'pet-dev', label: '宠物制作', description: '制作桌面宠物动画，导入本地测试，提交资源市场。' },
   ] },
   { label: '参考排错', items: [
     { slug: 'faq', label: '常见问题', description: '排查启动和端口问题，了解如何更新、备份和迁移数据。' },

@@ -20,8 +20,8 @@ type ThemePack = {
   backgroundUrl?: string
 }
 export const THEME_PACKS: ThemePack[] = [
-  { id: 'nanuk-night' as ThemeId, name: 'Nanuk 夜间', source: '内置', mode: 'dark', version: '1.0.0', preview: '深色默认主题' },
-  { id: 'nanuk-day' as ThemeId, name: 'Nanuk 日间', source: '内置', mode: 'light', version: '1.0.0', preview: '明亮默认主题' },
+  { id: 'nanuk-night' as ThemeId, name: '夜间主题', source: '内置', mode: 'dark', version: '1.0.0', preview: '深色默认主题' },
+  { id: 'nanuk-day' as ThemeId, name: '日间主题', source: '内置', mode: 'light', version: '1.0.0', preview: '明亮默认主题' },
 ]
 const marketplaceThemes = ref<ThemePack[]>([])
 const activeTheme = ref<ThemeId>('nanuk-night')

@@ -111,7 +111,7 @@ onMounted(loadResources)
       <h1>资源市场</h1>
       <p>在插件中心安装插件，或在「设置 → 桌面宠物」中导入宠物 ZIP。</p>
       <router-link to="/docs/plugin-market">插件指南　→</router-link>
-      <a :href="RELEASE_NOTE + '/blob/main/PETS.md'">宠物制作指南　→</a>
+      <router-link to="/docs/pet-dev">宠物制作指南　→</router-link>
       <BearArt />
     </div>
     <div class="categories" role="group" aria-label="资源分类">
