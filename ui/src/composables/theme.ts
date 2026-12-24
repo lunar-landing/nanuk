@@ -19,7 +19,7 @@ type ThemePack = {
   downloadUrl?: string
   backgroundUrl?: string
 }
-export const THEME_PACKS = [
+export const THEME_PACKS: ThemePack[] = [
   { id: 'nanuk-night' as ThemeId, name: 'Nanuk 夜间', source: '内置', mode: 'dark', version: '1.0.0', preview: '深色默认主题' },
   { id: 'nanuk-day' as ThemeId, name: 'Nanuk 日间', source: '内置', mode: 'light', version: '1.0.0', preview: '明亮默认主题' },
 ]
@@ -72,7 +72,15 @@ function applyTheme(id: ThemeId, manifest: any | null = readPackage(id)) {
   const invoke = tauri?.core?.invoke ?? tauri?.invoke
   if (typeof invoke === 'function') {
     try {
-      invoke('set_shell_theme', { light, inkPaper: id === 'ink-paper' }).catch(() => {})
+      invoke('set_shell_theme', {
+        light,
+        inkPaper: id === 'ink-paper',
+        // The native title bar is part of the theme pack. Passing the same
+        // surface colors used by the sidebar keeps the shell and the app in
+        // one visual system after a remote theme is enabled.
+        windowColor: colors?.window,
+        captionColor: colors?.sidebar || colors?.window,
+      }).catch(() => {})
     } catch {
       /* 外壳不在或 IPC 不可用：忽略 */
     }
