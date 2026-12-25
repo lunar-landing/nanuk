@@ -1,8 +1,8 @@
 //! ReAct Agent：spec（帧协议）+ 事件总线 + 核心循环（对齐 ReActAgent.java 1078 行）。
 //!
 //! 不变式：
-//! - 单循环制：流内聚合 tool_calls（按 index 分片拼接）；无 tool_calls 的 content 即最终回答实时透传
-//! - 见到 tool_calls 后发**空 answer 帧“撤回”**已透传文本，意图改走 THOUGHT 步骤
+//! - 单循环制：流内聚合 tool_calls（按 index 分片拼接）；无 tool_calls 的 content 作为最终回答实时透传
+//! - 工具轮遵循提示词约定，不在 tool_calls 前输出可见正文，避免回答区与事实流之间来回撤回
 //! - 五级前置校验（缺名/坏JSON/工具不存在/只读越权/veto）全部以错误观察文本喂回模型自纠
 //! - 工具级错误=观察文本；流级错误（模型请求失败）=Fatal 帧（SSE 层转「发生错误: 」）
 //! - 前缀缓存三定律：静态 msg[0]、历史只追加、易变信息挂当轮尾部
@@ -246,7 +246,7 @@ pub const REACT_PROMPT_NO_SKILLS: &str = r#"
 
 ## 调用约定
 
-- 决定调用工具时，先向用户说明接下来要做什么、为什么这么做，再发起工具调用;
+- 决定调用工具时，直接发起工具调用，不要在 tool_calls 前输出“我先检查……”之类的可见正文；执行过程由界面的事实流展示。工具结果返回后，再根据结果继续调用工具或给出最终回答;
 - 说明文字使用与用户提问一致的语言（中文需细分简体中文和繁体中文）；不限长度，关键的推理依据、发现的异常和重要判断都应写清楚，不要为简短牺牲信息量;
 - ask_user 反问工具一次只能调用一个；需要问多件事时，必须等每个回答返回后逐轮分别发起;
 - 严格按工具定义的参数名与类型传参，必填参数不可省略;
@@ -696,10 +696,9 @@ impl Agent {
                 }
                 if !chunk.content.is_empty() {
                     content_buffer.push_str(&chunk.content);
-                    // 尚未见过 tool_calls 时实时透传为回答增量（意图说明先于 tool_calls 流出，先当回答）。
-                    // 增量 delta 帧（P1-2：全量快照 O(n²) 带宽已废）；客户端追加语义，收尾/撤回仍走全量 answer 帧
                     if !saw_tool_calls {
                         answer_buffer.push_str(&chunk.content);
+                        // 无工具调用时保持回答区逐 token 实时输出。
                         let _ = tx.send(StreamFrame::Frame(AgentResponse {
                             response_type: "answer_delta".into(),
                             answer: Some(chunk.content.clone()),
@@ -709,7 +708,7 @@ impl Agent {
                 }
             }
 
-            // 停止到达于模型流式期间：已见 tool_calls 时意图文本归属思考段（原会撤回），回答留空
+            // 停止到达于模型流式期间：已见 tool_calls 时意图文本归属思考段，回答留空
             if cancelled {
                 if acc.prompt > 0 {
                     self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
@@ -774,7 +773,7 @@ impl Agent {
                 }
             }
 
-            // 工具轮：撤回误透传的回答（空 answer 增量帧）
+            // 兼容仍然在 tool_calls 前输出正文的模型：撤回这段临时回答，避免它留在最终回答区。
             if !answer_buffer.is_empty() {
                 let _ = tx.send(StreamFrame::Frame(AgentResponse {
                     response_type: "answer".into(),
