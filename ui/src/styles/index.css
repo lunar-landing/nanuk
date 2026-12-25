@@ -1841,7 +1841,7 @@ body.light-theme .steps-panel {
 }
 .fact-result {
     display: inline-flex;
-    align-items: baseline;
+    align-items: center;
     gap: 5px;
     border: 0;
     padding: 0;
@@ -1850,7 +1850,7 @@ body.light-theme .steps-panel {
     color: var(--text-muted);
     font-family: var(--font-chat);
     font-size: var(--chat-fs);
-    line-height: 1.75;
+    line-height: 1.6;
     letter-spacing: 0.01em;
     cursor: pointer;
     transition: color .16s ease;
@@ -1865,7 +1865,10 @@ body.light-theme .steps-panel {
 }
 .fact-result-chevron {
     color: var(--text-muted);
-    font-size: 13px;
+    width: 14px;
+    height: 14px;
+    margin-top: 1px;
+    flex: 0 0 14px;
     transition: transform .16s ease, color .16s ease;
 }
 .fact-result:hover .fact-result-chevron,
