@@ -7,6 +7,7 @@ import { useSchedulesStore } from '@/stores/schedules'
 import { useLightbox } from '@/composables/useLightbox'
 import { useThrottledRef } from '@/composables/useThrottledRef'
 import { extractThought } from '@/utils/steps'
+import { parseWebSearch, WEB_SEARCH_SOURCES } from '@/utils/chip'
 import { docIconMeta, nowTimeStr } from '@/utils/format'
 import { fmtDuration, fmtRunTime } from '@/utils/schedule'
 import { enhanceCodeBlocks, renderMarkdown } from '@/utils/markdown'
@@ -84,6 +85,11 @@ interface ChipsSeg {
 }
 type Seg = ThoughtSeg | ChipsSeg
 
+const MODIFY_TOOLS = new Set(['write', 'edit', 'delete'])
+const CHECK_TOOLS = new Set(['read', 'grep', 'glob', 'skill-loader', 'skill-reference-reader', 'skill-selector'])
+const SEARCH_TOOLS = new Set(Object.keys(WEB_SEARCH_SOURCES))
+const FETCH_TOOLS = new Set(['web_fetch'])
+
 const segments = computed<Seg[]>(() => {
   const steps = activeSteps.value
   const out: Seg[] = []
@@ -129,6 +135,45 @@ const hasThought = computed(() => thoughtSegs.value.length > 0)
 const chipCount = computed(() =>
   segments.value.reduce((n, s) => (s.kind === 'chips' ? n + s.chips.length : n), 0),
 )
+
+type FactFamily = 'check' | 'search' | 'modify' | 'fetch' | 'execute'
+function factFamily(seg: ChipsSeg): FactFamily {
+  const names = seg.chips.map((chip) => chip.step.toolName ?? '')
+  if (names.length && names.every((name) => MODIFY_TOOLS.has(name))) return 'modify'
+  if (names.length && names.every((name) => SEARCH_TOOLS.has(name))) return 'search'
+  if (names.length && names.every((name) => FETCH_TOOLS.has(name))) return 'fetch'
+  if (names.length && names.every((name) => CHECK_TOOLS.has(name))) return 'check'
+  return 'execute'
+}
+function factRunning(seg: ChipsSeg): boolean {
+  return isLive.value && seg.chips.some((chip) => chip.result === null)
+}
+function factCount(seg: ChipsSeg, family: FactFamily): number {
+  if (family === 'search') {
+    const resultCount = seg.chips.reduce((sum, chip) => {
+      if (!chip.result) return sum
+      return sum + (parseWebSearch(chip.result.content)?.items.length ?? 0)
+    }, 0)
+    return resultCount || seg.chips.length
+  }
+  return seg.chips.length
+}
+function factLabel(seg: ChipsSeg): string {
+  const family = factFamily(seg)
+  if (factRunning(seg)) {
+    if (family === 'search') return t('chat.factSearching')
+    if (family === 'fetch') return t('chat.factFetching')
+    if (family === 'check') return t('chat.factChecking')
+    if (family === 'modify') return t('chat.factModifying')
+    return t('chat.factExecuting')
+  }
+  const count = factCount(seg, family)
+  if (family === 'search') return t('chat.factSearched', { count })
+  if (family === 'fetch') return t('chat.factFetched', { count })
+  if (family === 'check') return t('chat.factChecked', { count })
+  if (family === 'modify') return t('chat.factModified', { count })
+  return t('chat.factExecuted', { count })
+}
 // 流式执行期间展开，回答完成后自动收起，用户仍可手动再次展开
 const thoughtOpen = ref(false)
 watch(
@@ -215,6 +260,13 @@ function toggleChip(key: string) {
   if (next.has(key)) next.delete(key)
   else next.add(key)
   openChips.value = next
+}
+const openFacts = ref(new Set<string>())
+function toggleFact(key: string) {
+  const next = new Set(openFacts.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  openFacts.value = next
 }
 
 // ===== 消息操作条：复制正文 + 失败重试（悬浮显示；错误气泡/末条失败轮常驻重试） =====
@@ -418,8 +470,7 @@ function editResend() {
         <div v-if="thoughtOpen" ref="thinkBody" class="think-body">
           <template v-for="seg in segments" :key="seg.key">
             <template v-if="seg.kind === 'thought'">
-              <div class="fact-row fact-thought">
-                <div class="fact-label"><span class="fact-dot"></span>{{ t('chat.thoughtLabel') }}</div>
+              <div class="fact-thought">
                 <div class="think-text" :class="thoughtClass(seg)" :data-key="seg.key">{{ seg.text }}</div>
               </div>
               <button v-if="longThoughts.has(seg.key)" class="tt-toggle" type="button" @click="toggleThought(seg)">
@@ -427,9 +478,18 @@ function editResend() {
                 <span>{{ expandedThoughts.has(seg.key) ? t('chat.collapse') : t('chat.expand') }}</span>
               </button>
             </template>
-            <div v-else class="fact-row fact-execution">
-              <div class="fact-label"><span class="fact-dot"></span>{{ t('chat.executionLabel') }}<span class="fact-count">{{ seg.chips.length }}</span></div>
-              <div class="think-chips">
+            <div v-else class="fact-result-row">
+              <button
+                class="fact-result"
+                :class="{ running: factRunning(seg), active: openFacts.has(seg.key) }"
+                type="button"
+                @click.stop="toggleFact(seg.key)"
+              >
+                <span>{{ factLabel(seg) }}</span>
+                <GIcon v-if="!factRunning(seg)" name="chevron-right" class="fact-result-chevron" />
+              </button>
+              <Transition name="fact-detail">
+              <div v-if="openFacts.has(seg.key)" class="fact-detail-list">
                 <template v-for="chip in seg.chips" :key="chip.key">
                   <ToolChip
                     :step="chip.step"
@@ -444,6 +504,7 @@ function editResend() {
                   </div>
                 </template>
               </div>
+              </Transition>
             </div>
           </template>
         </div>

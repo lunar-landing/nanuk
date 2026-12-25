@@ -1764,65 +1764,16 @@ body.light-theme .steps-panel {
 .think-body {
     padding: 8px 12px 4px 2px;
 }
-.fact-row {
-    position: relative;
-    padding-left: 14px;
-    margin: 2px 0 10px;
-}
-.fact-row::before {
-    content: '';
-    position: absolute;
-    left: 3px;
-    top: 5px;
-    bottom: -10px;
-    width: 1px;
-    background: color-mix(in srgb, var(--border-color) 82%, transparent);
-}
-.fact-row:last-child::before {
-    bottom: 8px;
-}
-.fact-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 18px;
-    margin-bottom: 3px;
-    color: var(--text-muted);
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: .02em;
-}
-.fact-dot {
-    position: absolute;
-    left: 0;
-    top: 6px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--bg-app);
-    border: 1px solid var(--text-muted);
-    box-sizing: border-box;
-}
-.fact-thought .fact-dot {
-    border-color: color-mix(in srgb, var(--accent-light) 72%, var(--text-muted));
-}
-.fact-execution .fact-dot {
-    border-color: var(--terminal-success, #72d4a1);
-}
-.fact-count {
-    color: var(--text-muted);
-    font-size: 10px;
-    font-weight: 500;
-}
 .think-text {
-    font-size: 13.5px;
     color: var(--text-secondary);
-    line-height: 1.7;
+    font-size: var(--chat-fs);
+    line-height: 1.75;
+    letter-spacing: 0.01em;
     white-space: pre-wrap;
     word-break: break-word;
-    padding: 6px 10px;
+    padding: 0;
     border-left: 0;
-    margin-bottom: 6px;
+    margin-bottom: 0;
 }
 .think-text::-webkit-scrollbar {
     width: 5px;
@@ -1836,6 +1787,9 @@ body.light-theme .steps-panel {
 }
 .think-text:last-child {
     margin-bottom: 4px;
+}
+.fact-thought {
+    margin: 0 0 16px;
 }
 /* 单个思考步骤过长时的两种受控形态：流式当前步与已展开步=封顶内滚（流式贴底跟随由 MessageItem
    兜底）；完成态长步默认 5 行折叠（.clamped），点击整段展开（展开后仍封顶内滚可回看） */
@@ -1881,15 +1835,71 @@ body.light-theme .steps-panel {
 .tt-toggle .tt-tri.open {
     transform: rotate(180deg);
 }
-/* 过程折叠区内工具组：与思考段落时序交错，节奏与思考段一致（10px 档） */
-.think-chips {
+/* 结果事实行：和回答正文同字号，只有文字与角标，不做按钮/胶囊外壳 */
+.fact-result-row {
+    margin: 0 0 16px;
+}
+.fact-result {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-chat);
+    font-size: var(--chat-fs);
+    line-height: 1.75;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: color .16s ease;
+}
+.fact-result:hover,
+.fact-result.active {
+    color: var(--text-primary);
+}
+.fact-result.running {
+    color: var(--accent-light);
+    cursor: default;
+}
+.fact-result-chevron {
+    color: var(--text-muted);
+    font-size: 13px;
+    transition: transform .16s ease, color .16s ease;
+}
+.fact-result:hover .fact-result-chevron,
+.fact-result.active .fact-result-chevron {
+    color: var(--text-primary);
+    transform: translateX(2px);
+}
+.fact-detail-list {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    margin: 2px 0 3px;
+    gap: 6px;
+    margin: 8px 0 0 12px;
+    padding: 7px 0 2px 12px;
+    border-left: 1px solid var(--border-color);
 }
-.think-chips .tc-detail {
+.fact-detail-list .tc-detail {
     margin-top: 6px;
+}
+.fact-detail-enter-active,
+.fact-detail-leave-active {
+    overflow: hidden;
+    transition: opacity .18s ease, transform .18s ease, max-height .2s ease;
+}
+.fact-detail-enter-from,
+.fact-detail-leave-to {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-4px);
+}
+.fact-detail-enter-to,
+.fact-detail-leave-from {
+    max-height: 1200px;
+    opacity: 1;
+    transform: translateY(0);
 }
 /* 活动流：垂直时间线，思考节点与工具 chips 按时间顺序交替 */
 .act-flow {
