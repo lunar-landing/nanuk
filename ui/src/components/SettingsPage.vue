@@ -1604,7 +1604,7 @@ onUnmounted(() => {
  .theme-pack-meta small { display:block; margin-top:4px; color:var(--text-muted); font-size:10.5px; }
  .theme-active { color:var(--accent); font-size:11px; white-space:nowrap; }
  .theme-pack-action { margin:0 11px 11px; width:calc(100% - 22px); padding:7px 10px; border:1px solid var(--border-color); border-radius:7px; background:transparent; color:var(--text-primary); cursor:pointer; font-size:12px; }
- .theme-pack-card.on .theme-pack-action { background:var(--accent); border-color:var(--accent); color:white; }
+ .theme-pack-card.on .theme-pack-action { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
  .swatch-nanuk-day { background:linear-gradient(135deg,#fff,#dfe8f2); }
  .swatch-ink-paper { background:linear-gradient(135deg,#f4eee3 45%,#9a8875 46%,#b64b32 70%); }
  @media (max-width:720px) { .appearance-toolbar { flex-wrap:wrap; } .appearance-market-controls { width:100%; } }
