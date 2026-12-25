@@ -86,10 +86,14 @@ type Seg = ThoughtSeg | ChipsSeg
 
 const segments = computed<Seg[]>(() => {
   const steps = activeSteps.value
+  // 同一轮里模型会同时产出 REASONING（英文内部推理）与 THOUGHT（用户可读说明）。
+  // 有 THOUGHT 时只展示用户可读版本，只有 REASONING 时才作为回退展示。
+  const hasUserThought = steps.some((step) => step.stepType === 'THOUGHT' || step.stepType === 'APPROVAL')
   const out: Seg[] = []
   let chipsSeg: ChipsSeg | null = null
   let pending: ChipItem | null = null
   steps.forEach((step, i) => {
+    if (step.stepType === 'REASONING' && hasUserThought) return
     if (step.stepType === 'THOUGHT' || step.stepType === 'REASONING' || step.stepType === 'APPROVAL') {
       const text = extractThought(step)
       if (text) {

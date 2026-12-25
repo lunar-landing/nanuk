@@ -90,7 +90,10 @@ type TermRow = ThoughtRow | CmdRow
 const rowsOf = (msg: ChatMessage): TermRow[] => {
   const out: TermRow[] = []
   let pending: CmdRow | null = null
-  ;(msg.steps ?? []).forEach((step, i) => {
+  const steps = msg.steps ?? []
+  const hasUserThought = steps.some((step) => step.stepType === 'THOUGHT' || step.stepType === 'APPROVAL')
+  steps.forEach((step, i) => {
+    if (step.stepType === 'REASONING' && hasUserThought) return
     if (step.stepType === 'THOUGHT' || step.stepType === 'REASONING' || step.stepType === 'APPROVAL') {
       const text = extractThought(step)
       if (text) {
