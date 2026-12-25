@@ -114,7 +114,7 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 .narrative { display:grid; gap:17px; }
 .narrative-step { display:grid; gap:8px; }
 .narrative p { margin:0; color:var(--body); font-size:var(--answer-size); line-height:var(--answer-leading); }
-.narrative .fact-inline { display:inline-flex; align-items:center; gap:5px; width:max-content; margin:0; padding:0; border:0; border-radius:0; background:transparent; color:var(--muted); font-size:12px; line-height:1.5; cursor:pointer; transition:color .16s ease; }
+.narrative .fact-inline { display:inline-flex; align-items:center; gap:5px; width:max-content; margin:0; padding:0; border:0; border-radius:0; background:transparent; color:var(--muted); font-size:var(--answer-size); line-height:var(--answer-leading); cursor:pointer; transition:color .16s ease; }
 .narrative .fact-inline::after { content:'›'; color:var(--quiet); font-size:16px; line-height:1; transform:translateY(-.5px); transition:transform .16s ease, color .16s ease; }
 .narrative .fact-inline:hover { color:var(--text); }
 .narrative .fact-inline:hover::after { color:var(--text); transform:translate(2px, -.5px); }
