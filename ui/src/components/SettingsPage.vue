@@ -84,7 +84,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 /** 产品版本（与根 pom.xml <revision> 保持同步；纯静态展示，后端暂无版本接口） */
-const APP_VERSION = '0.4.2'
+const APP_VERSION = '0.5.0'
 
 // ===== 在线更新（仅桌面壳）：检查 → 展示新版本 → 下载安装（NSIS 静默升级 + 自动重启） =====
 const updSupported = isDesktopShell()
