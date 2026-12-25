@@ -159,9 +159,9 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
             </button>
             <div class="fact-body" data-body>
               <div class="flow-body">
-                <div class="flow-step thought"><div class="flow-kicker">思考</div><div class="flow-copy">我先检查登录页相关文件，确认页面结构、样式和已有交互。</div></div>
+                <div class="flow-step thought"><div class="flow-kicker">思考</div><div class="flow-copy">我先检查登录页相关文件，确认页面结构、样式和已有交互，先判断问题属于页面结构还是提交逻辑。</div></div>
                 <div class="flow-step execution"><div class="flow-kicker">执行</div><div class="tool-row"><span class="tool-icon">⌕</span><span class="tool-name">读取文件</span><span class="tool-arg">src/pages/login.html</span><span class="tool-state"><i></i>已完成</span></div></div>
-                <div class="flow-step thought"><div class="flow-kicker">思考</div><div class="flow-copy">发现提交按钮缺少加载状态，表单校验也没有阻止空邮箱提交。</div></div>
+                <div class="flow-step thought"><div class="flow-kicker">思考</div><div class="flow-copy">检查后发现提交按钮缺少加载状态，表单校验也没有阻止空邮箱提交，因此需要同时补充校验和反馈。</div></div>
                 <div class="flow-step execution"><div class="flow-kicker">执行</div><div class="tool-row"><span class="tool-icon">✎</span><span class="tool-name">修改文件</span><span class="tool-arg">src/pages/login.html</span><span class="tool-state"><i></i>已完成</span></div></div>
               </div>
             </div>
@@ -182,9 +182,9 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
           <section class="variant active" data-variant="c">
             <button class="fact-toggle" data-toggle><span class="dot"></span><span class="fact-label">执行完成</span><span class="fact-meta">4 步 · 3.2s</span><span class="chevron">›</span></button>
             <div class="fact-body" data-body><div class="narrative">
-              <div class="narrative-step"><p>我先检查登录页相关文件，确认页面结构和交互。</p><span class="fact-inline">已检查登录页</span></div>
-              <div class="narrative-step"><p>接着检索相关实现和已有校验规则，确认修改范围。</p><span class="fact-inline" data-state-tag data-complete="已搜索 4 个来源" data-running="搜索中…">已搜索 4 个来源</span></div>
-              <div class="narrative-step"><p>检查后发现表单校验和提交反馈不完整，所以我补充了邮箱校验。</p><span class="fact-inline">已修改 1 个文件</span></div>
+              <div class="narrative-step"><p>我先检查登录页相关文件，确认页面结构、表单入口和现有交互，先判断问题属于页面结构还是提交逻辑。</p><span class="fact-inline">已检查登录页</span></div>
+              <div class="narrative-step"><p>接着检索相关实现和已有校验规则，对照登录流程确认修改范围，避免只修复表面状态而遗漏错误反馈。</p><span class="fact-inline" data-state-tag data-complete="已搜索 4 个来源" data-running="搜索中…">已搜索 4 个来源</span></div>
+              <div class="narrative-step"><p>检查后发现表单校验和提交反馈不完整，所以我补充邮箱校验、提交中的加载状态，并保持原有页面布局。</p><span class="fact-inline">已修改 1 个文件</span></div>
             </div></div>
             <div class="answer"><div class="answer-copy"><p>登录页已经检查并修复。</p><p>修改集中在 <strong>src/pages/login.html</strong>，原有视觉布局保持不变。</p></div></div>
           </section>
