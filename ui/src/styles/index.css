@@ -1764,15 +1764,65 @@ body.light-theme .steps-panel {
 .think-body {
     padding: 8px 12px 4px 2px;
 }
+.fact-row {
+    position: relative;
+    padding-left: 14px;
+    margin: 2px 0 10px;
+}
+.fact-row::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 5px;
+    bottom: -10px;
+    width: 1px;
+    background: color-mix(in srgb, var(--border-color) 82%, transparent);
+}
+.fact-row:last-child::before {
+    bottom: 8px;
+}
+.fact-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 18px;
+    margin-bottom: 3px;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .02em;
+}
+.fact-dot {
+    position: absolute;
+    left: 0;
+    top: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bg-app);
+    border: 1px solid var(--text-muted);
+    box-sizing: border-box;
+}
+.fact-thought .fact-dot {
+    border-color: color-mix(in srgb, var(--accent-light) 72%, var(--text-muted));
+}
+.fact-execution .fact-dot {
+    border-color: var(--terminal-success, #72d4a1);
+}
+.fact-count {
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 500;
+}
 .think-text {
     font-size: 13.5px;
     color: var(--text-secondary);
     line-height: 1.7;
     white-space: pre-wrap;
     word-break: break-word;
-    padding: 6px 12px;
-    border-left: 2px solid var(--border-color);
-    margin-bottom: 10px;
+    padding: 6px 10px;
+    border-left: 0;
+    margin-bottom: 6px;
 }
 .think-text::-webkit-scrollbar {
     width: 5px;
@@ -1833,7 +1883,10 @@ body.light-theme .steps-panel {
 }
 /* 过程折叠区内工具组：与思考段落时序交错，节奏与思考段一致（10px 档） */
 .think-chips {
-    margin: 10px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 2px 0 3px;
 }
 .think-chips .tc-detail {
     margin-top: 6px;

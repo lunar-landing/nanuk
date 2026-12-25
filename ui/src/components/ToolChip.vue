@@ -112,6 +112,7 @@ const durationText = computed(() => {
     <span class="chip-verb">{{ meta.verb }}</span>
     <span v-if="argText" class="chip-arg">{{ argText }}</span>
     <span v-if="durationText" class="chip-ms">{{ durationText }}</span>
+    <span v-if="result" class="chip-result">{{ result.ok ? t('conversation.completed') : t('chat.executionInterrupted') }}</span>
     <span class="chip-st" :class="state"></span>
   </button>
 </template>
@@ -160,6 +161,11 @@ const durationText = computed(() => {
 }
 .tool-chip .chip-ms {
   font-size: 9.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.tool-chip .chip-result {
+  font-size: 10px;
   color: var(--text-muted);
   flex-shrink: 0;
 }

@@ -124,6 +124,8 @@ export default {
   },
   chat: {
     thoughtProcess: 'Thought process',
+    thoughtLabel: 'Thought',
+    executionLabel: 'Execution',
     thinking: 'Thinking…',
     executingStep: 'Running step {step}',
     executionDone: 'Execution complete',

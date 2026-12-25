@@ -122,6 +122,8 @@ export default {
   },
   chat: {
     thoughtProcess: '思考过程',
+    thoughtLabel: '思考',
+    executionLabel: '执行',
     thinking: '思考中…',
     executingStep: '正在执行第 {step} 步',
     executionDone: '执行完成',

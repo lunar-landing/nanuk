@@ -91,10 +91,9 @@ const rowsOf = (msg: ChatMessage): TermRow[] => {
   const out: TermRow[] = []
   let pending: CmdRow | null = null
   const steps = msg.steps ?? []
-  const hasUserThought = steps.some((step) => step.stepType === 'THOUGHT' || step.stepType === 'APPROVAL')
   steps.forEach((step, i) => {
-    if (step.stepType === 'REASONING' && hasUserThought) return
-    if (step.stepType === 'THOUGHT' || step.stepType === 'REASONING' || step.stepType === 'APPROVAL') {
+    if (step.stepType === 'REASONING') return
+    if (step.stepType === 'THOUGHT' || step.stepType === 'APPROVAL') {
       const text = extractThought(step)
       if (text) {
         pending = null
@@ -730,8 +729,6 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
                   </div>
                 </template>
               </template>
-              <!-- 深度思考流式增量（reasoning_delta）：REASONING 步骤落位后由步骤接管 -->
-              <div v-if="isLive(m) && stream.reasoningLive" class="t-think">{{ stream.reasoningLive }}</div>
             </div>
 
             <!-- 反问卡（kind=ask）：问题 + 选项 + 自由输入 -->

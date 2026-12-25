@@ -86,17 +86,17 @@ type Seg = ThoughtSeg | ChipsSeg
 
 const segments = computed<Seg[]>(() => {
   const steps = activeSteps.value
-  // 同一轮里模型会同时产出 REASONING（英文内部推理）与 THOUGHT（用户可读说明）。
-  // 有 THOUGHT 时只展示用户可读版本，只有 REASONING 时才作为回退展示。
-  const hasUserThought = steps.some((step) => step.stepType === 'THOUGHT' || step.stepType === 'APPROVAL')
   const out: Seg[] = []
   let chipsSeg: ChipsSeg | null = null
   let pending: ChipItem | null = null
   steps.forEach((step, i) => {
-    if (step.stepType === 'REASONING' && hasUserThought) return
-    if (step.stepType === 'THOUGHT' || step.stepType === 'REASONING' || step.stepType === 'APPROVAL') {
-      const text = extractThought(step)
+    if (step.stepType === 'REASONING') return
+    if (step.stepType === 'THOUGHT' || step.stepType === 'APPROVAL') {
+      const text = extractThought(step).trim()
       if (text) {
+        // 同一轮里模型可能重复发送完全相同的用户可见说明，只保留第一次。
+        const previous = out[out.length - 1]
+        if (previous?.kind === 'thought' && previous.text === text) return
         chipsSeg = null
         out.push({ kind: 'thought', key: `t${i}`, text })
       }
@@ -129,8 +129,15 @@ const hasThought = computed(() => thoughtSegs.value.length > 0)
 const chipCount = computed(() =>
   segments.value.reduce((n, s) => (s.kind === 'chips' ? n + s.chips.length : n), 0),
 )
-// 默认收起，用户点击摘要行后查看思考正文与步骤
+// 流式执行期间展开，回答完成后自动收起，用户仍可手动再次展开
 const thoughtOpen = ref(false)
+watch(
+  isLive,
+  (live) => {
+    thoughtOpen.value = live
+  },
+  { immediate: true },
+)
 // 思考步骤级封顶（.think-text max-height）后步骤内滚：流式期间当前步骤新文本贴底可见；
 // 两阶段都要跟：reasoningLive 增量（REASONING 步骤落位前）+ 末段文本增长（步骤接管后）
 const thinkBody = ref<HTMLElement | null>(null)
@@ -411,30 +418,34 @@ function editResend() {
         <div v-if="thoughtOpen" ref="thinkBody" class="think-body">
           <template v-for="seg in segments" :key="seg.key">
             <template v-if="seg.kind === 'thought'">
-              <div class="think-text" :class="thoughtClass(seg)" :data-key="seg.key">{{ seg.text }}</div>
+              <div class="fact-row fact-thought">
+                <div class="fact-label"><span class="fact-dot"></span>{{ t('chat.thoughtLabel') }}</div>
+                <div class="think-text" :class="thoughtClass(seg)" :data-key="seg.key">{{ seg.text }}</div>
+              </div>
               <button v-if="longThoughts.has(seg.key)" class="tt-toggle" type="button" @click="toggleThought(seg)">
                 <GIcon name="chevron-down" class="tt-tri" :class="{ open: expandedThoughts.has(seg.key) }" />
                 <span>{{ expandedThoughts.has(seg.key) ? t('chat.collapse') : t('chat.expand') }}</span>
               </button>
             </template>
-            <div v-else class="think-chips">
-              <template v-for="chip in seg.chips" :key="chip.key">
-                <ToolChip
-                  :step="chip.step"
-                  :result="chip.result"
-                  :live="isLive"
-                  :active="openChips.has(chip.key)"
-                  :duration="chip.result?.duration"
-                  @toggle="toggleChip(chip.key)"
-                />
-                <div v-show="openChips.has(chip.key)" class="tc-detail">
-                  <ChipDetail :step="chip.step" :result="chip.result" />
-                </div>
-              </template>
+            <div v-else class="fact-row fact-execution">
+              <div class="fact-label"><span class="fact-dot"></span>{{ t('chat.executionLabel') }}<span class="fact-count">{{ seg.chips.length }}</span></div>
+              <div class="think-chips">
+                <template v-for="chip in seg.chips" :key="chip.key">
+                  <ToolChip
+                    :step="chip.step"
+                    :result="chip.result"
+                    :live="isLive"
+                    :active="openChips.has(chip.key)"
+                    :duration="chip.result?.duration"
+                    @toggle="toggleChip(chip.key)"
+                  />
+                  <div v-show="openChips.has(chip.key)" class="tc-detail">
+                    <ChipDetail :step="chip.step" :result="chip.result" />
+                  </div>
+                </template>
+              </div>
             </div>
           </template>
-          <!-- 深度思考流式增量（reasoning_delta）：REASONING 步骤落位后由步骤接管 -->
-          <div v-if="isLive && stream.reasoningLive" class="think-text current">{{ stream.reasoningLive }}</div>
         </div>
         </Transition>
       </div>
