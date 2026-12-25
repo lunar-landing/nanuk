@@ -1,11 +1,11 @@
 {
-  "version": "0.4.2",
-  "notes": "修复夜间模式下资料库、自动化、需要我页面与聊天区底色不一致的问题，简化插件中心二级菜单，完善聊天定位条交互，并统一 GitHub 更新源。",
-  "pub_date": "2026-12-24T15:02:50Z",
+  "version": "0.5.0",
+  "notes": "整理设置页面布局，优化技能、监控和记忆页面，完善主题卡片显示与事实流交互。",
+  "pub_date": "2026-12-25T05:32:56Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZS93TEltZzJsYlZTRVI2SzZMQVp2ODY1NEhEaThhQmRvelRxKzBsTDJFWlM3dWk5VU91K0pqbEREVVRIVXdidndDYWpGbUdjSEtkaTVJbEhLbWpEVHc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTI0MzQ2CWZpbGU6TmFudWtfMC40LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNC4yCk9zdDJmVWNaVnl0RGtXamlxRXNOSy9VRzJUS2NJMlFVMU4ycGdYa01CWWtFekgxR05BSE9nZytZZnZQYzlpSWcxUzhqdFdmR2taSmorWFF1VEErc0FRPT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.4.2/Nanuk_0.4.2_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZS83cUVMSmhOa2gyRkNqNWhNUm9YZElYREpnRWNGbHUyOWEwMWMzdmhZaGJISjFQYkhhekRvQ21rVFp6amZlUzJCM21NeXlNSEozZGRyYUY3Y3kvN0FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTc2NzU5CWZpbGU6TmFudWtfMC41LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNS4wClRJeGFmMHdCbFVpYjVyRVhXWTFvSC85VWY0YmZvWFFVc3dDZ0pyV3hkd0ExY0h4MUdOQTNyZW01SmpYZUdoRS9MSGpLOVVPS1RFQTZxVS9QWVl3dEJRPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.5.0/Nanuk_0.5.0_x64-setup.exe"
     }
   }
 }
