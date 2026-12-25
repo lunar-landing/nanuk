@@ -37,9 +37,14 @@ onMounted(() => {
 
 <template>
   <section class="memory-view">
-    <!-- 页头：标题 + 统计 + 添加（一行排定） -->
+    <!-- 页头：筛选、统计、搜索和新增统一在一行 -->
     <header class="mv-bar">
-      <div class="mv-title-row">
+      <div class="mv-toolbar">
+        <div class="mv-chips" role="tablist" :aria-label="t('mem.filterAll')">
+          <button type="button" :class="{ on: filterType === 'all' }" @click="filterType = 'all'">{{ t('mem.filterAll') }}</button>
+          <button type="button" :class="{ on: filterType === 'preference' }" @click="filterType = 'preference'">{{ t('mem.typePreference') }}</button>
+          <button type="button" :class="{ on: filterType === 'project' }" @click="filterType = 'project'">{{ t('mem.typeProject') }}</button>
+        </div>
         <span class="cnt">{{ statLine }}</span>
         <span class="spring"></span>
         <div class="mv-search">
@@ -47,11 +52,6 @@ onMounted(() => {
           <input v-model="query" :placeholder="t('mem.searchPlaceholder')" spellcheck="false" />
         </div>
         <button class="mv-new" @click="mem.openCreate()"><GIcon name="plus" />{{ t('mem.add') }}</button>
-      </div>
-      <div class="mv-chips">
-        <button type="button" :class="{ on: filterType === 'all' }" @click="filterType = 'all'">{{ t('mem.filterAll') }}</button>
-        <button type="button" :class="{ on: filterType === 'preference' }" @click="filterType = 'preference'">{{ t('mem.typePreference') }}</button>
-        <button type="button" :class="{ on: filterType === 'project' }" @click="filterType = 'project'">{{ t('mem.typeProject') }}</button>
       </div>
     </header>
 
@@ -75,32 +75,20 @@ onMounted(() => {
 .mv-bar {
   padding: 0;
   flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
-.mv-title-row {
+.mv-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-}
-.mv-title-row h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 .spring {
   flex: 1;
 }
 .mv-bar .cnt {
   font-family: 'JetBrains Mono', Consolas, monospace;
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--text-muted);
   white-space: nowrap;
   flex-shrink: 0;
@@ -132,14 +120,15 @@ onMounted(() => {
 }
 /* v2：页头搜索 + 类型分段 */
 .mv-search {
-  width: 190px;
+  width: 220px;
+  height: 30px;
   display: flex;
   align-items: center;
   gap: 6px;
   background: var(--bg-input);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  padding: 5px 9px;
+  padding: 0 10px;
   flex-shrink: 0;
 }
 .mv-search:focus-within {
@@ -162,15 +151,21 @@ onMounted(() => {
 }
 .mv-chips {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--mat-wash);
+  flex-shrink: 0;
 }
 .mv-chips button {
   border: none;
   background: transparent;
   color: var(--text-secondary);
   font-size: 11.5px;
-  padding: 4px 11px;
-  border-radius: var(--radius-full);
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -178,7 +173,14 @@ onMounted(() => {
   background: var(--bg-hover);
 }
 .mv-chips button.on {
-  background: var(--bg-active);
+  background: var(--bg-surface);
   color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+@media (max-width: 720px) {
+  .mv-toolbar { flex-wrap: wrap; }
+  .mv-toolbar .spring { display: none; }
+  .mv-search { flex: 1; min-width: 160px; }
 }
 </style>

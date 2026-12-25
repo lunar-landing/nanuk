@@ -109,10 +109,10 @@ async function onDelete(m: Memory) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 8px;
+  padding-bottom: 16px;
 }
 .ml-group + .ml-group {
-  margin-top: 18px;
+  margin-top: 20px;
 }
 .ml-group-head {
   display: flex;
@@ -122,12 +122,16 @@ async function onDelete(m: Memory) {
   font-weight: 600;
   letter-spacing: 0.4px;
   color: var(--text-muted);
-  padding: 2px 2px 8px;
+  min-height: 28px;
+  padding: 2px 10px 8px;
 }
 .ml-group-head .n {
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-weight: 400;
   font-size: 10px;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  background: var(--bg-hover);
 }
 /* 当前项目标记：组头级小胶囊（与绑定菜单「使用中」同语义） */
 .ml-group-head .cur {
@@ -144,17 +148,23 @@ async function onDelete(m: Memory) {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .ml-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 9px 11px;
+  min-height: 64px;
+  padding: 11px 12px;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
-  transition: opacity 0.15s ease;
+  transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.ml-row:hover {
+  border-color: color-mix(in srgb, var(--text-muted) 52%, var(--border-color));
+  background: var(--bg-hover);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
 }
 .ml-row.off .ml-content {
   color: var(--text-muted);
@@ -174,7 +184,9 @@ async function onDelete(m: Memory) {
 .ml-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  row-gap: 4px;
   margin-top: 5px;
 }
 .chip {
