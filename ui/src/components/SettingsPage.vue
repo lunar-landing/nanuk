@@ -1582,7 +1582,7 @@ onUnmounted(() => {
  .appearance-page { padding: 8px 4px 30px; }
  .appearance-heading h2 { margin:0; font-size:28px; letter-spacing:-.03em; }
  .appearance-heading p { margin:7px 0 0; color:var(--text-muted); }
- .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,280px)); justify-content:start; gap:12px; margin-top:14px; }
+ .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,240px)); justify-content:start; gap:12px; margin-top:14px; }
  .appearance-toolbar { display:flex; align-items:center; gap:10px; width:100%; margin-top:16px; flex-wrap:nowrap; }
  .appearance-tabs { display:flex; align-items:center; flex:0 0 auto; gap:6px; width:max-content; }
  .appearance-tabs button { display:inline-flex; align-items:center; justify-content:center; height:30px; padding:0 11px; border:1px solid transparent; border-radius:8px; color:var(--text-secondary); background:color-mix(in srgb,currentColor 6%,transparent); cursor:pointer; font:inherit; font-size:12px; line-height:1; }
