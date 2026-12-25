@@ -39,6 +39,21 @@ function Replace-Once($file, $pattern, $replacement, $label) {
   Write-Host "  [sync] $label -> $Version"
 }
 
+function Replace-UiPackageLockVersion($file, $version) {
+  $text = Get-Content -Raw -Encoding UTF8 $file
+  $new = [regex]::Replace($text, '("name": "nanuk-ui",\r?\n  "version": )"[^"]+"', {
+    param($match)
+    $match.Groups[1].Value + '"' + $version + '"'
+  })
+  $new = [regex]::Replace($new, '("packages": \{\r?\n    "": \{\r?\n      "name": "nanuk-ui",\r?\n      "version": )"[^"]+"', {
+    param($match)
+    $match.Groups[1].Value + '"' + $version + '"'
+  })
+  if ($new -eq $text) { throw "版本同步未命中（前端 package-lock.json）" }
+  [IO.File]::WriteAllText($file, $new)
+  Write-Host "  [sync] 前端 package-lock.json -> $version"
+}
+
 Write-Host "== 1/6 同步版本号 =="
 $vv = "`"$Version`""
 Replace-Once (Join-Path $root 'Cargo.toml') '^version = "[^"]+"' "version = $vv" '根 Cargo.toml'
@@ -46,7 +61,7 @@ Replace-Once (Join-Path $tauriDir 'Cargo.toml') '^version = "[^"]+"' "version = 
 Replace-Once (Join-Path $tauriDir 'tauri.conf.json') '"version": "[^"]+"' "`"version`": $vv" 'tauri.conf.json'
 Replace-Once (Join-Path $root 'ui\src\components\SettingsPage.vue') "APP_VERSION = '[^']+'" "APP_VERSION = '$Version'" '设置页版本徽章'
 Replace-Once (Join-Path $root 'ui\package.json') '"version": "[^"]+"' "`"version`": $vv" '前端 package.json'
-Replace-Once (Join-Path $root 'ui\package-lock.json') '"version": "[^"]+"' "`"version`": $vv" '前端 package-lock.json'
+Replace-UiPackageLockVersion (Join-Path $root 'ui\package-lock.json') $Version
 
 Write-Host "== 1b/6 Cargo.lock 随动（REL-02：版本 bump 后两个 workspace 的 lock 必改，v0.1.1 实战教训）=="
 cargo update -p nanuk --quiet | Out-Null
