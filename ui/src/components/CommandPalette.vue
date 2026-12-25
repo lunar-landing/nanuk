@@ -303,21 +303,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKeydown))
   background: var(--bg-mask, rgba(0, 0, 0, 0.4));
 }
 
-/* 面板：顶部 14vh 悬浮。不透明拍板（12-08）：夜间实心 #12151c（=夜间浮层同色去 alpha）、日间纯白，
-   不走 --bg-pop 玻璃半透；搜索弹窗内容密度高，实心底读感更稳 */
+/* 面板：顶部 14vh 悬浮。使用主题表面的实心档，避免夜间沿用旧的蓝黑底色，
+   也让远程主题与主窗体共享同一层级。 */
 .cmdk {
   width: 560px;
   max-width: calc(100vw - 48px);
   margin: 14vh auto 0;
-  background: #12151c;
+  background: var(--bg-card, var(--bg-pop, #12151c));
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-pop);
   overflow: hidden;
-}
-
-body.light-theme .cmdk {
-  background: #ffffff;
 }
 
 .cmdk-input {

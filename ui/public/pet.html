@@ -4,6 +4,17 @@
 <meta charset="UTF-8" />
 <title>Nanuk Pet</title>
 <style>
+  :root {
+    --pet-surface: #242425;
+    --pet-border: rgba(255, 255, 255, 0.10);
+    --pet-text: #e9e9e9;
+    --pet-secondary: #b5b5b8;
+    --pet-muted: #98989e;
+    --pet-hover: #2a2a2a;
+    --pet-accent: #7ee787;
+    --pet-error: #f87171;
+    --pet-shadow: rgba(0, 0, 0, 0.35);
+  }
   /* 透明宠物窗：底部宠物形象 + 上方多气泡堆叠（每并行任务一卡，零闪烁=卡片常驻只改文本）。
      形象由宠物包定义，按任务状态切换 WebP 动画。
      左区三行实时区：输入 / 思考 / 回答（busy 端点逐帧尾部）。
@@ -21,39 +32,39 @@
   }
   .bubble {
     display: flex; align-items: stretch;
-    background: rgba(18, 21, 28, 0.92);
+    background: var(--pet-surface);
     backdrop-filter: blur(14px) saturate(1.15);
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    border: 1px solid var(--pet-border);
     border-radius: 11px;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 10px 26px var(--pet-shadow);
     animation: settle 0.3s ease-out;
     position: relative;
     overflow: hidden;
   }
   @keyframes settle { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
-  .bubble.done { border-color: rgba(126, 231, 135, 0.35); }
+  .bubble.done { border-color: color-mix(in srgb, var(--pet-accent) 40%, transparent); }
   .bubble.fade { opacity: 0; transition: opacity 0.45s ease; }
   .b-msg {
     flex: 1; min-width: 0; min-height: 96px; padding: 8px 8px 9px 13px;
-    font-size: 12px; line-height: 1.5; color: #e6edf3;
+    font-size: 12px; line-height: 1.5; color: var(--pet-text);
     display: flex; flex-direction: column; gap: 3px;
     overflow: hidden;
   }
-  .b-msg .t-tag { display: block; font-size: 9.5px; color: #6b7686; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .b-msg .t-tag { display: block; font-size: 9.5px; color: var(--pet-muted); margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* 三行实时区：标签 + 值（单行省略） */
   .l { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   .l .lv { flex: 1; min-width: 0; overflow: hidden; }
   .l-in .lv, .l-think .lv { white-space: nowrap; text-overflow: ellipsis; }
   .l-ans .lv { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.55; }
-  .l-in .lv { color: #9aa4b2; }
-  .l-think .lv { color: #9aa4b2; }
-  .l-ans .lv { color: #e6edf3; }
-  .caret { display: inline-block; width: 5px; height: 11px; background: #7ee787; vertical-align: -1px; animation: blink 0.9s steps(2) infinite; flex-shrink: 0; }
+  .l-in .lv { color: var(--pet-secondary); }
+  .l-think .lv { color: var(--pet-secondary); }
+  .l-ans .lv { color: var(--pet-text); }
+  .caret { display: inline-block; width: 5px; height: 11px; background: var(--pet-accent); vertical-align: -1px; animation: blink 0.9s steps(2) infinite; flex-shrink: 0; }
   @keyframes blink { 50% { opacity: 0; } }
   /* 完成态：边框透绿 + 全部行收绿 */
-  .bubble.done { border-color: rgba(126, 231, 135, 0.35); }
+  .bubble.done { border-color: color-mix(in srgb, var(--pet-accent) 40%, transparent); }
   .bubble.done .b-msg { min-height: 40px; }
-  .done-line { color: #7ee787; font-weight: 600; }
+  .done-line { color: var(--pet-accent); font-weight: 600; }
   .bubble.fade { opacity: 0; transition: opacity 0.45s ease; }
   /* ===== 右柱：圆角正方形停止钮 / 绿勾圆片 ===== */
   .b-side {
@@ -62,22 +73,22 @@
   }
   .b-stop {
     width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
-    background: #f87171; border: none; cursor: pointer;
+    background: var(--pet-error); border: none; cursor: pointer;
     border-radius: 8px; color: #fff; padding: 0;
-    box-shadow: 0 3px 10px rgba(248, 113, 113, 0.35);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--pet-error) 35%, transparent);
     transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
   }
-  .b-stop:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 5px 14px rgba(248, 113, 113, 0.45); }
+  .b-stop:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 5px 14px color-mix(in srgb, var(--pet-error) 45%, transparent); }
   .b-stop:active { transform: translateY(0); filter: brightness(0.95); }
   .b-stop svg { width: 16px; height: 16px; }
-  .b-check { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: #7ee787; background: rgba(126, 231, 135, 0.12); border-radius: 8px; }
+  .b-check { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; color: var(--pet-accent); background: color-mix(in srgb, var(--pet-accent) 12%, transparent); border-radius: 8px; }
   .b-check svg { width: 14px; height: 14px; }
   /* 尾巴：只有贴宠物形象的最下面一张卡带 */
   .bubble.has-tail .b-tail { display: block; }
   .b-tail {
     display: none; position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg);
-    width: 9px; height: 9px; background: rgba(18, 21, 28, 0.92);
-    border-right: 1px solid rgba(255, 255, 255, 0.10); border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    width: 9px; height: 9px; background: var(--pet-surface);
+    border-right: 1px solid var(--pet-border); border-bottom: 1px solid var(--pet-border);
   }
   /* 内置和外部宠物共用透明 WebP 动画 */
   #bear {
@@ -124,6 +135,38 @@
   const invoker = () => { const t = tauri(); return t?.core?.invoke ?? t?.invoke }
   const bubblesEl = document.getElementById('bubbles')
   const bearEl = document.getElementById('bear')
+  const PET_THEME_DEFAULTS = {
+    'nanuk-night': { surface: '#242425', border: '#323233', text: '#e9e9e9', secondary: '#b5b5b8', muted: '#98989e', hover: '#2a2a2a', accent: '#7ee787', error: '#f87171', shadow: 'rgba(0,0,0,.35)' },
+    'nanuk-day': { surface: '#ffffff', border: '#e7e7e8', text: '#222223', secondary: '#606064', muted: '#737378', hover: '#f0f0f1', accent: '#4aad80', error: '#cf222e', shadow: 'rgba(31,35,40,.16)' },
+  }
+  let petThemeSig = ''
+  function syncPetTheme() {
+    const id = localStorage.getItem('nanuk-theme') || (localStorage.getItem('codex-theme') === 'light' ? 'nanuk-day' : 'nanuk-night')
+    let colors = PET_THEME_DEFAULTS[id] || PET_THEME_DEFAULTS['nanuk-night']
+    try {
+      const pack = JSON.parse(localStorage.getItem('nanuk-theme-pack:' + id) || 'null')
+      const c = pack?.colors
+      if (c) {
+        colors = {
+          ...colors,
+          surface: c.surface || c.window || colors.surface,
+          border: c.border || colors.border,
+          text: c.text || colors.text,
+          secondary: c.muted || c.text || colors.secondary,
+          muted: c.muted || colors.muted,
+          hover: c.hover || c.surface || colors.hover,
+          accent: c.accent || colors.accent,
+        }
+      }
+    } catch { /* local theme package may be incomplete while downloading */ }
+    const sig = id + '|' + JSON.stringify(colors)
+    if (sig === petThemeSig) return
+    petThemeSig = sig
+    const root = document.documentElement
+    for (const [key, value] of Object.entries(colors)) root.style.setProperty('--pet-' + key, value)
+  }
+  syncPetTheme()
+  setInterval(syncPetTheme, 600)
   let dragging = false
   let lastMove = 0
 
@@ -455,11 +498,11 @@
     '<div class="mi" data-act="open_settings">宠物设置</div>',
     '<div class="mi mi-danger" data-act="hide">退出宠物</div>',
   ].join('')
-  menuEl.style.cssText = 'position:fixed;display:none;z-index:9999;background:rgba(18,21,28,0.95);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.12);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.4);padding:4px 0;min-width:140px;font-family:inherit'
+  menuEl.style.cssText = 'position:fixed;display:none;z-index:9999;background:var(--pet-surface);backdrop-filter:blur(12px);border:1px solid var(--pet-border);border-radius:8px;box-shadow:0 8px 24px var(--pet-shadow);padding:4px 0;min-width:140px;font-family:inherit'
   document.body.appendChild(menuEl)
   // 菜单条目样式
   const styleEl = document.createElement('style')
-  styleEl.textContent = '#ctx-menu .mi{padding:6px 16px;font-size:12px;color:#e6edf3;cursor:pointer}#ctx-menu .mi:hover{background:rgba(255,255,255,0.08);color:#fff}#ctx-menu .mi-danger{color:#f87171}'
+  styleEl.textContent = '#ctx-menu .mi{padding:6px 16px;font-size:12px;color:var(--pet-text);cursor:pointer}#ctx-menu .mi:hover{background:var(--pet-hover);color:var(--pet-text)}#ctx-menu .mi-danger{color:var(--pet-error)}'
   document.head.appendChild(styleEl)
 
   // 右键 → 显示菜单（定位在光标附近，不超出窗口）
