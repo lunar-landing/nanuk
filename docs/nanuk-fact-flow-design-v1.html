@@ -118,8 +118,12 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 .narrative .fact-inline::after { content:'›'; color:var(--quiet); font-size:16px; line-height:1; transform:translateY(-.5px); transition:transform .16s ease, color .16s ease; }
 .narrative .fact-inline:hover { color:var(--text); }
 .narrative .fact-inline:hover::after { color:var(--text); transform:translate(2px, -.5px); }
+.narrative .fact-inline.running { color:var(--accent); cursor:default; }
+.narrative .fact-inline.running::after { content:'…'; color:var(--accent); font-size:14px; transform:none; animation:working-ellipsis 1.2s ease-in-out infinite; }
+.narrative .fact-inline.running:hover::after { transform:none; }
 .narrative .narrative-break { height:12px; }
 @keyframes pulse { 0%,100% { opacity:.45; transform:scale(.85); } 50% { opacity:1; transform:scale(1); } }
+@keyframes working-ellipsis { 0%,100% { opacity:.45; } 50% { opacity:1; } }
 @media (max-width:1050px) { .grid { grid-template-columns:1fr; } .note { display:none; } }
 </style>
 </head>
@@ -179,6 +183,7 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
             <button class="fact-toggle" data-toggle><span class="dot"></span><span class="fact-label">执行完成</span><span class="fact-meta">4 步 · 3.2s</span><span class="chevron">›</span></button>
             <div class="fact-body" data-body><div class="narrative">
               <div class="narrative-step"><p>我先检查登录页相关文件，确认页面结构和交互。</p><span class="fact-inline">已检查登录页</span></div>
+              <div class="narrative-step"><p>接着检索相关实现和已有校验规则，确认修改范围。</p><span class="fact-inline" data-state-tag data-complete="已搜索 4 个来源" data-running="搜索中…">已搜索 4 个来源</span></div>
               <div class="narrative-step"><p>检查后发现表单校验和提交反馈不完整，所以我补充了邮箱校验。</p><span class="fact-inline">已修改 1 个文件</span></div>
             </div></div>
             <div class="answer"><div class="answer-copy"><p>登录页已经检查并修复。</p><p>修改集中在 <strong>src/pages/login.html</strong>，原有视觉布局保持不变。</p></div></div>
@@ -202,7 +207,7 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 const notes = {
   a: { title:'版本 A · 回答对齐', copy:'思考文字和最终回答使用完全相同的字号、行高和左边界。用户能像读回答一样读过程，收起后只留下一个轻量摘要。', list:['阅读节奏最接近当前聊天区域','思考和执行在同一条事实流中交替','适合成为默认方案'] },
   b: { title:'版本 B · 阶段列表', copy:'把每一步压成统一的阶段行，信息密度更高，适合工具调用很多的任务。思考文本仍沿用回答字体，但视觉上更像执行记录。', list:['信息密度最高','长任务更容易扫读','思考的连续性稍弱'] },
-  c: { title:'版本 C · 叙事内嵌', copy:'思考正文保持回答区域的阅读方式，执行结果独立成行，以文字加角标放在对应思考之后。', list:['思考与执行严格分行','结果文字轻量且易扫读','适合成为默认方案'] }
+  c: { title:'版本 C · 叙事内嵌', copy:'思考正文保持回答区域的阅读方式，执行结果独立成行，以文字加角标放在对应思考之后。进行中的动作使用主题色和省略号。', list:['已检查 / 已搜索 / 已修改使用结果文字','搜索中使用主题色和省略号','适合成为默认方案'] }
 }
 let mode = 'c'
 let status = 'done'
@@ -224,6 +229,11 @@ const applyStatus = () => {
     toggle.classList.toggle('running', live)
     toggle.querySelector('.fact-label').textContent = live ? '执行中' : '执行完成'
     body.hidden = !live && !toggle.classList.contains('open')
+  })
+  document.querySelectorAll('[data-state-tag]').forEach(tag => {
+    const live = status === 'running'
+    tag.textContent = live ? tag.dataset.running : tag.dataset.complete
+    tag.classList.toggle('running', live)
   })
 }
 document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)))
