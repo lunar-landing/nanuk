@@ -1596,7 +1596,7 @@ onUnmounted(() => {
  .theme-pack-card { overflow:hidden; border:1px solid var(--border-color); border-radius:11px; background:var(--bg-card); }
  .theme-pack-card.on { border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent); }
  .theme-pack-preview { width:100%; aspect-ratio:16 / 9; display:flex; align-items:center; justify-content:center; padding:0; color:white; font-weight:700; letter-spacing:.03em; background:var(--bg-app); overflow:hidden; }
- .theme-pack-preview img { width:100%; height:auto; object-fit:contain; object-position:center; display:block; }
+ .theme-pack-preview img { width:80%; height:80%; object-fit:contain; object-position:center; display:block; }
  .preview-nanuk-day { color:#243047; background:linear-gradient(135deg,#f5efe2,#d9e7e8 55%,#a9c8c5); }
  .preview-ink-paper { color:#45382f; background:linear-gradient(135deg,#eee7d7,#c9bca9 55%,#b24b32); }
  .theme-pack-meta { display:flex; justify-content:space-between; gap:8px; padding:10px 11px 6px; }
