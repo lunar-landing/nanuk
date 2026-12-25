@@ -46,6 +46,7 @@ Replace-Once (Join-Path $tauriDir 'Cargo.toml') '^version = "[^"]+"' "version = 
 Replace-Once (Join-Path $tauriDir 'tauri.conf.json') '"version": "[^"]+"' "`"version`": $vv" 'tauri.conf.json'
 Replace-Once (Join-Path $root 'ui\src\components\SettingsPage.vue') "APP_VERSION = '[^']+'" "APP_VERSION = '$Version'" '设置页版本徽章'
 Replace-Once (Join-Path $root 'ui\package.json') '"version": "[^"]+"' "`"version`": $vv" '前端 package.json'
+Replace-Once (Join-Path $root 'ui\package-lock.json') '"version": "[^"]+"' "`"version`": $vv" '前端 package-lock.json'
 
 Write-Host "== 1b/6 Cargo.lock 随动（REL-02：版本 bump 后两个 workspace 的 lock 必改，v0.1.1 实战教训）=="
 cargo update -p nanuk --quiet | Out-Null
