@@ -112,9 +112,10 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 .phase-status { color:var(--green); font-size:11px; }
 .phase-status.running { color:var(--accent); }
 /* C: answer-like paragraphs with subtle inline facts */
-.narrative { display:grid; gap:0; }
+.narrative { display:grid; gap:17px; }
+.narrative-step { display:grid; gap:8px; }
 .narrative p { margin:0; color:var(--body); font-size:var(--answer-size); line-height:var(--answer-leading); }
-.narrative .fact-inline { display:inline-flex; align-items:center; gap:6px; margin:0 3px; padding:2px 7px; border:1px solid var(--line); border-radius:6px; background:var(--panel-2); color:var(--text); font-size:12px; vertical-align:1px; }
+.narrative .fact-inline { display:inline-flex; align-items:center; gap:6px; width:max-content; margin:0; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel-2); color:var(--text); font-size:12px; line-height:1.4; }
 .narrative .fact-inline .mini-dot { width:5px; height:5px; border-radius:50%; background:var(--green); }
 .narrative .fact-inline.running .mini-dot { background:var(--accent); }
 .narrative .narrative-break { height:12px; }
@@ -137,9 +138,9 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
   </header>
 
   <nav class="mode-tabs" aria-label="设计版本">
-    <button class="mode active" data-mode="a">版本 A · 回答对齐</button>
+    <button class="mode" data-mode="a">版本 A · 回答对齐</button>
     <button class="mode" data-mode="b">版本 B · 阶段列表</button>
-    <button class="mode" data-mode="c">版本 C · 叙事内嵌</button>
+    <button class="mode active" data-mode="c">版本 C · 叙事内嵌</button>
   </nav>
 
   <div class="grid">
@@ -148,7 +149,7 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
       <div class="chat">
         <div class="user"><div class="user-bubble">检查登录页的实现，修复发现的问题，并告诉我改了什么。</div></div>
         <div class="assistant">
-          <section class="variant active" data-variant="a">
+          <section class="variant" data-variant="a">
             <button class="fact-toggle" data-toggle>
               <span class="dot"></span><span class="fact-label">执行完成</span><span class="fact-meta">4 步 · 3.2s</span><span class="chevron">›</span>
             </button>
@@ -174,12 +175,11 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
             <div class="answer"><div class="answer-head">回答</div><div class="answer-copy"><p>登录页已经检查并修复。</p><p>我补上了邮箱非空校验和提交中的加载状态，同时保留了原来的视觉布局。</p></div></div>
           </section>
 
-          <section class="variant" data-variant="c">
+          <section class="variant active" data-variant="c">
             <button class="fact-toggle" data-toggle><span class="dot"></span><span class="fact-label">执行完成</span><span class="fact-meta">4 步 · 3.2s</span><span class="chevron">›</span></button>
             <div class="fact-body" data-body><div class="narrative">
-              <p>我先检查登录页相关文件，确认页面结构和交互，然后读取 <span class="fact-inline"><span class="mini-dot"></span>src/pages/login.html</span>。</p>
-              <div class="narrative-break"></div>
-              <p>检查后发现表单校验和提交反馈不完整，所以我补充了邮箱校验，并更新了 <span class="fact-inline"><span class="mini-dot"></span>提交状态</span>。</p>
+              <div class="narrative-step"><p>我先检查登录页相关文件，确认页面结构和交互。</p><span class="fact-inline"><span class="mini-dot"></span>读取文件 · src/pages/login.html</span></div>
+              <div class="narrative-step"><p>检查后发现表单校验和提交反馈不完整，所以我补充了邮箱校验。</p><span class="fact-inline"><span class="mini-dot"></span>修改文件 · src/pages/login.html</span></div>
             </div></div>
             <div class="answer"><div class="answer-head">回答</div><div class="answer-copy"><p>登录页已经检查并修复。</p><p>修改集中在 <strong>src/pages/login.html</strong>，原有视觉布局保持不变。</p></div></div>
           </section>
@@ -188,11 +188,11 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
     </main>
 
     <aside class="note">
-      <div class="version-title" id="note-title">版本 A · 回答对齐</div>
-      <p id="note-copy">思考文字和最终回答使用完全相同的字号、行高和左边界。用户能像读回答一样读过程，收起后只留下一个轻量摘要。</p>
+      <div class="version-title" id="note-title">版本 C · 叙事内嵌</div>
+      <p id="note-copy">思考正文保持回答区域的阅读方式，工具执行独立成行，以轻量标签放在对应思考之后。</p>
       <ul id="note-list">
-        <li>阅读节奏最接近当前聊天区域</li>
-        <li>思考和执行在同一条事实流中交替</li>
+        <li>思考与工具严格分行</li>
+        <li>工具信息轻量且易扫读</li>
         <li>适合成为默认方案</li>
       </ul>
     </aside>
@@ -202,9 +202,9 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 const notes = {
   a: { title:'版本 A · 回答对齐', copy:'思考文字和最终回答使用完全相同的字号、行高和左边界。用户能像读回答一样读过程，收起后只留下一个轻量摘要。', list:['阅读节奏最接近当前聊天区域','思考和执行在同一条事实流中交替','适合成为默认方案'] },
   b: { title:'版本 B · 阶段列表', copy:'把每一步压成统一的阶段行，信息密度更高，适合工具调用很多的任务。思考文本仍沿用回答字体，但视觉上更像执行记录。', list:['信息密度最高','长任务更容易扫读','思考的连续性稍弱'] },
-  c: { title:'版本 C · 叙事内嵌', copy:'将执行事实嵌入思考段落，最接近自然语言叙述。界面最轻，但工具细节需要点击摘要后查看。', list:['界面最安静','思考和执行衔接自然','适合问答型任务'] }
+  c: { title:'版本 C · 叙事内嵌', copy:'思考正文保持回答区域的阅读方式，工具执行独立成行，以轻量标签放在对应思考之后。', list:['思考与工具严格分行','工具信息轻量且易扫读','适合成为默认方案'] }
 }
-let mode = 'a'
+let mode = 'c'
 let status = 'done'
 const setMode = next => {
   mode = next
