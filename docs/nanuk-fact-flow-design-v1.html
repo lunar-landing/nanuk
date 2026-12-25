@@ -115,9 +115,7 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 .narrative { display:grid; gap:17px; }
 .narrative-step { display:grid; gap:8px; }
 .narrative p { margin:0; color:var(--body); font-size:var(--answer-size); line-height:var(--answer-leading); }
-.narrative .fact-inline { display:inline-flex; align-items:center; gap:6px; width:max-content; margin:0; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel-2); color:var(--text); font-size:12px; line-height:1.4; }
-.narrative .fact-inline .mini-dot { width:5px; height:5px; border-radius:50%; background:var(--green); }
-.narrative .fact-inline.running .mini-dot { background:var(--accent); }
+.narrative .fact-inline { display:inline-flex; align-items:center; width:max-content; margin:0; padding:4px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel-2); color:var(--text); font-size:12px; line-height:1.4; }
 .narrative .narrative-break { height:12px; }
 @keyframes pulse { 0%,100% { opacity:.45; transform:scale(.85); } 50% { opacity:1; transform:scale(1); } }
 @media (max-width:1050px) { .grid { grid-template-columns:1fr; } .note { display:none; } }
@@ -178,8 +176,8 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
           <section class="variant active" data-variant="c">
             <button class="fact-toggle" data-toggle><span class="dot"></span><span class="fact-label">执行完成</span><span class="fact-meta">4 步 · 3.2s</span><span class="chevron">›</span></button>
             <div class="fact-body" data-body><div class="narrative">
-              <div class="narrative-step"><p>我先检查登录页相关文件，确认页面结构和交互。</p><span class="fact-inline"><span class="mini-dot"></span>读取文件 · src/pages/login.html</span></div>
-              <div class="narrative-step"><p>检查后发现表单校验和提交反馈不完整，所以我补充了邮箱校验。</p><span class="fact-inline"><span class="mini-dot"></span>修改文件 · src/pages/login.html</span></div>
+              <div class="narrative-step"><p>我先检查登录页相关文件，确认页面结构和交互。</p><span class="fact-inline">已检查登录页</span></div>
+              <div class="narrative-step"><p>检查后发现表单校验和提交反馈不完整，所以我补充了邮箱校验。</p><span class="fact-inline">已修改 1 个文件</span></div>
             </div></div>
             <div class="answer"><div class="answer-head">回答</div><div class="answer-copy"><p>登录页已经检查并修复。</p><p>修改集中在 <strong>src/pages/login.html</strong>，原有视觉布局保持不变。</p></div></div>
           </section>
