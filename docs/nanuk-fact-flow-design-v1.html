@@ -115,7 +115,10 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 .narrative { display:grid; gap:17px; }
 .narrative-step { display:grid; gap:8px; }
 .narrative p { margin:0; color:var(--body); font-size:var(--answer-size); line-height:var(--answer-leading); }
-.narrative .fact-inline { display:inline-flex; align-items:center; width:max-content; margin:0; padding:4px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel-2); color:var(--text); font-size:12px; line-height:1.4; }
+.narrative .fact-inline { display:inline-flex; align-items:center; gap:5px; width:max-content; margin:0; padding:0; border:0; border-radius:0; background:transparent; color:var(--muted); font-size:12px; line-height:1.5; cursor:pointer; transition:color .16s ease; }
+.narrative .fact-inline::after { content:'›'; color:var(--quiet); font-size:16px; line-height:1; transform:translateY(-.5px); transition:transform .16s ease, color .16s ease; }
+.narrative .fact-inline:hover { color:var(--text); }
+.narrative .fact-inline:hover::after { color:var(--text); transform:translate(2px, -.5px); }
 .narrative .narrative-break { height:12px; }
 @keyframes pulse { 0%,100% { opacity:.45; transform:scale(.85); } 50% { opacity:1; transform:scale(1); } }
 @media (max-width:1050px) { .grid { grid-template-columns:1fr; } .note { display:none; } }
@@ -187,7 +190,7 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 
     <aside class="note">
       <div class="version-title" id="note-title">版本 C · 叙事内嵌</div>
-      <p id="note-copy">思考正文保持回答区域的阅读方式，工具执行独立成行，以轻量标签放在对应思考之后。</p>
+      <p id="note-copy">思考正文保持回答区域的阅读方式，执行结果独立成行，以文字加角标放在对应思考之后。</p>
       <ul id="note-list">
         <li>思考与工具严格分行</li>
         <li>工具信息轻量且易扫读</li>
@@ -200,7 +203,7 @@ h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
 const notes = {
   a: { title:'版本 A · 回答对齐', copy:'思考文字和最终回答使用完全相同的字号、行高和左边界。用户能像读回答一样读过程，收起后只留下一个轻量摘要。', list:['阅读节奏最接近当前聊天区域','思考和执行在同一条事实流中交替','适合成为默认方案'] },
   b: { title:'版本 B · 阶段列表', copy:'把每一步压成统一的阶段行，信息密度更高，适合工具调用很多的任务。思考文本仍沿用回答字体，但视觉上更像执行记录。', list:['信息密度最高','长任务更容易扫读','思考的连续性稍弱'] },
-  c: { title:'版本 C · 叙事内嵌', copy:'思考正文保持回答区域的阅读方式，工具执行独立成行，以轻量标签放在对应思考之后。', list:['思考与工具严格分行','工具信息轻量且易扫读','适合成为默认方案'] }
+  c: { title:'版本 C · 叙事内嵌', copy:'思考正文保持回答区域的阅读方式，执行结果独立成行，以文字加角标放在对应思考之后。', list:['思考与执行严格分行','结果文字轻量且易扫读','适合成为默认方案'] }
 }
 let mode = 'c'
 let status = 'done'
