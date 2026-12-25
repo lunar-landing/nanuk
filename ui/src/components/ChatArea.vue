@@ -101,7 +101,15 @@ const locatorStop = computed(() => {
 
 const locatorHeight = computed(() => Math.max(10, (messageStops.value.length - 1) * 10))
 
-const locatorVisible = computed(() => messageOverflow.value && messageStops.value.length > 1)
+// 定位条只属于会话聊天页。整栏页面或插件中心打开时，聊天区虽然保持挂载，
+// 但会被覆盖层遮住，因此必须同步隐藏定位条，避免它从其他页面边缘透出。
+const locatorVisible = computed(
+  () =>
+    messageOverflow.value &&
+    messageStops.value.length > 1 &&
+    !fullBleedOpen.value &&
+    !pluginsStore.hubOpen,
+)
 
 function locatorTickStyle(index: number): Record<string, string> {
   const hoverIndex = hoveredMessageId.value
