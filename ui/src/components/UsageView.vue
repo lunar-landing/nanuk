@@ -244,13 +244,15 @@ onUnmounted(() => document.removeEventListener('click', closeDd))
 
 <template>
   <div class="uv">
-    <div class="uv-head">
-      <button class="dd-t" :disabled="loading" @click.stop="load">↻ {{ t('usage.refresh') }}</button>
-    </div>
-
     <div v-if="loading" class="uv-empty">{{ t('usage.loading') }}</div>
-    <div v-else-if="loadError" class="uv-empty uv-err">{{ t('usage.loadError') }}: {{ loadError }}</div>
-    <div v-else-if="entries.length === 0" class="uv-empty">{{ t('usage.noData') }}</div>
+    <div v-else-if="loadError" class="uv-empty uv-err">
+      <div>{{ t('usage.loadError') }}: {{ loadError }}</div>
+      <button class="dd-t uv-empty-refresh" type="button" @click.stop="load">↻ {{ t('usage.refresh') }}</button>
+    </div>
+    <div v-else-if="entries.length === 0" class="uv-empty">
+      <div>{{ t('usage.noData') }}</div>
+      <button class="dd-t uv-empty-refresh" type="button" @click.stop="load">↻ {{ t('usage.refresh') }}</button>
+    </div>
     <template v-else>
       <div class="uv-filters">
         <div class="fgroup">
@@ -271,6 +273,7 @@ onUnmounted(() => document.removeEventListener('click', closeDd))
             </div>
           </div>
         </div>
+        <button class="dd-t uv-refresh" type="button" :disabled="loading" @click.stop="load">↻ {{ t('usage.refresh') }}</button>
       </div>
 
       <div class="uv-kpis">
@@ -361,13 +364,14 @@ onUnmounted(() => document.removeEventListener('click', closeDd))
   color:var(--uv-tx);font-size:14px;line-height:1.6;
 }
 
-.uv-head{display:flex;justify-content:flex-end;align-items:flex-start;margin-bottom:16px}
 .uv-h{font-size:17px;font-weight:700}
 .uv-d{color:var(--uv-tx2);font-size:12.5px;margin-top:4px}
 
 /* 筛选面板 */
 .uv-filters{display:flex;flex-wrap:wrap;gap:18px;align-items:center;background:var(--uv-panel);
   border:1px solid var(--uv-hair);border-radius:12px;padding:12px 16px;margin-bottom:14px}
+.uv-refresh{margin-left:auto}
+.uv-empty-refresh{margin-top:10px}
 .fgroup{display:flex;align-items:center;gap:8px}
 .fl{font-size:12px;color:var(--uv-tx3);flex-shrink:0}
 .seg{display:flex;background:var(--uv-segbg);border-radius:8px;padding:3px;gap:2px}

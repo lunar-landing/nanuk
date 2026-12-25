@@ -377,14 +377,6 @@ function formatInstalls(n: number): string {
     <template v-else>
     <!-- 页头：大标题式（sv-head 语言），已安装/市场分段与搜索框同行（分段右靠） -->
     <header class="kv-head">
-      <div class="kv-title-row">
-        <span class="kv-count">{{ skills.enabledCount }}/{{ totalCount }} {{ t('skills.enabled') }}</span>
-        <span class="spring"></span>
-        <!-- 重扫只留图标，语义走 title；关闭入口收回侧栏技能项（再点即收起） -->
-        <button type="button" class="kv-icon" :title="t('skills.rescanHint')" @click="skills.rescan()">
-          <i class="fas" :class="skills.loading ? 'fa-circle-notch fa-spin' : 'fa-rotate'"></i>
-        </button>
-      </div>
       <div class="kv-tools">
         <!-- 一框两用语义：已安装=本地即时过滤；市场=远端搜索（回车触发） -->
         <label v-if="view === 'installed'" class="kv-search">
@@ -400,6 +392,10 @@ function formatInstalls(n: number): string {
             @keydown.enter="searchMarket()"
           />
         </label>
+        <!-- 刷新放在底部操作行，位于视图切换按钮左侧 -->
+        <button type="button" class="kv-icon kv-tools-refresh" :title="t('skills.rescanHint')" @click="skills.rescan()">
+          <i class="fas" :class="skills.loading ? 'fa-circle-notch fa-spin' : 'fa-rotate'"></i>
+        </button>
         <!-- 凹槽分段贴搜索行右端：双子视图切换与检索工具同层收进一行 -->
         <div class="kv-seg">
           <button type="button" :class="{ on: view === 'installed' }" @click="view = 'installed'">
@@ -578,26 +574,6 @@ function formatInstalls(n: number): string {
 .kv-head {
   padding: 0;
   flex-shrink: 0;
-}
-.kv-title-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.kv-title-row h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  color: var(--text-primary);
-}
-.kv-count {
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  margin-bottom: 5px;
 }
 .spring {
   flex: 1;
