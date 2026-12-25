@@ -18,7 +18,7 @@ body.page-docs ::selection{background:var(--brand-soft)}
 .page-docs .doc ul,.page-docs .doc ol{color:var(--text-2);padding-left:22px;margin:12px 0}
 .page-docs .doc li{margin:6px 0}
 .page-docs .doc li strong{color:var(--text-1)}
-.page-docs aside a,.page-docs nav a,.page-docs .doc-menu a{margin:7px 0;}
+.page-docs aside a,.page-docs .doc-menu a{margin:7px 0;}
 .page-docs pre.code{background:var(--code-bg);border:1px solid var(--divider);border-radius:10px;padding:16px 18px;font-family:var(--mono);font-size:13px;line-height:1.9;overflow-x:auto;margin:16px 0}
 .page-docs pre.code .p{color:var(--brand);font-weight:700}
 .page-docs pre.code .c{color:var(--text-3)}
