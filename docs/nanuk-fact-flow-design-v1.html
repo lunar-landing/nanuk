@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nanuk 事实流设计提案</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #171718;
+  --panel: #1d1d1f;
+  --panel-2: #232325;
+  --line: #343437;
+  --line-soft: #2a2a2d;
+  --text: #ececef;
+  --body: #c7c7cc;
+  --muted: #8b8b93;
+  --quiet: #67676e;
+  --accent: #8fb9ff;
+  --green: #72d4a1;
+  --blue-bg: rgba(143,185,255,.11);
+  --green-bg: rgba(114,212,161,.10);
+  --font: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --answer-size: 15px;
+  --answer-leading: 1.78;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-width: 980px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+}
+button { font: inherit; }
+.app {
+  width: min(1180px, calc(100vw - 48px));
+  margin: 28px auto 56px;
+}
+.topbar { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; margin-bottom:22px; }
+.eyebrow { color: var(--accent); font-size:11px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:8px; }
+h1 { margin:0; font-size:25px; font-weight:650; letter-spacing:-.03em; }
+.subtitle { color:var(--muted); margin-top:8px; line-height:1.6; }
+.status-controls { display:flex; align-items:center; gap:7px; padding:5px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+.status-controls button, .mode-tabs button {
+  border:0; border-radius:7px; background:transparent; color:var(--muted); cursor:pointer; padding:7px 10px; transition:.18s ease;
+}
+.status-controls button:hover, .mode-tabs button:hover { color:var(--text); background:var(--panel-2); }
+.status-controls button.active, .mode-tabs button.active { color:var(--text); background:#303034; }
+.mode-tabs { display:flex; gap:6px; border-bottom:1px solid var(--line); margin-bottom:22px; }
+.mode-tabs button { padding:10px 13px; border-radius:8px 8px 0 0; }
+.mode-tabs button.active { box-shadow:inset 0 -2px 0 var(--accent); }
+.grid { display:grid; grid-template-columns:minmax(0, 820px) 280px; gap:24px; align-items:start; }
+.preview { background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 16px 50px rgba(0,0,0,.2); }
+.preview-head { display:flex; justify-content:space-between; align-items:center; padding:14px 17px; border-bottom:1px solid var(--line-soft); }
+.preview-title { font-weight:600; }
+.preview-meta { color:var(--muted); font-size:11px; }
+.chat { padding:28px 55px 34px; }
+.user { display:flex; justify-content:flex-end; margin-bottom:25px; }
+.user-bubble { max-width:64%; padding:11px 14px; border-radius:12px 12px 4px 12px; background:#29292c; color:#dedee3; line-height:1.6; }
+.assistant { max-width:700px; }
+.fact-toggle {
+  display:flex; align-items:center; width:max-content; gap:8px; padding:5px 8px; margin-left:-8px; border:0; border-radius:8px; color:var(--muted); background:transparent; cursor:pointer; transition:.18s ease;
+}
+.fact-toggle:hover { background:var(--panel-2); color:var(--text); }
+.fact-toggle .dot { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 0 3px var(--green-bg); }
+.fact-toggle.running .dot { background:var(--accent); box-shadow:0 0 0 3px var(--blue-bg); animation:pulse 1.3s infinite; }
+.fact-toggle .chevron { color:var(--quiet); transition:transform .2s ease; }
+.fact-toggle.open .chevron { transform:rotate(90deg); }
+.fact-label { font-weight:600; }
+.fact-meta { font-size:11px; color:var(--quiet); }
+.fact-body { margin:9px 0 18px; }
+.answer-copy { color:var(--body); font-size:var(--answer-size); line-height:var(--answer-leading); letter-spacing:0; }
+.answer-copy p { margin:0 0 13px; }
+.answer-copy p:last-child { margin-bottom:0; }
+.flow-body { display:grid; gap:17px; }
+.flow-step { position:relative; padding-left:25px; }
+.flow-step::before { content:""; position:absolute; left:6px; top:8px; bottom:-18px; width:1px; background:var(--line); }
+.flow-step:last-child::before { bottom:12px; }
+.flow-step::after { content:""; position:absolute; left:1px; top:8px; width:11px; height:11px; border-radius:50%; background:var(--bg); border:1px solid #6d6d75; }
+.flow-step.thought::after { border-color:var(--accent); }
+.flow-step.execution::after { border-color:var(--green); }
+.flow-kicker { color:var(--quiet); font-size:11px; font-weight:650; margin:0 0 5px; }
+.flow-copy { color:var(--body); font-size:var(--answer-size); line-height:var(--answer-leading); }
+.tool-row { display:flex; align-items:center; gap:8px; min-height:29px; color:var(--body); font-size:12px; }
+.tool-icon { width:24px; height:24px; display:grid; place-items:center; border:1px solid var(--line); border-radius:7px; color:var(--accent); background:var(--blue-bg); font-size:11px; }
+.tool-name { color:var(--text); font-weight:600; }
+.tool-arg { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tool-state { margin-left:auto; display:inline-flex; align-items:center; gap:5px; color:var(--muted); font-size:11px; }
+.tool-state i { width:6px; height:6px; border-radius:50%; background:var(--green); }
+.tool-state.fail i { background:#ed9b9b; }
+.tool-detail { margin:7px 0 0 32px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font:12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; background:#19191b; }
+.answer { margin-top:18px; padding-top:18px; border-top:1px solid var(--line-soft); }
+.answer-head { color:var(--text); font-size:11px; font-weight:650; margin-bottom:8px; }
+.answer .answer-copy { color:var(--text); }
+.note { padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+.note h2 { margin:0 0 10px; font-size:14px; }
+.note p { margin:0 0 14px; color:var(--muted); line-height:1.65; }
+.note ul { margin:0; padding-left:18px; color:var(--body); line-height:1.8; }
+.note li + li { margin-top:7px; }
+.version-title { color:var(--accent); font-size:12px; font-weight:650; margin-bottom:7px; }
+.version-copy { color:var(--muted); line-height:1.65; }
+.variant { display:none; }
+.variant.active { display:block; }
+/* B: compact phase rows */
+.phase-list { display:grid; gap:4px; }
+.phase { display:grid; grid-template-columns:70px 1fr auto; align-items:center; gap:12px; min-height:38px; padding:7px 10px; border-radius:8px; }
+.phase:hover { background:rgba(255,255,255,.035); }
+.phase-type { color:var(--quiet); font-size:11px; }
+.phase-content { color:var(--body); font-size:var(--answer-size); line-height:1.6; }
+.phase-status { color:var(--green); font-size:11px; }
+.phase-status.running { color:var(--accent); }
+/* C: answer-like paragraphs with subtle inline facts */
+.narrative { display:grid; gap:0; }
+.narrative p { margin:0; color:var(--body); font-size:var(--answer-size); line-height:var(--answer-leading); }
+.narrative .fact-inline { display:inline-flex; align-items:center; gap:6px; margin:0 3px; padding:2px 7px; border:1px solid var(--line); border-radius:6px; background:var(--panel-2); color:var(--text); font-size:12px; vertical-align:1px; }
+.narrative .fact-inline .mini-dot { width:5px; height:5px; border-radius:50%; background:var(--green); }
+.narrative .fact-inline.running .mini-dot { background:var(--accent); }
+.narrative .narrative-break { height:12px; }
+@keyframes pulse { 0%,100% { opacity:.45; transform:scale(.85); } 50% { opacity:1; transform:scale(1); } }
+@media (max-width:1050px) { .grid { grid-template-columns:1fr; } .note { display:none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">Nanuk · Agent activity</div>
+      <h1>事实流设计提案</h1>
+      <div class="subtitle">让思考、执行与最终回答共享同一套阅读节奏。执行中展开，回答结束后自动收起。</div>
+    </div>
+    <div class="status-controls" aria-label="模拟状态">
+      <button class="status active" data-status="done">已完成</button>
+      <button class="status" data-status="running">执行中</button>
+    </div>
+  </header>
+
+  <nav class="mode-tabs" aria-label="设计版本">
+    <button class="mode active" data-mode="a">版本 A · 回答对齐</button>
+    <button class="mode" data-mode="b">版本 B · 阶段列表</button>
+    <button class="mode" data-mode="c">版本 C · 叙事内嵌</button>
+  </nav>
+
+  <div class="grid">
+    <main class="preview">
+      <div class="preview-head"><span class="preview-title">会话预览</span><span class="preview-meta">设计稿 · 可交互</span></div>
+      <div class="chat">
+        <div class="user"><div class="user-bubble">检查登录页的实现，修复发现的问题，并告诉我改了什么。</div></div>
+        <div class="assistant">
+          <section class="variant active" data-variant="a">
+            <button class="fact-toggle" data-toggle>
+              <span class="dot"></span><span class="fact-label">执行完成</span><span class="fact-meta">4 步 · 3.2s</span><span class="chevron">›</span>
+            </button>
+            <div class="fact-body" data-body>
+              <div class="flow-body">
+                <div class="flow-step thought"><div class="flow-kicker">思考</div><div class="flow-copy">我先检查登录页相关文件，确认页面结构、样式和已有交互。</div></div>
+                <div class="flow-step execution"><div class="flow-kicker">执行</div><div class="tool-row"><span class="tool-icon">⌕</span><span class="tool-name">读取文件</span><span class="tool-arg">src/pages/login.html</span><span class="tool-state"><i></i>已完成</span></div></div>
+                <div class="flow-step thought"><div class="flow-kicker">思考</div><div class="flow-copy">发现提交按钮缺少加载状态，表单校验也没有阻止空邮箱提交。</div></div>
+                <div class="flow-step execution"><div class="flow-kicker">执行</div><div class="tool-row"><span class="tool-icon">✎</span><span class="tool-name">修改文件</span><span class="tool-arg">src/pages/login.html</span><span class="tool-state"><i></i>已完成</span></div></div>
+              </div>
+            </div>
+            <div class="answer"><div class="answer-head">回答</div><div class="answer-copy"><p>登录页已经检查并修复。</p><p>我补上了邮箱非空校验和提交中的加载状态，同时保留了原来的视觉布局。修改集中在 <strong>src/pages/login.html</strong>。</p></div></div>
+          </section>
+
+          <section class="variant" data-variant="b">
+            <button class="fact-toggle" data-toggle><span class="dot"></span><span class="fact-label">执行完成</span><span class="fact-meta">4 步 · 3.2s</span><span class="chevron">›</span></button>
+            <div class="fact-body" data-body><div class="phase-list">
+              <div class="phase"><span class="phase-type">思考</span><span class="phase-content">确认登录页的结构和现有交互。</span><span class="phase-status">已记录</span></div>
+              <div class="phase"><span class="phase-type">读取</span><span class="phase-content">src/pages/login.html</span><span class="phase-status">完成</span></div>
+              <div class="phase"><span class="phase-type">判断</span><span class="phase-content">发现空邮箱可提交，按钮缺少加载反馈。</span><span class="phase-status">已记录</span></div>
+              <div class="phase"><span class="phase-type">修改</span><span class="phase-content">补充校验和提交状态。</span><span class="phase-status">完成</span></div>
+            </div></div>
+            <div class="answer"><div class="answer-head">回答</div><div class="answer-copy"><p>登录页已经检查并修复。</p><p>我补上了邮箱非空校验和提交中的加载状态，同时保留了原来的视觉布局。</p></div></div>
+          </section>
+
+          <section class="variant" data-variant="c">
+            <button class="fact-toggle" data-toggle><span class="dot"></span><span class="fact-label">执行完成</span><span class="fact-meta">4 步 · 3.2s</span><span class="chevron">›</span></button>
+            <div class="fact-body" data-body><div class="narrative">
+              <p>我先检查登录页相关文件，确认页面结构和交互，然后读取 <span class="fact-inline"><span class="mini-dot"></span>src/pages/login.html</span>。</p>
+              <div class="narrative-break"></div>
+              <p>检查后发现表单校验和提交反馈不完整，所以我补充了邮箱校验，并更新了 <span class="fact-inline"><span class="mini-dot"></span>提交状态</span>。</p>
+            </div></div>
+            <div class="answer"><div class="answer-head">回答</div><div class="answer-copy"><p>登录页已经检查并修复。</p><p>修改集中在 <strong>src/pages/login.html</strong>，原有视觉布局保持不变。</p></div></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <aside class="note">
+      <div class="version-title" id="note-title">版本 A · 回答对齐</div>
+      <p id="note-copy">思考文字和最终回答使用完全相同的字号、行高和左边界。用户能像读回答一样读过程，收起后只留下一个轻量摘要。</p>
+      <ul id="note-list">
+        <li>阅读节奏最接近当前聊天区域</li>
+        <li>思考和执行在同一条事实流中交替</li>
+        <li>适合成为默认方案</li>
+      </ul>
+    </aside>
+  </div>
+</div>
+<script>
+const notes = {
+  a: { title:'版本 A · 回答对齐', copy:'思考文字和最终回答使用完全相同的字号、行高和左边界。用户能像读回答一样读过程，收起后只留下一个轻量摘要。', list:['阅读节奏最接近当前聊天区域','思考和执行在同一条事实流中交替','适合成为默认方案'] },
+  b: { title:'版本 B · 阶段列表', copy:'把每一步压成统一的阶段行，信息密度更高，适合工具调用很多的任务。思考文本仍沿用回答字体，但视觉上更像执行记录。', list:['信息密度最高','长任务更容易扫读','思考的连续性稍弱'] },
+  c: { title:'版本 C · 叙事内嵌', copy:'将执行事实嵌入思考段落，最接近自然语言叙述。界面最轻，但工具细节需要点击摘要后查看。', list:['界面最安静','思考和执行衔接自然','适合问答型任务'] }
+}
+let mode = 'a'
+let status = 'done'
+const setMode = next => {
+  mode = next
+  document.querySelectorAll('.mode').forEach(b => b.classList.toggle('active', b.dataset.mode === next))
+  document.querySelectorAll('.variant').forEach(v => v.classList.toggle('active', v.dataset.variant === next))
+  document.getElementById('note-title').textContent = notes[next].title
+  document.getElementById('note-copy').textContent = notes[next].copy
+  document.getElementById('note-list').innerHTML = notes[next].list.map(x => `<li>${x}</li>`).join('')
+  applyStatus()
+}
+const applyStatus = () => {
+  document.querySelectorAll('.status').forEach(b => b.classList.toggle('active', b.dataset.status === status))
+  document.querySelectorAll('.variant').forEach(v => {
+    const toggle = v.querySelector('[data-toggle]')
+    const body = v.querySelector('[data-body]')
+    const live = status === 'running'
+    toggle.classList.toggle('running', live)
+    toggle.querySelector('.fact-label').textContent = live ? '执行中' : '执行完成'
+    body.hidden = !live && !toggle.classList.contains('open')
+  })
+}
+document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)))
+document.querySelectorAll('.status').forEach(b => b.addEventListener('click', () => { status = b.dataset.status; applyStatus() }))
+document.querySelectorAll('[data-toggle]').forEach(toggle => toggle.addEventListener('click', () => {
+  toggle.classList.toggle('open')
+  toggle.parentElement.querySelector('[data-body]').hidden = !toggle.classList.contains('open')
+}))
+applyStatus()
+</script>
+</body>
+</html>
