@@ -49,7 +49,13 @@ function Replace-UiPackageLockVersion($file, $version) {
     param($match)
     $match.Groups[1].Value + '"' + $version + '"'
   })
-  if ($new -eq $text) { throw "版本同步未命中（前端 package-lock.json）" }
+  if ($new -eq $text) {
+    if ($text -match '"name": "nanuk-ui",\r?\n  "version": "' + [regex]::Escape($version) + '"') {
+      Write-Host "  [skip] 前端 package-lock.json 已是 $version"
+      return
+    }
+    throw "版本同步未命中（前端 package-lock.json）"
+  }
   [IO.File]::WriteAllText($file, $new)
   Write-Host "  [sync] 前端 package-lock.json -> $version"
 }
