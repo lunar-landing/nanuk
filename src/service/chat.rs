@@ -454,8 +454,8 @@ impl ChatService {
         let base = self.ensure_agent().await?;
         let agent = self.turn_agent(&base, model, thinking)?;
         self.recompose_system_prompt(&agent);
-        // 技能热刷新（每轮）：skill_create/补写脚本/市场安装后，下一轮对话立即可用——
-        // 注册表按 load_all 重建（add_all 同名覆盖 selector/loader；残留的已删脚本工具无消费方，无害）
+        // 技能热刷新（每轮）：skill_create/补写脚本/市场安装后，下一轮对话立即可用。
+        // 注册表按工具名幂等更新，避免重复工具签名进入模型请求。
         {
             let cfg = config::Config::load().unwrap_or_default();
             let skills: Vec<_> = crate::service::skills::load_all()

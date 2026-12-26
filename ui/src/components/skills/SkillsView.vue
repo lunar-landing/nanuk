@@ -290,15 +290,19 @@ function formatInstalls(n: number): string {
             <span v-if="detail.meta.version" class="kv-chip kd-ver"><i class="fas fa-tag"></i>{{ detail.meta.version }}</span>
             <span v-for="[k, v] in extraMeta" :key="k" class="kv-chip">{{ k }}: {{ v }}</span>
             <span class="spring"></span>
-            <button
-              type="button"
-              class="sv-switch"
-              :class="{ on: skills.isEnabled(detailAsSkill!) }"
+            <label
+              class="toggle-switch"
               :title="skills.isEnabled(detailAsSkill!) ? t('settings.disableTip') : t('settings.enableTip')"
-              @click="skills.setEnabled(detail.name, !skills.isEnabled(detailAsSkill!))"
+              @click.stop
             >
-              <span class="knob"></span>
-            </button>
+              <input
+                type="checkbox"
+                :checked="skills.isEnabled(detailAsSkill!)"
+                :aria-label="detail.name"
+                @change="skills.setEnabled(detail.name, ($event.target as HTMLInputElement).checked)"
+              />
+              <span class="toggle-slider"></span>
+            </label>
             <button type="button" class="kv-ia kd-act" :title="t('settings.openFolderTitle')" @click="onReveal(detailAsSkill!)">
               <GIcon name="folder" />
             </button>
@@ -448,15 +452,19 @@ function formatInstalls(n: number): string {
             <div class="kv-top">
               <span class="kv-tile"><GIcon name="database" /></span>
               <span class="kv-nm" :title="s.dir ? `~/.nanuk/skills/${s.dir}` : s.name">{{ s.name }}</span>
-              <button
-                type="button"
-                class="sv-switch"
-                :class="{ on: skills.isEnabled(s) }"
+              <label
+                class="toggle-switch"
                 :title="skills.isEnabled(s) ? t('settings.disableTip') : t('settings.enableTip')"
-                @click.stop="skills.setEnabled(s.name, !skills.isEnabled(s))"
+                @click.stop
               >
-                <span class="knob"></span>
-              </button>
+                <input
+                  type="checkbox"
+                  :checked="skills.isEnabled(s)"
+                  :aria-label="s.name"
+                  @change="skills.setEnabled(s.name, ($event.target as HTMLInputElement).checked)"
+                />
+                <span class="toggle-slider"></span>
+              </label>
             </div>
             <div class="kv-desc" :title="s.description">{{ s.description || t('settings.noDesc') }}</div>
             <div class="kv-foot">
@@ -738,6 +746,9 @@ function formatInstalls(n: number): string {
   align-items: center;
   gap: 9px;
 }
+.kv-top .toggle-switch {
+  margin-left: auto;
+}
 .kv-tile {
   width: 26px;
   height: 26px;
@@ -856,38 +867,6 @@ function formatInstalls(n: number): string {
   color: var(--text-muted);
   cursor: default;
   opacity: 1;
-}
-
-/* 开关：沿用任务卡 sv-switch 视觉（30×17 胶囊 + knob），scoped 不复用类故本地补齐 */
-.sv-switch {
-  margin-left: auto;
-  width: 30px;
-  height: 17px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--bg-hover);
-  position: relative;
-  cursor: pointer;
-  padding: 0;
-  flex-shrink: 0;
-}
-.sv-switch .knob {
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  transition: transform 0.18s ease, background 0.18s ease;
-}
-.sv-switch.on {
-  background: color-mix(in srgb, var(--success) 22%, transparent);
-  border-color: color-mix(in srgb, var(--success) 45%, transparent);
-}
-.sv-switch.on .knob {
-  transform: translateX(13px);
-  background: var(--success);
 }
 
 /* ===== 空态 ===== */
@@ -1037,7 +1016,7 @@ function formatInstalls(n: number): string {
   font-size: 10.5px;
   padding: 3px 9px;
 }
-.kd-title-row .sv-switch {
+.kd-title-row .toggle-switch {
   margin-left: 0;
 }
 .kd-act {

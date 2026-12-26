@@ -36,6 +36,8 @@
     /* 抬升影：顶部 1px 内发光发丝线（光从上方来的触感）+ 层叠暗影；日间由 .light-theme 覆盖 */
     --input-border: #3b3b3e;
     --shadow-input: none;
+    --input-float-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    --input-float-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.22);
     /* 面板抬升影：主内容区/工作区面板盖在侧栏上的左向柔影（夜间收轻一档：32%→18% 黑，只提示层级不压侧栏） */
     --shadow-panel: none;
     /* 卡片/代码块顶缘发丝高光（不参与投影的组合件） */
@@ -206,7 +208,7 @@ body.light-theme {
     --bg-sidebar: #f7f7f7;
     --bg-hover: #f0f0f1;
     --bg-active: #eaeaea;
-    --bg-input: #ffffff;
+    --bg-input: #f5f6f7;
     --bg-bubble-user: #f6f6f6;
     --bg-codeblock: #f6f6f6;
     --bg-inline-code: #f6f6f6;
@@ -229,6 +231,8 @@ body.light-theme {
     /* 质感口径（日间=纸面精工）：层叠柔影近实远虚，纯白浮层不透明保持挺括 */
     --shadow: 0 12px 28px rgba(31, 35, 40, 0.08), 0 24px 64px rgba(31, 35, 40, 0.12);
     --input-border: #dcdcdf;
+    --input-float-shadow: 0 1px 3px rgba(31, 35, 40, 0.10), 0 5px 16px rgba(31, 35, 40, 0.14);
+    --input-float-shadow-hover: 0 2px 4px rgba(31, 35, 40, 0.12), 0 8px 20px rgba(31, 35, 40, 0.18);
     --shadow-panel: none;
     --hair-top: inset 0 1px 0 rgba(255, 255, 255, 0.85);
     --scrollbar-thumb: rgba(31, 35, 40, 0.16);
@@ -2660,9 +2664,10 @@ body.light-theme .msg .bubble tbody tr:nth-child(even) td {
     display: flex;
     flex-direction: column;
     background: var(--bg-input);
-    border: 1px solid var(--input-border);
+    border: none;
     border-radius: var(--radius-xl);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: var(--input-float-shadow);
+    transition: box-shadow 0.2s ease;
 }
 /* /技能菜单：锚定输入框上沿向上展开（浮层规格对齐 .model-dropdown） */
 .input-wrapper .slash-menu {
@@ -2771,12 +2776,9 @@ body.light-theme .skill-chip {
 .input-wrapper .skill-chip .chip-x:hover {
     color: var(--text-primary);
 }
-.input-wrapper:hover {
-    border-color: var(--border-line-2);
-}
-
+.input-wrapper:hover,
 .input-wrapper:focus-within {
-    border-color: var(--border-active);
+    box-shadow: var(--input-float-shadow-hover);
 }
 
 .input-wrapper textarea {
@@ -4633,11 +4635,6 @@ body.light-theme .lb-sep {
 .conv-group.folded .fg-chev {
     transform: rotate(-90deg);
 }
-.fg-count {
-    font-size: 10px;
-    color: var(--text-muted);
-    opacity: 0.75;
-}
 .fg-pin {
     /* 置顶组标记：名称右侧小图钉，跟随主题强调色 */
     display: inline-flex;
@@ -5208,3 +5205,51 @@ body.theme-pack .messages.new-session {
 }
 body.theme-pack .welcome-hero { background: transparent !important; }
 body[data-theme='ink-paper'] .settings-view { background: var(--bg-app) !important; }
+
+/* 设置页统一启用/禁用开关 */
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+}
+.toggle-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: var(--text-muted);
+    transition: background-color 0.2s;
+    border-radius: 999px;
+}
+.toggle-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 2px;
+    bottom: 2px;
+    background-color: var(--white);
+    transition: transform 0.2s;
+    border-radius: 50%;
+}
+.toggle-switch input:checked + .toggle-slider {
+    background-color: #3fb950;
+}
+.toggle-switch input:checked + .toggle-slider:before {
+    transform: translateX(18px);
+}
+.toggle-switch input:focus-visible + .toggle-slider {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.toggle-switch input:disabled + .toggle-slider {
+    opacity: 0.5;
+    cursor: wait;
+}

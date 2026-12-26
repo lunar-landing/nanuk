@@ -219,9 +219,16 @@ onMounted(() => {
           <div v-if="p.author" class="meta">{{ p.author }}</div>
         </div>
         <div class="pg-acts">
-          <button class="pg-btn" :disabled="busyId === p.id" @click="toggleExternal(p)">
-            {{ p.enabled ? '停用' : '启用' }}
-          </button>
+          <label class="toggle-switch" :title="p.enabled ? '停用' : '启用'">
+            <input
+              type="checkbox"
+              :checked="p.enabled"
+              :disabled="busyId === p.id"
+              :aria-label="p.name"
+              @change="toggleExternal(p)"
+            />
+            <span class="toggle-slider"></span>
+          </label>
           <button class="pg-btn danger" :disabled="busyId === p.id" @click="removeExternal(p)">卸载</button>
         </div>
       </div>
@@ -245,14 +252,16 @@ onMounted(() => {
               <span>模型工具坑位 {{ (plugins.modules.find((x) => x.id === m.id)?.tools.length ?? 0) ? '已接入' : '预留' }}</span>
             </div>
           </div>
-          <button
-            class="pg-btn"
-            :class="{ primary: !plugins.isEnabled(m.id) }"
-            :disabled="busyId === m.id"
-            @click="toggle(m.id, !plugins.isEnabled(m.id))"
-          >
-            {{ plugins.isEnabled(m.id) ? '停用' : '启用' }}
-          </button>
+          <label class="toggle-switch" :title="plugins.isEnabled(m.id) ? '停用' : '启用'">
+            <input
+              type="checkbox"
+              :checked="plugins.isEnabled(m.id)"
+              :disabled="busyId === m.id"
+              :aria-label="m.label"
+              @change="toggle(m.id, ($event.target as HTMLInputElement).checked)"
+            />
+            <span class="toggle-slider"></span>
+          </label>
         </div>
       </div>
     </div>

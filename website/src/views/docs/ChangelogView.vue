@@ -12,6 +12,17 @@ import DocLayout from '../../components/DocLayout.vue'
   <div class="tl-wrap">
     <div class="tl">
       <div class="tl-node">
+        <div class="dt">2026-12-26 <span class="vt">v0.6.0</span></div>
+        <div class="tt">模型配置重做 · 技能热刷新去重 · 设置体验统一</div>
+        <ul>
+          <li><b>模型配置页面重新整理。</b>模型列表支持搜索和按厂商筛选，配置卡片显示接入状态，新增连接测试；自定义模型改为明确的固定选项，不再要求用户填写厂商名称。</li>
+          <li><b>修复技能热刷新导致的重复工具。</b>技能每轮重新注册时按工具名幂等更新，避免 DeepSeek 等模型收到重复工具名称而返回 HTTP 400。</li>
+          <li><b>统一设置页面交互。</b>技能、工具、记忆和插件开关使用同一套样式，技能开关固定在右侧；设置内容页 header 显示当前菜单标题。</li>
+          <li><b>细化双主题界面。</b>日间输入框增加清晰的悬浮层次，会话分组移除多余数量，默认模型使用右上角标记表达状态。</li>
+          <li><b>补齐官网博客和导航。</b>官网新增产品记录博客，导航统一为首页、文档、资源、博客。</li>
+        </ul>
+      </div>
+      <div class="tl-node">
         <div class="dt">2026-12-26 <span class="vt">v0.5.2</span></div>
         <div class="tt">需要我页面修复 · 交互停靠面板整理 · 启动状态稳定性提升</div>
         <ul>

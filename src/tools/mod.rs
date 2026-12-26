@@ -6,6 +6,7 @@ pub mod file;
 pub mod net;
 
 use async_trait::async_trait;
+use std::collections::HashSet;
 use std::path::Path;
 
 /// 文件工具七件套装配（root 为工作区边界）
@@ -128,23 +129,35 @@ impl ToolRegistry {
     }
 
     pub fn add(&self, tool: Arc<dyn FunctionTool>) {
-        self.tools.write().unwrap().push(tool);
+        let name = tool.name().to_string();
+        let mut tools = self.tools.write().unwrap();
+        let mut owners = self.owners.write().unwrap();
+        tools.retain(|existing| existing.name() != name);
+        owners.remove(&name);
+        tools.push(tool);
     }
 
     pub fn add_all(&self, tools: Vec<Arc<dyn FunctionTool>>) {
-        let mut t = self.tools.write().unwrap();
-        t.extend(tools);
+        let mut registered = self.tools.write().unwrap();
+        let mut owners = self.owners.write().unwrap();
+        for tool in tools {
+            let name = tool.name().to_string();
+            registered.retain(|existing| existing.name() != name);
+            owners.remove(&name);
+            registered.push(tool);
+        }
     }
 
     /// 按归属登记插件工具（Q2 坑位 4：归属在注册时声明，不靠命名约定）
     pub fn add_owned(&self, tools: Vec<Arc<dyn FunctionTool>>, owner: String) {
-        {
-            let mut o = self.owners.write().unwrap();
-            for t in &tools {
-                o.insert(t.name().to_string(), owner.clone());
-            }
+        let mut registered = self.tools.write().unwrap();
+        let mut owners = self.owners.write().unwrap();
+        for tool in tools {
+            let name = tool.name().to_string();
+            registered.retain(|existing| existing.name() != name);
+            owners.insert(name, owner.clone());
+            registered.push(tool);
         }
-        self.add_all(tools);
     }
 
     /// 某归属模块是否已有工具在注册表中（启用补装配判断用）
@@ -153,8 +166,9 @@ impl ToolRegistry {
     }
 
     pub fn remove(&self, name: &str) -> bool {
-        self.owners.write().unwrap().remove(name);
         let mut t = self.tools.write().unwrap();
+        let mut owners = self.owners.write().unwrap();
+        owners.remove(name);
         let before = t.len();
         t.retain(|x| x.name() != name);
         before != t.len()
@@ -193,6 +207,7 @@ impl ToolRegistry {
     /// 本轮可用工具签名（对齐 getAvailableTools：readOnly 过滤 + 无技能摘除加载类）
     pub fn to_tool_specs(&self, read_only: bool) -> Vec<ToolSpec> {
         let has_skills = *self.has_skills.read().unwrap();
+        let mut seen = HashSet::new();
         self.tools
             .read()
             .unwrap()
@@ -200,12 +215,39 @@ impl ToolRegistry {
             .filter(|t| !read_only || t.is_read_only())
             .filter(|t| has_skills || !SKILL_LOADER_TOOLS.contains(&t.name()))
             .filter(|t| self.gate_allows(t.name()))
+            .filter(|t| seen.insert(t.name().to_string()))
             .map(|t| ToolSpec {
                 name: t.name().to_string(),
                 description: t.description().to_string(),
                 parameters_schema: parameters_to_schema(&t.parameters()).to_string(),
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TestTool(&'static str);
+
+    #[async_trait]
+    impl FunctionTool for TestTool {
+        fn name(&self) -> &str { self.0 }
+        fn description(&self) -> &str { "test" }
+        fn parameters(&self) -> Vec<Parameter> { Vec::new() }
+        async fn execute(&self, _args: &Map<String, Value>) -> String { String::new() }
+    }
+
+    #[test]
+    fn adding_same_tool_name_is_idempotent() {
+        let registry = ToolRegistry::new();
+        registry.add_all(vec![Arc::new(TestTool("duplicate"))]);
+        registry.add_all(vec![Arc::new(TestTool("duplicate"))]);
+
+        let specs = registry.to_tool_specs(false);
+        assert_eq!(specs.len(), 1);
+        assert_eq!(specs[0].name, "duplicate");
     }
 }
 

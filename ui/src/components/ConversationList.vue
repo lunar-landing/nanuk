@@ -25,7 +25,7 @@ function pinAtOf(wsPath: string): string {
 }
 
 type Row =
-  | { kind: 'group'; key: string; label: string; tip?: string; gkey?: string; folded?: boolean; hasUnread?: boolean; n?: number; pinned?: boolean }
+  | { kind: 'group'; key: string; label: string; tip?: string; gkey?: string; folded?: boolean; hasUnread?: boolean; pinned?: boolean }
   | { kind: 'session'; key: string; id: string; title: string; active: boolean; streaming: boolean; unread: boolean; time: string; schedCron?: string }
 
 // ===== 工作空间分组折叠（编码模式）：组头点击收起/展开；折叠态持久化；展开即全量 =====
@@ -134,7 +134,7 @@ const rows = computed<Row[]>(() => {
       const folded = foldedGroups.value.has(meta.key)
       out.push({
         kind: 'group', key: `gw-${meta.key}`, label: meta.label, tip: meta.tip, gkey: meta.key,
-        folded, hasUnread, n: list.length, pinned: !!pinAtOf(meta.key),
+        folded, hasUnread, pinned: !!pinAtOf(meta.key),
       })
       if (folded) continue
       out.push(...list)
@@ -438,7 +438,6 @@ onBeforeUnmount(() => {
           <span class="cg-name">{{ group.label }}</span>
           <span v-if="group.pinned" class="fg-pin" :title="t('conversation.pinnedTip')"><GIcon name="pin" /></span>
           <span v-if="group.hasUnread" class="fg-dot" :title="t('conversation.unreadInGroup')"></span>
-          <span class="fg-count">{{ group.n }}</span>
         </div>
         <Transition name="conversation-collapse">
           <ul v-if="!group.folded" class="conv-group-sessions">

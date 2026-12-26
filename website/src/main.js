@@ -8,6 +8,7 @@ import './styles/nav.css'
 import './styles/site.css'
 import './styles/plugins.css'
 import './styles/docs.css'
+import './styles/blog.css'
 
 initTheme()
 createApp(App).use(router).mount('#app')

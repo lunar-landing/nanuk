@@ -1,11 +1,11 @@
 {
-  "version": "0.5.2",
-  "notes": "修复需要我页面空白遮罩、日间按钮对比度、反问与审批停靠面板，以及启动状态和配置迁移稳定性。",
-  "pub_date": "2026-12-26T08:29:39Z",
+  "version": "0.6.0",
+  "notes": "模型配置重做，技能热刷新去重，统一设置交互和双主题体验，补齐官网博客与导航。",
+  "pub_date": "2026-12-26T14:09:13Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTNEZ3NQbndtNzhFY3dEc1Ird2NFS0crUUFVTjA0MmpXbS9IQ01iMGRhL2VheEtCc1ErNFE1NVFtMW9QKzN1MmlsZFljOGZ3WVM2dTBCbzN1ZjJaVGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjczNzU4CWZpbGU6TmFudWtfMC41LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNS4yCmt1amVvaG5xdlhHV3ptZG9Zb09UdThpNHRiYlBOQlF6OUpmb3FNTi9ZUytMQlppVktJTnl4ejBvTDE5Nmk0TGFuUStNbWdDV0V4NFJjZUR4c252UkNBPT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.5.2/Nanuk_0.5.2_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZSswaDl5UERwejJnT2xYMEcrc0IxMTJQV2xSMEVxenlYTmI3YWZzTm5UamluZzEvcnhTUlpSYXBucEhGR0NyQzRaSUtjanpFVDhveVNyM1dEQy9UdndjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mjk0MTM2CWZpbGU6TmFudWtfMC42LjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNi4wCm9QbVdMNUx6VXNxNkZ3UWlkWlJFRVhaaHNNbnVBelpjQUNOWnN1MVJpQlV1dkY5dXlsZ1hIZ2hCVG92WFJReGFQM0hjZGgwdHE1aW5LQWhBNWpLVkRnPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.6.0/Nanuk_0.6.0_x64-setup.exe"
     }
   }
 }

@@ -43,6 +43,18 @@ const router = createRouter({
       meta: { section: 'plugins', title: '资源详情 · Nanuk' },
     },
     {
+      path: '/blog',
+      name: 'blog',
+      component: () => import('../views/BlogView.vue'),
+      meta: { section: 'blog', title: '博客 · Nanuk', description: '记录 Nanuk 的产品变化、工程取舍和真实使用现场。' },
+    },
+    {
+      path: '/blog/:slug',
+      name: 'blog-article',
+      component: () => import('../views/BlogView.vue'),
+      meta: { section: 'blog', title: '从一个空白页面开始 · Nanuk 0.5.2', description: 'Nanuk 0.5.2 的产品记录，从需要我页面的空白问题写到真实安装验证。' },
+    },
+    {
       path: '/docs',
       name: 'docs-index',
       component: () => import('../views/docs/DocsIndexView.vue'),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { testMcp, getAgentMd, getConfig, listTools, saveAgentMd } from '@/api/config'
+import { testMcp, testProvider, getAgentMd, getConfig, listTools, saveAgentMd } from '@/api/config'
 import { renderMarkdown } from '@/utils/markdown'
 import { useConfigStore } from '@/stores/config'
 import { useTheme } from '@/composables/theme'
@@ -84,7 +84,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 /** 产品版本（与根 pom.xml <revision> 保持同步；纯静态展示，后端暂无版本接口） */
-const APP_VERSION = '0.5.2'
+const APP_VERSION = '0.6.0'
 
 // ===== 在线更新（仅桌面壳）：检查 → 展示新版本 → 下载安装（NSIS 静默升级 + 自动重启） =====
 const updSupported = isDesktopShell()
@@ -167,6 +167,11 @@ const activeTab = computed<TabId>({
 })
 const defaultIndex = ref(-1) // 指向默认模型，避免改名后丢失默认标记
 const models = ref<ModelConfig[]>([])
+const modelQuery = ref('')
+const modelProviderFilter = ref('all')
+const providerTesting = ref(false)
+const providerTestState = ref<'idle' | 'ok' | 'err'>('idle')
+const providerTestMsg = ref('')
 const mcpServers = ref<McpDraft[]>([])
 const disabledTools = ref<string[]>([])
 const tools = ref<ToolInfo[]>([])
@@ -418,6 +423,7 @@ async function saveAgentMdNow(content = agentMd.value) {
 
 // ===== 展示辅助 =====
 function providerLabel(provider: string): string {
+  if (provider === 'custom') return t('settings.providerCustom')
   const lbl = MODEL_PRESETS[provider]?.label
   return (lbl && t(lbl)) || provider || t('settings.unknownProvider')
 }
@@ -432,15 +438,33 @@ function typeLabel(ty: ModelType): string {
   const found = MODEL_TYPES.find((x) => x.id === ty)
   return found ? t(found.label) : ty
 }
-/** apiKey 脱敏：仅保留首 4 位与末 2 位（后端掩码值原样展示） */
-function maskKey(k: string): string {
-  const s = String(k || '')
-  if (!s) return ''
-  if (s.includes('*')) return s
-  if (s.length <= 6) return s.slice(0, 2) + '****'
-  return s.slice(0, 4) + '****' + s.slice(-2)
+const modelProviderOptions = computed(() => {
+  const ids = Array.from(new Set(models.value.map((m) => m.provider).filter(Boolean)))
+  return ids.sort((a, b) => providerLabel(a).localeCompare(providerLabel(b)))
+})
+const visibleModels = computed(() => {
+  const query = modelQuery.value.trim().toLowerCase()
+  return models.value
+    .map((model, index) => ({ model, index }))
+    .filter(({ model }) => {
+      if (modelProviderFilter.value !== 'all' && model.provider !== modelProviderFilter.value) return false
+      if (!query) return true
+      return [model.name, model.model, model.provider, providerLabel(model.provider)]
+        .some((value) => String(value || '').toLowerCase().includes(query))
+    })
+})
+function modelEndpoint(m: ModelConfig): string {
+  return m.baseUrl || MODEL_PRESETS[m.provider]?.baseUrls?.[m.type] || t('settings.customEndpoint')
 }
-
+function modelStatus(m: ModelConfig): 'ready' | 'key' | 'model' {
+  if (!m.model) return 'model'
+  if (!m.apiKey) return 'key'
+  return 'ready'
+}
+function modelStatusText(m: ModelConfig): string {
+  const status = modelStatus(m)
+  return status === 'ready' ? t('settings.modelReady') : status === 'key' ? t('settings.modelNeedKey') : t('settings.modelNeedModel')
+}
 // ===== 模型列表操作 =====
 function setDefaultModel(i: number) {
   defaultIndex.value = i
@@ -458,8 +482,9 @@ const editIndex = ref(-1) // -1 表示新增
 const editDraft = ref<ModelConfig | null>(null)
 const dlgKeyVisible = ref(false)
 const dlgErr = ref(false)
+const dlgErrorText = ref('')
 const providerOpen = ref(false)
-const providerCustom = ref(false) // true = 厂商自由输入模式（自定义端点/新厂商）
+const providerCustom = ref(false) // true = 已选择固定的自定义模型项
 const modelOpen = ref(false)
 const modelCustom = ref(false) // true = 型号自由输入模式（预设厂商也允许手输清单外型号）
 let errTimer: number | undefined
@@ -469,35 +494,53 @@ const allowedTypes = computed<ModelType[] | null>(() => MODEL_PRESETS[editDraft.
 const modelOptions = computed(() => MODEL_PRESETS[editDraft.value?.provider ?? '']?.models ?? [])
 // 预设厂商按服务类型对应的系统默认端点（与后端各 ChatModel 实现对齐，仅展示）
 const presetBaseUrl = computed(() => MODEL_PRESETS[editDraft.value?.provider ?? '']?.baseUrls?.[editDraft.value?.type ?? 'pay-as-you-go'] ?? '')
-const dlgSaveText = computed(() => (dlgErr.value ? t('settings.nameRequired') : t('common.save')))
+const dlgSaveText = computed(() => t('common.save'))
 
 function openEditDialog(i: number) {
   editIndex.value = i
   const firstModel = MODEL_PRESETS.dashscope?.models[0] ?? ''
-  editDraft.value = i >= 0 && models.value[i]
+  const draft: ModelConfig = i >= 0 && models.value[i]
     ? { ...models.value[i]! }
-    : { name: '', provider: 'dashscope', type: 'pay-as-you-go', model: firstModel, baseUrl: '', apiKey: '' }
-  // 预设外厂商（历史自定义配置）回显为自由输入模式
-  providerCustom.value = !providerIds.value.includes(editDraft.value.provider)
+    : { name: '', provider: 'dashscope', type: 'pay-as-you-go' as ModelType, model: firstModel, baseUrl: '', apiKey: '' }
+  // 历史自定义厂商统一回显为固定的「自定义模型」选项，不再要求手填厂商名
+  if (!providerIds.value.includes(draft.provider)) draft.provider = 'custom'
+  editDraft.value = draft
+  providerCustom.value = draft.provider === 'custom'
   // 预设厂商但型号是清单外历史值：型号侧同样回显为自由输入模式
-  const opts = MODEL_PRESETS[editDraft.value.provider]?.models ?? []
-  modelCustom.value = opts.length > 0 && !!editDraft.value.model && !opts.includes(editDraft.value.model)
+  const currentDraft = editDraft.value
+  const opts = MODEL_PRESETS[currentDraft?.provider ?? '']?.models ?? []
+  modelCustom.value = opts.length > 0 && !!currentDraft?.model && !opts.includes(currentDraft.model)
   dlgKeyVisible.value = false
   providerOpen.value = false
   modelOpen.value = false
+  providerTestState.value = 'idle'
+  providerTestMsg.value = ''
+  dlgErrorText.value = ''
 }
 function closeEditDialog() {
   editDraft.value = null
   providerOpen.value = false
   modelOpen.value = false
+  providerTestState.value = 'idle'
+  providerTestMsg.value = ''
+  dlgErrorText.value = ''
 }
-/** 切换厂商：自定义项进入自由输入模式；预设厂商回显首个常用模型，类型越界时归一化 */
+/** 切换厂商：自定义项固定使用 custom；预设厂商回显首个常用模型，类型越界时归一化 */
 function selectProvider(pid: string) {
   const d = editDraft.value
   if (!d) return
   providerOpen.value = false
-  if (pid === '__custom__') {
+  if (pid === 'custom') {
+    const wasCustom = d.provider === 'custom'
+    d.provider = 'custom'
     providerCustom.value = true
+    if (!wasCustom) {
+      d.baseUrl = ''
+      d.model = ''
+      d.type = 'pay-as-you-go'
+    }
+    modelCustom.value = true
+    modelOpen.value = false
     return
   }
   providerCustom.value = false
@@ -522,12 +565,32 @@ function saveEditDialog() {
   if (!d) return
   if (!String(d.name ?? '').trim()) {
     dlgErr.value = true
+    dlgErrorText.value = t('settings.nameRequired')
     window.clearTimeout(errTimer)
     errTimer = window.setTimeout(() => { dlgErr.value = false }, 1600)
     return
   }
-  // 厂商自由输入时空值兜底，避免配置中出现空 provider
-  d.provider = String(d.provider ?? '').trim() || 'custom'
+  if (!String(d.model ?? '').trim()) {
+    dlgErr.value = true
+    dlgErrorText.value = t('settings.modelRequired')
+    window.clearTimeout(errTimer)
+    errTimer = window.setTimeout(() => { dlgErr.value = false }, 1600)
+    return
+  }
+  if (providerCustom.value) {
+    try {
+      const u = new URL(String(d.baseUrl ?? '').trim())
+      if (!['http:', 'https:'].includes(u.protocol)) throw Error()
+    } catch {
+      dlgErr.value = true
+      dlgErrorText.value = t('settings.baseUrlRequired')
+      window.clearTimeout(errTimer)
+      errTimer = window.setTimeout(() => { dlgErr.value = false }, 1600)
+      return
+    }
+  }
+  // 自定义模型使用固定 provider 标识，避免把厂商文本当成协议类型
+  d.provider = providerCustom.value ? 'custom' : String(d.provider ?? '').trim()
   if (editIndex.value >= 0) models.value[editIndex.value] = d
   else {
     models.value.push(d)
@@ -535,6 +598,41 @@ function saveEditDialog() {
   }
   persistModels()
   closeEditDialog()
+}
+async function testCurrentProvider() {
+  const d = editDraft.value
+  if (!d || providerTesting.value) return
+  const endpoint = String(d.baseUrl || presetBaseUrl.value || '').trim()
+  if (!String(d.model || '').trim()) {
+    providerTestState.value = 'err'
+    providerTestMsg.value = t('settings.modelRequired')
+    return
+  }
+  if (!endpoint) {
+    providerTestState.value = 'err'
+    providerTestMsg.value = t('settings.baseUrlRequired')
+    return
+  }
+  if (!String(d.apiKey || '').trim() || String(d.apiKey).includes('*')) {
+    providerTestState.value = 'err'
+    providerTestMsg.value = t('settings.apiKeyTestHint')
+    return
+  }
+  providerTesting.value = true
+  providerTestState.value = 'idle'
+  providerTestMsg.value = ''
+  try {
+    const result = await testProvider({ provider: d.provider, baseUrl: endpoint, apiKey: String(d.apiKey || ''), model: d.model })
+    providerTestState.value = result.ok ? 'ok' : 'err'
+    providerTestMsg.value = result.ok
+      ? t('settings.modelTestSuccess', { ms: result.latencyMs ?? 0 })
+      : (result.error || t('settings.modelTestFailed'))
+  } catch (e) {
+    providerTestState.value = 'err'
+    providerTestMsg.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    providerTesting.value = false
+  }
 }
 async function delInDialog() {
   const i = editIndex.value
@@ -708,7 +806,7 @@ const toolGroups = computed(() => {
 // ===== D2 IDE 设置风：导航分组搜索 + 数量徽章 + 未保存指示 =====
 const searchKw = ref('')
 // ===== 个性 Tab：外观 / 视图 / 语言（纯本地偏好即时生效，localStorage 持久化，不依赖配置加载态） =====
-const { isLight, activeTheme, setTheme, themes: themePacks } = useTheme()
+const { activeTheme, setTheme, themes: themePacks } = useTheme()
 const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
 const visibleThemePacks = computed(() => themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id)))
 const themeScope = ref<'mine' | 'all'>('mine')
@@ -757,6 +855,10 @@ const navGroups = computed(() => {
       })),
   })).filter((grp) => grp.items.length > 0)
 })
+const activeTabTitle = computed(() => {
+  const tab = TABS.find((item) => item.id === activeTab.value)
+  return tab ? t(tab.label) : ''
+})
 /** 搜索回车：跳到首个匹配 Tab */
 function jumpSearch() {
   const first = navGroups.value[0]?.items[0]?.id
@@ -771,8 +873,14 @@ interface PetCfg { enabled: boolean; size: 'small' | 'medium' | 'large'; opacity
 const PET_DEFAULT: PetCfg = { enabled: true, size: 'medium', opacity: 1, bubble: true, character: 'niumou' }
 const petCfg = ref<PetCfg>({ ...PET_DEFAULT })
 
-function tauriInvoke(): ((cmd: string, args?: Record<string, unknown>) => Promise<unknown>) | null {
-  const t = (window as any).__TAURI__ ?? (window as any).__TAURI_INTERNALS__
+type TauriInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
+type TauriWindow = {
+  core?: { invoke?: TauriInvoke }
+  invoke?: TauriInvoke
+}
+function tauriInvoke(): TauriInvoke | null {
+  const w = window as unknown as { __TAURI__?: TauriWindow; __TAURI_INTERNALS__?: TauriWindow }
+  const t = w.__TAURI__ ?? w.__TAURI_INTERNALS__
   const inv = t?.core?.invoke ?? t?.invoke
   return typeof inv === 'function' ? inv : null
 }
@@ -968,6 +1076,7 @@ onUnmounted(() => {
 <template>
   <section v-if="settings.open" class="settings-view">
     <div class="settings-view-head">
+      <h4 class="settings-page-title">{{ activeTabTitle }}</h4>
       <div class="set-search">
         <GIcon name="search" />
         <input
@@ -1143,36 +1252,44 @@ onUnmounted(() => {
 
             <!-- 模型 Tab：双列卡片网格（与工具 Tab 同规格） -->
             <template v-else-if="activeTab === 'models'">
+              <div class="models-toolbar">
+                <div class="models-search"><GIcon name="search" /><input v-model="modelQuery" type="search" :placeholder="t('settings.modelsSearch')" /></div>
+                <select v-model="modelProviderFilter" class="models-filter" :aria-label="t('settings.modelsFilter')">
+                  <option value="all">{{ t('settings.modelsAllProviders') }}</option>
+                  <option v-for="pid in modelProviderOptions" :key="pid" :value="pid">{{ providerLabel(pid) }}</option>
+                </select>
+                <button class="mc-btn primary models-add" type="button" @click="openEditDialog(-1)"><GIcon name="plus" /> {{ t('settings.addModel') }}</button>
+              </div>
               <div class="model-grid">
                 <div
-                  v-for="(m, i) in models" :key="i" class="model-card" :class="{ 'is-default': i === defaultIndex }"
-                  :title="t('settings.clickToEdit')" @click="openEditDialog(i)"
+                  v-for="entry in visibleModels" :key="entry.index" class="model-card" :class="{ 'is-default': entry.index === defaultIndex }"
+                  :title="t('settings.clickToEdit')" @click="openEditDialog(entry.index)"
                 >
                   <div class="mc-head">
                     <span class="mc-provider">
-                      <span class="dot" :class="dotClass(m.provider)">{{ dotLetter(m) }}</span>{{ providerLabel(m.provider) }}
+                      <span class="dot" :class="dotClass(entry.model.provider)">{{ dotLetter(entry.model) }}</span>{{ providerLabel(entry.model.provider) }}
                     </span>
-                    <span v-if="i === defaultIndex" class="mc-badge-default">{{ t('settings.defaultBadge') }}</span>
+                    <span v-if="entry.index === defaultIndex" class="mc-badge-default">{{ t('settings.defaultBadge') }}</span>
                   </div>
-                  <div class="mc-model-id">{{ m.model || t('settings.noModelSet') }}</div>
-                  <div class="mc-name">{{ m.name || t('settings.unnamed') }}</div>
+                  <div class="mc-model-id">{{ entry.model.model || t('settings.noModelSet') }}</div>
+                  <div class="mc-name">{{ entry.model.name || t('settings.unnamed') }}</div>
+                  <div class="mc-endpoint" :title="modelEndpoint(entry.model)"><i class="fas fa-link"></i>{{ modelEndpoint(entry.model) }}</div>
                   <div class="mc-meta">
-                    <span class="mc-tag">{{ typeLabel(m.type) }}</span>
-                    <span v-if="m.apiKey" class="mc-tag">{{ maskKey(m.apiKey) }}</span>
-                    <span v-else class="mc-tag warn">{{ t('settings.apiKeyMissing') }}</span>
+                    <span class="mc-tag">{{ typeLabel(entry.model.type) }}</span>
+                    <span class="mc-tag" :class="{ warn: modelStatus(entry.model) !== 'ready' }"><span class="status-dot" :class="modelStatus(entry.model)"></span>{{ modelStatusText(entry.model) }}</span>
                   </div>
                   <div class="mc-actions" @click.stop>
-                    <button class="mc-btn primary" @click="openEditDialog(i)">{{ t('settings.edit') }}</button>
-                    <button v-if="i !== defaultIndex" class="mc-btn ghost" @click="setDefaultModel(i)">{{ t('settings.setDefault') }}</button>
-                    <button class="mc-btn ghost danger" @click="delModel(i)">{{ t('common.delete') }}</button>
+                    <button class="mc-btn primary" @click="openEditDialog(entry.index)">{{ t('settings.edit') }}</button>
+                    <button v-if="entry.index !== defaultIndex" class="mc-btn ghost" @click="setDefaultModel(entry.index)">{{ t('settings.setDefault') }}</button>
+                    <button class="mc-btn ghost danger" @click="delModel(entry.index)">{{ t('common.delete') }}</button>
                   </div>
                 </div>
-                <div class="model-card add-card" :title="t('settings.addModel')" @click="openEditDialog(-1)">
+                <div v-if="!visibleModels.length" class="models-empty">{{ modelQuery || modelProviderFilter !== 'all' ? t('settings.modelsNoMatch') : t('settings.noModels') }}</div>
+                <div v-else class="model-card add-card" :title="t('settings.addModel')" @click="openEditDialog(-1)">
                   <span class="plus"><GIcon name="plus" /></span>
                   <p>{{ t('settings.addModel') }}</p>
                 </div>
               </div>
-              <div v-if="!models.length" class="set-env-item">{{ t('settings.noModels') }}</div>
             </template>
 
             <template v-else-if="activeTab === 'mcp'">
@@ -1387,7 +1504,7 @@ onUnmounted(() => {
 
     <!-- 模型编辑子弹窗（叠于设置弹窗之上） -->
     <div v-if="editDraft" class="model-edit-overlay open" @click.self="closeEditDialog">
-      <div class="model-edit-dialog">
+      <div class="model-edit-dialog model-config-dialog">
         <div class="med-head">
           <h4>
             <i class="fas" :class="editIndex < 0 ? 'fa-plus' : 'fa-pen'"></i>
@@ -1396,6 +1513,7 @@ onUnmounted(() => {
           <button class="med-close" :title="t('common.close')" @click="closeEditDialog"><GIcon name="x" /></button>
         </div>
         <div class="med-body">
+          <div class="med-section-head"><strong>{{ t('settings.modelBasics') }}</strong><span>{{ t('settings.modelBasicsHint') }}</span></div>
           <div class="med-row">
             <div class="med-field">
               <label>{{ t('settings.nameLabel') }}</label>
@@ -1415,19 +1533,11 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+          <div class="med-section-head"><strong>{{ t('settings.modelConnection') }}</strong><span>{{ providerCustom ? t('settings.customModelHint') : t('settings.modelConnectionHint') }}</span></div>
           <div class="med-row">
             <div class="med-field">
               <label>{{ t('settings.provider') }}</label>
-              <div v-if="providerCustom" class="custom-select med-provider-row">
-                <input
-                  v-model="editDraft.provider" class="med-provider-input mono"
-                  :placeholder="t('settings.providerPlaceholder')" @click.stop
-                />
-                <button type="button" class="med-provider-swap" @click="selectProvider('dashscope')">
-                  <i class="fas fa-list"></i> {{ t('settings.providerPick') }}
-                </button>
-              </div>
-              <div v-else class="custom-select" :class="{ open: providerOpen }">
+              <div class="custom-select" :class="{ open: providerOpen }">
                 <div class="custom-select-trigger" @click="providerOpen = !providerOpen">
                   <span class="trigger-text">{{ providerLabel(editDraft.provider) }}</span>
                   <GIcon name="chevron-down" class="trigger-arrow" />
@@ -1440,8 +1550,9 @@ onUnmounted(() => {
                     <span class="option-text">{{ providerLabel(pid) }}</span>
                     <GIcon name="check" class="check-icon" />
                   </div>
-                  <div class="custom-option med-option-custom" :class="{ active: false }" @click="selectProvider('__custom__')">
+                  <div class="custom-option med-option-custom" :class="{ active: editDraft.provider === 'custom' }" @click="selectProvider('custom')">
                     <span class="option-text"><GIcon name="pen" /> {{ t('settings.providerCustom') }}</span>
+                    <GIcon name="check" class="check-icon" />
                   </div>
                 </div>
               </div>
@@ -1485,6 +1596,7 @@ onUnmounted(() => {
             <i class="fas fa-cog"></i> {{ t('settings.baseUrlNote') }}
             <span v-if="editDraft.baseUrl || presetBaseUrl" class="mono">{{ editDraft.baseUrl || presetBaseUrl }}</span>
           </div>
+          <div class="med-section-head"><strong>{{ t('settings.modelCredentials') }}</strong></div>
           <div class="med-field">
             <label>API Key<span class="hint">{{ t('settings.apiKeyHint') }}</span></label>
             <div class="med-key-wrap">
@@ -1497,6 +1609,14 @@ onUnmounted(() => {
               </button>
             </div>
           </div>
+          <div class="med-test-row">
+            <button type="button" class="mc-btn ghost med-test" :disabled="providerTesting" @click="testCurrentProvider">
+              <i class="fas" :class="providerTesting ? 'fa-circle-notch fa-spin' : 'fa-plug'"></i>
+              {{ providerTesting ? t('settings.modelTesting') : t('settings.modelTest') }}
+            </button>
+            <span v-if="providerTestMsg" class="med-test-result" :class="providerTestState">{{ providerTestMsg }}</span>
+          </div>
+          <div v-if="dlgErrorText" class="med-error" role="alert">{{ dlgErrorText }}</div>
         </div>
         <div class="med-foot">
           <button v-if="editIndex >= 0" type="button" class="mc-btn ghost danger med-del" @click="delInDialog">{{ t('common.delete') }}</button>
@@ -2049,16 +2169,45 @@ body[data-theme='ink-paper'] .settings-view { background: #f1ede4 url('/themes/i
 .sys-derived-tip.err {
     color: var(--error);
 }
-/* ===== 模型卡片双列网格（与工具 Tab 同规格） ===== */
+/* ===== 模型筛选和双列卡片 ===== */
+.models-add { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; white-space: nowrap; }
+.models-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.models-search { position: relative; flex: 1; min-width: 0; }
+.models-search > svg,.models-search > i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 11px; }
+.models-search input,.models-filter {
+    width: 100%;
+    height: 32px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font: 11px inherit;
+    outline: none;
+}
+.models-search input { padding: 0 10px 0 29px; }
+.models-search input:focus,.models-filter:focus { border-color: var(--accent); box-shadow: var(--ring-focus); }
+.models-filter { width: 150px; padding: 0 9px; }
+.models-empty { grid-column: 1 / -1; padding: 40px 16px; border: 1px dashed var(--border-color); border-radius: 12px; text-align: center; color: var(--text-muted); font-size: 12px; }
+/* ===== 模型卡片双列网格 ===== */
 .model-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 12px;
 }
 @media (max-width: 900px) {
     .model-grid {
         grid-template-columns: 1fr;
     }
+}
+@media (max-width: 560px) {
+    .models-toolbar { align-items: stretch; flex-direction: column; }
+    .models-filter { width: 100%; }
+    .models-add { width: 100%; justify-content: center; }
+    .med-row { grid-template-columns: 1fr; }
+    .model-edit-dialog { width: calc(100vw - 24px); max-height: calc(100vh - 24px); }
+    .model-config-dialog { height: calc(100vh - 24px); }
+    .med-body { padding: 15px 16px 5px; }
+    .med-foot { padding: 12px 16px 15px; }
 }
 .model-card {
     position: relative;
@@ -2066,14 +2215,14 @@ body[data-theme='ink-paper'] .settings-view { background: #f1ede4 url('/themes/i
     flex-direction: column;
     background: var(--bg-card);
     border: 1px solid var(--border-color);
-    border-radius: 10px;
-    padding: 12px 13px 11px;
+    border-radius: 12px;
+    padding: 15px 16px 13px;
     cursor: pointer;
     overflow: hidden;
     transition: border-color 0.15s;
 }
 .model-card:hover {
-    border-color: var(--text-muted);
+    border-color: var(--accent);
 }
 .mc-head {
     display: flex;
@@ -2136,11 +2285,25 @@ body[data-theme='ink-paper'] .settings-view { background: #f1ede4 url('/themes/i
     font-weight: 650;
     letter-spacing: -0.2px;
     color: var(--text-primary);
-    margin-bottom: 3px;
+    margin-bottom: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.mc-endpoint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 10px;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mc-endpoint i { color: var(--text-secondary); font-size: 9px; }
 .mc-name {
     font-size: 11px;
     color: var(--text-muted);
@@ -2172,6 +2335,13 @@ body[data-theme='ink-paper'] .settings-view { background: #f1ede4 url('/themes/i
     border-color: transparent;
     background: color-mix(in srgb, var(--warning) 14%, transparent);
 }
+.status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+}
+.status-dot.key,.status-dot.model { background: var(--warning); }
 /* 操作条：底部滑出（不再用全卡遮罩） */
 .mc-actions {
     display: flex;
@@ -2179,15 +2349,13 @@ body[data-theme='ink-paper'] .settings-view { background: #f1ede4 url('/themes/i
     margin-top: 11px;
     padding-top: 10px;
     border-top: 1px solid var(--border-color);
-    opacity: 0;
-    transform: translateY(4px);
-    pointer-events: none;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
     transition: opacity 0.18s ease, transform 0.18s ease;
 }
 .model-card:hover .mc-actions {
     opacity: 1;
-    transform: none;
-    pointer-events: auto;
 }
 .mc-btn {
     font-size: 11px;
@@ -2556,8 +2724,8 @@ body:not(.light-theme) .custom-select-dropdown {
     background: rgba(0, 0, 0, 0.25);
 }
 .model-edit-dialog {
-    width: min(480px, calc(100vw - 64px));
-    min-height: min(450px, calc(100vh - 80px));
+    width: min(680px, calc(100vw - 48px));
+    min-height: 0;
     max-height: calc(100vh - 80px);
     display: flex;
     flex-direction: column;
@@ -2567,6 +2735,10 @@ body:not(.light-theme) .custom-select-dropdown {
     border-radius: 12px;
     box-shadow: var(--shadow);
     animation: med-pop 0.18s ease;
+}
+.model-config-dialog {
+    height: min(720px, calc(100vh - 48px));
+    overflow: hidden;
 }
 @keyframes med-pop {
     from { transform: scale(0.96) translateY(6px); opacity: 0; }
@@ -2608,16 +2780,29 @@ body:not(.light-theme) .custom-select-dropdown {
     display: flex;
     flex-direction: column;
     flex: 1;
-    gap: 13px;
-    padding: 14px 16px 4px;
+    gap: 12px;
+    padding: 18px 22px 6px;
 }
+.model-config-dialog .med-body {
+    min-height: 0;
+    overflow-y: auto;
+}
+.med-section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-top: 4px;
+    border-bottom: 1px solid var(--border-color);
+}
+.med-section-head strong { color: var(--text-primary); font-size: 12px; }
+.med-section-head span { color: var(--text-muted); font-size: 10px; }
 .med-field {
     display: flex;
     flex-direction: column;
     gap: 5px;
 }
 .med-field > label {
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 500;
     color: var(--text-muted);
     letter-spacing: 0.3px;
@@ -2634,7 +2819,7 @@ body:not(.light-theme) .custom-select-dropdown {
     border: 1px solid var(--border-color);
     border-radius: 7px;
     padding: 7px 9px;
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--text-primary);
     outline: none;
     font-family: inherit;
@@ -2708,6 +2893,12 @@ body:not(.light-theme) .custom-select-dropdown {
 .med-key-toggle:hover {
     color: var(--accent);
 }
+.med-test-row { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.med-test { display: inline-flex; align-items: center; gap: 6px; }
+.med-test-result { min-width: 0; color: var(--text-secondary); font-size: 11px; overflow-wrap: anywhere; }
+.med-test-result.ok { color: var(--success); }
+.med-test-result.err { color: var(--error); }
+.med-error { padding: 8px 10px; border-radius: 7px; background: color-mix(in srgb, var(--error) 10%, transparent); color: var(--error); font-size: 11px; }
 /* 厂商自由输入模式：文本框 + 切回选择按钮 */
 .med-provider-row {
     display: flex;
@@ -2766,7 +2957,10 @@ body:not(.light-theme) .custom-select-dropdown {
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    padding: 13px 16px 15px;
+    padding: 13px 22px 18px;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-app);
 }
 .med-foot .med-del {
     margin-right: auto;
@@ -2804,48 +2998,6 @@ body:not(.light-theme) .custom-select-dropdown {
 .mcp-dialog .mcp-status {padding:10px 12px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border-color)}
 .mcp-dialog .med-field > label {font-size:12px;color:var(--text-secondary)}
 .mcp-dialog .mc-btn,.mcp-entry .mc-btn,.mcp-bar .mc-btn {font-size:12px;padding:7px 11px}
-/* 启用/禁用开关 */
-.toggle-switch {
-    position: relative;
-    width: 40px;
-    height: 22px;
-    flex-shrink: 0;
-}
-.toggle-switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-.toggle-slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: var(--text-muted);
-    transition: background-color 0.2s;
-    border-radius: 999px;
-}
-.toggle-slider:before {
-    position: absolute;
-    content: "";
-    height: 18px;
-    width: 18px;
-    left: 2px;
-    bottom: 2px;
-    background-color: var(--white);
-    transition: transform 0.2s;
-    border-radius: 50%;
-}
-/* 亮绿选中态：深浅主题统一，不做深绿 */
-.toggle-switch input:checked + .toggle-slider {
-    background-color: #3fb950;
-}
-.toggle-switch input:checked + .toggle-slider:before {
-    transform: translateX(18px);
-}
-
 /* ===== 个性 Tab：外观 / 视图 / 语言设置行（卡片行 + 右侧控件）===== */
 .pref-card {
     border: 1px solid var(--border-color);
