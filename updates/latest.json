@@ -1,11 +1,11 @@
 {
-    "version":  "0.5.1",
-    "notes":  "修复会话定位条在非会话页面残留的问题，并同步发布脚本版本信息。",
-    "pub_date":  "2026-12-25T06:54:51Z",
-    "platforms":  {
-                      "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTN0bWNOSVpRNzBvZUk1YTgvOElSU3Rrb3Qrb0VqbEFOQml6TGh6d3o0YVRsVk9ZOWlDM1MybzRaOTlrUVNOU0ErYk1saHE3dFg5MzVEMEgwMVBUU3dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTgxNjQ5CWZpbGU6TmFudWtfMC41LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNS4xCmprR1ZpYnJENzFyQmU5TUtvMFlOb3dRR2FqN3RiZkQzQXNWQzNTaEdib1NsUFdxMWdlM3pNNkFYaWhoa3g3STh1YUowOCtJN1gyeFVuTGhlUU04aEFBPT0K",
-                                             "url":  "https://github.com/lunar-landing/nanuk/releases/download/v0.5.1/Nanuk_0.5.1_x64-setup.exe"
-                                         }
-                  }
+  "version": "0.5.2",
+  "notes": "修复需要我页面空白遮罩、日间按钮对比度、反问与审批停靠面板，以及启动状态和配置迁移稳定性。",
+  "pub_date": "2026-12-26T08:29:39Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTNEZ3NQbndtNzhFY3dEc1Ird2NFS0crUUFVTjA0MmpXbS9IQ01iMGRhL2VheEtCc1ErNFE1NVFtMW9QKzN1MmlsZFljOGZ3WVM2dTBCbzN1ZjJaVGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjczNzU4CWZpbGU6TmFudWtfMC41LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNS4yCmt1amVvaG5xdlhHV3ptZG9Zb09UdThpNHRiYlBOQlF6OUpmb3FNTi9ZUytMQlppVktJTnl4ejBvTDE5Nmk0TGFuUStNbWdDV0V4NFJjZUR4c252UkNBPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.5.2/Nanuk_0.5.2_x64-setup.exe"
+    }
+  }
 }
