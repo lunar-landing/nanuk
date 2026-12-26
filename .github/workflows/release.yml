@@ -28,6 +28,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: 构建前端资源（供 rust-embed 内嵌）
+        run: |
+          npm ci
+          npm run build
+        working-directory: ui
       - name: 安装 musl 工具链（Linux 静态构建）
         if: matrix.target == 'x86_64-unknown-linux-musl'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
