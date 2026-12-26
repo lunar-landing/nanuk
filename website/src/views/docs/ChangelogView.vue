@@ -12,6 +12,17 @@ import DocLayout from '../../components/DocLayout.vue'
   <div class="tl-wrap">
     <div class="tl">
       <div class="tl-node">
+        <div class="dt">2026-12-26 <span class="vt">v0.5.2</span></div>
+        <div class="tt">需要我页面修复 · 交互停靠面板整理 · 启动状态稳定性提升</div>
+        <ul>
+          <li><b>修复需要我页面切回会话后出现空白遮罩。</b>从插件中心打开需要我页面时，切回会话会同时关闭插件中心，避免残留面板覆盖聊天区。</li>
+          <li><b>修复日间模式按钮对比度。</b>需要我页面的操作按钮改用主题强调色和对比文字，保证前景色与背景色清晰可读。</li>
+          <li><b>整理反问与审批停靠面板。</b>反问选项采用序号卡片、箭头和发送图标，并加入展开与收起过渡；审批面板统一对象信息和操作按钮层级。</li>
+          <li><b>稳定启动时的工作区状态。</b>应用初始化期间先清理残留模块，避免刷新首帧短暂显示需要我页面。</li>
+          <li><b>优化配置目录迁移。</b>旧版 Nanook 数据迁移在进程首次解析主目录时执行一次，减少重复扫描。</li>
+        </ul>
+      </div>
+      <div class="tl-node">
         <div class="dt">2026-12-25 <span class="vt">v0.5.0</span></div>
         <div class="tt">事实流重做 · 设置页面统一整理 · 主题体验细化</div>
         <ul>
