@@ -31,6 +31,7 @@ const ws = useWorkspaceStore()
 const { send, stop } = useChatStream()
 
 const sid = computed(() => sessionStore.currentSessionId)
+const hasInteraction = computed(() => (sid.value ? !!chat.streamOf(sid.value).interaction : false))
 const processing = computed(() => (sid.value ? chat.isProcessing(sid.value) : false))
 const placeholder = computed(() =>
   processing.value
@@ -424,7 +425,7 @@ function onFileChange() {
 </script>
 
 <template>
-  <div class="input-hold">
+  <div class="input-hold" :class="{ 'has-dock': hasInteraction }">
     <!-- 附件预览条：图片缩略 / 文档卡片同规格（CSS 默认 display:none，有附件时显式 flex） -->
     <div class="image-preview" :style="{ display: pending.length ? 'flex' : 'none' }">
       <div

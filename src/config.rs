@@ -11,35 +11,37 @@ use crate::util::now_millis;
 
 /// Nanuk 主目录：~/.nanuk（全局桶根）
 pub fn nanuk_home() -> PathBuf {
-    let new_home = dirs_home().join(".nanuk");
-    let _ = std::fs::create_dir_all(&new_home);
-    // 旧版（Nanook 时代）数据目录迁移：逐项 move、可续跑（目录被锁时跳过项下次启动补齐）。
-    // 只迁数据项；运行时临时件（desktop.lock/serve.log/icon-diag.txt 等）留旧目录不迁。
-    // 更早的 Pharos（~/.pharos）一轮迁移已历史完成，剩余件仅作备份不再迁。
-    let old_home = dirs_home().join(".nanook");
-    if old_home.is_dir() {
-        const MIGRATE: &[&str] = &[
-            "AGENT.md", "config.json", "desktop.json", "memories.json", "schedules.json",
-            "workspaces.json", "tui-history.txt", "sessions", "skills", "materials", "usage",
-        ];
-        let mut moved_any = false;
-        for item in MIGRATE {
-            let src = old_home.join(item);
-            let dst = new_home.join(item);
-            // 配置类旧覆盖新（老用户设置优先于首次启动写入的默认值）；目录类不覆盖已存在
-            if src.is_file() {
-                let _ = std::fs::rename(&src, &dst);
-                moved_any = true;
-            } else if src.is_dir() && !dst.exists()
-                && std::fs::rename(&src, &dst).is_ok() {
+    static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    HOME.get_or_init(|| {
+        let new_home = dirs_home().join(".nanuk");
+        let _ = std::fs::create_dir_all(&new_home);
+        // 旧版（Nanook 时代）数据迁移只在进程首次解析主目录时执行一次。
+        // 后续会话路径读取直接复用结果，避免每个请求重复扫描旧目录。
+        let old_home = dirs_home().join(".nanook");
+        if old_home.is_dir() {
+            const MIGRATE: &[&str] = &[
+                "AGENT.md", "config.json", "desktop.json", "memories.json", "schedules.json",
+                "workspaces.json", "tui-history.txt", "sessions", "skills", "materials", "usage",
+            ];
+            let mut moved_any = false;
+            for item in MIGRATE {
+                let src = old_home.join(item);
+                let dst = new_home.join(item);
+                // 配置类旧覆盖新（老用户设置优先于首次启动写入的默认值）；目录类不覆盖已存在
+                if src.is_file() {
+                    let _ = std::fs::rename(&src, &dst);
                     moved_any = true;
+                } else if src.is_dir() && !dst.exists()
+                    && std::fs::rename(&src, &dst).is_ok() {
+                        moved_any = true;
                 }
+            }
+            if moved_any {
+                eprintln!("[nanuk] 已从 {} 迁移数据 → {}", old_home.display(), new_home.display());
+            }
         }
-        if moved_any {
-            eprintln!("[nanuk] 已从 {} 迁移数据 → {}", old_home.display(), new_home.display());
-        }
-    }
-    new_home
+        new_home
+    }).clone()
 }
 
 /// 旧版主目录（~/.qualia）：仅作迁移来源，只读不改

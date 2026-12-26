@@ -4771,47 +4771,58 @@ body.light-theme .lb-sep {
 .pc-btn.deny:hover { background: rgba(212,87,76,0.08); }
 
 /* ===== 交互停靠面板 InteractionDock（输入框正上方；2026-12-13 拍板 A1 条型审批 + S2 序号行反问，docs/perm-dock-board-v1） ===== */
-/* 夜=深空玻璃（--bg-pop 半透+层叠影）/ 日=纸面纯白实卡；点缀绿=--terminal-success（夜 #7ee787/日 #0f7b4f） */
+/* 反问与审批共用输入框的表面和边界，作为输入框上方的延展层 */
 .ix-dock {
     position: relative;
-    margin-bottom: 8px;
-    background: var(--bg-pop);
-    border: 1px solid var(--border-line-2);
-    border-radius: 12px;
-    padding: 11px 13px 12px;
-    box-shadow: var(--shadow-pop);
-    animation: ix-in 0.18s ease-out;
+    width: calc(100% - 32px);
+    max-width: 680px;
+    margin: 0 auto -1px;
+    background: var(--bg-input);
+    border: 1px solid var(--input-border);
+    border-radius: 12px 12px 0 0;
+    padding: 10px 12px 11px;
+    box-shadow: var(--shadow-input);
 }
-@keyframes ix-in {
-    from { opacity: 0; transform: translateY(7px); }
-    to { opacity: 1; transform: none; }
+.ix-dock-enter-active,
+.ix-dock-leave-active {
+    transform-origin: bottom center;
+    transition: opacity 0.18s ease, transform 0.2s cubic-bezier(.22, 1, .36, 1);
+}
+.ix-dock-enter-from,
+.ix-dock-leave-to {
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
 }
 body.light-theme .ix-dock { border-color: var(--border-color); }
 
+.ix-dock .ix-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ix-dock .ix-title {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 12.5px;
-    font-weight: 650;
-    color: #e8b4a4;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
 }
-.ix-dock .ix-title .g-icon { width: 14px; height: 14px; color: #e8b4a4; }
-body.light-theme .ix-dock .ix-title { color: #9a4b3f; }
-body.light-theme .ix-dock .ix-title .g-icon { color: #9a4b3f; }
-/* 反问标题=点缀绿（沿用旧反问卡基调） */
-.ix-dock .ix-title.ask { color: var(--terminal-success); }
-.ix-dock .ix-title.ask .g-icon { color: var(--terminal-success); }
+.ix-dock .ix-title > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ix-dock .ix-title .g-icon { width: 14px; height: 14px; color: var(--text-secondary); }
+body.light-theme .ix-dock .ix-title { color: var(--text-secondary); }
+body.light-theme .ix-dock .ix-title .g-icon { color: var(--text-secondary); }
+/* 反问标题沿用主界面的中性灰阶，不引入额外主题色 */
+.ix-dock .ix-title.ask { color: var(--text-secondary); font-weight: 600; }
+.ix-dock .ix-title.ask .g-icon { color: var(--text-secondary); }
 
 /* 对象行：类型章 + 等宽单行截断 + 全文开关 */
 .ix-dock .ix-obj {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 9px;
+    margin-top: 7px;
     background: var(--bg-inline-code);
+    border: none;
     border-radius: 7px;
-    padding: 6px 10px;
+    padding: 5px 8px;
     min-width: 0;
 }
 .ix-dock .ix-badge {
@@ -4838,13 +4849,13 @@ body.light-theme .ix-dock .ix-badge { border-color: var(--border-color); }
 .ix-dock .ix-full {
     flex: none;
     font-size: 11px;
-    color: var(--terminal-success);
+    color: var(--text-secondary);
     cursor: pointer;
     padding: 2px 4px;
     border-radius: 5px;
     user-select: none;
 }
-.ix-dock .ix-full:hover { background: color-mix(in srgb, var(--terminal-success) 10%, transparent); }
+.ix-dock .ix-full:hover { background: var(--bg-hover); color: var(--text-primary); }
 
 /* 全文浮窗（--bg-pop 实心规格，cmdk 配方） */
 .ix-dock .ix-pop {
@@ -4882,11 +4893,11 @@ body.light-theme .ix-dock .ix-pop { border-color: var(--border-color); }
 }
 
 /* 行动区：允许一次=主钮（绿 soft 实底）/ 完全允许=次钮（描边）/ 拒绝=弱化红靠右 */
-.ix-dock .ix-acts { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+.ix-dock .ix-acts { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .ix-dock .ix-btn {
     font-size: 12px;
     font-weight: 600;
-    padding: 6px 14px;
+    padding: 5px 11px;
     border-radius: 8px;
     border: 1px solid transparent;
     cursor: pointer;
@@ -4894,9 +4905,9 @@ body.light-theme .ix-dock .ix-pop { border-color: var(--border-color); }
     font-family: inherit;
 }
 .ix-dock .ix-btn.primary {
-    background: color-mix(in srgb, var(--terminal-success) 14%, transparent);
-    color: var(--terminal-success);
-    border-color: color-mix(in srgb, var(--terminal-success) 42%, transparent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
 }
 .ix-dock .ix-btn.primary:hover { filter: brightness(1.12); }
 .ix-dock .ix-btn.ghost { color: var(--text-secondary); border-color: var(--border-line-2); }
@@ -4906,57 +4917,140 @@ body.light-theme .ix-dock .ix-btn.ghost { border-color: var(--border-color); }
 .ix-dock .ix-btn.quiet:hover { background: rgba(224, 123, 113, 0.10); }
 body.light-theme .ix-dock .ix-btn.quiet { color: #c93a2e; }
 body.light-theme .ix-dock .ix-btn.quiet:hover { background: rgba(201, 58, 46, 0.07); }
-.ix-dock .ix-hint { font-size: 11px; color: var(--text-muted); margin-left: 2px; }
+.ix-dock .ix-hint { font-size: 10.5px; color: var(--text-muted); margin-left: 2px; }
 
-/* 反问（S2 序号行）：问题 + 竖排序号选项 + 自由输入 */
-.ix-dock .ix-q { font-size: 12.5px; color: var(--text-primary); line-height: 1.65; margin-top: 8px; }
-.ix-dock .ix-list { display: flex; flex-direction: column; margin-top: 8px; }
+/* 反问：把问题、选项、自由回答分成三个清晰层级 */
+.ix-dock.ask {
+    overflow: hidden;
+    width: calc(100% - 32px);
+    max-width: 680px;
+    margin: 0 auto -1px;
+    padding: 10px 12px 11px;
+    border-color: var(--input-border);
+    border-radius: 12px 12px 0 0;
+    background: var(--bg-input);
+}
+body.light-theme .ix-dock.ask { border-color: var(--input-border); }
+.ix-dock .ix-title-icon {
+    width: 16px;
+    height: 16px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.ix-dock .ix-title-icon .g-icon { width: 15px; height: 15px; }
+.ix-dock.ask .ix-dock-head { align-items: flex-start; }
+.ix-dock .ix-ask-question {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+.ix-dock .ix-ask-question > span { min-width: 0; white-space: normal; word-break: break-word; }
+.ix-dock .ix-ask-icon { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--text-secondary); }
+.ix-dock .ix-dock-meta {
+    flex: none;
+    padding: 3px 7px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    color: var(--text-muted);
+    background: var(--bg-hover);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 10px;
+    letter-spacing: .04em;
+}
+.ix-dock .ix-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 7px;
+}
 .ix-dock .ix-opt {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     width: 100%;
     text-align: left;
     font-family: inherit;
     cursor: pointer;
-    font-size: 12px;
-    border: none;
-    background: none;
+    font-size: 11.5px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-hover);
     color: var(--text-secondary);
-    padding: 8px 10px;
-    border-radius: 8px;
-    transition: color 0.12s ease, background 0.12s ease;
+    padding: 7px 9px;
+    border-radius: 9px;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 .ix-dock .ix-opt .n {
     flex: none;
-    width: 16px;
+    display: grid;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    border: 1px solid var(--border-line-2);
+    border-radius: 7px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-muted);
-    transition: color 0.12s ease;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
-.ix-dock .ix-opt .tx { flex: 1; min-width: 0; white-space: normal; word-break: break-word; line-height: 1.55; }
-.ix-dock .ix-opt:hover { background: rgba(255, 255, 255, 0.06); color: var(--text-primary); }
-.ix-dock .ix-opt:hover .n { color: var(--terminal-success); }
-body.light-theme .ix-dock .ix-opt:hover { background: #eef1f4; }
-.ix-dock .ix-free { display: flex; gap: 7px; margin-top: 10px; }
+.ix-dock .ix-opt .tx { flex: 1; min-width: 0; white-space: normal; word-break: break-word; line-height: 1.4; }
+.ix-dock .ix-option-arrow { width: 12px; height: 12px; flex: none; color: var(--text-muted); transition: transform 0.15s ease, color 0.15s ease; }
+.ix-dock .ix-opt:hover {
+    background: var(--bg-active);
+    border-color: var(--border-active);
+    color: var(--text-primary);
+    transform: translateY(-1px);
+}
+.ix-dock .ix-opt:hover .n { border-color: var(--border-active); background: var(--bg-active); color: var(--text-primary); }
+.ix-dock .ix-opt:hover .ix-option-arrow { color: var(--text-secondary); transform: translateX(2px); }
+.ix-dock .ix-free {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 4px;
+    border: none;
+    border-radius: 9px;
+    background: var(--bg-inline-code);
+}
 .ix-dock .ix-free input {
     flex: 1;
     min-width: 0;
     font-size: 12px;
     font-family: inherit;
-    padding: 6px 11px;
-    border-radius: 8px;
-    background: none;
-    border: 1px solid var(--border-line-2);
+    padding: 6px 8px;
+    border-radius: 9px;
+    background: transparent;
+    border: none;
     color: var(--text-primary);
     outline: none;
+    transition: background .15s ease, color .15s ease;
 }
 .ix-dock .ix-free input::placeholder { color: var(--text-muted); }
-.ix-dock .ix-free input:focus { border-color: color-mix(in srgb, var(--terminal-success) 42%, transparent); }
-body.light-theme .ix-dock .ix-free input { border-color: var(--border-color); }
-.ix-dock .ix-free .ix-btn { padding: 5px 13px; border-radius: 8px; }
+.ix-dock .ix-free input:focus { background: transparent; }
+.ix-dock .ix-free .ix-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 8px; }
+.ix-dock .ix-free .ix-btn .g-icon { width: 13px; height: 13px; }
+.ix-dock .ix-free .ix-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ix-dock .ix-free .ix-btn.primary:hover { filter: brightness(1.06); }
 .ix-dock .ix-free .ix-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* 交互卡出现时，下面的主输入框沿用无边框内嵌面，和 dock 形成连续层级 */
+.input-hold.has-dock .input-wrapper,
+.input-hold.has-dock .input-wrapper:hover,
+.input-hold.has-dock .input-wrapper:focus-within {
+    border: none !important;
+    background: var(--bg-inline-code) !important;
+}
+
+@media (max-width: 640px) {
+    .ix-dock { width: calc(100% - 16px); }
+    .ix-dock.ask { width: calc(100% - 16px); }
+    .ix-dock .ix-list { grid-template-columns: 1fr; }
+}
 
 /* ===== 左侧 60px 导航栏（v1：仅「工作台」，入口逐个上架）=====
    深一档底色与 234px 侧栏形成层级；active = 主绿，主色随主题切换 */

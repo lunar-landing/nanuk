@@ -78,22 +78,33 @@ const preview = usePreviewStore()
 
 /** 首启向导（品牌主视觉版）：模型未配置时全屏拉起；跳过落 sessionStorage 本会话不再弹 */
 const showOnboarding = ref(false)
+const startupReady = ref(false)
 const { t } = useI18n()
 
-/** 冷启动回到工作台新会话，避免应用首次打开时沿用覆盖模块。 */
-function openNewChat() {
+/** 启动回到工作台，整栏模块不作为刷新后的默认页面。 */
+function resetToWorkbench() {
   settings.close()
   schedStore.closeView()
   materialsStore.closeView()
   uiModules.forEach((m) => m.close())
   plugins.closeExternal()
   plugins.closeHub()
+}
+
+/** 启动进入新会话草稿，模块清理与新会话切换分开，避免首帧闪出“需要我”。 */
+function openNewChat() {
+  resetToWorkbench()
   sessionStore.prepareDraft()
 }
+
+// setup 阶段就清掉旧模块状态，避免刷新后的首帧短暂渲染“需要我”。
+resetToWorkbench()
 
 onMounted(async () => {
   initTheme()
   initSessionGroupMode()
+  // 先清理可能残留的整栏模块，避免异步加载期间短暂显示“需要我”再切换。
+  resetToWorkbench()
   startNotifyOpenListener() // 桌面壳：系统通知点击 → 拉起窗口跳对应会话
   startUpdateListener() // 桌面壳：启动检查命中新版本 → toast 引导去 设置→关于
   // 桌面壳：宠物右键菜单「宠物设置」→ 打开设置页并切到宠物 tab
@@ -110,8 +121,10 @@ onMounted(async () => {
   // 并行加载配置与会话列表与任务列表与插件清单（失败不阻塞主界面；任务列表驱动会话列表时钟标识与 30s 轮询）
   await Promise.allSettled([config.loadAll(), sessionStore.loadSessions(), schedStore.load(), plugins.load()])
 
-  // 启动始终落到新会话草稿。历史会话仍保留在左侧列表，用户点击后再进入。
+  // 保持原有启动策略，进入新会话草稿。需要我等模块不参与默认页面渲染。
+  resetToWorkbench()
   openNewChat()
+  startupReady.value = true
 
   // 首启向导：模型未配置 → 品牌主视觉向导（本会话跳过则不再弹，直接落欢迎态）
   if (!config.modelReady) {
@@ -140,20 +153,20 @@ function onOnboardSkip() {
 
     <!-- 侧栏（会话库 ⇄ 设置菜单双模式 + 底部入口行）；自动化/资料库整栏视图打开时隐藏让位；
          设置 deep-link（全局搜索技能项 → 技能页）经 settings.show(tab) -->
-    <SidebarArea v-show="sidebarVisible" />
+    <SidebarArea v-show="startupReady && sidebarVisible" />
 
     <!-- MAIN：内容层内聊天区与工作区面板水平排列（对齐旧版 .main-content > .steps-panel） -->
     <div class="main">
       <div class="main-content">
         <!-- 聊天区双组件并存（v-show 保活：切换不卸载，输入草稿与后台流不断）；预览签打开且未收起时让位 -->
-        <ChatArea v-show="preview.chatVisible" />
+        <ChatArea v-show="startupReady && preview.chatVisible" />
         <!-- 聊天位文件预览：多签查看工作区文件/内联页/网页，签全关回到聊天 -->
         <FileTabsView />
         <WorkspacePanel />
         <!-- 模块整栏视图（plugin-spec 坑位 2）：注册表驱动挂载、插件管理启停过滤（停用即卸载）；
              插件中心打开时视图收敛到中心内容区（此处不渲染）；顺序：需要我 → 自动化 → 资料库 -->
         <template v-for="m in uiModules" :key="m.id">
-          <component v-if="plugins.isEnabled(m.id) && !plugins.hubOpen" :is="m.view" />
+          <component v-if="startupReady && plugins.isEnabled(m.id) && !plugins.hubOpen" :is="m.view" />
         </template>
         <!-- 外部界面型插件整栏视图（plugin-spec-v1.1 ui 坑位）：iframe 承载插件入口页 -->
         <ExternalPluginView />

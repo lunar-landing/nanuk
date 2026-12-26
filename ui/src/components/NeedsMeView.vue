@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useUiStore } from '@/stores/ui'
 import { useSessionStore } from '@/stores/session'
+import { usePluginsStore } from '@/stores/plugins'
 import { getNeedsMe, listSessions } from '@/api/chat'
 import { relTime } from '@/utils/format'
 
@@ -23,6 +24,7 @@ interface NeedItem {
 
 const ui = useUiStore()
 const sessionStore = useSessionStore()
+const plugins = usePluginsStore()
 const tab = ref<'pending' | 'completed'>('pending')
 const items = ref<NeedItem[]>([])
 const loading = ref(false)
@@ -79,6 +81,10 @@ function sessionTitle(sid: string) {
 function goSession(sid: string) {
   sessionStore.switchTo(sid)
   ui.closeNeedsMe()
+  // “需要我”也可能显示在插件中心的右侧内容区。切回会话时必须一起关闭
+  // 插件中心，否则 hub-pane 会继续覆盖聊天区，而已关闭的 NeedsMeView
+  // 在右侧留下整块空白遮罩。
+  plugins.closeHub()
 }
 </script>
 
@@ -340,10 +346,10 @@ function goSession(sid: string) {
 }
 .nm-go {
   margin-left: auto;
-  background: var(--text-primary);
+  background: var(--accent);
   border: none;
   border-radius: 7px;
-  color: #12151c;
+  color: var(--accent-ink);
   font-family: inherit;
   font-size: 11px;
   font-weight: 600;

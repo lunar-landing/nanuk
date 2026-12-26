@@ -94,43 +94,65 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div v-if="pending" class="ix-dock" :class="{ ask: isAsk }">
-    <!-- 反问卡（S2 序号行）：问题 + 竖排序号选项 + 自由输入 -->
-    <template v-if="isAsk">
-      <div class="ix-title ask"><GIcon name="help-circle" />{{ t('input.askTitle') }}</div>
-      <div class="ix-q">{{ pending.question }}</div>
-      <div class="ix-list">
-        <button v-for="(opt, i) in pending.options" :key="opt" class="ix-opt" @click="answer(opt)">
-          <span class="n">{{ i + 1 }}</span><span class="tx">{{ opt }}</span>
-        </button>
-      </div>
-      <div class="ix-free">
-        <input v-model="askFree" :placeholder="t('input.askFree')" @keydown.enter.prevent="submitAskFree" />
-        <button class="ix-btn primary" :disabled="!askFree.trim()" @click="submitAskFree">{{ t('input.askSend') }}</button>
-      </div>
-    </template>
-
-    <!-- 审批卡（A1 条型）：类型化标题 + 对象章/单行/全文浮窗 + 三级按钮 -->
-    <template v-else>
-      <div v-if="showFull" class="ix-pop">
-        <div class="ix-pop-h">
-          <span>{{ t('input.permPopTitle') }}</span>
-          <span class="ix-pop-x" @click="showFull = false"><GIcon name="x" /></span>
+  <Transition name="ix-dock">
+    <div v-if="pending" class="ix-dock" :class="{ ask: isAsk }">
+      <!-- 反问卡（S2 序号行）：问题 + 竖排序号选项 + 自由输入 -->
+      <template v-if="isAsk">
+        <div class="ix-dock-head">
+          <div class="ix-ask-question">
+            <GIcon name="help-circle" class="ix-ask-icon" />
+            <span>{{ pending.question }}</span>
+          </div>
+          <span class="ix-dock-meta">1–9</span>
         </div>
-        <div class="ix-pop-b">{{ fullPath }}</div>
-      </div>
-      <div class="ix-title"><GIcon name="triangle-alert" />{{ title }}</div>
-      <div class="ix-obj">
-        <span class="ix-badge">{{ badge }}</span>
-        <span class="ix-path">{{ fullPath }}</span>
-        <span class="ix-full" @click="showFull = !showFull">{{ t('input.permFullText') }}</span>
-      </div>
-      <div class="ix-acts">
-        <button class="ix-btn primary" @click="answer('allow')">{{ t('input.permAllowOnce') }}</button>
-        <button class="ix-btn ghost" @click="allowFull">{{ t('input.permAllowFull') }}</button>
-        <span class="ix-hint">{{ t('input.permDenyHint') }}</span>
-        <button class="ix-btn quiet" @click="answer('deny')">{{ t('input.permDeny') }}</button>
-      </div>
-    </template>
-  </div>
+        <div class="ix-list">
+          <button v-for="(opt, i) in pending.options" :key="opt" class="ix-opt" @click="answer(opt)">
+            <span class="n">{{ i + 1 }}</span>
+            <span class="tx">{{ opt }}</span>
+            <GIcon name="chevron-right" class="ix-option-arrow" />
+          </button>
+        </div>
+        <div class="ix-free">
+          <input v-model="askFree" :placeholder="t('input.askFree')" @keydown.enter.prevent="submitAskFree" />
+          <button
+            class="ix-btn primary ix-send-icon"
+            :disabled="!askFree.trim()"
+            :title="t('input.askSend')"
+            :aria-label="t('input.askSend')"
+            @click="submitAskFree"
+          >
+            <GIcon name="send" />
+          </button>
+        </div>
+      </template>
+
+      <!-- 审批卡（A1 条型）：类型化标题 + 对象章/单行/全文浮窗 + 三级按钮 -->
+      <template v-else>
+        <div v-if="showFull" class="ix-pop">
+          <div class="ix-pop-h">
+            <span>{{ t('input.permPopTitle') }}</span>
+            <span class="ix-pop-x" @click="showFull = false"><GIcon name="x" /></span>
+          </div>
+          <div class="ix-pop-b">{{ fullPath }}</div>
+        </div>
+        <div class="ix-dock-head">
+          <div class="ix-title">
+            <span class="ix-title-icon"><GIcon name="triangle-alert" /></span>
+            <span>{{ title }}</span>
+          </div>
+          <span class="ix-dock-meta">{{ badge }}</span>
+        </div>
+        <div class="ix-obj">
+          <span class="ix-path">{{ fullPath }}</span>
+          <span class="ix-full" @click="showFull = !showFull">{{ t('input.permFullText') }}</span>
+        </div>
+        <div class="ix-acts">
+          <button class="ix-btn primary" @click="answer('allow')">{{ t('input.permAllowOnce') }}</button>
+          <button class="ix-btn ghost" @click="allowFull">{{ t('input.permAllowFull') }}</button>
+          <span class="ix-hint">{{ t('input.permDenyHint') }}</span>
+          <button class="ix-btn quiet" @click="answer('deny')">{{ t('input.permDeny') }}</button>
+        </div>
+      </template>
+    </div>
+  </Transition>
 </template>
