@@ -2474,7 +2474,7 @@ body.light-theme .msg .bubble tbody tr:nth-child(even) td {
     transition: color 0.25s;
 }
 
-/* ===== 消息操作条（复制/重试）：悬浮浮现，失败重试常驻 ===== */
+/* ===== 消息操作条（复制/重试）：仅在消息悬停时显示 ===== */
 .msg-foot {
     display: flex;
     align-items: center;
@@ -2500,8 +2500,7 @@ body.light-theme .msg .bubble tbody tr:nth-child(even) td {
     transition: opacity 0.18s ease;
 }
 
-.msg:hover .msg-actions,
-.msg-foot.has-retry .msg-actions {
+.msg:hover .msg-actions {
     opacity: 1;
 }
 
@@ -2536,17 +2535,33 @@ body.light-theme .msg .bubble tbody tr:nth-child(even) td {
     align-items: center;
     gap: 5px;
     margin-top: 7px;
-    padding: 3px 9px;
-    border-radius: 999px;
+    min-height: 32px;
+    box-sizing: border-box;
+    padding: 7px 12px;
+    border-radius: 8px;
     background: var(--bg-hover);
     color: var(--text-secondary);
     font-size: 10.5px;
-    line-height: 1.5;
+    line-height: 18px;
     letter-spacing: 0.2px;
 }
 
-.msg-stopped svg {
+.msg-stopped .g-icon {
+    width: 18px;
+    height: 18px;
+    padding: 3px;
+    box-sizing: border-box;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--bg-hover) 82%, #000 18%);
     font-size: 10px;
+}
+
+body.light-theme .msg-stopped .g-icon {
+    background: var(--bg-active);
+}
+
+body[data-theme='ink-paper'] .msg-stopped .g-icon {
+    background: #c8beb0;
 }
 
 .msg.user .time {
