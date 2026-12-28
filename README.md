@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://lunar-landing.github.io/nanuk/">lunar-landing.github.io/nanuk</a></strong><br/>
+  <strong>Nanuk</strong><br/>
   English · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://lunar-landing.github.io/nanuk/">Website</a> · <a href="https://github.com/lunar-landing/nanuk/releases/latest">Download</a> · <a href="https://lunar-landing.github.io/nanuk/docs/quickstart/">Quick start</a> · <a href="https://lunar-landing.github.io/nanuk/plugins/">Resource market</a> · <a href="https://lunar-landing.github.io/nanuk/docs/">Documentation</a> · <a href="https://lunar-landing.github.io/nanuk/docs/changelog/">Changelog</a> · <a href="https://gitee.com/lunarlanding/nanuk">Gitee mirror</a>
+  <a href="https://lunar-landing.github.io/nanuk/">WebSite</a> · <a href="https://github.com/lunar-landing/nanuk/releases/latest">Download</a> · <a href="https://lunar-landing.github.io/nanuk/docs/quickstart/">Quick start</a> · <a href="https://lunar-landing.github.io/nanuk/plugins/">Resource market</a> · <a href="https://lunar-landing.github.io/nanuk/docs/">Documentation</a> · <a href="https://lunar-landing.github.io/nanuk/docs/changelog/">Changelog</a> · <a href="https://gitee.com/lunarlanding/nanuk">Gitee mirror</a>
 </p>
 
 Nanuk is an open-source AI coding assistant that runs on your own machine: one Rust backend powers every form — a resident serve process exposing a REST/SSE API and a Web UI, TUI and CLI connecting to that same service, and a desktop form carried by a Tauri 2 shell (`nanuk-desktop`). Configure your model once; all four forms share the same data and settings — the only difference is where you open it.
