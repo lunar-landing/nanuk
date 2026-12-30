@@ -224,6 +224,36 @@ pub async fn get_messages(AxPath(id): AxPath<String>) -> Response {
     }
 }
 
+/// 查询指定 assistant 消息是否有可撤回的文件快照。
+pub async fn undo_status(AxPath((id, message_id)): AxPath<(String, String)>) -> Response {
+    match crate::service::undo::status_for(&id, &message_id) {
+        Ok(status) => ok_json(json!({
+            "success": true,
+            "available": status.available,
+            "restored": status.restored,
+            "conflicts": status.conflicts,
+        })),
+        Err(e) => internal(e),
+    }
+}
+
+/// 撤回指定 assistant 消息对应回合中 write/edit/delete 造成的文件修改。
+pub async fn undo_turn(AxPath((id, message_id)): AxPath<(String, String)>) -> Response {
+    if service::is_session_streaming(&id) {
+        return busy("会话正在执行中，暂时无法撤回");
+    }
+    match crate::service::undo::restore_turn(&id, &message_id) {
+        Ok(status) => ok_json(json!({
+            "success": true,
+            "restored": status.restored_count,
+            "conflicts": status.conflicts,
+            "unavailable": !status.available && !status.restored,
+            "alreadyUndone": status.restored,
+        })),
+        Err(e) => internal(e),
+    }
+}
+
 pub async fn delete_session(AxPath(id): AxPath<String>) -> Response {
     match chat::delete_free(&id) {
         Ok(_) => ok_json(json!({"success": true})),

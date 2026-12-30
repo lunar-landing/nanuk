@@ -242,6 +242,7 @@ async function copyText(text: string) {
   align-items: center;
   gap: 4px;
   padding: 8px 9px 4px;
+  border-bottom: 1px solid var(--border-color);
   overflow-x: auto;
   scrollbar-width: none;
 }

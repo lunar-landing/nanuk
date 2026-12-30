@@ -1,14 +1,14 @@
-import type { AgentStep } from '@/types'
-import { stepFilePath, baseName, changeKeyOf } from '@/utils/steps'
+import type { AgentStep, FsChange } from '@/types'
+import { stepFilePath, baseName, changeKeyOf, normPath } from '@/utils/steps'
 import { buildMarkdownPage, isMarkdownFile } from '@/utils/markdownPage'
 import { useBrowserStore } from '@/stores/browser'
+import { useWorkspaceStore } from '@/stores/workspace'
 import { readFileContent } from '@/api/config'
 import { useTheme } from '@/composables/theme'
 
-/** 变更文件（路径 + 动作），工具步骤派生与回合快照 diff 合并后的统一形态 */
-export interface ChangedFileLite {
-  path: string
-  op: 'write' | 'edit' | 'delete'
+/** 保留每个文件在本轮的操作顺序。仅由快照发现的变更没有文本步骤。 */
+export interface ChangedFile extends FsChange {
+  steps: AgentStep[]
 }
 
 /**
@@ -17,11 +17,12 @@ export interface ChangedFileLite {
  */
 export function mergeChangedFiles(
   steps: AgentStep[] | undefined,
-  fsChanges: { path: string; op: string }[] | undefined,
-): ChangedFileLite[] {
-  const byPath = new Map<string, ChangedFileLite>()
+  fsChanges: FsChange[] | undefined,
+): ChangedFile[] {
+  const byPath = new Map<string, ChangedFile>()
   for (const fc of fsChanges ?? []) {
-    byPath.set(fc.path, { path: fc.path, op: fc.op as ChangedFileLite['op'] })
+    const path = normPath(fc.path)
+    byPath.set(path, { path, op: fc.op, steps: [] })
   }
   // fsChanges = 回合末工作区净快照（含 bash 产出文件）。非空时以它为准绳：
   // 步骤派生但快照没有的路径 = 当轮写完又删（agent 生成文档固定的「写脚本→node 跑→rm 脚本」流），
@@ -37,12 +38,32 @@ export function mergeChangedFiles(
     else byPathSteps.set(key, [s])
   }
   for (const [key, list] of byPathSteps) {
-    let op: ChangedFileLite['op'] = 'write'
+    let op: ChangedFile['op'] = 'write'
     if (list[list.length - 1]?.toolName === 'delete') op = 'delete'
     else if (list.some((s) => s.toolName === 'edit')) op = 'edit'
-    byPath.set(key, { path: key, op })
+    byPath.set(key, { path: key, op, steps: list })
   }
   return [...byPath.values()]
+}
+
+/** 消息卡片与审查面板使用相同的文件列表和排序，行数未知的文件排在最后。 */
+export function reviewFiles(steps?: AgentStep[], fsChanges?: FsChange[]) {
+  return mergeChangedFiles(steps, fsChanges)
+    .map((file) => {
+      let added = 0
+      let removed = 0
+      for (const step of file.steps) {
+        const args = step.toolArgs
+        if (step.toolName === 'write') {
+          if (typeof args?.content === 'string') added += countLines(args.content)
+        } else if (step.toolName === 'edit') {
+          if (typeof args?.new_text === 'string') added += countLines(args.new_text)
+          if (typeof args?.old_text === 'string') removed += countLines(args.old_text)
+        }
+      }
+      return { ...file, added, removed, known: added + removed > 0 }
+    })
+    .sort((a, b) => (b.added + b.removed) - (a.added + a.removed))
 }
 
 /**
@@ -114,14 +135,17 @@ export function stepHtmlContent(steps: AgentStep[], path: string): string | null
 }
 
 /**
- * diff 产出差异文件的预览（气泡/终端变更清单共用，用户终版拍板）：一律右侧面板浏览器，不占聊天区。
+ * diff 产出差异文件的预览（气泡/终端变更清单共用）：一律进入工作区「浏览器」Tab，不占聊天区。
  * html/md 渲染页内容源两级：①steps 里的写入内容（历史文件可能已不在磁盘，消息内容是唯一可靠源）
  * ②磁盘现读（edit 只改片段的文件走这里）；两者都无 → 文件模式签（FilePreview 渲染，缺失时其内有错误态）。
  * 非 html/md 文件直接文件模式签（代码/图片预览）。
- * 注意与文件区入口的分工：文件树点击工作区文件走 ws.openFilePreview（聊天位预览签），两入口勿混。
+ * 文件树与变更卡片的源码查看走「文件」Tab，渲染结果走「浏览器」Tab。
  */
 export async function openChangedFilePreview(path: string, steps: AgentStep[] | undefined, sid: string | null) {
   const browser = useBrowserStore()
+  const workspace = useWorkspaceStore()
+  workspace.panelCollapsed = false
+  workspace.switchTab('wsPreview')
   const htmlLike = /\.html?$/i.test(path)
   const mdLike = isMarkdownFile(path)
   if (htmlLike || mdLike) {

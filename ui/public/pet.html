@@ -23,11 +23,13 @@
   body {
     font-family: "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", sans-serif;
     display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-    padding-bottom: 6px;
+    /* 给右键菜单预留透明底部空间，菜单可以从右击点向下展开。 */
+    box-sizing: border-box;
+    padding-bottom: 160px;
   }
   /* ===== 气泡堆叠列 ===== */
   #bubbles {
-    width: 340px; margin-bottom: 8px;
+    width: 340px; margin-bottom: 8px; flex-shrink: 0;
     display: flex; flex-direction: column; align-items: stretch; gap: 8px;
   }
   .bubble {
@@ -92,7 +94,7 @@
   }
   /* 内置和外部宠物共用透明 WebP 动画 */
   #bear {
-    height: 118px; width: auto; display: block;
+    height: 118px; width: auto; display: block; flex-shrink: 0;
     cursor: grab; -webkit-user-drag: none;
     filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.45));
   }
@@ -309,11 +311,12 @@
     els.forEach((el, i) => el.classList.toggle('has-tail', i === els.length - 1))
   }
 
+  const PET_MENU_BOTTOM_SPACE = 160
   function fitWindow(n) {
     const iv = invoker()
     if (iv) {
-      iv('pet_cmd', { action: 'fit', height: 200 + n * 120 }).catch(() => {})
-      // fit 底边锚定调高后内容相对窗口原点整体下沉，矩形须在 resize 落地后重测
+      iv('pet_cmd', { action: 'fit', height: 200 + n * 120 + PET_MENU_BOTTOM_SPACE }).catch(() => {})
+      // 窗口底边锚定并预留菜单底部空间，resize 落地后重新上报命中区域。
       setTimeout(reportHit, 150)
     }
   }
@@ -496,23 +499,26 @@
     '<div class="mi" data-act="open_main">打开 Nanuk</div>',
     '<div class="mi" data-act="hide_bubbles">隐藏气泡</div>',
     '<div class="mi" data-act="open_settings">宠物设置</div>',
-    '<div class="mi mi-danger" data-act="hide">退出宠物</div>',
+    '<div class="mi mi-danger" data-act="disable">退出宠物</div>',
   ].join('')
-  menuEl.style.cssText = 'position:fixed;display:none;z-index:9999;background:var(--pet-surface);backdrop-filter:blur(12px);border:1px solid var(--pet-border);border-radius:8px;box-shadow:0 8px 24px var(--pet-shadow);padding:4px 0;min-width:140px;font-family:inherit'
+  menuEl.style.cssText = 'position:fixed;display:none;z-index:9999;background:var(--pet-surface);backdrop-filter:blur(12px);border:1px solid var(--pet-border);border-radius:8px;box-shadow:0 8px 24px var(--pet-shadow);padding:4px 0;min-width:140px;max-height:calc(100vh - 12px);overflow-y:auto;font-family:inherit'
   document.body.appendChild(menuEl)
   // 菜单条目样式
   const styleEl = document.createElement('style')
   styleEl.textContent = '#ctx-menu .mi{padding:6px 16px;font-size:12px;color:var(--pet-text);cursor:pointer}#ctx-menu .mi:hover{background:var(--pet-hover);color:var(--pet-text)}#ctx-menu .mi-danger{color:var(--pet-error)}'
   document.head.appendChild(styleEl)
 
-  // 右键 → 显示菜单（定位在光标附近，不超出窗口）
+  // 右键 → 显示菜单（左上角固定在右击点；窗口底部已预留展开空间）
   document.addEventListener('contextmenu', (e) => {
     if (!e.target.closest('#bear,#bubbles')) return
     e.preventDefault()
-    const mw = 140, mh = 130
-    menuEl.style.left = Math.min(e.clientX, window.innerWidth - mw - 6) + 'px'
-    menuEl.style.top = Math.min(e.clientY, window.innerHeight - mh - 6) + 'px'
     menuEl.style.display = 'block'
+    // 先显示再测量真实宽度：横向靠近边缘时避让，纵向保持右击点不变。
+    const rect = menuEl.getBoundingClientRect()
+    const left = Math.max(6, Math.min(e.clientX, window.innerWidth - rect.width - 6))
+    const top = Math.max(6, e.clientY)
+    menuEl.style.left = left + 'px'
+    menuEl.style.top = top + 'px'
     reportHit() // 菜单出现 = 新增可点区域
   })
   // 点击其他区域 → 隐藏菜单

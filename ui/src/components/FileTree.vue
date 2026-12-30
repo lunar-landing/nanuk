@@ -11,6 +11,7 @@ import TreeNode from './TreeNode.vue'
  */
 const ws = useWorkspaceStore()
 const sessionStore = useSessionStore()
+const props = defineProps<{ activePath?: string }>()
 
 const emit = defineEmits<{ open: [path: string] }>()
 
@@ -34,6 +35,13 @@ watch([() => sessionStore.currentSessionId, () => ws.current?.path ?? null], rel
 
 <template>
   <div :key="epoch">
-    <TreeNode v-for="f in ws.fileTree" :key="f.path" :file="f" :depth="0" @open="emit('open', $event)" />
+    <TreeNode
+      v-for="f in ws.fileTree"
+      :key="f.path"
+      :file="f"
+      :depth="0"
+      :active-path="props.activePath"
+      @open="emit('open', $event)"
+    />
   </div>
 </template>

@@ -212,7 +212,7 @@ function handleEvent(sid: string, evt: StreamEvent) {
     // 全量快照帧（收尾/撤回/重连兜底）：整体替换（空 answer = 撤回工具轮前透传的意图说明，清空回答区）；
     // 有实质内容时无步骤才降级普通气泡并进入回答中状态
     st.fullAnswer = evt.answer ?? ''
-    chat.patchMessage(sid, st.msgId, { content: evt.answer ?? '' })
+    chat.patchMessage(sid, st.msgId, { content: evt.answer ?? '', undoMessageId: evt.messageId })
     if (evt.answer) {
       if (st.steps.length === 0) st.plainBubble = true
       st.status = 'answering'
@@ -222,14 +222,14 @@ function handleEvent(sid: string, evt: StreamEvent) {
   } else if (evt.responseType === 'answer_delta') {
     // 增量帧（P1-2 主通道）：追加，避免全量快照 O(n²) 带宽
     st.fullAnswer += evt.answer ?? ''
-    chat.patchMessage(sid, st.msgId, { content: st.fullAnswer })
+    chat.patchMessage(sid, st.msgId, { content: st.fullAnswer, undoMessageId: evt.messageId })
     if (st.steps.length === 0) st.plainBubble = true
     if (st.status === 'connecting' || st.status === 'streaming') st.status = 'answering'
   } else if (evt.responseType === 'stopped') {
     // 停止终帧：以服务端口径校正部分回答（工具轮撤回语义一致），停止标记步骤随帧落位（消息尾「已停止」chip），随后 [DONE] 走 finish
     stoppedBySession.add(sid)
     st.fullAnswer = evt.answer ?? ''
-    chat.patchMessage(sid, st.msgId, { content: st.fullAnswer })
+    chat.patchMessage(sid, st.msgId, { content: st.fullAnswer, undoMessageId: evt.messageId })
     for (const step of evt.steps ?? []) {
       st.steps.push(step)
       chat.appendStep(sid, st.msgId, step)
@@ -244,6 +244,7 @@ function handleEvent(sid: string, evt: StreamEvent) {
   } else if (evt.responseType === 'step' && evt.steps?.length) {
     const step = evt.steps[0]
     if (!step) return
+    if (evt.messageId) chat.patchMessage(sid, st.msgId, { undoMessageId: evt.messageId })
     if (step.stepType === 'REASONING') st.reasoningLive = ''
     // 压缩进度帧：不进消息流（聊天区不渲染），只落位输入框压缩态；
     // 批次推进/收尾时后端已改写 memory，输入框 watch compressBatch 即时刷新占用

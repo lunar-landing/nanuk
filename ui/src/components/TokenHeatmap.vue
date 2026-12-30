@@ -321,10 +321,10 @@ const tipStyle = computed(() => {
   border: 1px solid transparent;
   border-radius: 11px;
   cursor: pointer;
-  transition: border-color 0.15s;
+  transition: background-color 0.15s;
 }
 .hero-token-strip:hover {
-  border-color: var(--text-muted);
+  background-color: var(--bg-hover);
 }
 .hts-meta {
   font-size: 11.5px;

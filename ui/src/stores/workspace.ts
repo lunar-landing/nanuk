@@ -4,6 +4,7 @@ import { listWorkspaceFiles } from '@/api/config'
 import { pathBaseName } from '@/utils/format'
 import { usePreviewStore } from '@/stores/preview'
 import { useBrowserStore } from '@/stores/browser'
+import { useWorkspaceFilePreviewStore } from '@/stores/workspaceFilePreview'
 import type { WorkspaceFileInfo, WorkspaceRef } from '@/types'
 
 /** 文件树活动徽标（步骤事件驱动：R=读 W=写 M=改） */
@@ -29,8 +30,8 @@ export const useWorkspaceStore = defineStore('workspace', {
     activeTab: 'wsFiles' as 'wsChanges' | 'wsFiles' | 'wsPreview',
     /** 审查/文件 Tab 有新内容但未激活时的提示圆点 */
     tabDots: { wsChanges: false, wsFiles: false } as Record<string, boolean>,
-    /** 待定位的变更文件（文件树徽标点击 → 审查面板展开滚动定位；每次新对象保证 watch 触发） */
-    pendingFileFocus: null as { path: string } | null,
+    /** 文件树按路径定位最近一次变更，消息卡片按消息 ID 定位整轮变更。 */
+    pendingChangeFocus: null as { path: string } | { messageId: string } | null,
     /** 绑定选择弹窗开合（chip 菜单 / 引导条等多入口共享，App 层读取渲染） */
     pickerOpen: false,
   }),
@@ -84,6 +85,7 @@ export const useWorkspaceStore = defineStore('workspace', {
       // 会话域预览整体失效：聊天位文件签与面板浏览器签都不跨会话残留
       usePreviewStore().close()
       useBrowserStore().close()
+      useWorkspaceFilePreviewStore().close()
       return changed
     },
 
@@ -125,13 +127,11 @@ export const useWorkspaceStore = defineStore('workspace', {
       delete this.tabDots[tab]
     },
 
-    /**
-     * 文件区（文件树）点击工作区文件：一律开成聊天位预览签（FileTabsView 渲染）——12-10 拍板。
-     * diff 产出的差异文件预览（气泡/终端变更清单、AI 写 html 自动预览）走
-     * utils/autoPreview.openChangedFilePreview（右侧面板浏览器），两入口分工勿混。
-     */
+    /** 文件区（文件树）点击工作区文件：在工作区「文件」Tab 的左侧查看区打开。 */
     openFilePreview(path: string) {
-      usePreviewStore().openFile(path)
+      useWorkspaceFilePreviewStore().openFile(path)
+      this.panelCollapsed = false
+      this.switchTab('wsFiles')
     },
 
     /** 打开/关闭绑定选择弹窗 */
@@ -145,7 +145,14 @@ export const useWorkspaceStore = defineStore('workspace', {
 
     /** 徽标点击跳转审查面板并定位文件（对齐旧版 fileTree click → ChangesPanel.openFile） */
     requestFileFocus(path: string) {
-      this.pendingFileFocus = { path }
+      this.pendingChangeFocus = { path }
     },
+
+    reviewMessageChanges(messageId: string) {
+      this.panelCollapsed = false
+      this.switchTab('wsChanges')
+      this.pendingChangeFocus = { messageId }
+    },
+
   },
 })

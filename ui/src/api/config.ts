@@ -132,3 +132,26 @@ export function openWorkspaceFile(path: string, sessionId?: string | null): Prom
 export function filesExist(sessionId: string, paths: string[]): Promise<Record<string, boolean>> {
   return http.post('/api/config/files/exists', { sessionId, paths })
 }
+
+/** 撤回指定会话消息中由 write/edit/delete 记录的文件变更。 */
+export interface UndoMessageChangesResult {
+  success: boolean
+  restored: number
+  conflicts: string[]
+  skipped?: string[]
+  alreadyUndone?: boolean
+}
+
+export function undoMessageChanges(sessionId: string, messageId: string): Promise<UndoMessageChangesResult> {
+  return http.post(`/api/chat/sessions/${encodeURIComponent(sessionId)}/undo/${encodeURIComponent(messageId)}`)
+}
+
+export interface UndoMessageChangesStatus {
+  available: boolean
+  restored: boolean
+  conflicts: string[]
+}
+
+export function getUndoMessageChangesStatus(sessionId: string, messageId: string): Promise<UndoMessageChangesStatus> {
+  return http.get(`/api/chat/sessions/${encodeURIComponent(sessionId)}/undo/${encodeURIComponent(messageId)}`)
+}

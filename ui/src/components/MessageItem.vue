@@ -10,7 +10,7 @@ import { extractThought } from '@/utils/steps'
 import { parseWebSearch, WEB_SEARCH_SOURCES } from '@/utils/chip'
 import { docIconMeta, nowTimeStr } from '@/utils/format'
 import { fmtDuration, fmtRunTime } from '@/utils/schedule'
-import { enhanceCodeBlocks, renderMarkdown } from '@/utils/markdown'
+import { enhanceCodeBlocks, enhanceExternalLinks, renderMarkdown } from '@/utils/markdown'
 import { splitSkillMessage } from '@/utils/skillSlash'
 import { historyImageUrl } from '@/api/attachment'
 import { continueSession, retrySession } from '@/composables/useChatStream'
@@ -52,7 +52,9 @@ const answerHtml = computed(() => renderMarkdown(throttledContent.value))
 
 const mdContainer = ref<HTMLElement | null>(null)
 function enhance() {
-  if (mdContainer.value) enhanceCodeBlocks(mdContainer.value, (html) => browser.openHtml(html))
+  if (!mdContainer.value) return
+  enhanceCodeBlocks(mdContainer.value, (html) => browser.openHtml(html))
+  enhanceExternalLinks(mdContainer.value, (url) => browser.openUrl(url))
 }
 // 内容 + 容器 ref 一起 watch：历史消息挂载即有全文、无步骤↔有步骤分支切换时 ref 重绑，
 // 仅 watch 内容会漏掉这两种首帧，pre code 不被包进 .code-wrap（渲染成无头部的裸代码块）。
@@ -94,7 +96,22 @@ const segments = computed<Seg[]>(() => {
   const steps = activeSteps.value
   const out: Seg[] = []
   let chipsSeg: ChipsSeg | null = null
-  let pending: ChipItem | null = null
+  // 一批工具调用会先连续收到多个 ACTION，再按顺序收到 OBSERVATION。
+  // 用队列兼容旧数据，用 toolCallId 优先精确配对，避免只保存一个 pending 导致结果错配。
+  const pending: ChipItem[] = []
+  const pendingByToolCallId = new Map<string, ChipItem>()
+  const takePending = (step: AgentStep): ChipItem | null => {
+    const callId = step.toolCallId?.trim()
+    if (callId) {
+      const item = pendingByToolCallId.get(callId) ?? null
+      if (!item) return null
+      pendingByToolCallId.delete(callId)
+      const index = pending.indexOf(item)
+      if (index >= 0) pending.splice(index, 1)
+      return item
+    }
+    return pending.shift() ?? null
+  }
   steps.forEach((step, i) => {
     if (step.stepType === 'REASONING') return
     if (step.stepType === 'THOUGHT' || step.stepType === 'APPROVAL') {
@@ -104,26 +121,28 @@ const segments = computed<Seg[]>(() => {
         const previous = out[out.length - 1]
         if (previous?.kind === 'thought' && previous.text === text) return
         chipsSeg = null
-        out.push({ kind: 'thought', key: `t${i}`, text })
+        out.push({ kind: 'thought', key: 't' + i, text })
       }
     } else if (step.stepType === 'ACTION') {
       if (!chipsSeg) {
-        chipsSeg = { kind: 'chips', key: `c${i}`, chips: [] }
+        chipsSeg = { kind: 'chips', key: 'c' + i, chips: [] }
         out.push(chipsSeg)
       }
-      const item: ChipItem = { key: `s${i}`, step, result: null }
+      const item: ChipItem = { key: 's' + i, step, result: null }
       chipsSeg.chips.push(item)
-      pending = item
+      pending.push(item)
+      const callId = step.toolCallId?.trim()
+      if (callId) pendingByToolCallId.set(callId, item)
     } else if (step.stepType === 'OBSERVATION' || step.stepType === 'ERROR') {
-      if (pending && pending.result === null) {
-        pending.result = {
+      const item = takePending(step)
+      if (item && item.result === null) {
+        item.result = {
           ok: step.stepType === 'OBSERVATION',
           content: step.content || '',
           // 工具耗时：OBSERVATION 与 ACTION 时间差（历史消息与实时流同一口径）
-          duration: Math.max(0, step.timestamp - pending.step.timestamp),
+          duration: Math.max(0, step.timestamp - item.step.timestamp),
         }
       }
-      pending = null
     }
   })
   return out
@@ -486,7 +505,8 @@ function editResend() {
                 @click.stop="toggleFact(seg.key)"
               >
                 <span>{{ factLabel(seg) }}</span>
-                <GIcon v-if="!factRunning(seg)" name="chevron-right" class="fact-result-chevron" />
+                <!-- 运行中也保留展开入口，是否查看详情由用户决定 -->
+                <GIcon name="chevron-right" class="fact-result-chevron" />
               </button>
               <Transition name="fact-detail">
               <div v-if="openFacts.has(seg.key)" class="fact-detail-list">
@@ -537,8 +557,7 @@ function editResend() {
       <!-- 停止标记：steps 含 STOPPED 步骤时渲染（实时停止帧与历史重载同构） -->
       <div v-if="isStopped" class="msg-stopped"><GIcon name="stop" /><span>{{ t('chat.stopped') }}</span></div>
 
-      <!-- 消息尾部变更清单：从 steps 派生 + 回合快照 diff 合并，点预览走整面板层 -->
-      <ChangedFiles :steps="msg.steps ?? []" :fs-changes="msg.fsChanges ?? []" />
+      <ChangedFiles :message-id="msg.undoMessageId ?? msg.id" :steps="msg.steps ?? []" :fs-changes="msg.fsChanges ?? []" />
 
       <!-- 定时轮次执行摘要：成败 + 耗时 + 结论首行（数据来自 schedules store 执行记录） -->
       <div v-if="schedMark?.kind === 'assistant'" class="sched-summary" :class="schedMark.run.status">

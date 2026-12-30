@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useChatStore } from '@/stores/chat'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
-import { baseName, changeKeyOf, normPath } from '@/utils/steps'
-import type { AgentStep } from '@/types'
+import { getUndoMessageChangesStatus, readFileContent } from '@/api/config'
+import { baseName, normPath } from '@/utils/steps'
+import { reviewFiles } from '@/utils/autoPreview'
 
 /**
  * 工作区「审查」面板（平移旧 changes-panel.js）：
@@ -18,30 +19,131 @@ const chat = useChatStore()
 const sessionStore = useSessionStore()
 const ws = useWorkspaceStore()
 
-const TEXT_LIMIT = 4000
 const LABEL_LIMIT = 40
-// 徽标/写入模式文案表：computed 包裹保证切语言后已挂载组件同步刷新
-const MODE_LABEL = computed<Record<string, string>>(() => ({
-  overwrite: t('changes.modeOverwrite'),
-  append: t('changes.modeAppend'),
-  insert: t('changes.modeInsert'),
-}))
+// 徽标文案表：computed 包裹保证切语言后已挂载组件同步刷新
 const BADGE_LABEL = computed<Record<string, string>>(() => ({
   edit: t('changes.edit'),
   write: t('changes.write'),
   delete: t('changes.delete'),
 }))
 
-interface ChangeFile {
-  key: string
-  steps: AgentStep[]
-}
 interface ChangeGroup {
   /** 组 id 用消息 id（稳定：hist-{sid}-{i} / msg-*），展开状态以此记忆 */
   id: string
   seq: number
   label: string | null
-  files: ChangeFile[]
+  files: ReturnType<typeof reviewFiles>
+}
+
+interface DiffLine {
+  kind: 'context' | 'delete' | 'insert'
+  oldLine?: number
+  newLine?: number
+  text: string
+}
+
+function textLines(value: unknown): string[] {
+  return typeof value === 'string' ? value.replace(/\r\n/g, '\n').split('\n') : []
+}
+
+/** 将一次 edit 转成统一 diff。工具只提供片段文本，行号按片段内相对位置展示。 */
+function unifiedDiff(oldValue: unknown, newValue: unknown, lineStart?: number): DiffLine[] {
+  const oldLines = textLines(oldValue)
+  const newLines = textLines(newValue)
+  const oldBase = lineStart
+  const newBase = lineStart
+  if (!oldLines.length) {
+    return newLines.map((text, i) => ({ kind: 'insert', newLine: newBase === undefined ? undefined : newBase + i, text }))
+  }
+  if (!newLines.length) {
+    return oldLines.map((text, i) => ({ kind: 'delete', oldLine: oldBase === undefined ? undefined : oldBase + i, text }))
+  }
+
+  // 大片段避免 O(n²) 矩阵占用，按删除后新增展示，仍保留逐行阅读结构。
+  if (oldLines.length > 250 || newLines.length > 250) {
+    return [
+      ...oldLines.map((text, i) => ({ kind: 'delete' as const, oldLine: oldBase === undefined ? undefined : oldBase + i, text })),
+      ...newLines.map((text, i) => ({ kind: 'insert' as const, newLine: newBase === undefined ? undefined : newBase + i, text })),
+    ]
+  }
+
+  const dp = Array.from({ length: oldLines.length + 1 }, () => new Array<number>(newLines.length + 1).fill(0))
+  for (let i = oldLines.length - 1; i >= 0; i--) {
+    for (let j = newLines.length - 1; j >= 0; j--) {
+      dp[i]![j] = oldLines[i] === newLines[j] ? dp[i + 1]![j + 1]! + 1 : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!)
+    }
+  }
+
+  const out: DiffLine[] = []
+  let i = 0
+  let j = 0
+  while (i < oldLines.length && j < newLines.length) {
+    if (oldLines[i] === newLines[j]) {
+      out.push({ kind: 'context', oldLine: oldBase === undefined ? undefined : oldBase + i, newLine: newBase === undefined ? undefined : newBase + j, text: oldLines[i] ?? '' })
+      i++
+      j++
+    } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) {
+      out.push({ kind: 'delete', oldLine: oldBase === undefined ? undefined : oldBase + i, text: oldLines[i] ?? '' })
+      i++
+    } else {
+      out.push({ kind: 'insert', newLine: newBase === undefined ? undefined : newBase + j, text: newLines[j] ?? '' })
+      j++
+    }
+  }
+  while (i < oldLines.length) {
+    out.push({ kind: 'delete', oldLine: oldBase === undefined ? undefined : oldBase + i, text: oldLines[i] ?? '' })
+    i++
+  }
+  while (j < newLines.length) {
+    out.push({ kind: 'insert', newLine: newBase === undefined ? undefined : newBase + j, text: newLines[j] ?? '' })
+    j++
+  }
+  return out
+}
+
+interface TargetRange {
+  start: number
+  end: number
+}
+
+function findTargetRange(lines: string[], targetLines: string[]): TargetRange | null {
+  if (!targetLines.length || !targetLines.some((line) => line.trim())) return null
+  for (let i = 0; i <= lines.length - targetLines.length; i++) {
+    if (targetLines.every((line, offset) => lines[i + offset] === line)) return { start: i, end: i + targetLines.length }
+  }
+  // 位置无法精确匹配时宁可不显示行号，也不拿单行锚点猜测多行片段的起点。
+  return null
+}
+
+const fileContentCache = ref(new Map<string, string[] | null>())
+const undoneGroups = ref(new Set<string>())
+
+function stepDiffLines(step: ChangeGroup['files'][number]['steps'][number], path?: string): DiffLine[] {
+  const args = step.toolArgs ?? {}
+  const target = step.toolName === 'write' ? args.content : args.new_text
+  const lines = path ? fileContentCache.value.get(path) : undefined
+  const targetLines = typeof target === 'string' ? textLines(target) : []
+  const start = lines && targetLines.length ? findTargetRange(lines, targetLines)?.start : undefined
+  const lineStart = start === undefined ? undefined : start + 1
+  if (step.toolName === 'write') return unifiedDiff('', args.content, lineStart)
+  if (step.toolName === 'edit') return unifiedDiff(args.old_text, args.new_text, lineStart)
+  return []
+}
+
+async function ensureFileContent(path: string): Promise<string[] | null> {
+  const cached = fileContentCache.value.get(path)
+  if (cached !== undefined) return cached
+  let lines: string[] | null = null
+  try {
+    const result = await readFileContent(path, sessionStore.currentSessionId)
+    lines = result.type === 'text' ? textLines(result.content) : null
+  } catch {
+    lines = null
+  }
+  const cache = new Map(fileContentCache.value)
+  cache.set(path, lines)
+  fileContentCache.value = cache
+  return lines
 }
 
 const sid = computed(() => sessionStore.currentSessionId ?? '')
@@ -56,22 +158,14 @@ const groups = computed<ChangeGroup[]>(() => {
       lastQuestion = msg.content
       continue
     }
-    if (!msg.steps?.length) continue
-    const byPath = new Map<string, AgentStep[]>()
-    for (const s of msg.steps) {
-      const key = changeKeyOf(s)
-      if (!key) continue
-      const list = byPath.get(key)
-      if (list) list.push(s)
-      else byPath.set(key, [s])
-    }
-    if (byPath.size === 0) continue
+    const files = reviewFiles(msg.steps, msg.fsChanges)
+    if (!files.length) continue
     seq++
     out.push({
-      id: msg.id,
+      id: msg.undoMessageId ?? msg.id,
       seq,
       label: lastQuestion,
-      files: [...byPath].map(([key, steps]) => ({ key, steps })),
+      files,
     })
   }
   return out
@@ -80,48 +174,104 @@ const groups = computed<ChangeGroup[]>(() => {
 /** 最新一轮在最上 */
 const displayGroups = computed(() => [...groups.value].reverse())
 
+function isUndone(messageId: string): boolean {
+  return undoneGroups.value.has(messageId)
+}
+
+async function refreshUndoStates() {
+  const sessionId = sid.value
+  if (!sessionId) {
+    undoneGroups.value = new Set()
+    return
+  }
+  const ids = groups.value.map((group) => group.id)
+  const next = new Set<string>()
+  await Promise.all(ids.map(async (messageId) => {
+    try {
+      const status = await getUndoMessageChangesStatus(sessionId, messageId)
+      if (status.restored) next.add(messageId)
+    } catch {
+      // 状态读取失败时保留原始审查内容，不影响展开查看。
+    }
+  }))
+  if (sid.value === sessionId) undoneGroups.value = next
+}
+
+watch(
+  () => `${sid.value}|${groups.value.map((group) => group.id).join(',')}`,
+  () => void refreshUndoStates(),
+  { immediate: true },
+)
+
+function onUndoState(event: Event) {
+  const detail = (event as CustomEvent<{ sessionId?: string; messageId?: string; restored?: boolean }>).detail
+  if (!detail || detail.sessionId !== sid.value || !detail.messageId) return
+  const next = new Set(undoneGroups.value)
+  if (detail.restored) next.add(detail.messageId)
+  else next.delete(detail.messageId)
+  undoneGroups.value = next
+}
+
+onMounted(() => window.addEventListener('nanuk-undo-state', onUndoState))
+onBeforeUnmount(() => window.removeEventListener('nanuk-undo-state', onUndoState))
+
 // 展开状态：key 为 `${组id}|${路径}`；会话切换时清空（对齐旧 rebuild 行为）
 const expanded = ref(new Set<string>())
 watch(sid, () => {
   expanded.value = new Set()
+  fileContentCache.value = new Map()
 })
 
 const listEl = ref<HTMLElement | null>(null)
 
-// 文件树徽标点击跳转：宽松路径匹配 → 展开 + 滚动定位（对齐旧 ChangesPanel.openFile）
+// 同一文件可能被多轮修改，卡片必须定位到点击的那条消息。仅文件树入口按路径匹配。
 watch(
-  () => ws.pendingFileFocus,
-  (pf) => {
-    if (!pf) return
-    ws.pendingFileFocus = null
-    const norm = normPath(pf.path)
-    if (!norm) return
-    let hit: string | null = null
-    for (let i = groups.value.length - 1; i >= 0 && !hit; i--) {
-      const g = groups.value[i]
-      if (!g) break
-      for (const f of g.files) {
-        if (f.key === norm || f.key.endsWith('/' + norm) || norm.endsWith('/' + f.key)) {
-          hit = g.id + '|' + f.key
+  () => ws.pendingChangeFocus,
+  async (focus) => {
+    if (!focus) return
+    ws.pendingChangeFocus = null
+    let selector = ''
+    if ('messageId' in focus) {
+      const group = groups.value.find((g) => g.id === focus.messageId)
+      if (!group) return
+      for (const file of group.files) {
+        expanded.value.add(group.id + '|' + file.path)
+        void ensureFileContent(file.path)
+      }
+      selector = `[data-group="${CSS.escape(group.id)}"]`
+    } else {
+      const norm = normPath(focus.path)
+      if (!norm) return
+      for (const group of displayGroups.value) {
+        const file = group.files.find((f) => f.path === norm) ?? group.files.find(
+          (f) => f.path.endsWith('/' + norm) || norm.endsWith('/' + f.path),
+        )
+        if (file) {
+          const key = group.id + '|' + file.path
+          expanded.value.add(key)
+          void ensureFileContent(file.path)
+          selector = `[data-key="${CSS.escape(key)}"]`
           break
         }
       }
     }
-    if (!hit) return
-    expanded.value.add(hit)
-    const target = hit
-    void nextTick(() => {
-      listEl.value
-        ?.querySelector(`[data-key="${CSS.escape(target)}"]`)
-        ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-    })
+    if (!selector) return
+    await nextTick()
+    listEl.value?.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   },
 )
 
-function toggleFile(key: string) {
+async function toggleFile(key: string, path: string) {
   const next = new Set(expanded.value)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
+  if (next.has(key)) {
+    next.delete(key)
+  } else {
+    next.add(key)
+    expanded.value = next
+    // 先读取完整文件，diff 使用同一份真实行号。
+    await ensureFileContent(path)
+    return
+  }
   expanded.value = next
 }
 
@@ -130,12 +280,6 @@ function truncate(s: unknown, n: number): string {
   return t.length > n ? t.slice(0, n) + '…' : t
 }
 
-/** 文件终态徽标：末步为删除则标删除，否则按是否含 edit 标修改/写入 */
-function fileState(steps: AgentStep[]): 'edit' | 'write' | 'delete' {
-  const last = steps[steps.length - 1]
-  if (last?.toolName === 'delete') return 'delete'
-  return steps.some((s) => s.toolName === 'edit') ? 'edit' : 'write'
-}
 </script>
 
 <template>
@@ -145,48 +289,61 @@ function fileState(steps: AgentStep[]): 'edit' | 'write' | 'delete' {
       <span>{{ t('changes.empty') }}</span>
     </div>
     <template v-else>
-      <div v-for="g in displayGroups" :key="g.id" class="cp-group">
+      <div v-for="g in displayGroups" :key="g.id" class="cp-group" :class="{ 'is-undone': isUndone(g.id) }" :data-group="g.id">
         <div class="cp-group-head" :title="g.label ?? ''">
           <span class="cp-group-seq">#{{ g.seq }}</span>
           <span class="cp-group-label">{{ g.label ? truncate(g.label, LABEL_LIMIT) : t('changes.round', { n: g.seq }) }}</span>
           <span class="cp-group-count">{{ t('changes.fileCount', { n: g.files.length }) }}</span>
+          <span v-if="isUndone(g.id)" class="cp-undo-state">{{ t('changes.undone') }}</span>
         </div>
         <div
           v-for="f in g.files"
-          :key="f.key"
+          :key="f.path"
           class="cp-file"
-          :class="{ open: expanded.has(g.id + '|' + f.key) }"
-          :data-key="g.id + '|' + f.key"
+          :class="{ open: expanded.has(g.id + '|' + f.path) }"
+          :data-key="g.id + '|' + f.path"
         >
-          <div class="cp-head" :title="f.key" @click="toggleFile(g.id + '|' + f.key)">
+          <div class="cp-head" :title="f.path" @click="toggleFile(g.id + '|' + f.path, f.path)">
             <GIcon name="chevron-right" class="cp-caret" />
-            <span class="cp-badge" :class="fileState(f.steps)">{{ BADGE_LABEL[fileState(f.steps)] }}</span>
-            <span class="cp-name">{{ baseName(f.key) }}</span>
-            <span class="cp-count">{{ t('changes.times', { n: f.steps.length }) }}</span>
+            <span class="cp-badge" :class="f.op">{{ BADGE_LABEL[f.op] }}</span>
+            <span class="cp-name">{{ baseName(f.path) }}</span>
+            <span v-if="f.steps.length" class="cp-count">{{ t('changes.times', { n: f.steps.length }) }}</span>
+            <span v-if="isUndone(g.id)" class="cp-file-undo-state">{{ t('changes.undone') }}</span>
           </div>
-          <div class="cp-diffs">
+          <div v-if="expanded.has(g.id + '|' + f.path)" class="cp-diffs">
+            <div v-if="!f.steps.length" class="cp-no-diff">{{ t('changes.noTextDiff') }}</div>
             <div v-for="(s, i) in f.steps" :key="i" class="cp-step">
               <!-- delete：红色删除标记 -->
               <template v-if="s.toolName === 'delete'">
-                <div class="cp-step-head">#{{ i + 1 }} {{ t('changes.delete') }}</div>
                 <div class="cp-diff">
-                  <div class="cp-del">{{ t('changes.fileDeleted') }}</div>
+                  <div class="cp-line delete">
+                    <span class="cp-line-no">—</span>
+                    <span class="cp-line-mark">−</span>
+                    <span class="cp-line-text">{{ t('changes.fileDeleted') }}</span>
+                  </div>
                 </div>
               </template>
               <!-- edit：旧文本(红) / 新文本(绿) 对照 -->
               <template v-else-if="s.toolName === 'edit'">
-                <div class="cp-step-head">#{{ i + 1 }} {{ t('changes.edit') }}{{ (s.toolArgs as Record<string, unknown>)?.replace_all ? t('changes.replaceAllSuffix') : '' }}</div>
-                <div class="cp-diff">
-                  <div class="cp-del">{{ truncate((s.toolArgs as Record<string, unknown>)?.old_text, TEXT_LIMIT) }}</div>
-                  <div class="cp-ins">{{ truncate((s.toolArgs as Record<string, unknown>)?.new_text, TEXT_LIMIT) }}</div>
+                <div v-if="s.toolArgs?.old_text || s.toolArgs?.new_text" class="cp-diff">
+                  <div v-for="(line, lineIndex) in stepDiffLines(s, f.path)" :key="lineIndex" class="cp-line" :class="line.kind">
+                    <span class="cp-line-no">{{ line.newLine ?? line.oldLine ?? '' }}</span>
+                    <span class="cp-line-mark">{{ line.kind === 'delete' ? '−' : line.kind === 'insert' ? '+' : ' ' }}</span>
+                    <span class="cp-line-text">{{ line.text || ' ' }}</span>
+                  </div>
                 </div>
+                <div v-else class="cp-no-diff">{{ t('changes.noTextDiff') }}</div>
               </template>
               <!-- write：全绿 + 写入模式标注 -->
               <template v-else>
-                <div class="cp-step-head">#{{ i + 1 }} {{ t('changes.write') }} · {{ MODE_LABEL[(s.toolArgs as Record<string, unknown>)?.mode as string] ?? t('changes.modeOverwrite') }}</div>
-                <div class="cp-diff">
-                  <div class="cp-ins">{{ truncate((s.toolArgs as Record<string, unknown>)?.content, TEXT_LIMIT) }}</div>
+                <div v-if="typeof s.toolArgs?.content === 'string'" class="cp-diff">
+                  <div v-for="(line, lineIndex) in stepDiffLines(s, f.path)" :key="lineIndex" class="cp-line" :class="line.kind">
+                    <span class="cp-line-no">{{ line.newLine ?? line.oldLine ?? '' }}</span>
+                    <span class="cp-line-mark">+</span>
+                    <span class="cp-line-text">{{ line.text || ' ' }}</span>
+                  </div>
                 </div>
+                <div v-else class="cp-no-diff">{{ t('changes.noTextDiff') }}</div>
               </template>
             </div>
           </div>
@@ -236,6 +393,10 @@ function fileState(steps: AgentStep[]): 'edit' | 'write' | 'delete' {
   white-space: nowrap;
 }
 .cp-group-count { margin-left: auto; flex-shrink: 0; }
+.cp-undo-state,
+.cp-file-undo-state { flex-shrink: 0; color: var(--text-muted); font-size: 10px; font-weight: 700; }
+.cp-file-undo-state { margin-left: auto; }
+.cp-group.is-undone .cp-file { opacity: 0.78; }
 
 /* 文件行 */
 .cp-file {
@@ -295,50 +456,77 @@ body.light-theme .cp-badge.delete { color: #b91c1c; background: rgba(185, 28, 28
 
 /* diff 展开层 */
 .cp-diffs {
-  display: none;
+  display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 9px 11px;
+  gap: 0;
+  padding: 3px 0;
   border-top: 1px solid var(--border-color);
 }
-.cp-file.open .cp-diffs { display: flex; }
-.cp-step { min-width: 0; }
-.cp-step-head {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-  margin-bottom: 5px;
+.cp-no-diff { color: var(--text-muted); font-size: 12px; }
+.cp-step {
+  min-width: 0;
+  padding-bottom: 8px;
+}
+.cp-step + .cp-step {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
 }
 .cp-diff {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border-color);
-  border-radius: 7px;
-  overflow: hidden;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
   font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
   line-height: 1.65;
 }
-.cp-del, .cp-ins {
-  position: relative;
-  padding: 7px 11px 7px 23px;
+.cp-line {
+  display: grid;
+  grid-template-columns: 28px 16px minmax(0, 1fr);
+  width: max-content;
+  min-width: 100%;
+  min-height: 26px;
   white-space: pre-wrap;
   word-break: break-word;
-  max-height: 432px;
-  overflow-y: auto;
 }
-.cp-del::before, .cp-ins::before {
-  position: absolute;
-  left: 10px;
-  font-weight: 700;
+.cp-line-no {
+  padding: 4px 0;
+  color: var(--text-muted);
+  text-align: center;
+  user-select: none;
+  opacity: 0.8;
 }
-.cp-del { background: rgba(248, 113, 113, 0.08); color: #e89b9b; }
-.cp-del::before { content: '-'; color: #f87171; }
-.cp-ins { background: rgba(52, 211, 153, 0.08); color: #8fd9bb; }
-.cp-ins::before { content: '+'; color: #34d399; }
-.cp-del + .cp-ins { border-top: 1px solid var(--border-color); }
-/* 浅色主题下提高 diff 文字对比度 */
-body.light-theme .cp-del { color: #b91c1c; }
-body.light-theme .cp-ins { color: #047857; }
+.cp-line-mark {
+  padding: 4px 0;
+  color: var(--text-muted);
+  text-align: center;
+  user-select: none;
+}
+.cp-line-text {
+  min-width: max-content;
+  padding: 4px 11px 4px 0;
+  white-space: pre;
+  word-break: normal;
+}
+.cp-line.context {
+  color: var(--text-secondary);
+  background: transparent;
+}
+.cp-line.delete {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 11%, transparent);
+}
+.cp-line.delete .cp-line-mark { color: var(--error); }
+.cp-line.insert {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 11%, transparent);
+}
+.cp-line.insert .cp-line-mark { color: var(--success); }
+.cp-line + .cp-line {
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+}
 </style>

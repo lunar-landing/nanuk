@@ -7,6 +7,8 @@ export interface AgentStep {
   stepType: StepType
   /** 仅 ACTION 类型有值 */
   toolName?: string
+  /** ACTION/OBSERVATION 的工具调用标识，用于多工具结果配对 */
+  toolCallId?: string
   /** 仅 ACTION 类型有值 */
   toolArgs?: Record<string, unknown>
   timestamp: number
@@ -43,6 +45,8 @@ export interface StreamEvent {
   fsChanges?: FsChange[]
   /** responseType=interaction_request 时的交互请求（审批卡/反问卡） */
   interaction?: InteractionRequest
+  /** assistant 消息持久化 id，用于把流式占位消息关联到撤回快照 */
+  messageId?: string
 }
 
 /** 会话上下文视图数据（输入框信号条，GET /api/chat/context） */
@@ -166,6 +170,8 @@ export interface ChatMessage {
   fsChanges?: FsChange[]
   /** 流失败产生的错误气泡（显示重试入口） */
   error?: boolean
+  /** 流式占位消息对应的后端 assistant id，历史消息直接使用 id */
+  undoMessageId?: string
 }
 
 /** 每日 token 用量（GET /api/chat/stats/tokens） */

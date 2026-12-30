@@ -24,6 +24,21 @@ export function renderMarkdown(text: string): string {
   }
 }
 
+/** 将 Markdown 中的外部网页链接交给应用内工作区浏览器，避免替换整个聊天页面。 */
+export function enhanceExternalLinks(scope: HTMLElement, onOpen: (url: string) => void) {
+  scope.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((anchor) => {
+    if (anchor.dataset.externalLinkEnhanced) return
+    const href = anchor.getAttribute('href')?.trim() ?? ''
+    if (!/^https?:\/\//i.test(href)) return
+    anchor.dataset.externalLinkEnhanced = '1'
+    anchor.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      onOpen(href)
+    })
+  })
+}
+
 /** 沙箱策略（平移旧版）：srcdoc 自建页绝不给 allow-same-origin；外部 URL 需要它 */
 export const SRCDOC_SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox'
 export const URL_SANDBOX =

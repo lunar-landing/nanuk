@@ -6,6 +6,7 @@ import { useSettingsStore, NAV_GROUPS, SETTINGS_TABS } from '@/stores/settings'
 import { usePluginsStore } from '@/stores/plugins'
 import { uiModules } from '@/modules'
 import { useCommandPalette } from '@/composables/cmdk'
+import { useSessionGroupMode, type SessionGroupMode } from '@/composables/sessionGroupMode'
 import ConversationList from '@/components/ConversationList.vue'
 
 const sessionStore = useSessionStore()
@@ -13,6 +14,26 @@ const settings = useSettingsStore()
 const plugins = usePluginsStore()
 const { t } = useI18n()
 const cmdk = useCommandPalette()
+const { mode: sessionGroupMode, setMode: setSessionGroupMode } = useSessionGroupMode()
+const sessionModeMenuEl = ref<HTMLElement | null>(null)
+const sessionModeMenuOpen = ref(false)
+const sessionModeLabel = computed(() => sessionGroupMode.value === 'workspace' ? t('sidebar.projectsView') : t('sidebar.sessionsView'))
+
+function toggleSessionModeMenu() {
+  sessionModeMenuOpen.value = !sessionModeMenuOpen.value
+}
+
+function chooseSessionMode(mode: SessionGroupMode) {
+  setSessionGroupMode(mode)
+  sessionModeMenuOpen.value = false
+}
+
+function closeSessionModeMenu(event: PointerEvent) {
+  if (!sessionModeMenuEl.value?.contains(event.target as Node)) sessionModeMenuOpen.value = false
+}
+
+/** 插件中心只展示已启用的内置模块，与导航栏和内容区保持同一过滤口径。 */
+const enabledUiModules = computed(() => uiModules.filter((m) => plugins.isEnabled(m.id)))
 
 /** 插件中心：打开设置页的插件管理 tab（中心页关闭交由设置 store show 联动） */
 function openPluginManager(market = false) {
@@ -43,27 +64,61 @@ function clampSideWidth(w: number): number {
   return Math.min(Math.max(198, window.innerWidth - 690), Math.max(198, w))
 }
 
-function startResize(e: MouseEvent) {
+function startResize(e: PointerEvent) {
   e.preventDefault()
   const aside = sidebarEl.value
   if (!aside) return
+  stopResize?.()
   resizing.value = true
   document.body.style.cursor = 'col-resize'
   document.body.style.userSelect = 'none'
   const asideLeft = aside.getBoundingClientRect().left
-  const onMove = (ev: MouseEvent) => {
-    sideWidth.value = clampSideWidth(ev.clientX - asideLeft)
+  const handle = e.currentTarget as HTMLElement | null
+  const pointerId = e.pointerId
+  let latestX = e.clientX
+  let frame = 0
+  let finished = false
+  const apply = () => {
+    frame = 0
+    sideWidth.value = clampSideWidth(latestX - asideLeft)
   }
-  const onUp = () => {
-    document.removeEventListener('mousemove', onMove)
-    document.removeEventListener('mouseup', onUp)
+  const schedule = (clientX: number) => {
+    latestX = clientX
+    if (!frame) frame = requestAnimationFrame(apply)
+  }
+  const cleanup = () => {
+    if (finished) return
+    finished = true
+    if (frame) cancelAnimationFrame(frame)
+    apply()
+    document.removeEventListener('pointermove', onMove)
+    document.removeEventListener('pointerup', onEnd)
+    document.removeEventListener('pointercancel', onEnd)
+    window.removeEventListener('blur', onBlur)
+    handle?.removeEventListener('lostpointercapture', onLostCapture)
+    if (handle?.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
     resizing.value = false
     document.body.style.cursor = ''
     document.body.style.userSelect = ''
+    if (stopResize === cleanup) stopResize = null
   }
-  document.addEventListener('mousemove', onMove)
-  document.addEventListener('mouseup', onUp)
-  stopResize = onUp // 卸载兖底：拖拽中途组件被卸也能摘掉 document 监听
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId === pointerId) schedule(ev.clientX)
+  }
+  const onEnd = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return
+    if (ev.type === 'pointerup') latestX = ev.clientX
+    cleanup()
+  }
+  const onBlur = () => cleanup()
+  const onLostCapture = () => cleanup()
+  handle?.setPointerCapture(pointerId)
+  handle?.addEventListener('lostpointercapture', onLostCapture)
+  document.addEventListener('pointermove', onMove)
+  document.addEventListener('pointerup', onEnd)
+  document.addEventListener('pointercancel', onEnd)
+  window.addEventListener('blur', onBlur)
+  stopResize = cleanup
 }
 
 const sideStyle = computed(() => {
@@ -79,9 +134,11 @@ function onNarrowChange() {
 
 onMounted(() => {
   narrowMq.addEventListener('change', onNarrowChange)
+  document.addEventListener('pointerdown', closeSessionModeMenu)
 })
 onBeforeUnmount(() => {
   narrowMq.removeEventListener('change', onNarrowChange)
+  document.removeEventListener('pointerdown', closeSessionModeMenu)
   stopResize?.()
 })
 </script>
@@ -89,7 +146,7 @@ onBeforeUnmount(() => {
 <template>
   <aside class="sidebar" ref="sidebarEl" :class="{ resizing, 'sidebar-hub-mode': plugins.hubOpen }" :style="sideStyle">
     <!-- 右缘拖拽调宽手柄（198 ~ 视口余量，不持久化；≤820px 隐藏并复位） -->
-    <div class="side-resizer" @mousedown="startResize"></div>
+    <div class="side-resizer" @pointerdown="startResize"></div>
 
     <template v-if="settings.open">
       <!-- 设置模式：顶部不设标题/返回行（12-10 拍板），菜单直起；返回走底部入口行按钮切换 -->
@@ -111,7 +168,7 @@ onBeforeUnmount(() => {
       <!-- 插件中心模式：同一侧栏容器承载插件菜单（与设置页同构，背景必然一致） -->
       <nav class="settings-menu" style="padding-bottom: 6px">
         <div
-          v-for="m in uiModules" :key="m.id" class="settings-menu-item"
+          v-for="m in enabledUiModules" :key="m.id" class="settings-menu-item"
           :class="{ active: plugins.hubSelectedId === m.id }"
           role="button"
           @click="plugins.selectHub(m.id)"
@@ -161,7 +218,22 @@ onBeforeUnmount(() => {
     </button>
 
     <div class="sidebar-header">
-      <span class="header-title">{{ t('sidebar.sessionsTitle') }}</span>
+      <div ref="sessionModeMenuEl" class="session-mode-menu">
+        <button type="button" class="header-title session-mode-trigger" :class="{ open: sessionModeMenuOpen }" :aria-expanded="sessionModeMenuOpen" aria-haspopup="menu" @click="toggleSessionModeMenu">
+          <span>{{ sessionModeLabel }}</span>
+          <GIcon name="chevron-down" />
+        </button>
+        <div v-if="sessionModeMenuOpen" class="session-mode-dropdown" role="menu">
+          <button type="button" role="menuitemradio" :aria-checked="sessionGroupMode === 'time'" :class="{ active: sessionGroupMode === 'time' }" @click="chooseSessionMode('time')">
+            <span>{{ t('sidebar.sessionsView') }}</span>
+            <GIcon v-if="sessionGroupMode === 'time'" name="check" />
+          </button>
+          <button type="button" role="menuitemradio" :aria-checked="sessionGroupMode === 'workspace'" :class="{ active: sessionGroupMode === 'workspace' }" @click="chooseSessionMode('workspace')">
+            <span>{{ t('sidebar.projectsView') }}</span>
+            <GIcon v-if="sessionGroupMode === 'workspace'" name="check" />
+          </button>
+        </div>
+      </div>
       <span class="header-acts">
         <!-- 刷新：重拉会话列表（外部/并行改动可见）。动效三件：单字形 transform 旋转（换 glyph 会跳变）、
              按压微缩反馈、新增行由列表软色落位呈现——反馈闭环见 session.refreshSessions -->

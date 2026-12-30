@@ -5,6 +5,11 @@
 use std::sync::OnceLock;
 use tauri::{Theme, WebviewUrl};
 
+// 宠物 WebView 在内容底部预留透明区域，让右键菜单可以从右击点向下展开。
+// pet.html 使用同一数值，窗口初始尺寸和默认落位也必须包含这段空间。
+const PET_MENU_BOTTOM_SPACE: f64 = 160.0;
+const PET_CONTENT_BASE_HEIGHT: f64 = 200.0;
+
 /// 全局 AppHandle（第二实例唤醒线程用：setup 后置入）
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 
@@ -197,7 +202,7 @@ pub fn run() {
                 .resizable(false)
                 .shadow(false)
                 .focused(false)
-                .inner_size(360.0, 240.0)
+                .inner_size(360.0, PET_CONTENT_BASE_HEIGHT + PET_MENU_BOTTOM_SPACE)
                 .build()?;
             apply_pet_config(&pet_win);
             restore_pet_position(app.handle(), &pet_win);
@@ -518,7 +523,7 @@ fn spawn_pet_clickthrough_thread(pet: tauri::WebviewWindow) {
 }
 
 /// 宠物窗控制命令（设置页 / pet.html 调用）：
-/// apply=按配置应用显隐 / show / hide / grab|move|release=手动拖拽三段（位移用真实
+/// apply=按配置应用显隐 / show / hide=临时隐藏 / disable=持久化关闭 / grab|move|release=手动拖拽三段（位移用真实
 /// OS 光标在 Rust 侧计算） / fit=按气泡数调窗口高度（宽恒 360） / reset=回默认右下角
 #[tauri::command]
 fn pet_cmd(app: tauri::AppHandle, action: String, height: Option<f64>) -> Result<serde_json::Value, String> {
@@ -530,6 +535,14 @@ fn pet_cmd(app: tauri::AppHandle, action: String, height: Option<f64>) -> Result
             let _ = win.show();
         }
         "hide" => {
+            let _ = win.hide();
+        }
+        "disable" => {
+            let mut cfg = nanuk::config::Config::load().map_err(|e| e.to_string())?;
+            let mut pet = cfg.pet.unwrap_or_default();
+            pet.enabled = false;
+            cfg.pet = Some(pet);
+            cfg.save().map_err(|e| e.to_string())?;
             let _ = win.hide();
         }
         "grab" => {
@@ -552,7 +565,9 @@ fn pet_cmd(app: tauri::AppHandle, action: String, height: Option<f64>) -> Result
             // 底边锚定 + 原子提交：SetWindowPos 单次调用同时改位置与尺寸，
             // 消除「先挪后长」两步可视帧（展开时宠物上弹后落下的抖动根因）。
             let scale = win.scale_factor().unwrap_or(1.0);
-            let h = height.unwrap_or(240.0).clamp(180.0, 900.0);
+            let h = height
+                .unwrap_or(PET_CONTENT_BASE_HEIGHT + PET_MENU_BOTTOM_SPACE)
+                .clamp(180.0, 900.0);
             let mut new_h_phys = (h * scale).round() as i32;
             #[cfg(windows)]
             {
@@ -660,9 +675,10 @@ fn default_pet_position(app: &tauri::AppHandle, scale: f64) -> Option<(i32, i32)
     let mon = app.primary_monitor().ok()??;
     let size = mon.size();
     let w = 180.0 * scale;
-    let h = 214.0 * scale;
+    let h = (PET_CONTENT_BASE_HEIGHT + PET_MENU_BOTTOM_SPACE) * scale;
     let x = (size.width as f64 - w - 24.0 * scale).max(0.0);
-    let y = (size.height as f64 - h - 90.0 * scale).max(0.0);
+    // 窗口底边贴近屏幕底部，透明缓冲区位于宠物和窗口底边之间。
+    let y = (size.height as f64 - h).max(0.0);
     Some((x as i32, y as i32))
 }
 

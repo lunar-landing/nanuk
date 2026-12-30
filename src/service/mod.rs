@@ -12,6 +12,7 @@ pub mod product_tools;
 pub mod schedule;
 pub mod skill_market;
 pub mod skills;
+pub mod undo;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;

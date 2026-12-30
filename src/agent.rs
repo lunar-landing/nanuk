@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::mpsc;
@@ -83,8 +83,15 @@ impl AgentStep {
             tool_call_id,
         }
     }
-    fn observation(text: impl Into<String>) -> Self {
-        AgentStep { content: Some(text.into()), step_type: StepType::Observation, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
+    fn observation(tool_call_id: Option<String>, text: impl Into<String>) -> Self {
+        AgentStep {
+            content: Some(text.into()),
+            step_type: StepType::Observation,
+            timestamp: 0,
+            tool_name: None,
+            tool_args: None,
+            tool_call_id,
+        }
     }
     fn error(text: impl Into<String>) -> Self {
         AgentStep { content: Some(text.into()), step_type: StepType::Error, timestamp: 0, tool_name: None, tool_args: None, tool_call_id: None }
@@ -157,6 +164,9 @@ pub struct AgentResponse {
     /// 交互挂起请求（审批卡数据源；response_type = interaction_request 时存在）
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interaction: Option<Value>,
+    /// 持久化的 assistant 消息 id。前端流式占位消息用它关联撤回快照。
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "messageId")]
+    pub message_id: Option<String>,
 }
 
 /// 统一附件模型（对齐 core Attachment record：图片走视觉通道 / 文档走文字注入）
@@ -483,6 +493,8 @@ impl Agent {
         _root: PathBuf,
     ) {
         let start = std::time::Instant::now();
+        let undo_turn_id = uuid::Uuid::new_v4().to_string();
+        let _undo_store = crate::service::undo::activate(session_id, &undo_turn_id, &_root).ok();
         let read_only = options.read_only; // 单实例多会话并发不能放实例字段（对齐 Java 注释）
         // 回合前工作区快照：脚本（bash/node 等）产出的文件没有 write/edit 工具步骤，
         // 回合结束与回合后快照取差集，作为 fsChanges 随助手消息下发（详见 service::fsdiff）
@@ -537,7 +549,7 @@ impl Agent {
                 if acc.prompt > 0 {
                     self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
                 }
-                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before, &_root);
                 return;
             }
 
@@ -546,7 +558,9 @@ impl Agent {
                 let final_response = "达到最大迭代次数，未能得到最终答案";
                 let error_step = AgentStep::error(final_response);
                 all_steps.push(error_step.clone());
-                self.memory.add_assistant_message(session_id, final_response, all_steps, None, None, start.elapsed().as_millis() as i64, Vec::new());
+                let message_id = self.memory.add_assistant_message(session_id, final_response, all_steps, None, None, start.elapsed().as_millis() as i64, Vec::new());
+                let _ = crate::service::undo::finalize_active(session_id, &message_id);
+                crate::service::undo::deactivate(&_root);
                 let _ = tx.send(StreamFrame::Frame(AgentResponse {
                     response_type: "step".into(),
                     steps: vec![error_step],
@@ -554,6 +568,7 @@ impl Agent {
                     duration_ms: Some(start.elapsed().as_millis() as i64),
                     answer: Some(final_response.into()),
                     success: Some(false),
+                    message_id: Some(message_id),
                     ..Default::default()
                 }));
                 return;
@@ -632,6 +647,7 @@ impl Agent {
                         }
                         if attempt > 2 {
                             let _ = tx.send(StreamFrame::Fatal(format!("模型连接失败（已重试 {} 次）：{}", attempt - 1, e)));
+                            crate::service::undo::deactivate(&_root);
                             return;
                         }
                         // 重试提示走 step 帧但不入 all_steps（瞬时信息，收尾即消失）
@@ -667,6 +683,7 @@ impl Agent {
                 let Ok(chunk) = item else {
                     let e = item.unwrap_err();
                     let _ = tx.send(StreamFrame::Fatal(format!("{}", e)));
+                    crate::service::undo::deactivate(&_root);
                     return;
                 };
                 if let Some(u) = &chunk.usage {
@@ -717,9 +734,9 @@ impl Agent {
                     if !content_buffer.is_empty() {
                         all_steps.push(AgentStep::thought(content_buffer.clone()));
                     }
-                    self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                    self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before, &_root);
                 } else {
-                    self.finish_stopped(tx, session_id, &answer_buffer, &all_steps, start, &fs_before);
+                    self.finish_stopped(tx, session_id, &answer_buffer, &all_steps, start, &fs_before, &_root);
                 }
                 return;
             }
@@ -761,7 +778,7 @@ impl Agent {
             // 无工具调用 → 最终回答收尾
             if call_aggregator.is_empty() {
                 self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
-                self.finish_answer(tx, session_id, &answer_buffer, &reasoning_buffer, &all_steps, &acc, start, &fs_before);
+                self.finish_answer(tx, session_id, &answer_buffer, &reasoning_buffer, &all_steps, &acc, start, &fs_before, &_root);
                 return;
             }
 
@@ -980,7 +997,7 @@ impl Agent {
                 if acc.prompt > 0 {
                     self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
                 }
-                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before, &_root);
                 return;
             }
 
@@ -991,7 +1008,7 @@ impl Agent {
                 if acc.prompt > 0 {
                     self.record_usage_turn(session_id, iteration as u32 + 1, &acc, start, n_trunc, n_compact, n_overflow);
                 }
-                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before, &_root);
                 return;
             }
             let mut raws: Vec<(String, i64)> = Vec::with_capacity(plans.len());
@@ -1012,7 +1029,7 @@ impl Agent {
                     let raw = tokio::select! {
                         r = execute_tool_safe(&p.tool, &p.exec_args) => r,
                         _ = wait_cancelled(&mut cancel_rx) => {
-                            self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before);
+                            self.finish_stopped(tx, session_id, "", &all_steps, start, &fs_before, &_root);
                             return;
                         }
                     };
@@ -1047,7 +1064,7 @@ impl Agent {
                 }
 
                 // OBSERVATION 步骤（保留原始结果；模型侧用展平文本）
-                let obs = AgentStep::observation(observation);
+                let obs = AgentStep::observation((!p.id.is_empty()).then(|| p.id.clone()), observation);
                 all_steps.push(obs.clone());
                 let _ = tx.send(StreamFrame::Frame(AgentResponse {
                     response_type: "step".into(),
@@ -1259,6 +1276,7 @@ impl Agent {
         acc: &UsageAccumulator,
         start: std::time::Instant,
         fs_before: &std::collections::BTreeMap<String, u128>,
+        _root: &Path,
     ) {
         let usage = acc.to_usage();
         if usage.prompt_tokens > 0 {
@@ -1277,7 +1295,9 @@ impl Agent {
         // 回合后快照 → 差集 = 本回合真实产出（含脚本生成的文件）
         let fs_after = crate::service::fsdiff::snapshot_workspace(session_id);
         let fs_changes = crate::service::fsdiff::diff_changes(fs_before, &fs_after);
-        self.memory.add_assistant_message(session_id, answer, all_steps.to_vec(), reasoning_opt.clone(), Some(usage.clone()), duration, fs_changes.clone());
+        let message_id = self.memory.add_assistant_message(session_id, answer, all_steps.to_vec(), reasoning_opt.clone(), Some(usage.clone()), duration, fs_changes.clone());
+        let _ = crate::service::undo::finalize_active(session_id, &message_id);
+        crate::service::undo::deactivate(&_root);
         let _ = tx.send(StreamFrame::Frame(AgentResponse {
             response_type: "answer".into(),
             answer: Some(answer.to_string()),
@@ -1290,6 +1310,7 @@ impl Agent {
             error_message: None,
             fs_changes,
             interaction: None,
+            message_id: Some(message_id),
         }));
     }
 
@@ -1303,16 +1324,21 @@ impl Agent {
         all_steps: &[AgentStep],
         start: std::time::Instant,
         fs_before: &std::collections::BTreeMap<String, u128>,
+        root: &Path,
     ) {
         let duration = start.elapsed().as_millis() as i64;
         let fs_after = crate::service::fsdiff::snapshot_workspace(session_id);
         let fs_changes = crate::service::fsdiff::diff_changes(fs_before, &fs_after);
         let stopped_step = AgentStep::stopped();
+        let mut message_id = None;
         if !answer.is_empty() || !all_steps.is_empty() {
             let mut steps = all_steps.to_vec();
             steps.push(stopped_step.clone());
-            self.memory.add_assistant_message(session_id, answer, steps, None, None, duration, fs_changes.clone());
+            let id = self.memory.add_assistant_message(session_id, answer, steps, None, None, duration, fs_changes.clone());
+            let _ = crate::service::undo::finalize_active(session_id, &id);
+            message_id = Some(id);
         }
+        crate::service::undo::deactivate(root);
         let _ = tx.send(StreamFrame::Frame(AgentResponse {
             response_type: "stopped".into(),
             answer: Some(answer.to_string()),
@@ -1320,6 +1346,7 @@ impl Agent {
             duration_ms: Some(duration),
             success: Some(false),
             fs_changes,
+            message_id,
             ..Default::default()
         }));
     }

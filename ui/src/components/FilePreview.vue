@@ -9,13 +9,13 @@ import { LANG_MAP, extOf } from '@/utils/fileMeta'
 import type { WorkspaceFileContent } from '@/types'
 
 /**
- * 工作区文件预览（自 FileViewer 拆出的预览半边）：聊天位文件签内渲染（FileTabsView → BrowserPane）。
+ * 工作区文件预览：可挂在文件 Tab 的左侧查看区，也可复用在聊天位文件签中。
  * 签条已带文件名与关闭钮，切换钮归底部状态条（html/md 专属）：编辑 = 行号 + hljs 高亮源码，预览 = 渲染。
  * 预览按类型渲染：text 行号 + hljs 高亮 / md 走 renderMarkdown（.mat-md 阅读态排版）/
  * image 走 raw 字节 / binary（pptx/ppt 等）显示元信息 + 资源管理器定位；过期响应丢弃。
  * HTML 预览用 iframe srcdoc 沙箱渲染。
  */
-const props = defineProps<{ path: string; refreshKey?: number | string }>()
+const props = defineProps<{ path: string; refreshKey?: number | string; sourceOnly?: boolean }>()
 
 const { t } = useI18n()
 
@@ -477,7 +477,7 @@ function openLocal() {
       </template>
     </div>
     <!-- 模式切换（html/md 专属）：编辑=行号源码 / 预览=渲染，归底部状态条 -->
-    <div v-if="(isHtml || isMd) && info?.type === 'text'" class="fp-foot">
+    <div v-if="!props.sourceOnly && (isHtml || isMd) && info?.type === 'text'" class="fp-foot">
       <div class="fp-mode-toggle">
         <button
           class="fp-mode-btn"

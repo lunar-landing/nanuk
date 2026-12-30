@@ -151,6 +151,7 @@ pub fn build_router() -> Router {
         .route("/api/chat/sessions/{id}/truncate", post(api::truncate_messages))
         .route("/api/chat/sessions/{id}/compact", post(api::compact_session))
         .route("/api/chat/sessions/{id}/summaries", get(api::list_summaries))
+        .route("/api/chat/sessions/{id}/undo/{message_id}", get(api::undo_status).post(api::undo_turn))
         .route("/api/config/files/exists", post(api::files_exist))
         .route("/api/chat/interact", post(api::chat_interact))
         // config

@@ -5,7 +5,6 @@ import { testMcp, testProvider, getAgentMd, getConfig, listTools, saveAgentMd } 
 import { renderMarkdown } from '@/utils/markdown'
 import { useConfigStore } from '@/stores/config'
 import { useTheme } from '@/composables/theme'
-import { useSessionGroupMode } from '@/composables/sessionGroupMode'
 import { setLocale } from '@/i18n'
 import { checkUpdate, installUpdate, isDesktopShell, type UpdateMeta } from '@/utils/desktopUpdate'
 import PetLibrary from './PetLibrary.vue'
@@ -836,7 +835,6 @@ const themeNeedsUpdate = (pack: { id: string; version?: string; source: string }
   for (let i = 0; i < 3; i++) { if ((remote[i] || 0) !== (local[i] || 0)) return (remote[i] || 0) > (local[i] || 0) }
   return false
 }
-const { mode: sessionGroupMode, setMode: setSessionGroupMode } = useSessionGroupMode()
 // 菜单分组与侧栏设置菜单共享（stores/settings.ts 的 NAV_GROUPS）
 const metaOf = (id: TabId) => TABS.find((x) => x.id === id)!
 const navGroups = computed(() => {
@@ -1201,17 +1199,6 @@ onUnmounted(() => {
             </template>
 
             <template v-else-if="activeTab === 'personalize'">
-              <!-- 会话列表分组模式：通用=时间线（现状）；编码=按工作空间归堆（侧栏实时切换） -->
-              <div class="pref-card">
-                <div class="pref-info">
-                  <span class="pref-title"><GIcon name="list" />{{ t('settings.sessionMode') }}</span>
-                  <span class="pref-desc">{{ t('settings.sessionModeDesc') }}</span>
-                </div>
-                <div class="med-seg pref-seg">
-                  <button type="button" :class="{ on: sessionGroupMode === 'time' }" @click="setSessionGroupMode('time')">{{ t('settings.modeGeneral') }}</button>
-                  <button type="button" :class="{ on: sessionGroupMode === 'workspace' }" @click="setSessionGroupMode('workspace')">{{ t('settings.modeCoding') }}</button>
-                </div>
-              </div>
               <div class="pref-card">
                 <div class="pref-info">
                   <span class="pref-title"><i class="fas fa-language"></i>{{ t('settings.language') }}</span>
@@ -1724,7 +1711,7 @@ onUnmounted(() => {
  .theme-pack-meta small { display:block; margin-top:4px; color:var(--text-muted); font-size:10.5px; }
  .theme-active { color:var(--accent); font-size:11px; white-space:nowrap; }
  .theme-pack-action { margin:0 11px 11px; width:calc(100% - 22px); padding:7px 10px; border:1px solid var(--border-color); border-radius:7px; background:transparent; color:var(--text-primary); cursor:pointer; font-size:12px; }
- .theme-pack-card.on .theme-pack-action { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+ .theme-pack-card.on .theme-pack-action { background:transparent; border-color:var(--border-color); color:var(--text-secondary); }
  .swatch-nanuk-day { background:linear-gradient(135deg,#fff,#dfe8f2); }
  .swatch-ink-paper { background:linear-gradient(135deg,#f4eee3 45%,#9a8875 46%,#b64b32 70%); }
  @media (max-width:720px) { .appearance-toolbar { flex-wrap:wrap; } .appearance-market-controls { width:100%; } }

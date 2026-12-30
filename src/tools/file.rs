@@ -5,10 +5,38 @@ use async_trait::async_trait;
 use base64::Engine;
 use serde_json::{Map, Value};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use super::{arg_bool, arg_i64, arg_str, parameters_to_schema, FunctionTool, Parameter};
 use crate::model::ToolSpec;
 use crate::util;
+
+type UndoMutation = (Arc<crate::service::undo::UndoStore>, crate::service::undo::UndoCapture);
+
+fn undo_begin(root: &Path, path: &Path) -> Result<Option<UndoMutation>, String> {
+    let Some(store) = crate::service::undo::active_for(root) else {
+        return Ok(None);
+    };
+    // 保留工具对工作区外绝对路径的既有行为，此类路径无法用工作区相对路径保存快照，
+    // 因而只跳过撤回记录，不阻止原本允许的写入。
+    if !path.starts_with(root) {
+        return Ok(None);
+    }
+    store
+        .begin(path)
+        .map(|capture| Some((store, capture)))
+        .map_err(|e| format!("撤回快照失败: {e}"))
+}
+
+fn undo_finish(mutation: Option<UndoMutation>, path: &Path, result: String) -> String {
+    let Some((store, capture)) = mutation else {
+        return result;
+    };
+    match store.commit(capture, path) {
+        Ok(_) => result,
+        Err(e) => format!("{result}（撤回记录失败: {e}）"),
+    }
+}
 
 /// 路径守卫：resolve → 词法归一化 → 必须位于工作区内（堵 ../ 逃逸）
 pub fn resolve_in(root: &Path, rel: &str) -> Result<PathBuf, String> {
@@ -169,17 +197,21 @@ impl FunctionTool for WriteTool {
                 }
             }
         }
+        let undo_capture = match undo_begin(&self.root, &path) {
+            Ok(capture) => capture,
+            Err(e) => return format!("错误：{}", e),
+        };
         match mode.as_str() {
             // 原子落盘：temp+rename，中途崩溃不留半截文件（此前 tokio::fs::write 直接截断覆盖）
             "overwrite" => match util::atomic_write(&path, content) {
-                Ok(_) => format!("文件写入成功: {}", file_path),
+                Ok(_) => undo_finish(undo_capture, &path, format!("文件写入成功: {}", file_path)),
                 Err(e) => format!("错误：写入文件失败 - {}", e),
             },
             "append" => {
                 use tokio::io::AsyncWriteExt;
                 match tokio::fs::OpenOptions::new().create(true).append(true).open(&path).await {
                     Ok(mut f) => match f.write_all(content.as_bytes()).await {
-                        Ok(_) => format!("内容已追加到文件: {}", file_path),
+                        Ok(_) => undo_finish(undo_capture, &path, format!("内容已追加到文件: {}", file_path)),
                         Err(e) => format!("错误：写入文件失败 - {}", e),
                     },
                     Err(e) => format!("错误：写入文件失败 - {}", e),
@@ -206,7 +238,7 @@ impl FunctionTool for WriteTool {
                 }
                 let out = lines.join("\n");
                 match util::atomic_write(&path, &out) {
-                    Ok(_) => format!("内容已插入到第 {} 行: {}", insert_pos + 1, file_path),
+                    Ok(_) => undo_finish(undo_capture, &path, format!("内容已插入到第 {} 行: {}", insert_pos + 1, file_path)),
                     Err(e) => format!("错误：写入文件失败 - {}", e),
                 }
             }
@@ -269,11 +301,15 @@ impl FunctionTool for EditTool {
             return format!("错误：找到 {} 处匹配（要求唯一匹配），请扩大上下文或使用 replace_all", count);
         }
         let replaced = if replace_all { content.replace(old_text, new_text) } else { content.replacen(old_text, new_text, 1) };
+        let undo_capture = match undo_begin(&self.root, &path) {
+            Ok(capture) => capture,
+            Err(e) => return format!("错误：{}", e),
+        };
         match util::atomic_write(&path, &replaced) {
-            Ok(_) => format!(
-                "替换成功: {}（{} 处）",
-                file_path,
-                if replace_all { count } else { 1 }
+            Ok(_) => undo_finish(
+                undo_capture,
+                &path,
+                format!("替换成功: {}（{} 处）", file_path, if replace_all { count } else { 1 }),
             ),
             Err(e) => format!("错误：写入文件失败 - {}", e),
         }
@@ -316,8 +352,12 @@ impl FunctionTool for DeleteTool {
         if path.is_dir() {
             return format!("错误：不能删除目录 - {}", file_path);
         }
+        let undo_capture = match undo_begin(root, &path) {
+            Ok(capture) => capture,
+            Err(e) => return format!("错误：{}", e),
+        };
         match tokio::fs::remove_file(&path).await {
-            Ok(_) => format!("文件已删除: {}", file_path),
+            Ok(_) => undo_finish(undo_capture, &path, format!("文件已删除: {}", file_path)),
             Err(e) => format!("错误：删除文件失败 - {}", e),
         }
     }

@@ -123,7 +123,7 @@ pub trait Memory: Send + Sync {
         usage: Option<crate::model::ChatUsage>,
         duration_ms: i64,
         fs_changes: Vec<FsChange>,
-    );
+    ) -> String;
     fn get_session_history(&self, session_id: &str) -> Vec<MemoryMessage>;
     fn get_all_summaries(&self, session_id: &str) -> Vec<SummaryRecord>;
     fn get_summarized_message_ids(&self, session_id: &str) -> HashSet<String>;
@@ -421,7 +421,7 @@ impl Memory for JsonMemory {
         usage: Option<crate::model::ChatUsage>,
         duration_ms: i64,
         fs_changes: Vec<FsChange>,
-    ) {
+    ) -> String {
         let mut cache = self.cache.lock().unwrap();
         let entry = self.entry(&mut cache, session_id);
         let seq = entry.messages.iter().map(|m| m.sequence).max().unwrap_or(0) + 1;
@@ -448,6 +448,7 @@ impl Memory for JsonMemory {
         entry.messages.push(msg.clone());
         drop(cache);
         self.append_wal(session_id, &msg);
+        msg.id
     }
 
     fn get_session_history(&self, session_id: &str) -> Vec<MemoryMessage> {
