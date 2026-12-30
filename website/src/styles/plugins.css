@@ -12,8 +12,6 @@
   cursor:pointer;font:inherit;transition:box-shadow .15s;
 }
 .page-plugins .category.pet{background:#cee7cb}
-.page-plugins .category.theme{background:#f1d2c5;color:#54291f}
-.page-plugins .theme .category-art{transform:rotate(-4deg)}
 .page-plugins .category:hover{box-shadow:inset 0 0 0 2px #30201666}
 .page-plugins .category[aria-pressed=true]{box-shadow:inset 0 0 0 3px #302016}
 .page-plugins .category:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -75,8 +73,6 @@
 .page-plugins .card-pet .head img{object-fit:contain!important;padding:8px}
 .page-plugins .card-pet .head:before{content:'';position:absolute;width:210px;height:210px;border-radius:50%;background:#fff8;left:50%;top:16px;transform:translateX(-50%)}
 .page-plugins .card-pet .head img{position:relative;z-index:1}
-.page-plugins .card-theme .head{height:190px;background:#eee6d5;padding:14px}
-.page-plugins .card-theme .head img{object-fit:contain!important;padding:0}
 .page-plugins .card h3{margin:16px 0 4px;font-size:21px;line-height:1.2}
 .page-plugins .card .listing p{min-height:48px;margin:11px 0 17px;color:var(--t2)}
 .page-plugins .card .foot{border-top:1px solid var(--line);padding-top:13px}
@@ -85,5 +81,4 @@
 @media(max-width:700px){
   .page-plugins .card .head{height:178px}
   .page-plugins .card-pet .head{height:220px}
-  .page-plugins .card-theme .head{height:190px}
 }
