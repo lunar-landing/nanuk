@@ -7,7 +7,13 @@
     --bg-card: #242425;
     --bg-surface: rgba(255, 255, 255, 0.05);
     /* 侧栏、工作区和 Windows 原生标题栏同色。 */
-    --bg-sidebar: #151516;
+    --bg-sidebar: #131314;
+    /* 导航栏略深一档，用底色层次替代右缘分隔线 */
+    --bg-nav-rail: var(--bg-sidebar);
+    /* 夜间分割线压低对比度，避免边缘过硬 */
+    --nav-divider: rgba(255, 255, 255, 0.06);
+    /* 工作区面板比侧栏略亮，用背景层次替代竖向分隔线 */
+    --bg-workspace-panel: #19191a;
     --bg-hover: #242425;
     --bg-active: #2a2a2a;
     --bg-input: #242425;
@@ -162,7 +168,12 @@ body.light-theme {
     --bg-content: var(--bg-app);
     --bg-card: #fafafa;
     --bg-surface: #ffffff;
-    --bg-sidebar: #f7f7f7;
+    --bg-sidebar: #f3f3f4;
+    /* 日间保留很轻的明度差，避免导航栏与菜单黏成一块 */
+    --bg-nav-rail: var(--bg-sidebar);
+    --nav-divider: var(--border-color);
+    /* 日间只保留很轻的明度差，避免面板边缘过硬 */
+    --bg-workspace-panel: #fafafa;
     --bg-hover: #f0f0f1;
     --bg-active: #eaeaea;
     --bg-input: #f5f6f7;
@@ -362,6 +373,7 @@ body.light-theme .app {
     flex: 1;
     overflow: hidden;
     position: relative;
+    border-left: none;
     /* 不透明面板底（body 同款深色）：盖住壳面色，聊天区保留深色调 */
     background: var(--bg-content);
     /* 主区左上角圆角：与侧栏交界处软化（描边已按用户要求全部去掉） */
@@ -389,6 +401,8 @@ body.light-theme .app {
     flex-shrink: 0;
     position: relative;
     transition: background 0.3s;
+    border-right: none;
+    box-shadow: none;
 }
 
 body.light-theme .sidebar {
@@ -407,11 +421,12 @@ body.light-theme .sidebar {
     touch-action: none;
     z-index: var(--z-float);
     transition: background 0.2s;
+    background: transparent;
 }
 .side-resizer:hover,
 .sidebar.resizing .side-resizer {
-    background: var(--accent-light);
-    opacity: 0.5;
+    background: transparent;
+    opacity: 0;
 }
 
 .sidebar::-webkit-scrollbar {
@@ -566,7 +581,7 @@ body.light-theme .sidebar {
     justify-content: space-between;
     margin-top: 8px;
     padding: 0 5px 13px 5px;
-    border-bottom: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--nav-divider);
 }
 
 .sidebar-footer {
@@ -1347,9 +1362,9 @@ body:not(.light-theme) .chat-float-actions {
     /* 默认固定 420px；拖拽后由内联 px 接管 */
     width: 420px;
     min-width: 420px;
-    background: var(--bg-sidebar);
-    /* 左缘细描边（12-10 拍板加回）：柔影之外补一条发丝线定界，收起/放大态撤 */
-    border-left: 1px solid var(--border-color);
+    background: var(--bg-workspace-panel);
+    /* 通过轻微背景差异与侧栏区分，常驻边线保持移除 */
+    border-left: none;
     /* 投影只在静置态挂（:not 规则）：宽动画每帧带 28px 模糊影重绘是折叠卡顿主源之一，
        折叠方向 box-shadow 0s 立即撤，动画全程零投影重绘 */
     box-shadow: none;
@@ -1364,7 +1379,7 @@ body:not(.light-theme) .chat-float-actions {
 }
 
 body.light-theme .steps-panel {
-    background: var(--bg-sidebar);
+    background: var(--bg-workspace-panel);
 }
 
 /* 静置态（未折叠未最大化未拖拽）挂浮起投影；box-shadow 延迟到宽动画落定后再淡入，
@@ -5156,7 +5171,7 @@ body.light-theme .ix-dock.ask { border-color: var(--input-border); }
     min-width: 60px;
     height: 100vh;
     align-self: stretch;
-    background: var(--bg-sidebar);
+    background: var(--bg-nav-rail);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -5171,7 +5186,7 @@ body.light-theme .ix-dock.ask { border-color: var(--input-border); }
     transform: translateY(-50%);
     width: 1px;
     height: 80%;
-    background: var(--border-color);
+    background: var(--nav-divider);
 }
 .nav-rail.rail-bleed::after {
     display: none;
@@ -5237,7 +5252,7 @@ body.light-theme .ix-dock.ask { border-color: var(--input-border); }
     border: 1.5px solid var(--bg-sidebar);
 }
 body.light-theme .nav-rail {
-    background: var(--bg-sidebar);
+    background: var(--bg-nav-rail);
 }
 body.light-theme .rail-dot {
     border-color: var(--bg-sidebar);

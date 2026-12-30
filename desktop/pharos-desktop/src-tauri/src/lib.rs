@@ -307,7 +307,7 @@ async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 /// ui 切换主题时同步外壳：DWM 深浅模式 + WebView 底色 + Win11 标题栏染色
-/// （日间标题栏 #f3f5f8 / 夜间 #12151c = ui 侧栏纵向渐变的顶色，
+/// （日间标题栏 #f3f3f4 / 夜间 #131314，与 ui 侧栏保持同色，
 /// 维持「侧栏/工作区面板与外壳标题栏三方同顶色」契约——壳与侧栏在顶部无缝合龙）
 #[tauri::command]
 fn set_shell_theme(
@@ -857,7 +857,7 @@ fn apply_shell_theme(
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         if let Ok(h) = win.window_handle() {
             if let RawWindowHandle::Win32(h32) = h.as_raw() {
-                let default_caption = if ink_paper { (0xe8, 0xe1, 0xd5) } else if light { (0xf7, 0xf7, 0xf7) } else { (0x15, 0x15, 0x16) };
+                let default_caption = if ink_paper { (0xe8, 0xe1, 0xd5) } else if light { (0xf3, 0xf3, 0xf4) } else { (0x13, 0x13, 0x14) };
                 let rgb = caption_color.and_then(parse_hex_rgb).unwrap_or(default_caption);
                 set_caption_color(h32.hwnd.get(), rgb);
             }

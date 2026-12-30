@@ -265,7 +265,6 @@ function runMoreAction(action: 'changes' | 'preview') {
   color: var(--text-primary);
   box-shadow: var(--shadow-card, 0 1px 0 rgba(255, 255, 255, 0.025) inset);
 }
-.cfd-foot.cfd-single { max-width: 737px; }
 .cfd-foot.cfd-single { overflow: visible; }
 .cfd-foot.cfd-single .cfd-head { min-height: 64px; border-bottom: 0; }
 /* .msg 是 flex 行，活动列默认按内容收缩。多文件卡片需要拿到整列宽度。 */
@@ -358,7 +357,7 @@ function runMoreAction(action: 'changes' | 'preview') {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
 }
 .cfd-view:hover { background: var(--bg-active); border-color: var(--border-active); }
-.cfd-direct-actions { display: flex; align-items: center; gap: 8px; }
+.cfd-direct-actions { display: flex; align-items: center; gap: 10px; }
 .cfd-more-wrap { position: relative; }
 .cfd-single .cfd-more-wrap { display: none; }
 .cfd-more-trigger {

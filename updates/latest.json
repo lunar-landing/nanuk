@@ -1,11 +1,11 @@
 {
-  "version": "0.6.1",
-  "notes": "统一工作区审查卡片布局，简化外观设置与会话权限模式，移除官网皮肤资源。",
-  "pub_date": "2026-12-30T10:42:50Z",
+  "version": "0.6.2",
+  "notes": "调整侧栏与工作区视觉层次，优化分割线和操作间距。",
+  "pub_date": "2026-12-30T16:18:59Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZXpCS2Vqc1NXUjdTaWVmbTg2UjFyVXVOUG1tSTgrQkxjQTdOczI4a3NVK2V1R2xBYW4xenRFZjE4TnVteFlLMGhGU3pBNG1CcU82MldVQ2tUazA0ZVF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjI3MzQ2CWZpbGU6TmFudWtfMC42LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNi4xCk5VZnlFeUkzQVZMZEZrTTY2b2ExMVdIM3R4ZW9CdEVOTVFkVnVjTjUrc0pJWnRyY1hoWkVUZ2ZHT1p2ZTBwaXFTMnY1YXpLalBhQjFNUXAzclhoMUF3PT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.6.1/Nanuk_0.6.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZXg3THVZRlhxM0ZXWkdWcUcvQkpiQ0ZuOXp3U0pneWJzRU42WlVwNXl6VU9zV2l2MnhJSVQ0STQwNFBueDN6azlON2Z3a25EdExvRnB3WENtbmptZmdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ3NTE1CWZpbGU6TmFudWtfMC42LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNi4yCmNaS1g5Z25TTnhqV2lIR3F5STNSNU5abW14ZkRxYWl0MVRCZllYbmEzcGVZRnNHS2tVeVBFT2luVU5FWTBzUzFQRjFWVFdNa3J1Wllwekh2S2xOckFBPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.6.2/Nanuk_0.6.2_x64-setup.exe"
     }
   }
 }
