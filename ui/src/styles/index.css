@@ -10,8 +10,8 @@
     --bg-sidebar: #131314;
     /* 导航栏略深一档，用底色层次替代右缘分隔线 */
     --bg-nav-rail: var(--bg-sidebar);
-    /* 夜间分割线压低对比度，避免边缘过硬 */
-    --nav-divider: rgba(255, 255, 255, 0.06);
+    /* 夜间分割线略提对比度，保持边缘柔和但可辨 */
+    --nav-divider: rgba(255, 255, 255, 0.08);
     /* 工作区面板比侧栏略亮，用背景层次替代竖向分隔线 */
     --bg-workspace-panel: #19191a;
     --bg-hover: #242425;
@@ -169,11 +169,10 @@ body.light-theme {
     --bg-card: #fafafa;
     --bg-surface: #ffffff;
     --bg-sidebar: #f3f3f4;
-    /* 日间保留很轻的明度差，避免导航栏与菜单黏成一块 */
+    /* 日间结构背景统一为同一档灰阶 */
     --bg-nav-rail: var(--bg-sidebar);
-    --nav-divider: var(--border-color);
-    /* 日间只保留很轻的明度差，避免面板边缘过硬 */
-    --bg-workspace-panel: #fafafa;
+    --nav-divider: #d9d9db;
+    --bg-workspace-panel: #f3f3f4;
     --bg-hover: #f0f0f1;
     --bg-active: #eaeaea;
     --bg-input: #f5f6f7;
@@ -1363,8 +1362,8 @@ body:not(.light-theme) .chat-float-actions {
     width: 420px;
     min-width: 420px;
     background: var(--bg-workspace-panel);
-    /* 通过轻微背景差异与侧栏区分，常驻边线保持移除 */
-    border-left: none;
+    /* 与 nav-rail 右侧分割线使用同一条低对比度边线 */
+    border-left: 1px solid var(--nav-divider);
     /* 投影只在静置态挂（:not 规则）：宽动画每帧带 28px 模糊影重绘是折叠卡顿主源之一，
        折叠方向 box-shadow 0s 立即撤，动画全程零投影重绘 */
     box-shadow: none;
@@ -1440,7 +1439,7 @@ body.light-theme .steps-panel {
 }
 .steps-panel-header {
     padding: 8px 10px;
-    border-bottom: 1px solid var(--border-line-2);
+    border-bottom: 1px solid var(--nav-divider);
     display: flex;
     align-items: center;
     justify-content: space-between;
