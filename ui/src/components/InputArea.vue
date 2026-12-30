@@ -12,7 +12,6 @@ import { rewriteSkillMessage, joinSkillNames } from '@/utils/skillSlash'
 import { docIconMeta, formatBytes, relTime } from '@/utils/format'
 import { useUiStore } from '@/stores/ui'
 import ModelSelector from '@/components/ModelSelector.vue'
-import ModeSelector from '@/components/ModeSelector.vue'
 import PermSelector from '@/components/PermSelector.vue'
 import ContextMeter from '@/components/ContextMeter.vue'
 import QueuedPanel from '@/components/QueuedPanel.vue'
@@ -36,9 +35,7 @@ const processing = computed(() => (sid.value ? chat.isProcessing(sid.value) : fa
 const placeholder = computed(() =>
   processing.value
     ? t('input.queuePlaceholder')
-    : configStore.mode === 'readonly'
-      ? t('input.placeholderAsk')
-      : t('input.placeholder'),
+    : t('input.placeholder'),
 )
 
 const input = ref('')
@@ -545,8 +542,7 @@ function onFileChange() {
         </button>
         <ContextMeter :info="ctx" :busy="!!compressBatch" />
         <ModelSelector />
-        <ModeSelector />
-        <PermSelector v-if="configStore.mode !== 'readonly'" />
+        <PermSelector />
         <!-- 生成期间切换为红色停止态（仅断开前端流） -->
         <button
           class="send-btn"

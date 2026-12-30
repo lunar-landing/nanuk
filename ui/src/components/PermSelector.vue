@@ -21,7 +21,7 @@ function onDocClick() {
 onMounted(() => document.addEventListener('click', onDocClick))
 onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 
-/** 读写权限两档（仅操作模式下出现）：每次询问（默认）/ 完全访问 */
+/** 工具执行权限两档：每次询问（默认）/ 完全访问 */
 type Perm = 'ask_every' | 'full'
 const PERMS: { key: Perm; icon: string; name: string; desc: string }[] = [
   { key: 'ask_every', icon: 'triangle-alert', name: t('input.permAskEvery'), desc: t('input.permAskEveryDesc') },
@@ -36,7 +36,7 @@ function pick(p: Perm) {
 </script>
 
 <template>
-  <!-- 读写权限切换（操作模式专属）：ghost chip + 上拉菜单，规格对齐 ModeSelector -->
+  <!-- 工具执行权限切换：ghost chip + 上拉菜单 -->
   <div class="mode-selector perm-selector" :class="{ open }" :title="t('input.permTitle2')" @click.stop="toggle">
     <!-- trigger 图标走 GIcon 字形（triangle-alert/bolt 是 sprite 名，fas 类不存在会渲染空白） -->
     <GIcon :name="ICONS[config.perm as Perm] || 'triangle-alert'" class="mode-icon" />

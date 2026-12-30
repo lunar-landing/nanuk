@@ -94,15 +94,6 @@ const opLabel = (op: FsChange['op']) => {
   return t('changes.edit')
 }
 
-const opSummary = computed(() => {
-  const counts = { write: 0, edit: 0, delete: 0 }
-  for (const file of files.value) counts[file.op] += 1
-  return (['write', 'edit', 'delete'] as const)
-    .filter((op) => counts[op] > 0)
-    .map((op) => `${counts[op]} ${opLabel(op)}`)
-    .join(' · ')
-})
-
 function open(file: FsChange) {
   ws.openFilePreview(file.path)
 }
@@ -183,11 +174,11 @@ function runMoreAction(action: 'changes' | 'preview') {
           <div class="cfd-title">{{ title }}</div>
           <span v-if="undone" class="cfd-undo-state">{{ t('changes.undone') }}</span>
         </div>
-        <div v-if="totalStats.known" class="cfd-diff">
+        <div v-if="files.length === 1 && totalStats.known" class="cfd-diff">
           <span class="plus">+{{ totalStats.added }}</span>
           <span class="minus">-{{ totalStats.removed }}</span>
         </div>
-        <div v-else class="cfd-diff cfd-op-fallback">{{ files.length === 1 ? opLabel(files.at(0)?.op ?? 'edit') : opSummary }}</div>
+        <div v-else-if="files.length === 1" class="cfd-diff cfd-op-fallback">{{ opLabel(files.at(0)?.op ?? 'edit') }}</div>
       </div>
       <div class="cfd-actions" @click.stop>
         <template v-if="files.length === 1">
@@ -301,7 +292,13 @@ function runMoreAction(action: 'changes' | 'preview') {
   color: var(--text-secondary);
 }
 .cfd-file-icon svg { width: 20px; height: 20px; }
-.cfd-summary { position: absolute; left: 61px; top: 12px; }
+.cfd-summary {
+  position: absolute;
+  left: 61px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.cfd-single .cfd-summary { display: flex; align-items: center; gap: 10px; }
 .cfd-title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cfd-title {
   height: 18px;
@@ -320,6 +317,7 @@ function runMoreAction(action: 'changes' | 'preview') {
   font-weight: 400;
   line-height: 16px;
 }
+.cfd-single .cfd-diff { margin-top: 0; }
 .cfd-op-fallback { color: var(--text-muted); font-size: 11px; font-weight: 400; }
 .cfd-undo-state { color: var(--text-muted); font-size: 11px; font-weight: 400; line-height: 18px; white-space: nowrap; }
 .plus { color: var(--success); }

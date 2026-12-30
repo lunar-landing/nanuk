@@ -156,49 +156,6 @@
     --font-chat: 'Inter Variable', 'Inter', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
 }
 
-/* Theme packs. Components consume the existing semantic tokens while custom packs add only presentation. */
-body[data-theme='ink-paper'] {
-    --bg-app: #f1ede4; --bg-card: #f8f5ee; --bg-surface: rgba(92,76,57,.07); --bg-sidebar: #e8e1d5;
-    --bg-hover: #ded5c8; --bg-active: #d5c9ba; --bg-input: #faf7f0; --text-primary: #292621;
-    --text-secondary: #5d554b; --text-muted: #82786c; --border-color: #cfc3b3; --border-line-2: #b8a998;
-    --accent: #b24b32; --accent-ink: #8d3825; --input-border: #b9aa98;
-    background: #f1ede4 url('/themes/ink-paper/background.png') center / cover fixed no-repeat;
-}
-body[data-theme='ink-paper']::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .12; background-image: radial-gradient(#7b6b59 0.5px, transparent .5px); background-size: 5px 5px; }
-body[data-theme='ink-paper'] .main { background: transparent; }
-body[data-theme='ink-paper'] .main-content { background: transparent; }
-body[data-theme='ink-paper'] .app {
-    background: #e8e1d5 url('/themes/ink-paper/background.png') center / cover fixed no-repeat;
-}
-body[data-theme='ink-paper'] .chat-area {
-    background: #f1ede4 url('/themes/ink-paper/background.png') center / cover fixed no-repeat !important;
-}
-body[data-theme='ink-paper'] .welcome-hero { background: transparent; }
-body[data-theme='ink-paper'] .sidebar { background: rgba(232,225,213,.92); }
-body[data-theme='ink-paper'] .sidebar-header,
-body[data-theme='ink-paper'] .sidebar .nav-entry { background-color: transparent; }
-body[data-theme='ink-paper'] .settings-content,
-body[data-theme='ink-paper'] .settings-body { background: transparent; }
-
-/* Remote theme packs use the same surfaces as the built-in UI, with their
-   downloaded background image behind transparent work areas. */
-body.theme-pack {
-    background: var(--bg-app) var(--theme-background-image) center / cover fixed no-repeat;
-    --bg-content: var(--bg-app);
-}
-body.theme-pack .app { background: transparent; }
-body.theme-pack .main,
-body.theme-pack .main-content,
-body.theme-pack .chat-area,
-body.theme-pack .welcome-hero,
-body.theme-pack .settings-content,
-body.theme-pack .settings-body,
-body.theme-pack .settings-view { background: transparent; }
-body.theme-pack .chat-area { background: transparent !important; }
-body.theme-pack .sidebar { background: color-mix(in srgb, var(--bg-sidebar) 86%, transparent); }
-body.theme-pack .sidebar-header,
-body.theme-pack .sidebar .nav-entry { background-color: transparent; }
-
 /* ===== 浅色主题：石墨工程（GitHub 风 G2+ 定稿，去彩化灰阶方案） ===== */
 body.light-theme {
     --bg-app: #ffffff;
@@ -1467,27 +1424,21 @@ body.light-theme .steps-panel {
     opacity: 0.5;
 }
 .steps-panel-header {
-    padding: 14px;
-    border-bottom: 1px solid var(--border-color);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-line-2);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     flex-shrink: 0;
-}
-.steps-panel-header h4 {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--text-primary);
-    display: flex;
-    align-items: center;
-    gap: 7px;
 }
 .steps-panel-actions {
     display: flex;
     align-items: center;
     gap: 9px;
+    flex-shrink: 0;
 }
-.steps-panel-header button {
+.steps-panel-actions button {
     background: none;
     border: none;
     color: var(--text-secondary);
@@ -1496,18 +1447,40 @@ body.light-theme .steps-panel {
     border-radius: 6px;
     transition: background 0.2s, color 0.2s;
 }
-.steps-panel-header button:hover {
+.steps-panel-actions button:hover {
     background: var(--bg-hover);
     color: var(--text-primary);
+}
+.steps-panel-actions .steps-panel-size,
+.steps-panel-actions .steps-panel-hide {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+}
+.steps-panel-actions .steps-panel-hide {
+    border-radius: 7px;
+    background: var(--bg-active);
+    color: var(--text-primary);
+}
+.steps-panel-actions .steps-panel-hide:hover {
+    background: var(--bg-hover);
 }
 /* 工作区 Tab：审查 / 终端 / 浏览器（文件列表已移至侧栏） */
 .ws-tabs {
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 7px 11px;
-    border-bottom: 1px solid var(--border-color);
+    min-width: 0;
+    padding: 0;
+    border-bottom: none;
     flex-shrink: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.ws-tabs::-webkit-scrollbar {
+    display: none;
 }
 .ws-tab {
     display: inline-flex;
@@ -1517,12 +1490,28 @@ body.light-theme .steps-panel {
     background: transparent;
     border: none;
     color: var(--text-secondary);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
-    padding: 5px 11px;
+    padding: 7px 13px;
     border-radius: 7px;
     cursor: pointer;
     transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+    white-space: nowrap;
+}
+.ws-tab .g-icon {
+    color: currentColor;
+    opacity: 0.82;
+}
+.ws-tab-divider {
+    width: 1px;
+    height: 18px;
+    flex: 0 0 1px;
+    margin: 0 1px;
+    background: var(--border-line-2);
+    opacity: 0.9;
+}
+.ws-tab-divider.hidden {
+    display: none;
 }
 .ws-tab:hover {
     background: var(--bg-hover);
@@ -1552,15 +1541,6 @@ body.light-theme .steps-panel {
 }
 .ws-pane.active {
     display: flex;
-}
-
-/* 面板标题随绑定：项目名超长省略，完整路径挂 title */
-.ws-title-name {
-    min-width: 0;
-    max-width: 220px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 /* 文件 Tab 滚动区：承接原侧栏文件树的滚动语义（树懒加载子目录） */
@@ -5280,8 +5260,7 @@ body.theme-switching .nav-rail,
 body.theme-switching .settings-view,
 body.theme-switching .settings-view-head,
 body.theme-switching .pref-card,
-body.theme-switching .resource-card,
-body.theme-switching .theme-pack-card {
+body.theme-switching .resource-card {
     transition: background-color .34s ease, color .28s ease, border-color .34s ease, box-shadow .34s ease;
 }
 
@@ -5293,37 +5272,6 @@ body.theme-switching .theme-pack-card {
         transition-duration: .01ms !important;
     }
 }
-
-/* Keep downloaded theme packs visible above the light-theme defaults. */
-body.theme-pack {
-    background: var(--bg-app) var(--theme-background-image) center / cover fixed no-repeat !important;
-}
-body.theme-pack .app { background: transparent !important; }
-body.theme-pack .main,
-body.theme-pack .main-content,
-body.theme-pack .welcome-hero,
-body.theme-pack .settings-content,
-body.theme-pack .settings-body,
-body.theme-pack .settings-view { background: transparent !important; }
-body.theme-pack .chat-area { background: transparent !important; }
-body.theme-pack .sidebar { background: color-mix(in srgb, var(--bg-sidebar) 86%, transparent) !important; }
-
-/* Theme artwork belongs to the empty new-session surface only. Existing
-   conversations and every full-page settings/module view keep solid tokens. */
-body.theme-pack { background: var(--bg-app) !important; }
-body.theme-pack .app { background: var(--bg-sidebar) !important; }
-body.theme-pack .main,
-body.theme-pack .main-content,
-body.theme-pack .chat-area,
-body.theme-pack .settings-content,
-body.theme-pack .settings-body,
-body.theme-pack .settings-view { background: var(--bg-app) !important; }
-body.theme-pack .sidebar { background: var(--bg-sidebar) !important; }
-body.theme-pack .messages.new-session {
-    background: var(--bg-app) var(--theme-background-image) center / cover fixed no-repeat !important;
-}
-body.theme-pack .welcome-hero { background: transparent !important; }
-body[data-theme='ink-paper'] .settings-view { background: var(--bg-app) !important; }
 
 /* 设置页统一启用/禁用开关 */
 .toggle-switch {

@@ -88,7 +88,6 @@ onMounted(() => {
   overflow: hidden;
 }
 :global(body.light-theme) .hub-pane { background: var(--bg-app); }
-:global(body.theme-pack) .hub-pane { background: var(--bg-app) !important; }
 /* 右内容区 */
 .hub-stage {
   flex: 1;

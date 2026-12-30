@@ -84,8 +84,7 @@ export function useChatStream() {
         model: config.selectedModel || undefined,
         thinking: config.thinking,
         attachmentIds: pending.length ? pending.map((a) => a.id) : undefined,
-        readOnly: config.mode === 'readonly' || undefined,
-        perm: config.mode === 'readonly' ? undefined : config.perm,
+        perm: config.perm,
       },
       (frame) => handleFrame(sid, frame),
     )

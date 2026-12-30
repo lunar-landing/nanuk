@@ -1,14 +1,14 @@
 import { defineStore } from 'pinia'
 
-export type ResourceKind = 'themes' | 'plugins' | 'pets'
+export type ResourceKind = 'plugins' | 'pets'
 
 export const useResourceCenterStore = defineStore('resourceCenter', {
   state: () => ({
     open: false,
-    kind: 'themes' as ResourceKind,
+    kind: 'plugins' as ResourceKind,
   }),
   actions: {
-    show(kind: ResourceKind = 'themes') {
+    show(kind: ResourceKind = 'plugins') {
       this.kind = kind
       this.open = true
     },

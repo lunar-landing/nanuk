@@ -13,14 +13,7 @@ export const useConfigStore = defineStore('config', {
     selectedModel: '',
     /** 深度思考三态（按模型名记忆，localStorage 持久化）：auto=不发参数走模型默认；on/off=显式开/关 */
     thinkingMap: {} as Record<string, string>,
-    /** 权限模式两档：operation=操作模式（读写权限另由 perm 管）| readonly=只读问答；localStorage 持久化 */
-    mode: ((): string => {
-      const v = localStorage.getItem('qualia.chatMode')
-      // 旧值迁移：agent/ask（旧二档命名）→ operation / readonly；四档中间值归一到 operation
-      if (v === 'readonly' || v === 'ask') return 'readonly'
-      return 'operation'
-    })(),
-    /** 读写权限两档（仅操作模式生效）：ask_every 每次询问（默认）| full 完全访问 */
+    /** 工具执行权限两档：ask_every 每次询问（默认）| full 完全访问 */
     perm: ((): string => {
       const mode = localStorage.getItem('qualia.chatMode')
       const perm = localStorage.getItem('qualia.filePerm')
@@ -106,13 +99,7 @@ export const useConfigStore = defineStore('config', {
       try { this.thinkingMap = JSON.parse(localStorage.getItem('qualia.thinking') ?? '{}') } catch { this.thinkingMap = {} }
     },
 
-    /** 切换模式并持久化（操作/只读两档；读写权限由 setPerm 单独管） */
-    setMode(mode: 'operation' | 'readonly') {
-      this.mode = mode
-      localStorage.setItem('qualia.chatMode', mode)
-    },
-
-    /** 切换读写权限并持久化（每次询问/完全访问两档，仅操作模式生效） */
+    /** 切换工具执行权限并持久化 */
     setPerm(perm: 'ask_every' | 'full') {
       this.perm = perm
       localStorage.setItem('qualia.filePerm', perm)

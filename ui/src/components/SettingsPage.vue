@@ -13,7 +13,6 @@ import MemoryView from '@/components/memory/MemoryView.vue'
 import ArchiveView from '@/components/archive/ArchiveView.vue'
 import PluginManager from '@/components/plugins/PluginManager.vue'
 import UsageView from '@/components/UsageView.vue'
-import ThemeMarketPanel from '@/components/ThemeMarketPanel.vue'
 import type { AppConfigPatch, ModelConfig, ModelType, McpTransport, ToolInfo } from '@/types'
 import { NAV_GROUPS, SETTINGS_TABS, useSettingsStore, type SettingsTabId } from '@/stores/settings'
 import { loadNotifyPrefs, saveNotifyPrefs, type NotifyStay } from '@/utils/notifyPrefs'
@@ -805,35 +804,14 @@ const toolGroups = computed(() => {
 // ===== D2 IDE 设置风：导航分组搜索 + 数量徽章 + 未保存指示 =====
 const searchKw = ref('')
 // ===== 个性 Tab：外观 / 视图 / 语言（纯本地偏好即时生效，localStorage 持久化，不依赖配置加载态） =====
-const { activeTheme, setTheme, themes: themePacks } = useTheme()
-const themeInstalled = (id: string) => Boolean(localStorage.getItem(`nanuk-theme-pack:${id}`) || localStorage.getItem('nanuk-theme') === id)
-const visibleThemePacks = computed(() => themePacks.value.filter((p) => p.source === '内置' || themeInstalled(p.id)))
-const themeScope = ref<'mine' | 'all'>('mine')
-const themeMarket = ref<{ refresh: () => Promise<void>; loading: boolean }>()
-const themeMarketQuery = ref('')
-const themeMarketLoading = computed(() => Boolean(themeMarket.value?.loading))
-const themeApplying = ref('')
-function refreshThemeMarket() {
-  void themeMarket.value?.refresh()
-}
-async function applyThemePack(pack: (typeof themePacks.value)[number]) {
-  if (themeApplying.value) return
-  themeApplying.value = pack.id
-  try {
-    await setTheme(pack.id, pack.source === '资源市场')
-  } finally {
-    themeApplying.value = ''
-  }
-}
-const themeInstalledVersion = (id: string) => {
-  try { return JSON.parse(localStorage.getItem(`nanuk-theme-pack:${id}`) || '{}').version || '' } catch { return '' }
-}
-const themeNeedsUpdate = (pack: { id: string; version?: string; source: string }) => {
-  if (pack.source !== '资源市场' || !themeInstalled(pack.id)) return false
-  const local = themeInstalledVersion(pack.id).split('.').map(Number)
-  const remote = (pack.version || '0.0.0').split('.').map(Number)
-  for (let i = 0; i < 3; i++) { if ((remote[i] || 0) !== (local[i] || 0)) return (remote[i] || 0) > (local[i] || 0) }
-  return false
+const { activeTheme, setTheme, themes: themeOptions } = useTheme()
+const appearanceOpen = ref(false)
+const themeOptionBase = (id: string) => id === 'nanuk-night' ? 'themeDark' : id === 'nanuk-day' ? 'themeLight' : 'themeSystem'
+const themeOptionLabel = (id: string) => t(`settings.${themeOptionBase(id)}`)
+const themeOptionDesc = (id: string) => t(`settings.${themeOptionBase(id)}Desc`)
+async function selectTheme(id: Parameters<typeof setTheme>[0]) {
+  await setTheme(id)
+  appearanceOpen.value = false
 }
 // 菜单分组与侧栏设置菜单共享（stores/settings.ts 的 NAV_GROUPS）
 const metaOf = (id: TabId) => TABS.find((x) => x.id === id)!
@@ -1050,6 +1028,10 @@ function onDocKey(e: KeyboardEvent) {
     closeEditDialog()
     return
   }
+  if (appearanceOpen.value) {
+    appearanceOpen.value = false
+    return
+  }
   settings.close() // Esc 退出设置模式返回会话（子弹窗已在上层分支优先关闭）
 }
 function onDocClick(e: MouseEvent) {
@@ -1057,6 +1039,7 @@ function onDocClick(e: MouseEvent) {
     providerOpen.value = false
     mcpTpOpen.value = false
     stayOpen.value = false
+    appearanceOpen.value = false
   }
 }
 onMounted(() => {
@@ -1209,28 +1192,43 @@ onUnmounted(() => {
                   <button type="button" :class="{ on: locale === 'en' }" @click="setLocale('en')">English</button>
                 </div>
               </div>
-              <div class="appearance-page">
-                <div class="appearance-toolbar">
-                  <nav class="appearance-tabs" aria-label="主题分类">
-                     <button type="button" :class="{ active: themeScope === 'mine' }" @click="themeScope = 'mine'">我的</button>
-                     <button type="button" :class="{ active: themeScope === 'all' }" @click="themeScope = 'all'">市场</button>
-                  </nav>
-                  <div v-if="themeScope === 'all'" class="appearance-market-controls">
-                    <input v-model="themeMarketQuery" type="search" placeholder="搜索主题名称或描述" aria-label="搜索主题" />
-                    <button type="button" class="appearance-refresh" :disabled="themeMarketLoading" title="刷新主题市场" aria-label="刷新主题市场" @click="refreshThemeMarket">
-                      <GIcon name="refresh" :spin="themeMarketLoading" />
-                    </button>
-                   </div>
-                 </div>
-                <ThemeMarketPanel v-if="themeScope === 'all'" ref="themeMarket" :hide-toolbar="true" :query="themeMarketQuery" @update:query="themeMarketQuery = $event" />
-                <div v-else class="theme-pack-list" role="radiogroup" aria-label="我的主题">
-                  <article v-for="(pack, index) in visibleThemePacks" :key="pack.id" class="theme-pack-card" :class="{ on: activeTheme === pack.id, applying: themeApplying === pack.id }" :style="{ '--card-index': index }">
-                    <div class="theme-pack-preview"><img :src="pack.previewUrl || `/themes/${pack.id}/preview.png`" :alt="pack.name" loading="lazy"></div>
-                    <div class="theme-pack-meta"><div><h3>{{ pack.name }}</h3><small>{{ pack.source }} · v{{ pack.version || '1.0.0' }}</small></div><b v-if="activeTheme === pack.id" class="theme-active">已启用</b></div>
-                    <button type="button" class="theme-pack-action" :disabled="Boolean(themeApplying)" :aria-busy="themeApplying === pack.id" @click="applyThemePack(pack)">{{ themeApplying === pack.id ? '应用中…' : (activeTheme === pack.id && !themeNeedsUpdate(pack) ? '已启用' : (themeNeedsUpdate(pack) ? '更新并启用' : (pack.source === '资源市场' && !themeInstalled(pack.id) ? '下载并启用' : '启用'))) }}</button>
-                  </article>
+              <div class="pref-card">
+                <div class="pref-info">
+                  <span class="pref-title"><i class="fas fa-palette"></i>{{ t('settings.appearance') }}</span>
+                  <span class="pref-desc">{{ t('settings.appearanceDesc') }}</span>
                 </div>
-              </div>            </template>
+                <div class="custom-select appearance-select" :class="{ open: appearanceOpen }">
+                  <div
+                    class="custom-select-trigger"
+                    role="button"
+                    tabindex="0"
+                    :aria-expanded="appearanceOpen"
+                    aria-haspopup="listbox"
+                    @click="appearanceOpen = !appearanceOpen"
+                    @keydown.enter.prevent="appearanceOpen = !appearanceOpen"
+                    @keydown.space.prevent="appearanceOpen = !appearanceOpen"
+                  >
+                    <span class="trigger-text">{{ themeOptionLabel(activeTheme) }}</span>
+                    <GIcon name="chevron-down" class="trigger-arrow" />
+                  </div>
+                  <div class="custom-select-dropdown" role="listbox" :aria-label="t('settings.appearance')">
+                    <div
+                      v-for="theme in themeOptions"
+                      :key="theme.id"
+                      class="custom-option"
+                      :class="{ active: activeTheme === theme.id }"
+                      role="option"
+                      :aria-selected="activeTheme === theme.id"
+                      :title="themeOptionDesc(theme.id)"
+                      @click="void selectTheme(theme.id)"
+                    >
+                      <span class="option-text">{{ themeOptionLabel(theme.id) }}</span>
+                      <GIcon v-if="activeTheme === theme.id" name="check" class="check-icon" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
 
             <div v-else-if="loading" class="set-empty"><i class="fas fa-sliders-h"></i><span>{{ t('settings.loading') }}</span></div>
             <div v-else-if="loadError" class="set-empty">
@@ -1686,35 +1684,6 @@ onUnmounted(() => {
 </template>
 
 <style>
- .appearance-page { padding: 8px 4px 30px; }
- .appearance-heading h2 { margin:0; font-size:28px; letter-spacing:-.03em; }
- .appearance-heading p { margin:7px 0 0; color:var(--text-muted); }
- .theme-pack-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,240px)); justify-content:start; gap:12px; margin-top:14px; }
- .appearance-toolbar { display:flex; align-items:center; gap:10px; width:100%; margin-top:16px; flex-wrap:nowrap; }
- .appearance-tabs { display:flex; align-items:center; flex:0 0 auto; gap:6px; width:max-content; }
- .appearance-tabs button { display:inline-flex; align-items:center; justify-content:center; height:30px; padding:0 11px; border:1px solid transparent; border-radius:8px; color:var(--text-secondary); background:color-mix(in srgb,currentColor 6%,transparent); cursor:pointer; font:inherit; font-size:12px; line-height:1; }
- .appearance-tabs button.active { border-color:var(--accent,#5287db); color:var(--text-primary); background:color-mix(in srgb,var(--accent,#5287db) 8%,transparent); }
- .appearance-market-controls { display:flex; align-items:center; gap:6px; width:min(330px, 100%); margin-left:auto; }
- .appearance-market-controls input { flex:1; min-width:0; height:30px; padding:5px 10px; border:1px solid var(--border-color); border-radius:7px; background:var(--bg-input); color:var(--text-primary); font:inherit; font-size:12px; outline:none; }
- .appearance-market-controls input:focus { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 14%,transparent); }
- .appearance-refresh { display:inline-grid; place-items:center; width:30px; height:30px; flex:0 0 30px; padding:0; border:1px solid var(--border-color); border-radius:7px; background:transparent; color:var(--text-secondary); cursor:pointer; }
- .appearance-refresh:hover:not(:disabled) { color:var(--text-primary); border-color:var(--accent); }
- .appearance-refresh:disabled { opacity:.6; cursor:wait; }
- .theme-pack-card { overflow:hidden; border:1px solid var(--border-color); border-radius:11px; background:var(--bg-card); }
- .theme-pack-card.on { border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent); }
- .theme-pack-preview { width:100%; aspect-ratio:16 / 9; display:flex; align-items:center; justify-content:center; padding:0; color:white; font-weight:700; letter-spacing:.03em; background:var(--bg-app); overflow:hidden; }
- .theme-pack-preview img { width:80%; height:80%; object-fit:contain; object-position:center; display:block; }
- .preview-nanuk-day { color:#243047; background:linear-gradient(135deg,#f5efe2,#d9e7e8 55%,#a9c8c5); }
- .preview-ink-paper { color:#45382f; background:linear-gradient(135deg,#eee7d7,#c9bca9 55%,#b24b32); }
- .theme-pack-meta { display:flex; justify-content:space-between; gap:8px; padding:10px 11px 6px; }
- .theme-pack-meta h3 { margin:0; font-size:13px; }
- .theme-pack-meta small { display:block; margin-top:4px; color:var(--text-muted); font-size:10.5px; }
- .theme-active { color:var(--accent); font-size:11px; white-space:nowrap; }
- .theme-pack-action { margin:0 11px 11px; width:calc(100% - 22px); padding:7px 10px; border:1px solid var(--border-color); border-radius:7px; background:transparent; color:var(--text-primary); cursor:pointer; font-size:12px; }
- .theme-pack-card.on .theme-pack-action { background:transparent; border-color:var(--border-color); color:var(--text-secondary); }
- .swatch-nanuk-day { background:linear-gradient(135deg,#fff,#dfe8f2); }
- .swatch-ink-paper { background:linear-gradient(135deg,#f4eee3 45%,#9a8875 46%,#b64b32 70%); }
- @media (max-width:720px) { .appearance-toolbar { flex-wrap:wrap; } .appearance-market-controls { width:100%; } }
 /* 夜间设置页与专属菜单共用配色，不影响插件中心和聊天区。 */
 body:not(.light-theme) :is(.settings-view, .settings-preferences) {
     --bg-app: #1b1b1c;
@@ -1745,7 +1714,6 @@ body:not(.light-theme) .settings-view {
 body.light-theme .settings-view {
     background: var(--bg-app);
 }
-body[data-theme='ink-paper'] .settings-view { background: #f1ede4 url('/themes/ink-paper/background.png') center / cover fixed no-repeat; }
 .settings-view-head {
     flex-shrink: 0;
     display: flex;
@@ -3518,14 +3486,10 @@ body.light-theme .about-logo {
 .pref-desc {
     line-height: 1.5;
 }
-.appearance-page {
-    padding: 4px 0 30px;
+.custom-select.appearance-select {
+    flex: 0 0 168px;
+    min-width: 168px;
 }
-.appearance-toolbar {
-    margin-top: 0;
-    gap: 12px;
-}
-.appearance-tabs,
 .settings-tabs {
     display: inline-flex;
     align-items: center;
@@ -3535,7 +3499,6 @@ body.light-theme .about-logo {
     border-radius: 10px;
     background: var(--bg-input);
 }
-.appearance-tabs button,
 .settings-tabs button {
     height: 30px;
     padding: 0 13px;
@@ -3545,58 +3508,15 @@ body.light-theme .about-logo {
     color: var(--text-secondary);
     transition: background .16s ease, color .16s ease, box-shadow .16s ease;
 }
-.appearance-tabs button:hover,
 .settings-tabs button:hover {
     color: var(--text-primary);
 }
-.appearance-tabs button.active,
 .settings-tabs button.active,
 .settings-tabs button[aria-pressed='true'] {
     border-color: transparent;
     background: var(--bg-active);
     color: var(--text-primary);
     box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
-}
-.appearance-market-controls {
-    width: min(340px, 100%);
-}
-.appearance-market-controls input,
-.appearance-refresh {
-    height: 32px;
-}
-.theme-pack-card {
-    border-radius: 12px;
-    transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
-    animation: theme-card-in .24s cubic-bezier(.22, 1, .36, 1) both;
-    animation-delay: calc(var(--card-index, 0) * 28ms);
-}
-@keyframes theme-card-in {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-.theme-pack-card:hover {
-    transform: translateY(-1px);
-}
-.theme-pack-preview img {
-    transition: transform .36s cubic-bezier(.22, 1, .36, 1), filter .36s ease;
-}
-.theme-pack-card:hover .theme-pack-preview img {
-    transform: scale(1.018);
-}
-.theme-pack-card.applying .theme-pack-preview img {
-    transform: scale(1.035);
-    filter: saturate(1.08);
-}
-.theme-pack-action {
-    min-height: 30px;
-    border-radius: 8px;
-    transition: background .16s ease, border-color .16s ease, color .16s ease, transform .1s ease;
-}
-.theme-pack-action:active {
-    transform: scale(.98);
-}
-.theme-pack-action:disabled[aria-busy='true'] {
-    cursor: wait;
 }
 .model-card,
 .mcp-entry,

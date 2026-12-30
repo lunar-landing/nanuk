@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import PluginMarket from '@/components/plugins/PluginMarket.vue'
 import PetLibrary from '@/components/PetLibrary.vue'
-import ThemeMarketPanel from '@/components/ThemeMarketPanel.vue'
 import GIcon from '@/components/icons/GIcon.vue'
 import { useResourceCenterStore, type ResourceKind } from '@/stores/resourceCenter'
 import { useConfigStore } from '@/stores/config'
@@ -11,21 +10,18 @@ const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: fa
 const resources = useResourceCenterStore()
 const config = useConfigStore()
 const marketQuery = ref('')
-const themeMarket = ref<{ refresh: () => Promise<void>; loading: boolean }>()
 const pluginMarket = ref<{ refresh: () => Promise<void>; loading: boolean }>()
 const tabs: { id: ResourceKind; label: string; icon: string }[] = [
-  { id: 'themes', label: '主题', icon: 'palette' },
   { id: 'plugins', label: '插件', icon: 'puzzle' },
   { id: 'pets', label: '宠物', icon: 'paw-print' },
 ]
 const activeLabel = computed(() => tabs.find((tab) => tab.id === resources.kind)?.label || '资源')
-const refreshing = computed(() => resources.kind === 'themes' ? Boolean(themeMarket.value?.loading) : Boolean(pluginMarket.value?.loading))
+const refreshing = computed(() => resources.kind === 'plugins' ? Boolean(pluginMarket.value?.loading) : false)
 function selectResource(kind: ResourceKind) {
   resources.kind = kind
   marketQuery.value = ''
 }
 function refreshActiveMarket() {
-  if (resources.kind === 'themes') return themeMarket.value?.refresh()
   if (resources.kind === 'plugins') return pluginMarket.value?.refresh()
   return undefined
 }
@@ -56,8 +52,7 @@ function activatePet(id: string) {
     </div>
     <div class="resource-content">
       <div class="resource-section-title"><h2>{{ activeLabel }}</h2></div>
-      <ThemeMarketPanel v-if="resources.kind === 'themes'" ref="themeMarket" :hide-toolbar="true" :query="marketQuery" @update:query="marketQuery = $event" />
-      <PluginMarket v-else-if="resources.kind === 'plugins'" ref="pluginMarket" :hide-toolbar="true" :query="marketQuery" @update:query="marketQuery = $event" />
+      <PluginMarket v-if="resources.kind === 'plugins'" ref="pluginMarket" :hide-toolbar="true" :query="marketQuery" @update:query="marketQuery = $event" />
       <PetLibrary v-else :active="config.config?.pet?.character || 'niumou'" :activate="activatePet" :market-only="true" />
     </div>
   </section>

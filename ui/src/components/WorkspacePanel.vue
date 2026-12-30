@@ -29,9 +29,9 @@ const filePreview = useWorkspaceFilePreviewStore()
 // label 存字典 key，渲染时 t() 翻译，保证切语言同步（文件在首位，对齐「先看结构再看变更」动线）；
 // 图标已去（12-11：FA 字形与 CJK 文字视觉中线难对齐，纯文字标签无此问题）
 const TABS = [
-  { id: 'wsFiles', label: 'wsPanel.files' },
-  { id: 'wsChanges', label: 'wsPanel.changes' },
-  { id: 'wsPreview', label: 'wsPanel.browser' },
+  { id: 'wsFiles', label: 'wsPanel.files', icon: 'folder' },
+  { id: 'wsChanges', label: 'wsPanel.changes', icon: 'code' },
+  { id: 'wsPreview', label: 'wsPanel.browser', icon: 'globe' },
 ] as const
 
 const panelEl = ref<HTMLElement | null>(null)
@@ -262,8 +262,8 @@ function toggleMax() {
   }
 }
 
-// 关闭面板时立即清理放大态（不播还原动画，避免与折叠动画打架）；同帧撤 overlay
-function closePanel() {
+// 隐藏面板时立即清理放大态（不播还原动画，避免与折叠动画打架）；同帧撤 overlay
+function hidePanel() {
   overlaying.value = false
   ws.togglePanel()
 }
@@ -299,30 +299,34 @@ watch(
   >
     <div class="ws-resizer" @pointerdown="startResize"></div>
     <div class="steps-panel-header">
-      <h4>
-        <i class="fas fa-layer-group"></i>
-        <span class="ws-title-name" :title="ws.current?.path">{{ t('wsPanel.title') }}</span>
-      </h4>
-      <div class="steps-panel-actions">
-        <button :title="ws.panelMaximized ? t('wsPanel.restore') : t('wsPanel.maximize')" @click="toggleMax">
-          <i
-            class="fas"
-            :class="ws.panelMaximized ? 'fa-down-left-and-up-right-to-center' : 'fa-up-right-and-down-left-from-center'"
-          ></i>
-        </button>
-        <button :title="t('common.close')" @click="closePanel"><GIcon name="x" /></button>
+      <div class="ws-tabs">
+        <template v-for="(tab, index) in TABS" :key="tab.id">
+          <span
+            v-if="index"
+            class="ws-tab-divider"
+            :class="{ hidden: ws.activeTab === tab.id || ws.activeTab === TABS[index - 1]?.id }"
+            aria-hidden="true"
+          ></span>
+          <button
+            class="ws-tab"
+            :class="{ active: ws.activeTab === tab.id, dot: ws.tabDots[tab.id] }"
+            @click="ws.switchTab(tab.id)"
+          >
+            <GIcon :name="tab.icon" />
+            {{ t(tab.label) }}
+          </button>
+        </template>
       </div>
-    </div>
-    <div class="ws-tabs">
-      <button
-        v-for="tab in TABS"
-        :key="tab.id"
-        class="ws-tab"
-        :class="{ active: ws.activeTab === tab.id, dot: ws.tabDots[tab.id] }"
-        @click="ws.switchTab(tab.id)"
-      >
-        {{ t(tab.label) }}
-      </button>
+      <div class="steps-panel-actions">
+        <button
+          class="steps-panel-size"
+          :title="ws.panelMaximized ? t('wsPanel.restore') : t('wsPanel.maximize')"
+          @click="toggleMax"
+        >
+          <GIcon :name="ws.panelMaximized ? 'compress' : 'maximize'" />
+        </button>
+        <button class="steps-panel-hide" :title="t('wsPanel.hide')" @click="hidePanel"><GIcon name="panel" /></button>
+      </div>
     </div>
 
     <!-- 文件 Tab：有会话即渲染（未绑定 = 派生沙箱树，随会话 id 变化重载）；无会话才显示空态。

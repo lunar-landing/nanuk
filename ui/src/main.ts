@@ -23,5 +23,4 @@ app.use(i18n)
 // 全局图标组件（docs/global-icon-set-v1.html）：模板直接 <GIcon name="x" />，免逐文件 import
 app.component('GIcon', GIcon)
 initTheme()
-void useTheme().loadMarketplaceThemes()
 app.mount('#app')
