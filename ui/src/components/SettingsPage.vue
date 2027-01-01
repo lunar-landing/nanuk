@@ -82,7 +82,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 /** 产品版本（与根 pom.xml <revision> 保持同步；纯静态展示，后端暂无版本接口） */
-const APP_VERSION = '0.6.3'
+const APP_VERSION = '0.6.4'
 
 // ===== 在线更新（仅桌面壳）：检查 → 展示新版本 → 下载安装（NSIS 静默升级 + 自动重启） =====
 const updSupported = isDesktopShell()
@@ -1071,9 +1071,9 @@ onUnmounted(() => {
     </div>
     <div class="settings-main">
       <div class="settings-content">
-           <div class="settings-body">
+           <div class="settings-body" :class="{ 'settings-body--archive': activeTab === 'archive' }">
              <Transition name="settings-tab" mode="out-in">
-             <div class="settings-tab-content" :key="activeTab">
+             <div class="settings-tab-content" :class="{ 'settings-tab-content--archive': activeTab === 'archive' }" :key="activeTab">
             <!-- 关于 Tab：品牌信息 + 版本徽章（纯静态，置于链首优先于加载/错误态） -->
             <template v-if="activeTab === 'about'">
               <div class="about-hero">
@@ -3450,6 +3450,9 @@ body.light-theme .about-logo {
     gap: 12px;
     scrollbar-gutter: stable;
 }
+.settings-body--archive {
+    overflow: hidden;
+}
 .settings-tab-content {
     width: min(100%, 980px);
     min-height: 100%;
@@ -3457,6 +3460,11 @@ body.light-theme .about-logo {
     display: flex;
     flex-direction: column;
     gap: 12px;
+}
+.settings-tab-content--archive {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
 }
 .settings-tab-enter-active,
 .settings-tab-leave-active {
@@ -3523,6 +3531,27 @@ body.light-theme .about-logo {
 .sys-derived,
 .tool-card {
     border-radius: 12px;
+}
+.settings-tab-content > .models-toolbar,
+.settings-tab-content > .mcp-entry,
+.settings-tab-content > .mcp-empty,
+.settings-tab-content > .sys-derived,
+.settings-tab-content > .app-md-hint,
+.settings-tab-content > .tool-cat {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+.settings-tab-content > .mcp-entry,
+.settings-tab-content > .mcp-empty,
+.settings-tab-content > .sys-derived {
+    padding: 14px 16px;
+}
+.models-search input,
+.models-filter {
+    border-radius: 9px;
+}
+.tool-card {
+    padding: 12px 14px;
 }
 .settings-body .set-empty {
     min-height: 260px;
