@@ -1,11 +1,11 @@
 {
-  "version": "0.6.4",
-  "notes": "修复设置页对齐与归档页滚动布局。",
-  "pub_date": "2027-01-01T18:13:11Z",
+  "version": "0.6.5",
+  "notes": "优化聊天区阅读布局，统一黑白灰主题层级，适配侧栏与桌面顶栏颜色，收窄导航栏并改善日间选中态。",
+  "pub_date": "2027-01-02T13:37:48Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTU5U1Q2SmloZUMxaVppNXA3b0RzY2xwbFdVWGNPSmcrVHZQWlV3Y2NCc1lnalBvSFhwTDRIZEVNc2VCS0pocDE4alBRbjcveExvS1ZRZG5jMzlVNWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODI3MTgwCWZpbGU6TmFudWtfMC42LjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNi40ClMrRDhkWDV5L3BUZGEvemNHRUZ0TWxTVkJXbkxiWkRCZjY3U3dpZW5lMFZEWEM1b2xpMllNMlk3dUFOVEUwd25Yb0ZFcm9Hek9OVUJwcTRFTFNROEJ3PT0K",
-      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.6.4/Nanuk_0.6.4_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSUzlGL3FzMG1kZTd2VDdzR1dObUdYbm5yN1c2RWhLTVRTZ0FZc043RjRGMmljN25iaW9CaEVJclRKREs0Y3ZBTzNwSW9TaHJ5dC9Ba0JFbTFoaDRjenZvb1ArVEFFRUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODk3MDU2CWZpbGU6TmFudWtfMC42LjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNi41CnU1Q1dXNi9HNjM4OHJHL0dnTnpVK2UxM1JHM1AwSk1KS1AxRUxVUktaZ3NiRk41cjdIYUF6SlZBLzhmTlJYU2pnT3NnYVpRQ1RJdTR1SEVGREwrMkFBPT0K",
+      "url": "https://github.com/lunar-landing/nanuk/releases/download/v0.6.5/Nanuk_0.6.5_x64-setup.exe"
     }
   }
 }
