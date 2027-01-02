@@ -343,7 +343,7 @@ pub struct Agent {
     pub system_prompt: RwLock<String>,
     pub context: ContextManager,
     pub event_bus: Arc<AgentEventBus>,
-    /// ReAct 循环最大轮数（系统设置可调，默认 100）
+    /// ReAct 循环最大轮数（系统设置可调，默认 1024）
     pub max_iterations: AtomicUsize,
     /// 工具结果双帽（truncate v2；config 可调，双 0 = 关；AB 对照开关）
     pub tool_max_lines: AtomicUsize,
@@ -380,7 +380,7 @@ impl Agent {
             system_prompt: RwLock::new(String::new()),
             context,
             event_bus,
-            max_iterations: AtomicUsize::new(100),
+            max_iterations: AtomicUsize::new(crate::config::DEFAULT_MAX_ITERATIONS as usize),
             tool_max_lines: AtomicUsize::new(crate::truncate::DEFAULT_MAX_LINES),
             tool_max_bytes: AtomicUsize::new(crate::truncate::DEFAULT_MAX_BYTES),
             compact_enabled: std::sync::atomic::AtomicBool::new(true),
@@ -392,7 +392,7 @@ impl Agent {
         })
     }
 
-    /// 系统设置「最大迭代数」写入（默认 100；put_config 热重载后随重建 Agent 应用）
+    /// 系统设置「最大迭代数」写入（默认 1024；put_config 热重载后随重建 Agent 应用）
     pub fn set_max_iterations(&self, n: usize) {
         self.max_iterations.store(n.max(1), Ordering::SeqCst);
     }
@@ -515,17 +515,12 @@ impl Agent {
             None
         };
 
-        // 2. 本地语言检测（零 LLM 成本）；重生成轮沿用历史语言（无当轮文本）
-        let reply_language = if options.regenerate { None } else { detect_language(input) };
-
-        // 3. 消息排布（前缀缓存三层）；压缩进度帧透传 tx（聊天区不渲染，输入框就地反映）
+        // 2. 消息排布（前缀缓存三层）；压缩进度帧透传 tx（聊天区不渲染，输入框就地反映）
         let mut messages = self
             .initialize_messages(
                 session_id,
                 input,
                 &attachments,
-                reply_language.as_deref(),
-                read_only,
                 current_id.as_deref(),
                 Some(tx),
             )
@@ -1189,7 +1184,7 @@ impl Agent {
         );
     }
 
-    /// 消息排布：静态 msg[0] → 历史（摘要+只追加）→ 当轮 user（易变挂尾部）
+    /// 消息排布：静态 msg[0] → 历史（摘要+只追加）→ 当轮 user
     /// tx 非空时上下文压缩的 COMPRESS 进度帧透传到流（输入框压缩状态的数据源）
     /// current_id 为空表示重生成：不追加当轮 user 消息（历史尾已是失败轮的用户消息，直接续跑）
     async fn initialize_messages(
@@ -1197,12 +1192,10 @@ impl Agent {
         session_id: &str,
         input: &str,
         attachments: &[Attachment],
-        reply_language: Option<&str>,
-        read_only: bool,
         current_id: Option<&str>,
         progress: Option<&mpsc::UnboundedSender<StreamFrame>>,
     ) -> Vec<ChatMessage> {
-        let mut out = vec![ChatMessage::system(self.build_system_prompt(read_only))];
+        let mut out = vec![ChatMessage::system(self.build_system_prompt())];
 
         // 阶段 3:历史回喂形态开关——原生消息对(默认)/旧旁白(AB 对照);同一会话全程只用一种
         let native_history = self.history_native.load(Ordering::SeqCst);
@@ -1224,7 +1217,6 @@ impl Agent {
             return out;
         }
 
-        let volatile_hint = build_volatile_hint(reply_language);
         let has_docs = attachments.iter().any(|a| a.kind == AttachmentKind::Document);
         let has_images = attachments.iter().any(|a| a.kind == AttachmentKind::Image);
         if !attachments.is_empty() {
@@ -1242,27 +1234,23 @@ impl Agent {
                 if !doc_block.is_empty() {
                     parts.push(ContentPart::text(doc_block));
                 }
-                parts.push(ContentPart::text(volatile_hint));
                 out.push(ChatMessage::user_with_parts(input, parts));
             } else {
-                out.push(ChatMessage::user(format!("{}{}{}", input, doc_block, volatile_hint)));
+                out.push(ChatMessage::user(format!("{}{}", input, doc_block)));
             }
         } else {
-            out.push(ChatMessage::user(if input.is_empty() { volatile_hint } else { format!("{}{}", input, volatile_hint) }));
+            out.push(ChatMessage::user(input));
         }
         out
     }
 
-    /// 系统提示词 = 基准（recomposed）+ "\n\n" + ReAct 指引 +（可选）只读声明；字节级不变以命中前缀缓存
-    fn build_system_prompt(&self, read_only: bool) -> String {
+    /// 系统提示词 = 基准（recomposed）+ "\n\n" + ReAct 指引；字节级不变以命中前缀缓存
+    fn build_system_prompt(&self) -> String {
         let base = self.system_prompt.read().unwrap().clone();
         let mut p = String::new();
         p.push_str(&base);
         p.push_str("\n\n");
         p.push_str(REACT_PROMPT_NO_SKILLS);
-        if read_only {
-            p.push_str("\n\n## 只读问答模式\n\n当前处于只读问答模式：仅检索与回答，不修改任何文件、不执行命令。如任务需要改动，给出具体建议改法，并提示用户切换回智能体模式执行。\n");
-        }
         p
     }
 
@@ -1409,62 +1397,6 @@ fn build_memory_text(input: &str, attachments: &[Attachment]) -> String {
         text.push_str(&label);
     }
     text
-}
-
-/// 本地语言检测（CJK vs 拉丁计数，零 LLM 成本；对齐 detectLanguage）
-pub fn detect_language(text: &str) -> Option<String> {
-    if text.is_empty() {
-        return None;
-    }
-    let mut cjk = 0usize;
-    let mut latin = 0usize;
-    for c in text.chars() {
-        if is_han(c) {
-            cjk += 1;
-        } else if c.is_ascii_alphabetic() {
-            latin += 1;
-        }
-    }
-    if cjk == 0 && latin == 0 {
-        return None;
-    }
-    Some(if cjk >= latin { "请全程使用中文思考和回答".into() } else { "Think and respond in English throughout".into() })
-}
-
-fn is_han(c: char) -> bool {
-    let ranges = [
-        (0x4E00, 0x9FFF),
-        (0x3400, 0x4DBF),
-        (0x20000, 0x2A6DF),
-        (0x2A700, 0x2B73F),
-        (0x2B740, 0x2B81F),
-        (0xF900, 0xFAFF),
-    ];
-    let v = c as u32;
-    ranges.iter().any(|&(a, b)| v >= a && v <= b)
-}
-
-/// 易变小字挂当轮尾部（时间 + 语言指令）
-fn build_volatile_hint(reply_language: Option<&str>) -> String {
-    use chrono::{Datelike, Local};
-    let now = Local::now();
-    let formatted = now.format("%Y-%m-%d %H:%M");
-    let dow = match now.weekday() {
-        chrono::Weekday::Mon => "星期一",
-        chrono::Weekday::Tue => "星期二",
-        chrono::Weekday::Wed => "星期三",
-        chrono::Weekday::Thu => "星期四",
-        chrono::Weekday::Fri => "星期五",
-        chrono::Weekday::Sat => "星期六",
-        chrono::Weekday::Sun => "星期日",
-    };
-    let mut hint = format!("\n\n（系统提示：当前时间 {} {}", formatted, dow);
-    if let Some(lang) = reply_language {
-        hint.push('；');
-        hint.push_str(lang);
-    }
-    hint.push('）');
-    hint
 }
 
 /// 附件文档边界块（≤50000 字符截断）
@@ -1731,7 +1663,7 @@ mod native_history_tests {
         memory.add_user_message("s", "same-marker", vec![]);
         let id = memory.add_user_message("s", "same-marker", vec![]);
         for current in [Some(id.as_str()), None] {
-            let messages = agent.initialize_messages("s", "same-marker", &[], None, false, current, None).await;
+            let messages = agent.initialize_messages("s", "same-marker", &[], current, None).await;
             assert_eq!(messages.iter().filter(|m| m.content.contains("same-marker")).count(), 2);
         }
         std::fs::remove_dir_all(dir).unwrap();

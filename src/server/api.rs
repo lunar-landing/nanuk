@@ -706,7 +706,7 @@ pub async fn get_config() -> Response {
         "derivedWorkspaceDir": cfg.derived_workspace_dir.clone(),
         "defaultDerivedDir": config::default_workspaces_dir().to_string_lossy(),
         "configFile": config::global_config_file().to_string_lossy(),
-        "maxIterations": cfg.max_iterations.unwrap_or(100),
+        "maxIterations": cfg.max_iterations.unwrap_or(crate::config::DEFAULT_MAX_ITERATIONS),
         "summaryCompressionEnabled": cfg.summary_compression_enabled,
         "maxContextTokens": cfg.max_context_tokens,
         "compactTriggerPct": cfg.compact_trigger_pct,
@@ -822,9 +822,9 @@ pub async fn put_config(Json(body): Json<PutConfigBody>) -> Response {
     if let Some(dw) = &body.derived_workspace_dir {
         cfg.derived_workspace_dir = Some(dw.clone());
     }
-    // 最大迭代数：1~1000 兜底钳制；None = 不动已有设置
+    // 最大迭代数：1~2048 兜底钳制；None = 不动已有设置
     if let Some(mi) = body.max_iterations {
-        cfg.max_iterations = Some(mi.clamp(1, 1000));
+        cfg.max_iterations = Some(mi.clamp(1, 2048));
     }
     // 桌面宠物：opacity 兜底钳制 0.4~1.0，size 非法值回退 medium，character 白名单外回退 niumou；None = 不动已有设置
     if let Some(mut pet) = body.pet {
@@ -1111,10 +1111,9 @@ pub async fn config_tools() -> Response {
         ("write", "写入文件内容，支持覆盖、追加和插入", "file", None),
         ("delete", "删除工作区内的文件", "file", None),
         ("bash", "执行系统命令，包括git、npm等", "file", None),
-        // network 三件
+        // network 两件
         ("web_fetch", "抓取网页内容并转为纯文本", "network", None),
         ("web_search", "网络搜索（多引擎，auto 链式回退）", "network", None),
-        ("http_request", "发送HTTP请求", "network", None),
         // 资料库（materials 模块）
         ("material_list", "列出资料库文章清单", "material", Some("materials")),
         ("material_read", "读取资料库文章内容", "material", Some("materials")),

@@ -223,7 +223,7 @@ pub fn project_scopes() -> Vec<String> {
     out
 }
 
-/// system prompt 尾部「长期记忆」块（逐字对齐 renderBlock）
+/// 渲染可见长期记忆文本。聊天系统提示词不再自动注入此块，模型通过 memory_list 按需读取。
 pub fn render_block(workspace: Option<&Path>) -> String {
     let visible = visible(workspace);
     if visible.is_empty() {

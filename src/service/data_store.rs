@@ -31,8 +31,8 @@ pub fn archived_file(session_id: &str) -> PathBuf {
     session_dir(session_id).join("archived")
 }
 
-/// 会话创建时刻文件（内容 = 毫秒时间戳）。create 时落盘：无消息会话的 createdAt 权威来源，
-/// 否则列表只能从首条消息取值（bind 建目录后无消息 → 恒 0、排序失真，审计实录）。
+/// 会话创建时刻文件（内容 = 毫秒时间戳）。首条消息写入后由扫描回填，
+/// 用于列表快速读取有消息会话的创建时间。
 pub fn created_file(session_id: &str) -> PathBuf {
     session_dir(session_id).join("created")
 }

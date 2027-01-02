@@ -105,7 +105,7 @@ bullets(s, [
 // ============ 05 核心业务回顾：智能体内核 ============
 s = pptx.addSlide(); header(s, "04", "核心业务回顾 · 智能体内核", "ReAct 循环 × 工具链 × 上下文治理");
 block(s, 0.9, 1.9, 3.75, 2.35, "ReAct 智能体循环",
-  "内置 read / write / edit / glob / grep / bash / web_fetch 七类工具，MCP 工具可插拔接入；迭代上限可配置（默认 100，范围 1~1000），推理-行动-观察闭环稳定运行。");
+  "内置 read / write / edit / glob / grep / bash / web_fetch 七类工具，MCP 工具可插拔接入；迭代上限可配置（默认 1024，范围 1~2048），推理-行动-观察闭环稳定运行。");
 block(s, 4.85, 1.9, 3.75, 2.35, "多模型接入",
   "智谱 / DashScope / OpenAI / DeepSeek / Claude / Kimi / 豆包 / SiliconFlow / Gemini / OpenRouter / Ollama 十一家厂商预设，外加自定义 OpenAI 兼容端点，密钥脱敏管理。");
 block(s, 8.8, 1.9, 3.6, 2.35, "上下文治理",

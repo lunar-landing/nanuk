@@ -82,7 +82,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 /** 产品版本（与根 pom.xml <revision> 保持同步；纯静态展示，后端暂无版本接口） */
-const APP_VERSION = '0.6.4'
+const APP_VERSION = '0.6.5'
 
 // ===== 在线更新（仅桌面壳）：检查 → 展示新版本 → 下载安装（NSIS 静默升级 + 自动重启） =====
 const updSupported = isDesktopShell()
@@ -202,7 +202,7 @@ const derivedSaving = ref(false)
 const derivedTip = ref('')
 const derivedTipOk = ref(false)
 const derivedDirty = computed(() => derivedDir.value.trim() !== derivedDirSaved.value)
-// ===== 系统 Tab：最大迭代数（ReAct 循环上限；独立保存，后端钳制 1~1000，热重载生效） =====
+// ===== 系统 Tab：最大迭代数（ReAct 循环上限；独立保存，后端钳制 1~2048，热重载生效） =====
 const maxIter = ref(100)
 const maxIterSaved = ref(100)
 const maxIterSaving = ref(false)
@@ -354,7 +354,7 @@ async function loadConfig() {
     derivedDir.value = cfg.derivedWorkspaceDir ?? ''
     derivedDirSaved.value = derivedDir.value
     defaultDerivedDir.value = cfg.defaultDerivedDir ?? ''
-    maxIter.value = cfg.maxIterations ?? 100
+    maxIter.value = cfg.maxIterations ?? 1024
     maxIterSaved.value = maxIter.value
     compactOn.value = cfg.summaryCompressionEnabled !== false
     compactBudget.value = String(
@@ -951,11 +951,11 @@ function persistModels() {
   persist(modelsPayload())
 }
 
-/** 保存最大迭代数（独立动作）：后端钳制 1~1000，热重载后随重建 Agent 生效 */
+/** 保存最大迭代数（独立动作）：后端钳制 1~2048，热重载后随重建 Agent 生效 */
 async function saveMaxIter() {
   if (maxIterSaving.value || !maxIterDirty.value) return
   const n = Math.floor(Number(maxIter.value))
-  if (!Number.isFinite(n) || n < 1 || n > 1000) {
+  if (!Number.isFinite(n) || n < 1 || n > 2048) {
     maxIterTip.value = t('settings.maxIterInvalid')
     maxIterTipOk.value = false
     return
@@ -1333,7 +1333,7 @@ onUnmounted(() => {
                 <div class="sys-derived-hint">{{ t('settings.appDerivedHint') }}</div>
                 <div v-if="derivedTip" class="sys-derived-tip" :class="{ err: !derivedTipOk }">{{ derivedTip }}</div>
               </div>
-              <!-- 最大迭代数：ReAct 循环上限，独立保存（后端钳制 1~1000，热重载生效） -->
+              <!-- 最大迭代数：ReAct 循环上限，独立保存（后端钳制 1~2048，热重载生效） -->
               <div class="sys-derived">
                 <div class="sys-derived-head">
                   <span class="sys-derived-title"><i class="fas fa-list-ol"></i>{{ t('settings.maxIterTitle') }}</span>
@@ -1348,7 +1348,7 @@ onUnmounted(() => {
                   v-model.number="maxIter"
                   type="number"
                   min="1"
-                  max="1000"
+                  max="2048"
                   class="sys-derived-input sys-maxiter-input"
                   spellcheck="false"
                   @keydown.enter="saveMaxIter"

@@ -46,7 +46,7 @@ export interface AppConfig {
   /** 派生工作区默认根路径（供输入框 placeholder 展示） */
   defaultDerivedDir: string
   configFile: string
-  /** ReAct 循环最大迭代数（后端缺省 100） */
+  /** ReAct 循环最大迭代数（后端缺省 1024） */
   maxIterations: number
   /** 摘要压缩开关（路径①滞回压缩；后端缺省 true） */
   summaryCompressionEnabled?: boolean

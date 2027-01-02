@@ -6,9 +6,9 @@
     --bg-content: color-mix(in srgb, var(--bg-app) 90%, #000 10%);
     --bg-card: #242425;
     --bg-surface: rgba(255, 255, 255, 0.05);
-    /* 侧栏、工作区和 Windows 原生标题栏同色。 */
-    --bg-sidebar: #131314;
-    /* 导航栏略深一档，用底色层次替代右缘分隔线 */
+    /* 侧栏使用接近内容区的中性灰，避免形成压重的黑色竖板。 */
+    --bg-sidebar: #1d1d1e;
+    /* 导航栏与侧栏同色，用细分隔线和选中态建立层次 */
     --bg-nav-rail: var(--bg-sidebar);
     /* 夜间分割线略提对比度，保持边缘柔和但可辨 */
     --nav-divider: rgba(255, 255, 255, 0.08);
@@ -174,7 +174,8 @@ body.light-theme {
     --nav-divider: #d9d9db;
     --bg-workspace-panel: #f3f3f4;
     --bg-hover: #f0f0f1;
-    --bg-active: #eaeaea;
+    /* 日间选中态加深一档，让 nav-rail 与会话行保持清晰的选中反馈。 */
+    --bg-active: #dedee0;
     --bg-input: #f5f6f7;
     --bg-bubble-user: #f6f6f6;
     --bg-codeblock: #f6f6f6;
@@ -5162,20 +5163,20 @@ body.light-theme .ix-dock.ask { border-color: var(--input-border); }
     .ix-dock .ix-list { grid-template-columns: 1fr; }
 }
 
-/* ===== 左侧 60px 导航栏（v1：仅「工作台」，入口逐个上架）=====
-   深一档底色与 234px 侧栏形成层级；active = 主绿，主色随主题切换 */
+/* ===== 左侧 52px 导航栏（v1：仅「工作台」，入口逐个上架）=====
+   保留 44px 点击区域，缩短空白边缘；active = 中性高亮，随主题切换 */
 .nav-rail {
     position: relative;
-    width: 60px;
-    min-width: 60px;
+    width: 52px;
+    min-width: 52px;
     height: 100vh;
     align-self: stretch;
     background: var(--bg-nav-rail);
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 12px 0 10px;
-    gap: 6px;
+    padding: 10px 0 10px;
+    gap: 4px;
 }
 .nav-rail::after {
     content: '';
@@ -5193,8 +5194,9 @@ body.light-theme .ix-dock.ask { border-color: var(--input-border); }
 .rail-item {
     position: relative;
     isolation: isolate;
-    width: 48px;
+    width: 44px;
     height: 44px;
+    aspect-ratio: 1 / 1;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -5208,7 +5210,7 @@ body.light-theme .ix-dock.ask { border-color: var(--input-border); }
 .rail-item::before {
     content: '';
     position: absolute;
-    inset: 2px 4px;
+    inset: 2px;
     z-index: -1;
     border-radius: 10px;
     background: var(--bg-active);

@@ -88,13 +88,39 @@ pub struct ReadTool {
     pub root: PathBuf,
 }
 
+const READ_PREVIEW_MAX_LINES: usize = 300;
+const READ_PREVIEW_MAX_BYTES: usize = 16 * 1024;
+
+/// 未指定行范围时，大文件只返回小型首屏预览。
+/// 调用方明确传入 begin/end 后保留分段读取能力，不走这层默认预览。
+fn default_read_preview(content: &str, total_lines: usize, has_explicit_range: bool) -> Option<String> {
+    if has_explicit_range {
+        return None;
+    }
+    let preview = crate::truncate::truncate_head(content, READ_PREVIEW_MAX_LINES, READ_PREVIEW_MAX_BYTES);
+    if !preview.truncated {
+        return None;
+    }
+    if preview.first_line_exceeds {
+        return Some(format!(
+            "[第 1 行超过 {}KB，未返回。请使用 grep 或 bash 提取需要查看的片段]",
+            READ_PREVIEW_MAX_BYTES / 1024
+        ));
+    }
+    let next_begin = preview.output_lines + 1;
+    Some(format!(
+        "{}\n\n[大文件预览：显示第 1-{} 行（原始共 {} 行）。使用 begin={} 继续读取]",
+        preview.content, preview.output_lines, total_lines, next_begin
+    ))
+}
+
 #[async_trait]
 impl FunctionTool for ReadTool {
     fn name(&self) -> &str {
         "read"
     }
     fn description(&self) -> &str {
-        "读取文件内容，支持 begin/end 行范围（大文件请带 begin 分段读取）。输出截断到默认 2000 行或 50KB（先到为准），被截断时提示带续读 begin 值。"
+        "读取文件内容。小文件返回全文。大文件未指定 begin/end 时返回前 300 行或 16KB 预览，并提示继续读取方式。指定 begin/end 后按范围分段读取。"
     }
     fn parameters(&self) -> Vec<Parameter> {
         vec![
@@ -128,6 +154,7 @@ impl FunctionTool for ReadTool {
         let all_lines: Vec<&str> = if text.is_empty() { Vec::new() } else { text.lines().collect() };
         let begin = arg_i64(args, "begin");
         let end = arg_i64(args, "end");
+        let has_explicit_range = begin.is_some() || end.is_some();
         let (start, end_idx) = if begin.is_some() || end.is_some() {
             let s = begin.map(|v| v.max(1)).unwrap_or(1) as usize;
             let e = end.map(|v| (v as usize).min(all_lines.len())).unwrap_or(all_lines.len());
@@ -141,6 +168,9 @@ impl FunctionTool for ReadTool {
         let mut sb = String::new();
         for (line_num, line) in (start..).zip(all_lines[(start - 1)..end_idx].iter()) {
             sb.push_str(&format!("{: >6}→{}\n", line_num, line));
+        }
+        if let Some(preview) = default_read_preview(&sb, all_lines.len(), has_explicit_range) {
+            return preview;
         }
         sb
     }
@@ -429,14 +459,14 @@ impl FunctionTool for GrepTool {
         "grep"
     }
     fn description(&self) -> &str {
-        "搜索文件内容，支持正则表达式匹配"
+        "搜索文件内容，支持正则表达式匹配。默认最多返回50个文件结果，每个文件返回首个匹配行；结果达到上限时请缩小path、glob或pattern。"
     }
     fn parameters(&self) -> Vec<Parameter> {
         vec![
             Parameter::new("pattern", "正则表达式模式", "string", true),
             Parameter::new("path", "搜索路径（相对于工作区，默认为工作区根目录）", "string", false),
             Parameter::new("glob", "文件过滤模式（如*.java）", "string", false),
-            Parameter::new("max_results", "最大结果数，默认100", "integer", false),
+            Parameter::new("max_results", "最大结果数，默认50", "integer", false),
         ]
     }
     fn is_read_only(&self) -> bool {
@@ -454,7 +484,7 @@ impl FunctionTool for GrepTool {
             None => self.root.clone(),
         };
         let file_glob = arg_str(args, "glob");
-        let max_results = arg_i64(args, "max_results").unwrap_or(100) as usize;
+        let max_results = arg_i64(args, "max_results").unwrap_or(50) as usize;
         let re = match regex::Regex::new(&pattern) {
             Ok(r) => r,
             Err(e) => return format!("错误：正则表达式无效 - {}", e),
@@ -462,7 +492,12 @@ impl FunctionTool for GrepTool {
         let glob_matcher = file_glob.as_ref().and_then(|g| glob::Pattern::new(g).ok());
 
         let mut results: Vec<String> = Vec::new();
-        for entry in walkdir::WalkDir::new(&base).into_iter().filter_map(|e| e.ok()) {
+        let mut hit_limit = false;
+        for entry in walkdir::WalkDir::new(&base)
+            .sort_by_file_name()
+            .into_iter()
+            .filter_map(|e| e.ok())
+        {
             if !entry.file_type().is_file() {
                 continue;
             }
@@ -488,13 +523,21 @@ impl FunctionTool for GrepTool {
                 }
             }
             if results.len() >= max_results {
+                hit_limit = true;
                 break;
             }
         }
         if results.is_empty() {
             return format!("未找到匹配内容: {}", pattern);
         }
-        format!("找到 {} 处匹配:\n{}", results.len(), results.join("\n"))
+        let mut out = format!("找到 {} 处匹配:\n{}", results.len(), results.join("\n"));
+        if hit_limit {
+            out.push_str(&format!(
+                "\n\n[结果已达到 {} 条上限，请缩小 path、glob 或 pattern 后继续搜索]",
+                max_results
+            ));
+        }
+        out
     }
 }
 
@@ -806,5 +849,32 @@ mod bash_timeout_tests {
         assert_eq!(out.code, Some(0));
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(text.contains("2000"), "尾部输出不得丢失（有界读只应在残留句柄时截断）");
+    }
+}
+
+#[cfg(test)]
+mod read_preview_tests {
+    use super::*;
+
+    #[test]
+    fn small_unranged_read_keeps_full_content() {
+        let content = "     1→one\n     2→two\n";
+        assert!(default_read_preview(content, 2, false).is_none());
+    }
+
+    #[test]
+    fn large_unranged_read_returns_preview_and_continuation() {
+        let content = (1..=400).map(|n| format!("{n: >6}→line-{n}\n")).collect::<String>();
+        let preview = default_read_preview(&content, 400, false).expect("大文件应返回预览");
+        assert!(preview.contains("大文件预览"));
+        assert!(preview.contains("原始共 400 行"));
+        assert!(preview.contains("begin=301"));
+        assert!(!preview.contains("line-400"));
+    }
+
+    #[test]
+    fn explicit_range_skips_default_preview() {
+        let content = (1..=400).map(|n| format!("{n: >6}→line-{n}\n")).collect::<String>();
+        assert!(default_read_preview(&content, 400, true).is_none());
     }
 }

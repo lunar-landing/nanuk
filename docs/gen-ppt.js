@@ -51,7 +51,7 @@ bullets(s, [
 
 // 3 核心能力（三卡片）
 s = pptx.addSlide(); header(s, "核心能力");
-card(s, 0.8, 1.7, 3.7, 2.4, "ReAct 智能体", "内置 read / write / edit / glob / grep / bash / web_fetch 工具，MCP 工具可插拔接入，迭代上限可配（默认 100，1~1000）。");
+card(s, 0.8, 1.7, 3.7, 2.4, "ReAct 智能体", "内置 read / write / edit / glob / grep / bash / web_fetch 工具，MCP 工具可插拔接入，迭代上限可配（默认 1024，1~2048）。");
 card(s, 4.82, 1.7, 3.7, 2.4, "多模型接入", "智谱 / DashScope / OpenAI / DeepSeek / Claude / Kimi / 豆包 / SiliconFlow / Gemini / OpenRouter / Ollama 十一家预设 + 自定义 OpenAI 兼容端点。", ACCENT2);
 card(s, 8.84, 1.7, 3.7, 2.4, "上下文管理", "预算按当前模型自动推导，超限自动压缩；流式输出（SSE）全程可观测。", ACCENT);
 card(s, 2.8, 4.45, 7.7, 1.9, "完整产品面", "多会话管理 · 工作区绑定切换 · 附件 · 资料中心 · 长期记忆 · 定时任务（cron）· 技能市场 · AGENT.md 基准提示词", ACCENT2);

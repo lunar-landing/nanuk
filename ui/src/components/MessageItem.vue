@@ -557,7 +557,12 @@ function editResend() {
       <!-- 停止标记：steps 含 STOPPED 步骤时渲染（实时停止帧与历史重载同构） -->
       <div v-if="isStopped" class="msg-stopped"><GIcon name="stop" /><span>{{ t('chat.stopped') }}</span></div>
 
-      <ChangedFiles :message-id="msg.undoMessageId ?? msg.id" :steps="msg.steps ?? []" :fs-changes="msg.fsChanges ?? []" />
+      <ChangedFiles
+        v-if="!isLive"
+        :message-id="msg.undoMessageId ?? msg.id"
+        :steps="msg.steps ?? []"
+        :fs-changes="msg.fsChanges ?? []"
+      />
 
       <!-- 定时轮次执行摘要：成败 + 耗时 + 结论首行（数据来自 schedules store 执行记录） -->
       <div v-if="schedMark?.kind === 'assistant'" class="sched-summary" :class="schedMark.run.status">

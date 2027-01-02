@@ -283,7 +283,7 @@
 <!-- ═══════════════ 5 ReAct ═══════════════ -->
 <section id="s5">
   <h2>5 · ReAct 核心循环</h2>
-  <pre><code>loop（上限 max_iterations = 20）:
+  <pre><code>loop（上限 max_iterations = 1024）:
   specs = registry.to_tool_specs(read_only)   // 只读模式滤除非只读工具；无技能摘 skill_loader 族
   fire BeforeModelCall(messages, tools)       // 事件总线：监听器可整体替换 messages/tools
   stream = model.chat_stream(messages, specs) // 流式调用，失败 = Fatal 帧
@@ -386,7 +386,7 @@
   <table>
     <tr><th>组</th><th>工具</th><th>要点</th></tr>
     <tr><td>文件 ×7</td><td><code>read</code> <code>write</code> <code>edit</code> <code>delete</code> <code>glob</code> <code>grep</code> <code>bash</code></td><td>绑定会话工作区根，<b>路径守卫拒绝 <code>../</code> 越界</b>；read 支持行范围，write 支持覆盖/追加/插入，edit 文本匹配替换，grep 正则</td></tr>
-    <tr><td>网络 ×7</td><td><code>web_fetch</code> <code>http_request</code> <code>baidu_search</code> <code>bing_search</code> <code>google_search</code> <code>duckduckgo_search</code> <code>tavily_search</code></td><td>抓网页转纯文本；搜索宏 scrape_generic 抓 HTML 解析；tavily 需 <code>TAVILY_API_KEY</code></td></tr>
+    <tr><td>网络 ×2</td><td><code>web_fetch</code> <code>web_search</code></td><td>抓网页转纯文本；搜索宏 scrape_generic 抓 HTML 解析；tavily 需 <code>TAVILY_API_KEY</code></td></tr>
     <tr><td>资料 ×7</td><td><code>material_search / list / tree / read / write / create…</code></td><td>走资料库 service；检索为 IDF 现场扫描（标题×3 / 路径×1.5 / TF），无索引</td></tr>
     <tr><td>长期记忆 ×4</td><td><code>memory_save / update / forget / list</code></td><td>读写 <code>memories.json</code>（见 §10）</td></tr>
     <tr><td>技能 ×4</td><td><code>skill_selector → skill_loader → skill_reference_reader / skill_script_runner</code></td><td>渐进披露：模型先选技能再加载全文，用到才读 references / 跑 scripts；无技能时只注册 selector</td></tr>

@@ -146,6 +146,9 @@ impl Default for PetConfig {
     }
 }
 
+/// Agent 循环默认上限。保持有限值，避免模型在异常状态下无限调用工具。
+pub const DEFAULT_MAX_ITERATIONS: u32 = 1024;
+
 /// 主配置（对齐 CodeAgentConfig 字段面）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -164,7 +167,7 @@ pub struct Config {
     pub disabled_tools: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub derived_workspace_dir: Option<String>,
-    /// ReAct 循环最大迭代数（缺省 = 100；camelCase 序列化为 maxIterations）
+    /// ReAct 循环最大迭代数（缺省 = 1024；camelCase 序列化为 maxIterations）
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_iterations: Option<u32>,
     /// 桌面宠物（缺省 = None，壳层按 PetConfig::default 处理）

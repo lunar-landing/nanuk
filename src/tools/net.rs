@@ -1,5 +1,5 @@
-//! 网络工具五件套（对齐 core/tool/impl/internet + search）：
-//! web_fetch / http_request / web_search（五引擎合一：baidu/bing/google/duckduckgo/tavily）。
+//! 网络工具（对齐 core/tool/impl/internet + search）：
+//! web_fetch / web_search（五引擎合一：baidu/bing/google/duckduckgo/tavily）。
 //! 搜索为免费 scraping（与 Java 同款策略：伪装 UA + 摘要正则）；tavily 走官方 API。
 
 use async_trait::async_trait;
@@ -155,69 +155,6 @@ fn decode_entities(s: &str) -> String {
         .replace("&apos;", "'")
         .replace("&nbsp;", " ")
         .replace("&amp;", "&")
-}
-
-// ───────────────────────── http_request ─────────────────────────
-
-pub struct HttpTool;
-
-#[async_trait]
-impl FunctionTool for HttpTool {
-    fn name(&self) -> &str {
-        "http_request"
-    }
-    fn description(&self) -> &str {
-        "发送HTTP请求，支持GET/POST/PUT/DELETE等方法，用于调用外部API服务"
-    }
-    fn parameters(&self) -> Vec<Parameter> {
-        vec![
-            Parameter::new("url", "请求地址URL", "string", true),
-            Parameter::new("headers", "请求头，JSON对象格式，如{\"Content-Type\":\"application/json\"}", "object", false),
-            Parameter::new("method", "HTTP方法（GET/POST/PUT/DELETE/PATCH/HEAD/OPTIONS），默认GET", "string", false),
-            Parameter::new("body", "请求体（POST/PUT等使用）", "string", false),
-        ]
-    }
-    fn is_read_only(&self) -> bool {
-        true
-    }
-    async fn execute(&self, args: &Map<String, Value>) -> String {
-        let Some(url) = arg_str(args, "url") else {
-            return "错误：url 参数不能为空".into();
-        };
-        let method = arg_str(args, "method").unwrap_or_else(|| "GET".into()).to_uppercase();
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(30))
-            .build()
-            .unwrap_or_default();
-        let mut req = match method.as_str() {
-            "POST" => client.post(&url),
-            "PUT" => client.put(&url),
-            "DELETE" => client.delete(&url),
-            "PATCH" => client.patch(&url),
-            "HEAD" => client.head(&url),
-            "OPTIONS" => client.request(reqwest::Method::OPTIONS, &url),
-            _ => client.get(&url),
-        };
-        if let Some(Value::Object(headers)) = args.get("headers") {
-            for (k, v) in headers {
-                if let Some(vs) = v.as_str() {
-                    req = req.header(k, vs);
-                }
-            }
-        }
-        if let Some(body) = arg_str(args, "body") {
-            req = req.body(body);
-        }
-        let resp = match req.send().await {
-            Ok(r) => r,
-            Err(e) => {
-                return json!({"error": format!("请求失败: {}", e)}).to_string();
-            }
-        };
-        let status = resp.status().as_u16();
-        let text = resp.text().await.unwrap_or_default();
-        json!({"status": status, "method": method, "url": url, "data": crate::util::truncate_plain(&text, 20_000)}).to_string()
-    }
 }
 
 // ───────────────────────── 搜索四件套（scraping） + tavily ─────────────────────────

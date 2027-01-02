@@ -27,7 +27,6 @@ pub fn build_net_tools() -> Vec<Arc<dyn FunctionTool>> {
     let tavily_key = std::env::var("TAVILY_API_KEY").unwrap_or_default();
     vec![
         Arc::new(net::WebFetchTool),
-        Arc::new(net::HttpTool),
         Arc::new(net::WebSearchTool { api_key: tavily_key }),
     ]
 }

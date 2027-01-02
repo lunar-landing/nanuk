@@ -21,9 +21,6 @@ use crate::service::schedule;
 use crate::tools::ToolRegistry;
 use crate::util::{now_millis, truncate_plain};
 
-/// 资料库工具使用指引（逐字对齐 ChatService.MATERIAL_GUIDE）
-pub const MATERIAL_GUIDE: &str = "\n\n## 资料库\n可使用 material_* 工具查阅本机资料库（wiki 式目录 + 整篇文章，不切块）：\nmaterial_list 发现库 → material_tree 浏览目录 → material_search 全文检索（目录被截断、或关键词只在正文中时用）→ material_read 整篇阅读。\n当用户提及「资料 / 文档 / wiki」、询问既有约定，或任务需要背景知识时，优先检索资料库再回答；引用内容时注明来源文章路径；search 片段仅用于定位，引用必须先 read 原文。\n沉淀文档：material_create_kb 建库、material_edit 修改库名称/描述、material_write 写入文章（path 为库内相对路径，支持子目录）；用户要求保存或整理内容进资料库时主动使用。";
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionInfo {
@@ -258,24 +255,16 @@ impl ChatService {
         agent.set_history_native(cfg.history_native_pairs);
     }
 
-    /// 提示词重组：promptBase + 工作区锚点 +（按需）资料库指引 + 长期记忆块
+    /// 提示词重组：promptBase + 稳定工作区地址。
+    /// 长期记忆通过 memory_list 按需读取，不注入系统提示词，避免动态记忆改变缓存前缀。
     fn recompose_system_prompt(&self, agent: &Arc<Agent>) {
         let base = self.prompt_base.read().unwrap().clone();
-        // 资料库指引按需注入（A1）：无任何资料库时不注入（省 ~250 token/轮）；
-        // material_* 工具保持注册——建库/写入流程不受影响，建库后下一轮自动带上指引
-        let material_guide = if crate::service::material::list_materials().is_empty() {
-            ""
-        } else {
-            MATERIAL_GUIDE
-        };
-        // 工作区锚点：路径 + 顶层条目预览（2026-12-10「空工作区」误判实录：
-        // 模型首轮对工作区零上下文，探查命令又失败 → 凭空断言「工作区是空的」）
+        // 工作区只保留当前会话内稳定的根目录地址。顶层内容应由模型按需通过 ls 等工具查询，
+        // 资料库能力和使用方式由 material_* 工具定义承载，避免把动态信息注入系统提示词。
         let composed = format!(
-            "{}{}{}{}",
+            "{}{}",
             base,
-            workspace_block(&self.root),
-            material_guide,
-            crate::service::longterm::render_block(Some(&self.root))
+            workspace_block(&self.root)
         );
         agent.set_system_prompt(composed);
     }
@@ -485,12 +474,8 @@ impl ChatService {
     pub fn create_session(title: Option<&str>) -> SessionInfo {
         let id = uuid::Uuid::new_v4().to_string();
         let created = now_millis();
-        // 创建即落盘元数据：created 时刻 + 非占位自定义标题。此前零落盘，bind 建目录后
-        // 无消息会话在列表里恒 createdAt=0、标题退化「会话」（审计实录：1 个 0 时戳 + 4 个默认标题）。
-        // 占位标题「新会话」不落 title.txt——否则挡住首条消息的自动标题派生（title_file 优先级更高）。
-        if let Err(e) = data_store::write_created(&id, created) {
-            eprintln!("[nanuk] 会话 created 落盘失败: {e}");
-        }
+        // 新建不写 created 标记，避免空会话进入持久化列表。自定义标题仍先落盘，
+        // 这样首条消息到达后可以保留 CLI/API 传入的标题；list_session_dirs 只认消息工件。
         if let Some(t) = title.map(str::trim).filter(|t| !t.is_empty() && *t != "新会话") {
             let _ = crate::util::atomic_write(&data_store::title_file(&id), t);
         }
@@ -811,7 +796,7 @@ pub fn scan_sessions() -> Vec<SessionInfo> {
         let mut created_at = data_store::read_created(&sid);
         // 快路径：created/title 两个工件齐全 → 全程零消息解析（审计实测：旧实现对每会话
         // get_session_history 全量加载，127 会话列表 250ms，6.2MB 大会话是主要成本）。
-        // 不变量「有消息必有 title.txt / created.txt」由 create_session、ensure_auto_title、
+        // 不变量「有消息必有 title.txt / created.txt」由首条消息路径、ensure_auto_title、
         // rename_free、以及这里的慢路径回填共同维护。
         if title.is_none() || created_at.is_none() {
             // 慢路径（旧会话一次性迁移）：全量加载取值后回填工件，下次走快路径
@@ -1098,40 +1083,9 @@ fn _keep_schedule_import() {
     let _ = schedule::list();
 }
 
-/// 工作区锚点块：根目录 + 顶层条目预览（目录带 /，目录优先按名排序；超 40 项收敛为计数）
+/// 工作区锚点块：只保留当前会话内稳定的根目录地址。
 fn workspace_block(root: &Path) -> String {
-    let mut s = format!("\n\n## 工作区\n当前会话工作区根目录：{}", root.display());
-    let mut dirs: Vec<String> = Vec::new();
-    let mut files: Vec<String> = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(root) {
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            if e.path().is_dir() {
-                dirs.push(format!("{}/", name));
-            } else {
-                files.push(name);
-            }
-        }
-    }
-    dirs.sort();
-    files.sort();
-    dirs.extend(files);
-    if dirs.is_empty() {
-        s.push_str("\n顶层内容：（空目录或暂不可读）");
-        return s;
-    }
-    const CAP: usize = 40;
-    let joined = dirs
-        .iter()
-        .take(CAP)
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join("、");
-    s.push_str(&format!("\n顶层内容：{}", joined));
-    if dirs.len() > CAP {
-        s.push_str(&format!("…（共 {} 项）", dirs.len()));
-    }
-    s
+    format!("\n\n## 工作区\n当前会话工作区根目录：{}", root.display())
 }
 
 #[cfg(test)]
@@ -1175,7 +1129,7 @@ mod ws_block_tests {
     }
 
     #[test]
-    fn workspace_block_lists_root_and_entries() {
+    fn workspace_block_keeps_only_root() {
         let dir = std::env::temp_dir().join(format!("nanuk_ws_block_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
@@ -1183,8 +1137,9 @@ mod ws_block_tests {
         let block = workspace_block(&dir);
         assert!(block.contains("## 工作区"));
         assert!(block.contains(&dir.display().to_string()));
-        assert!(block.contains("sub/"));
-        assert!(block.contains("README.md"));
+        assert!(!block.contains("顶层内容"));
+        assert!(!block.contains("sub/"));
+        assert!(!block.contains("README.md"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

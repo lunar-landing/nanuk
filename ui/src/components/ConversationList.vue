@@ -452,9 +452,9 @@ onBeforeUnmount(() => {
               <span v-if="row.streaming" class="streaming-dot" :title="t('conversation.streaming')"></span>
               <span v-else-if="row.unread" class="unread-dot" :title="t('conversation.completed')"></span>
               <GIcon
-                v-else
-                :name="row.schedCron ? 'clock' : 'chat'"
-                :title="row.schedCron ? t('conversation.schedSession', { cron: row.schedCron }) : undefined"
+                v-else-if="row.schedCron"
+                name="clock"
+                :title="t('conversation.schedSession', { cron: row.schedCron })"
               />
               <input
                 v-if="renaming === row.id"
@@ -505,9 +505,9 @@ onBeforeUnmount(() => {
           <span v-if="row.streaming" class="streaming-dot" :title="t('conversation.streaming')"></span>
           <span v-else-if="row.unread" class="unread-dot" :title="t('conversation.completed')"></span>
           <GIcon
-            v-else
-            :name="row.schedCron ? 'clock' : 'chat'"
-            :title="row.schedCron ? t('conversation.schedSession', { cron: row.schedCron }) : undefined"
+            v-else-if="row.schedCron"
+            name="clock"
+            :title="t('conversation.schedSession', { cron: row.schedCron })"
           />
           <input
             v-if="renaming === row.id"

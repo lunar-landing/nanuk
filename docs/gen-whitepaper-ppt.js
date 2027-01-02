@@ -150,7 +150,7 @@ s.addText("三条原则互为前提，缺一不可", { x: 3.95, y: 6.35, w: 4, h
 // ── 5 核心能力 ───────────────────────────────────────
 s = pptx.addSlide(); header(s, "02", "核心能力", "ReAct 智能体引擎 · 六大板块");
 const caps = [
-  ["ReAct 智能体", "内置 read / write / edit / glob / grep / bash / web_fetch 工具，MCP 工具可插拔接入，迭代上限可配（默认 100，1~1000）。", "1"],
+  ["ReAct 智能体", "内置 read / write / edit / glob / grep / bash / web_fetch 工具，MCP 工具可插拔接入，迭代上限可配（默认 1024，1~2048）。", "1"],
   ["多模型接入", "智谱 / DashScope / OpenAI / DeepSeek / Claude / Kimi / 豆包 / SiliconFlow / Gemini / OpenRouter / Ollama 十一家预设 + 自定义端点。", "2"],
   ["上下文管理", "预算按当前模型自动推导，超限自动压缩；流式输出（SSE）全程可观测。", "3"],
   ["长期记忆", "跨会话沉淀用户偏好与项目约定，查重、更新、关联、遗忘全链路可控。", "4"],

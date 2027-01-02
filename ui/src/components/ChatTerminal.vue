@@ -762,7 +762,7 @@ const imageSrc = (att: HistoryAttachment): string => att.dataUrl || historyImage
             </div>
 
             <!-- 消息尾部变更清单（git-status 风：A/M/D 色标，非删除行点击预览） -->
-            <div v-if="changedFilesOf(m).length" class="t-changed">
+            <div v-if="!isLive(m) && changedFilesOf(m).length" class="t-changed">
               <div class="t-changed-head">:: {{ t('terminal.filesChanged', { n: changedFilesOf(m).length }) }}</div>
               <div
                 v-for="f in changedFilesOf(m)"

@@ -343,19 +343,14 @@ impl JsonMemory {
         Ok(())
     }
 
-    /// 全局桶扫描：列出全部会话 id（ChatService.getSessions 用）
-    /// 可见判据 = 有消息工件（wal/compact）或建会留痕（created，创建即写）。
-    /// 只认消息工件会让「新建未发言」的空会话对后端隐形——UI 已乐观展示，
-    /// 三处口径打架：列表刷新即丢、归档页看不见已归档空会话、批量归档数不到。
+    /// 全局桶扫描：列出全部会话 id（ChatService.getSessions 用）。
+    /// 可见判据只认消息工件（wal/compact），新建未发言的会话不会进入持久化列表。
     pub fn list_session_dirs(&self) -> Vec<String> {
         let mut out = Vec::new();
         if let Ok(rd) = fs::read_dir(&self.memory_dir) {
             for e in rd.flatten() {
                 let p = e.path();
-                if p.is_dir()
-                    && (p.join("created").exists()
-                        || p.join("session.json").exists()
-                        || p.join("session.wal.jsonl").exists())
+                if p.is_dir() && (p.join("session.json").exists() || p.join("session.wal.jsonl").exists())
                 {
                     if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
                         out.push(name.to_string());
@@ -559,22 +554,25 @@ mod scan_visibility_tests {
         d
     }
 
-    /// 空会话可见性回归锁：只有 created 留痕（新建未发言的真实形态）的目录必须进扫描清单。
-    /// 只认消息工件会让空会话对后端隐形——列表刷新即丢、归档页看不见已归档空会话、批量归档数不到。
+    /// 空目录与只有 created 留痕的未发言会话都不应进入扫描清单。
     #[test]
-    fn scan_lists_sessions_with_created_marker_or_wal() {
+    fn scan_lists_sessions_with_message_artifacts_only() {
         let dir = temp_dir("visible");
         let mem = JsonMemory::new(dir.clone());
         // 无任何工件的空目录不算会话
         std::fs::create_dir_all(dir.join("empty_junk")).unwrap();
-        // 只有 created（create_session 即写，新建未发言）
+        // 只有 created（新建未发言）
         std::fs::create_dir_all(dir.join("s-fresh")).unwrap();
         std::fs::write(dir.join("s-fresh").join("created"), "1797464277745").unwrap();
+        // 只有自定义标题（API/CLI 新建但未发言）也不应可见
+        std::fs::create_dir_all(dir.join("s-titled")).unwrap();
+        std::fs::write(dir.join("s-titled").join("title.txt"), "临时标题").unwrap();
         // 只有 WAL（有消息未 compact）
         std::fs::create_dir_all(dir.join("s-wal")).unwrap();
-        std::fs::write(dir.join("s-wal").join("session.wal.jsonl"), "").unwrap();
+        std::fs::write(dir.join("s-wal").join("session.wal.jsonl"), "{}\n").unwrap();
         let ids = mem.list_session_dirs();
-        assert!(ids.contains(&"s-fresh".to_string()), "created 留痕的空会话必须可见，实际={:?}", ids);
+        assert!(!ids.contains(&"s-fresh".to_string()), "未发言空会话不应可见，实际={:?}", ids);
+        assert!(!ids.contains(&"s-titled".to_string()), "只有标题的空会话不应可见，实际={:?}", ids);
         assert!(ids.contains(&"s-wal".to_string()));
         assert!(!ids.contains(&"empty_junk".to_string()), "无任何工件的空目录不算会话");
         let _ = std::fs::remove_dir_all(&dir);
